@@ -372,6 +372,15 @@ def main():
     bm.from_mesh(me)
     n_before = len(bm.faces)
     add_details(Builder(bm, ix), me, ix)
+    # the red stack bands are flush with the tapered concrete body: push them out 5 mm radially
+    bands = {v for f in bm.faces if f.material_index == ix["Stack_Red"] and f.calc_center_median().z < 17.4
+             for v in f.verts}
+    for v in bands:
+        r = Vector((v.co.x + 2.5, v.co.y - 2.4, 0.0))
+        if r.length > 1e-6:
+            r.normalize()
+            v.co.x += r.x * 0.005
+            v.co.y += r.y * 0.005
     moved = separate_coplanar(bm)
     dz = min(v.co.z for v in bm.verts)                   # keep the lowest point exactly on z = 0
     bmesh.ops.translate(bm, vec=(0, 0, -dz), verts=bm.verts)

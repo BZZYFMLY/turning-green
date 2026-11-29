@@ -31,18 +31,21 @@ GLB_PATH = os.path.join(ROOT, SLUG + ".glb")
 
 # chimney axis (x, y) in model metres + smoke look; the height comes from the mesh
 CHIMNEYS = (
-    {"name": "Smoke_ChimneyA", "xy": (3.2, 3.2), "rate": 7.0, "radius": 0.45, "speed": 1.3,
+    {"name": "Smoke_ChimneyA", "xy": (3.2, 3.2), "side": 1, "rate": 7.0, "radius": 0.45, "speed": 1.3,
      "life": 6.0, "grow": 3.2, "color": "#3b3b3f"},
-    {"name": "Smoke_ChimneyB", "xy": (2.0, 3.2), "rate": 5.0, "radius": 0.38, "speed": 1.1,
+    {"name": "Smoke_ChimneyB", "xy": (2.0, 3.2), "side": -1, "rate": 5.0, "radius": 0.38, "speed": 1.1,
      "life": 5.5, "grow": 2.8, "color": "#4a4a4e"},
 )
 ROD_RADIUS = 0.15     # vertices closer to the axis than this are the lightning rod
-CHIMNEY_RADIUS = 0.9  # farther than this: not part of the chimney crown
+CHIMNEY_RADIUS = 0.9  # farther than this from the axis: not part of the chimney
 
 
-def crown_top(mesh_ob, cx, cy):
+def crown_top(mesh_ob, cx, cy, side):
+    """Highest rim point of the chimney on axis (cx, cy). The two chimneys overlap in plan, so only the
+    half on the free side (side = +1: +X half, -1: -X half) is sampled; the rod (< ROD_RADIUS) is skipped."""
     zs = [v.co.z for v in mesh_ob.data.vertices
-          if ROD_RADIUS < math.hypot(v.co.x - cx, v.co.y - cy) < CHIMNEY_RADIUS and v.co.z > 5.0]
+          if v.co.z > 5.0 and (v.co.x - cx) * side >= 0.0
+          and ROD_RADIUS < math.hypot(v.co.x - cx, v.co.y - cy) < CHIMNEY_RADIUS]
     return max(zs)
 
 
@@ -54,7 +57,7 @@ def main():
 
     made = []
     for c in CHIMNEYS:
-        top = crown_top(ob, *c["xy"])
+        top = crown_top(ob, *c["xy"], c["side"])
         e = bpy.data.objects.new(c["name"], None)
         e.empty_display_type = "SINGLE_ARROW"
         e.empty_display_size = 0.6

@@ -41,3 +41,8 @@ Required for every model creation or revision request. Do not skip unless the us
 - The scale sheet is a normal Vite project in `study/all-assets/`; edit its `src/`, not generated output. Never commit `node_modules/` or `dist/`.
 - Every study lives in its own `study/<slug>/` folder as a small standalone Vite project (own `package.json`, `vite.config.js`, `index.html`, `src/`, `README.md`).
 - The scale sheet pins its three.js version via a CDN import map and is independent of `game/`.
+- **Smoke emitters:** a model with chimneys/stacks/cooling towers gets one Blender Empty per outlet named
+  `Smoke_<Part>`, placed just above the rim (measure the height from the mesh) with custom properties
+  `emitter="smoke"`, `rate`, `radius`, `speed`, `life`, `grow`, `color`. Export with `export_extras=True` and the
+  empties selected next to the mesh, so the game can spawn smoke on every instance by scanning for `Smoke_*`
+  nodes (`node.userData`). Reference implementation: `assets/models/factory/scripts/factory_smoke.py`.
