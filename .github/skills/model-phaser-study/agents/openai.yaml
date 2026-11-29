@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D Model Phaser Study"
+  short_description: "Pair 3D models with runnable Phaser studies"
+  default_prompt: "Create or update the 3D model and its isolated Phaser 3 study under study/<model-slug>/, then verify both."

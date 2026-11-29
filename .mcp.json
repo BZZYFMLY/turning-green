@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "blender": {
+      "command": ".\\turning-green\\.venv\\Scripts\\mcp-for-blender.exe",
+      "args": []
+    }
+  }
+}

@@ -1,0 +1,55 @@
+# Repository instructions for AI agents
+
+## Project overview
+
+This repository will contain a browser game implemented with Phaser, Three.js, and Vite, then deployed to GitHub Pages. The game specification belongs in the root `spec/` directory and is the source of truth for gameplay, story, content, controls, and acceptance criteria. Read the relevant specification before implementing or changing game behavior. If a needed decision is not covered, make a small, reversible choice consistent with the existing project and document it; ask the user when it would materially change the intended game.
+
+- Treat `study/` as the home for experiments, prototypes, and technical investigations. Read relevant studies for useful prior work, but do not assume they are the production game or overwrite them as part of game implementation.
+- When a request creates or modifies a 3D model, follow `.github/skills/model-phaser-study/SKILL.md` and create or update a matching interactive Phaser study under `study/<model-slug>/`, unless the user explicitly opts out.
+- Build the production game in the root `game/` directory. Keep its install/build setup there and ensure its Vite build produces `game/dist/` for deployment.
+- `.github/workflows/deploy-pages.yml` builds the production project from `game/` and deploys it to GitHub Pages when a commit is pushed to `main` (including a merge into `main`). Keep the build output and Vite base path compatible with a repository subpath.
+
+The planned experience includes a menu scene, game scene, pause menu, and settings menu, with music and sound effects. Treat these as planned requirements; follow the specification for details as it grows.
+
+## Cross-agent working rules
+
+- Keep instructions and project decisions in ordinary Markdown and standard project files so they work across Codex, Claude, Copilot, OpenCode, Kilo Code, DeepSeek, and other agents. Do not make a provider-specific file the only place a project decision is recorded.
+- Read `CLAUDE.md` only for Claude-specific entry guidance; this file is the shared baseline for repository work.
+- Inspect the current code and package scripts before making changes. Do not assume a scaffold, framework version, or command exists until verified.
+- Prefer focused, maintainable changes that fit the existing structure. Keep game logic, presentation, audio, and 3D integration understandable and reasonably separated.
+- Preserve existing user work. Do not overwrite assets or scripts without inspecting them first.
+- Do not add dependencies, generated files, or configuration that is not needed for the requested change.
+- When changing gameplay or shared architecture, keep the spec and implementation aligned. Update documentation when a lasting project convention changes.
+
+## Runtime and architecture
+
+- Use Vite as the build and local development bundler, Phaser for the game framework, and Three.js for 3D rendering as required by the project. Check the actual installed versions and APIs before relying on them.
+- Keep Phaser scenes responsible for their own lifecycle. The intended scene flow includes menu, gameplay, pause, and settings; use scene keys and transitions consistently once established.
+- Integrate Three.js deliberately with Phaser: define clear ownership of renderer, canvas/DOM elements, resize handling, animation loops, and cleanup. Avoid creating competing render loops or duplicate canvases. Follow the current implementation if an integration pattern is already established.
+- Design for a static GitHub Pages deployment. Avoid server-only features. Account for a repository subpath when configuring Vite's `base` and asset URLs; do not assume the site is hosted at the domain root.
+- Keep user-facing strings and controls easy to revise as the specification evolves.
+
+## Assets, Blender, and audio
+
+- Store game assets under `assets/`. 3D models, textures, and animation deliverables belong there in a sensible subdirectory once the project layout is established.
+- Store scripts used with Blender MCP under `assets/scripts/`. Keep scripts reproducible and document required inputs, outputs, and Blender/MCP assumptions when they are not obvious.
+- **Mandatory:** when creating or modifying models with Blender MCP, you must use the Blender skills (`blender-*`) installed in `.github/skills/`. Start with `.github/skills/blender-core/SKILL.md`, which routes to the specialized skills, and read the `SKILL.md` of every skill relevant to the task (for example `blender-hardsurface-modeling`, `blender-pbr-materials`, `blender-export-pipelines`). Run `blender-asset-qa` before calling any modeling or export task done.
+- Treat Blender MCP as an asset-production tool. Do not make the deployed browser game depend on a running Blender process or MCP server.
+- Prefer browser-ready exported formats for runtime assets (for example, glTF/GLB for 3D content). Keep source files when useful and practical; avoid committing temporary exports or caches.
+- Keep music and sound effects in the asset tree, load them through the game rather than hard-coding machine-specific paths, and respect browser audio activation restrictions. Provide distinct controls for music and effects if the specification calls for them.
+- Do not invent or replace authored art, animation, music, or sound effects without a request. Use placeholders only when clearly identified and appropriate to the task.
+
+## Skills and repository guidance
+
+- Phaser skill materials currently live under `.github/skills/`. Discover relevant installed skills and read their `SKILL.md` before substantial work in the matching area; follow useful referenced workflows and checklists.
+- Skill availability can differ by agent. Treat skills as optional implementation guidance, not as a dependency or as a substitute for this repository's source files and specification.
+- At the time these instructions were written, the visible skill collection includes Phaser gameplay, scenes, UI, audio, QA/release, and other Phaser topics. Verify the actual available skills before assuming a Phaser 3D skill is present.
+- `.mcp.json` configures a local Blender MCP command. MCP availability and its local executable are environment-specific; code and documentation must remain usable when Blender MCP is unavailable.
+
+## Quality and delivery
+
+- Follow existing formatting, naming, and module conventions. Keep TypeScript types useful and avoid unnecessary `any` values if TypeScript is in use.
+- Check accessibility and usability for menus, settings, pause/resume, keyboard and pointer input, and responsive canvas sizing as appropriate to the task.
+- For changes that affect loading or deployment, consider asset paths, loading/error states, and GitHub Pages base paths.
+- Run only the checks relevant to the requested work and available project scripts. Report what was and was not verified; do not claim checks passed when they were not run.
+- Do not add tests unless the user asks for tests or verification.
