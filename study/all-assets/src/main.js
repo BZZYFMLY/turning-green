@@ -41,10 +41,14 @@ function label(text, cls, obj) {
 label('human 1.8 m', '', human);
 
 const loader = new GLTFLoader();
+const mixers = [];   // models that ship a glTF animation clip are played with an AnimationMixer
+let playing = true;
 let x = 0, maxH = 2;
 for (const { name, url } of entries) {
   try {
-    const o = (await loader.loadAsync(url)).scene;
+    const gltf = await loader.loadAsync(url);
+    const o = gltf.scene;
+    o.traverse((m) => { if (m.isSkinnedMesh) m.frustumCulled = false; });   // skinned bounds do not follow the pose
     const b = new THREE.Box3().setFromObject(o);
     const s = b.getSize(new THREE.Vector3());
     o.position.x += x - b.min.x;
@@ -52,7 +56,13 @@ for (const { name, url } of entries) {
     o.position.z -= (b.min.z + b.max.z) / 2;
     scene.add(o);
     const isNew = name === NEW;
-    const dims = `${name}: ${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} m`;
+    let dims = `${name}: ${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} m`;
+    if (gltf.animations.length) {
+      const mixer = new THREE.AnimationMixer(o);
+      for (const clip of gltf.animations) mixer.clipAction(clip).play();
+      mixers.push(mixer);
+      dims += `  [animated: ${gltf.animations.map((c) => c.name).join(', ')}]`;
+    }
     if (isNew) scene.add(new THREE.Box3Helper(new THREE.Box3().setFromObject(o), 0xffd23f));
     label(dims + (isNew ? '  (NEW)' : ''), isNew ? 'new' : '', o);
     list.insertAdjacentHTML('beforeend', `<div>${isNew ? `<b class="new">${dims} (NEW)</b>` : dims}</div>`);
@@ -77,8 +87,23 @@ addEventListener('resize', () => {
   r.setSize(innerWidth, innerHeight);
 });
 
+if (mixers.length) {
+  const btn = document.createElement('button');
+  btn.textContent = 'Pause animations';
+  btn.style.cssText = 'margin-top:6px';
+  btn.addEventListener('click', () => {
+    playing = !playing;
+    btn.textContent = playing ? 'Pause animations' : 'Resume animations';
+  });
+  document.getElementById('hud').appendChild(btn);
+}
+
+const timer = new THREE.Timer();
 const v = new THREE.Vector3(), bb = new THREE.Box3();
 r.setAnimationLoop(() => {
+  timer.update();
+  const dt = timer.getDelta();
+  if (playing) for (const m of mixers) m.update(dt);
   ctl.update();
   r.render(scene, cam);
   for (const l of labels) {

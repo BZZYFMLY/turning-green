@@ -126,6 +126,65 @@ def ladder(b, cx, cy, prof, z0, z1, d, mat, rung=0.35):
         b.box(at(z, 0), size, mat)
 
 
+def separate_coplanar(bm, shift=0.004, passes=3):
+    """Push the later island of every coplanar, same-facing, overlapping face pair out by `shift` m
+    along the face normal, so nothing z-fights. Returns the number of islands moved."""
+    import numpy as np
+    moved = 0
+    for _ in range(passes):
+        bm.faces.ensure_lookup_table()
+        faces = list(bm.faces)
+        island = {}
+        n_isl = 0
+        for f in faces:
+            if f.index in island:
+                continue
+            stack = [f]
+            island[f.index] = n_isl
+            while stack:
+                c = stack.pop()
+                for e in c.edges:
+                    for g in e.link_faces:
+                        if g.index not in island:
+                            island[g.index] = n_isl
+                            stack.append(g)
+            n_isl += 1
+        isl = np.array([island[f.index] for f in faces])
+        nrm = np.array([f.normal[:] for f in faces])
+        cen = np.array([f.calc_center_median()[:] for f in faces])
+        lo = np.array([np.min([v.co[:] for v in f.verts], axis=0) for f in faces])
+        hi = np.array([np.max([v.co[:] for v in f.verts], axis=0) for f in faces])
+        push = {}
+        for i in range(len(faces)):
+            d = nrm[i + 1:] @ nrm[i]
+            cand = np.where((d > 0.999) & (isl[i + 1:] != isl[i]))[0] + i + 1
+            for j in cand:
+                if abs(nrm[i] @ (cen[i] - cen[j])) > 1.5e-3:
+                    continue
+                ov = np.minimum(hi[i], hi[j]) - np.maximum(lo[i], lo[j])
+                ax = int(np.argmax(np.abs(nrm[i])))
+                if (np.delete(ov, ax) > 1e-3).all():
+                    later = isl[j]
+                    vec = push.setdefault(later, np.zeros(3))
+                    axis = nrm[i]
+                    if abs(vec @ axis) < shift * 0.5:        # not already pushed along this normal
+                        push[later] = vec + axis * shift
+        if not push:
+            break
+        bm.verts.index_update()
+        done = set()
+        for f in faces:
+            vec = push.get(island[f.index])
+            if vec is None:
+                continue
+            for v in f.verts:
+                if v.index not in done:
+                    done.add(v.index)
+                    v.co += Vector(vec.tolist())
+        moved += len(push)
+    return moved
+
+
 def add_uv(me):
     while me.uv_layers:
         me.uv_layers.remove(me.uv_layers[0])
@@ -166,27 +225,27 @@ def add_details(b, me, ix):
     for sx in (-1, 1):
         for yc in (-2.5, 0.0, 2.5):
             b.box((sx * 5.11, yc, 2.65), (0.24, 1.8, 0.1), C)
-            b.box((sx * 5.08, yc, 3.4), (0.04, 0.05, 1.2), D)
-            b.box((sx * 5.08, yc, 3.4), (0.05, 1.6, 0.05), D)
+            b.box((sx * 5.08, yc, 3.4), (0.04, 0.05, 1.1), D)
+            b.box((sx * 5.08, yc, 3.4), (0.05, 1.5, 0.05), D)
     # back windows: frame, sill, bars
     for xc in (-3.0, -1.0, 1.0, 3.0):
         b.box((xc, 5.04, 4.0), (1.4, 0.12, 0.1), C)
         b.box((xc, 5.08, 2.85), (1.5, 0.2, 0.1), C)
         for s in (-1, 1):
-            b.box((xc + s * 0.65, 5.04, 3.45), (0.1, 0.12, 1.2), C)
+            b.box((xc + s * 0.65, 5.04, 3.45), (0.1, 0.14, 1.1), C)
         b.box((xc, 5.08, 3.4), (0.05, 0.04, 1.0), D)
-        b.box((xc, 5.08, 3.4), (1.2, 0.04, 0.05), D)
+        b.box((xc, 5.08, 3.4), (1.2, 0.05, 0.05), D)
     # sawtooth glazing: mullions + transom
     for yc in (-5.02, -2.52, -0.02, 2.48):
         for x in (-3.3, -2.2, -1.1, 0.0, 1.1, 2.2, 3.3):
-            b.box((x, yc, 6.5), (0.06, 0.12, 1.2), D)
+            b.box((x, yc, 6.5), (0.06, 0.12, 1.24), D)
         b.box((0, yc, 6.5), (8.8, 0.10, 0.05), D)
 
     # front dock door: awning, posts, bollards, lamps
     b.box((0, -5.55, 3.99), (5.0, 1.1, 0.18), C)
     for s in (-1, 1):
         b.cyl((s * 2.35, -6.05, 0.3), (s * 2.35, -6.05, 3.96), 0.07, D, 10)
-        b.box((s * 2.35, -6.05, 0.33), (0.3, 0.3, 0.06), D)
+        b.box((s * 2.35, -6.05, 0.33), (0.3, 0.3, 0.07), D)
         for y in (-6.9, -5.55):
             b.cyl((s * 2.3, y, 0.3), (s * 2.3, y, 1.2), 0.1, Y, 10)
             b.cyl((s * 2.3, y, 1.2), (s * 2.3, y, 1.24), 0.11, D, 10)
@@ -247,6 +306,9 @@ def main():
     bm.from_mesh(me)
     n_before = len(bm.faces)
     add_details(Builder(bm, ix), me, ix)
+    moved = separate_coplanar(bm)
+    dz = min(v.co.z for v in bm.verts)                   # keep the lowest point exactly on z = 0
+    bmesh.ops.translate(bm, vec=(0, 0, -dz), verts=bm.verts)
     for f in bm.faces:
         f.smooth = True
     for e in bm.edges:
@@ -266,7 +328,7 @@ def main():
     info = {"blend": BLEND_PATH, "glb": GLB_PATH, "glb_bytes": os.path.getsize(GLB_PATH),
             "dimensions_m": [round(v, 3) for v in ob.dimensions],
             "tris": sum(len(p.vertices) - 2 for p in me.polygons),
-            "faces_before_after": [n_before, len(me.polygons)]}
+            "faces_before_after": [n_before, len(me.polygons)], "islands_separated": moved}
     print("@@JSON@@" + json.dumps(info))
 
 
