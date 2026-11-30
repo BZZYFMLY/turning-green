@@ -1,0 +1,39 @@
+{
+  "Energia": [
+    "powerplant",
+    "transformer-station",
+    "solar-park",
+    "solar-farm",
+    "wind-turbine",
+    "power-station"
+  ],
+  "Olaj és gáz": [
+    "oil-pumpjack",
+    "gas-drilling-rig",
+    "scrubbers",
+    "oil-refinery",
+    "oil-drilling-rig",
+    "scrubber-dry"
+  ],
+  "Ipar és bányászat": [
+    "factory",
+    "loading-warehouse",
+    "warehouse",
+    "mine"
+  ],
+  "Járművek": [
+    "truck",
+    "tanker-truck",
+    "excavator"
+  ],
+  "Természet": [
+    "tree-field",
+    "bush-field",
+    "forest",
+    "lake"
+  ],
+  "Nukleáris": [
+    "nuclear-plant",
+    "uranium-enrichment-plant"
+  ]
+}

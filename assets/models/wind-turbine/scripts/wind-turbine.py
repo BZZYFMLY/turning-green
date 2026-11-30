@@ -1,5 +1,5 @@
 """
-wind-turbine: small 3-blade wind turbine on a 5 x 5 m concrete foundation, ~20 m tall,
+wind-turbine: small 3-blade wind turbine on a 5 x 5 m concrete foundation, ~40 m tall (2x scale, 5 x 5 m foundation unchanged),
 with a skeleton (armature) so that the rotor spins.
 
 Run headless (Blender 5.2+):
@@ -16,11 +16,11 @@ Skeleton (hierarchy): Root -> Tower -> Nacelle -> Rotor
   Root    : at origin, no weights (movement / placement of the whole turbine)
   Tower   : weights of foundation + tower (static)
   Nacelle : yaw bone, head on the tower top, local Y = world +Z -> rotate around local Y to yaw
-  Rotor   : head at the hub centre (0, -2.0, 12.7), local Y = world -Y. Rotating around the
+  Rotor   : head at the hub centre (0, -4.0, 25.4), local Y = world -Y. Rotating around the
             bone's local Y axis spins the three blades (hub, spinner and blades are 100% weighted
             to this bone).
 Animation: action "Rotor_Spin", 120 frames @ 30 fps (4 s per revolution, 15 rpm), linear,
-quaternion keys on the Rotor bone, frames 1..121 (frame 121 == frame 1, drop it when looping).
+quaternion keys (every 10 frames, hemisphere-continuous, LINEAR) on the Rotor bone, frames 1..121 (frame 121 == frame 1, drop it when looping).
 
 The scene is reset (factory empty) before building, so only run this in a background session.
 """
@@ -29,7 +29,7 @@ from pathlib import Path
 
 import bpy
 import bmesh
-from mathutils import Quaternion, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 try:
     ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +45,8 @@ scene.render.fps = 30
 scene.frame_start, scene.frame_end = 1, 121
 
 # ----------------------------------------------------------------------------- key dimensions
-FOUNDATION = 5.0          # 5 x 5 m base
+S = 2.0                  # the turbine (tower, nacelle, rotor) is built at 1x and scaled by S in finish()
+FOUNDATION = 5.0          # 5 x 5 m base: footprint stays the same (NOT scaled)
 FOUND_H = 0.45
 TOWER_Z0, TOWER_Z1 = 0.5, 12.2
 TOWER_R0, TOWER_R1 = 1.0, 0.55
@@ -157,7 +158,8 @@ class Builder:
         # one orientation pass over the whole shell so caps match the sides
         bmesh.ops.recalc_face_normals(self.bm, faces=list(self.bm.faces))
 
-    def finish(self, name, bone):
+    def finish(self, name, bone, scale=S):
+        bmesh.ops.scale(self.bm, vec=(scale,) * 3, space=Matrix.Identity(4), verts=list(self.bm.verts))
         me = bpy.data.meshes.new(name)
         self.bm.to_mesh(me)
         self.bm.free()
@@ -172,12 +174,13 @@ class Builder:
 
 # ----------------------------------------------------------------------------- tower + foundation  (bone: Tower)
 T = Builder()
-T.bounds((-FOUNDATION / 2, FOUNDATION / 2), (-FOUNDATION / 2, FOUNDATION / 2), (0.0, FOUND_H), "concrete")
-T.bounds((-1.6, 1.6), (-1.6, 1.6), (FOUND_H - 0.05, 0.62), "concrete")
+# slab + pedestal are built pre-divided by S so that after the global x S they keep the 5 x 5 m footprint
+T.bounds((-FOUNDATION / 2 / S, FOUNDATION / 2 / S), (-FOUNDATION / 2 / S, FOUNDATION / 2 / S), (0.0, FOUND_H), "concrete")
+T.bounds((-2.4 / S, 2.4 / S), (-2.4 / S, 2.4 / S), (FOUND_H - 0.05, 0.62), "concrete")
 # tapered tower (smooth, 24 segments) with a base flange and a top flange
 T.lathe([(0.0, TOWER_Z0), (TOWER_R0, TOWER_Z0), (TOWER_R1, TOWER_Z1), (0.0, TOWER_Z1)], (0, 0, 0), "Z",
         "tower_white", segs=24)
-T.cyl((0, 0, 0), "Z", 1.22, TOWER_Z0 + 0.06, TOWER_Z0 + 0.26, "steel", segs=24)
+T.cyl((0, 0, 0), "Z", 1.15, TOWER_Z0 + 0.06, TOWER_Z0 + 0.26, "steel", segs=24)
 T.cyl((0, 0, 0), "Z", 0.72, TOWER_Z1 - 0.28, TOWER_Z1 - 0.05, "steel", segs=24)
 # access door on the back (+Y) and a red safety band at the bottom
 T.bounds((-0.4, 0.4), (0.86, 1.02), (0.85, 2.45), "dark_grey")
@@ -244,10 +247,10 @@ def add_bone(name, head, tail, parent=None):
     return b
 
 
-add_bone("Root", (0, 0, 0), (0, 0, 1.0))
-add_bone("Tower", (0, 0, 0.5), (0, 0, 12.0), "Root")
-add_bone("Nacelle", (0, 0, 12.0), (0, 0, 12.8), "Tower")
-add_bone("Rotor", tuple(HUB), (HUB.x, HUB.y - 0.9, HUB.z), "Nacelle")
+add_bone("Root", (0, 0, 0), (0, 0, 1.0 * S))
+add_bone("Tower", (0, 0, 0.5 * S), (0, 0, 12.0 * S), "Root")
+add_bone("Nacelle", (0, 0, 12.0 * S), (0, 0, 12.8 * S), "Tower")
+add_bone("Rotor", tuple(HUB * S), (HUB.x * S, (HUB.y - 0.9) * S, HUB.z * S), "Nacelle")
 bpy.ops.object.mode_set(mode="OBJECT")
 
 for ob in (tower, nacelle, rotor):
@@ -256,10 +259,10 @@ for ob in (tower, nacelle, rotor):
     mod.object = arm
 
 # ----------------------------------------------------------------------------- animation: Rotor_Spin
-bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
 pb = arm.pose.bones["Rotor"]
 pb.rotation_mode = "QUATERNION"
-for f in range(1, 122, 10):
+KEY_STEP = 10  # 30 deg per key
+for f in range(1, 122, KEY_STEP):
     ang = 2 * math.pi * (f - 1) / 120.0
     pb.rotation_quaternion = Quaternion((0.0, 1.0, 0.0), ang)  # about the bone's local Y (the rotor axis)
     pb.keyframe_insert("rotation_quaternion", frame=f)
@@ -267,6 +270,22 @@ pb.rotation_quaternion = Quaternion((1, 0, 0, 0))
 act = arm.animation_data.action
 act.name = "Rotor_Spin"
 act.use_fake_user = True
+
+# Fix: keyframe_insert normalises the quaternion sign (hemisphere flip at 180 deg -> the rotor snapped
+# there) and the default interpolation is BEZIER (ease in/out -> uneven speed). Rewrite the key values
+# with a continuous (non-flipping) quaternion and force LINEAR + constant extrapolation-free loop.
+from bpy_extras import anim_utils
+cb = anim_utils.action_get_channelbag_for_slot(act, arm.animation_data.action_slot)
+for fc in cb.fcurves:
+    if fc.data_path != 'pose.bones["Rotor"].rotation_quaternion':
+        continue
+    for kp in fc.keyframe_points:
+        ang = 2 * math.pi * (kp.co[0] - 1) / 120.0
+        q = (math.cos(ang / 2), 0.0, math.sin(ang / 2), 0.0)[fc.array_index]
+        kp.co[1] = q
+        kp.interpolation = "LINEAR"
+        kp.handle_left_type = kp.handle_right_type = "VECTOR"
+    fc.update()
 
 # ----------------------------------------------------------------------------- summary + save + export
 bpy.context.view_layer.update()

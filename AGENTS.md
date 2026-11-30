@@ -6,6 +6,7 @@ This repository will contain a browser game implemented with Phaser, Three.js, a
 
 - Treat `study/` as the home for experiments, prototypes, and technical investigations. **Every study lives in its own `study/<slug>/` folder and is a small standalone Vite project** (own `package.json`, `vite.config.js`, `index.html`, `src/`, `README.md`); no loose files directly in `study/`. Read relevant studies for useful prior work, but do not assume they are the production game or overwrite them as part of game implementation.
 - When a request creates or modifies a 3D model, follow `.github/skills/model-phaser-study/SKILL.md` and create or update a matching interactive Phaser study under `study/<model-slug>/`, unless the user explicitly opts out.
+- **Boss/team rule:** when the user designates a session as the boss (see `.github/skills/create-modeling-team/SKILL.md`), the other local sessions must obey it. Non-boss sessions do NOT create or edit anything under `study/` when generating models; they save to `assets/models/<model-slug>/` and report the slug and paths to the boss, who makes the `study/` changes. This overrides the `study/` step above.
 - Build the production game in the root `game/` directory. Keep its install/build setup there and ensure its Vite build produces `game/dist/` for deployment.
 - `.github/workflows/deploy-pages.yml` builds the production project from `game/` and deploys it to GitHub Pages when a commit is pushed to `main` (including a merge into `main`). Keep the build output and Vite base path compatible with a repository subpath.
 

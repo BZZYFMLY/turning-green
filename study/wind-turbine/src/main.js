@@ -72,8 +72,8 @@ class ViewerScene extends Phaser.Scene {
   }
 
   resetCamera() {
-    this.camera.position.set(-18, 14, 26);
-    this.controls.target.set(0, 10, 0);
+    this.camera.position.set(-36, 28, 52);
+    this.controls.target.set(0, 20, 0);
     this.controls.update();
   }
 

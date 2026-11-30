@@ -7,6 +7,7 @@ Outputs: assets/models/powerplant/powerplant.blend
 Units  : 1 Blender unit = 1 m, Z-up (glTF export converts to Y-up). Plot X/Y -5.5..5.5, hall door side = -Y.
          Layout: machine hall front (-Y), boiler house back-left, stack on the boiler house,
          hyperboloid cooling tower back-right.
+v3 change: machine hall 0.6 m taller, door/hazard lintel 0.4 m lower, front windows + roof details lifted by 0.6 m.
 What it does: bakes the object scale into the mesh, then adds plinth/pilasters/window frames/louvres/step/
          bollards/lamps on the hall, a parapet with HVAC units, skylights and a bushing pad on the hall
          roof, ribs/windows/roof railing/ladder/penthouse on the boiler house, a collar, ladder, beacon and
@@ -24,6 +25,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 SLUG = "powerplant"
+HALL_RAISE = 0.6    # machine hall made this much taller (walls 4.8 -> 5.4 m, roof slab 5.05 -> 5.65 m)
+DOOR_CUT = 0.4      # door + hazard lintel made this much lower (door top 3.1 -> 2.7 m, stripe 3.3 -> 2.9 m)
 try:
     HERE = os.path.dirname(os.path.abspath(__file__))
 except NameError:
@@ -236,8 +239,24 @@ def add_uv(me):
             uv.data[li].uv = ((c[u_i] - min(us)) / du, (c[v_i] - min(vs)) / dv)
 
 
+def reshape_hall_front(me, ix):
+    """Machine hall (first building): raise walls + roof slab by HALL_RAISE, lower the door and its hazard
+    lintel by DOOR_CUT and lift the front windows by exactly HALL_RAISE, so door and windows never overlap."""
+    gl, dr, hz = ix["Window_Glass"], ix["Door_Metal"], ix["Hazard_Yellow"]
+    hall_top = {v for p in me.polygons if me.materials[p.material_index].name in ("Hall_Panel", "Boiler_Steel")
+                for v in p.vertices if me.vertices[v].co.y < -0.5 and me.vertices[v].co.z > 4.5}
+    win = {v for p in me.polygons if p.material_index == gl for v in p.vertices if me.vertices[v].co.y < -4.0}
+    door = {v for p in me.polygons if p.material_index in (dr, hz) for v in p.vertices}
+    for v in hall_top | win:
+        me.vertices[v].co.z += HALL_RAISE
+    for v in door:
+        if me.vertices[v].co.z > 3.0:
+            me.vertices[v].co.z -= DOOR_CUT
+
+
 # ----------------------------------------------------------------- details
 def add_details(b, me, ix):
+    HR = HALL_RAISE
     C, HP, BS, G, D, Y = "Concrete", "Hall_Panel", "Boiler_Steel", "Window_Glass", "Door_Metal", "Hazard_Yellow"
     P, TR, CE, SR = "Pipe_Steel", "Transformer", "Ceramic", "Stack_Red"
 
@@ -246,15 +265,15 @@ def add_details(b, me, ix):
     b.box((3.075, -4.94, 0.6), (3.45, 0.08, 0.6), C)
     b.box((-4.84, -2.9, 0.6), (0.08, 4.0, 0.6), C)
     for x in (-4.6, -2.4, 2.4, 4.6):                                # front pilasters
-        b.box((x, -4.96, 2.85), (0.4, 0.12, 3.9), HP)
+        b.box((x, -4.96, 2.85 + HR / 2), (0.4, 0.12, 3.9 + HR), HP)
     for y in (-4.5, -1.3):                                          # left-wall pilasters
-        b.box((-4.86, y, 2.85), (0.12, 0.4, 3.9), HP)
+        b.box((-4.86, y, 2.85 + HR / 2), (0.12, 0.4, 3.9 + HR), HP)
     for xc in (-3.6, -1.2, 1.2, 3.6):                               # front window frames
-        b.box((xc, -4.99, 4.05), (1.5, 0.14, 0.1), C)
+        b.box((xc, -4.99, 4.05 + HR), (1.5, 0.14, 0.1), C)
         if abs(xc) > 2:
-            b.box((xc, -5.0, 2.95), (1.6, 0.2, 0.1), C)
-        b.box((xc, -5.0, 3.5), (0.05, 0.04, 1.0), D)
-        b.box((xc, -5.0, 3.5), (1.4, 0.05, 0.05), D)
+            b.box((xc, -5.0, 2.95 + HR), (1.6, 0.2, 0.1), C)
+        b.box((xc, -5.0, 3.5 + HR), (0.05, 0.04, 1.0), D)
+        b.box((xc, -5.0, 3.5 + HR), (1.4, 0.05, 0.05), D)
     b.box((0, -5.25, 0.375), (3.4, 0.5, 0.15), C)                   # door step
     for s in (-1, 1):
         b.cyl((s * 1.9, -5.3, 0.3), (s * 1.9, -5.3, 1.2), 0.1, Y, 10)   # bollards
@@ -266,23 +285,23 @@ def add_details(b, me, ix):
         b.box((-4.86, -2.9, 2.35 + 0.2 * i), (0.14, 2.0, 0.07), D)
 
     # hall roof: parapet, HVAC units, skylights, bushing pad
-    b.box((0, -4.95, 5.275), (9.8, 0.1, 0.45), HP)
-    b.box((0, -0.85, 5.275), (9.8, 0.1, 0.45), HP)
+    b.box((0, -4.95, 5.275 + HR), (9.8, 0.1, 0.45), HP)
+    b.box((0, -0.85, 5.275 + HR), (9.8, 0.1, 0.45), HP)
     for s in (-1, 1):
-        b.box((s * 4.85, -2.9, 5.275), (0.1, 4.0, 0.45), HP)
-    b.box((-2.5, -3.0, 5.4), (1.6, 1.0, 0.7), D)
-    b.cyl((-2.5, -3.0, 5.75), (-2.5, -3.0, 5.83), 0.38, P, 14)
-    b.box((2.0, -3.5, 5.3), (1.2, 0.9, 0.5), D)
-    b.cyl((2.0, -3.5, 5.55), (2.0, -3.5, 5.62), 0.32, P, 14)
+        b.box((s * 4.85, -2.9, 5.275 + HR), (0.1, 4.0, 0.45), HP)
+    b.box((-2.5, -3.0, 5.4 + HR), (1.6, 1.0, 0.7), D)
+    b.cyl((-2.5, -3.0, 5.75 + HR), (-2.5, -3.0, 5.83 + HR), 0.38, P, 14)
+    b.box((2.0, -3.5, 5.3 + HR), (1.2, 0.9, 0.5), D)
+    b.cyl((2.0, -3.5, 5.55 + HR), (2.0, -3.5, 5.62 + HR), 0.32, P, 14)
     for sx in (-1, 1):
-        b.box((sx * 1.0, -1.9, 5.1), (1.34, 1.04, 0.1), C)
-        b.box((sx * 1.0, -1.9, 5.2), (1.2, 0.9, 0.2), G)
-    b.box((3.2, -1.6, 5.2), (2.0, 1.0, 0.3), TR)                    # transformer pad + bushings
+        b.box((sx * 1.0, -1.9, 5.1 + HR), (1.34, 1.04, 0.1), C)
+        b.box((sx * 1.0, -1.9, 5.2 + HR), (1.2, 0.9, 0.2), G)
+    b.box((3.2, -1.6, 5.2 + HR), (2.0, 1.0, 0.3), TR)                    # transformer pad + bushings
     for x in (2.5, 3.2, 3.9):
-        b.cyl((x, -1.6, 5.35), (x, -1.6, 6.2), 0.07, CE, 10)
-        b.cyl((x, -1.6, 6.2), (x, -1.6, 6.28), 0.10, P, 10)
+        b.cyl((x, -1.6, 5.35 + HR), (x, -1.6, 6.2 + HR), 0.07, CE, 10)
+        b.cyl((x, -1.6, 6.2 + HR), (x, -1.6, 6.28 + HR), 0.10, P, 10)
         for k in range(4):
-            z = 5.5 + 0.17 * k
+            z = 5.5 + HR + 0.17 * k
             b.cyl((x, -1.6, z), (x, -1.6, z + 0.03), 0.14, CE, 12)
 
     # ---- boiler house ----------------------------------------------------------
@@ -367,6 +386,7 @@ def main():
     ob.name = "SM_PowerPlant"
     me.materials.append(make_mat("Ceramic", (0.78, 0.84, 0.88), 0.22, 0.0))
     ix = {m.name: i for i, m in enumerate(me.materials)}
+    reshape_hall_front(me, ix)
 
     bm = bmesh.new()
     bm.from_mesh(me)

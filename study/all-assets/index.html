@@ -5,15 +5,20 @@
   <title>All assets - scale check</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
-    html, body { margin: 0; height: 100%; background: #7ec0ee; color: #e8e8e8; font: 13px system-ui, sans-serif; overflow: hidden; }
+    html, body { margin: 0; height: 100%; background: #15181d; color: #e8e8e8; font: 13px system-ui, sans-serif; overflow: hidden; }
     #hud { position: fixed; top: 8px; left: 8px; background: #000a; padding: 8px 10px; border-radius: 6px; max-width: 360px; }
     #hud b.new { color: #ffd23f; }
     .lbl { position: fixed; transform: translate(-50%, -100%); background: #000b; padding: 2px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; font-size: 12px; }
+    .colhead { margin-top: 6px; font-weight: 600; color: #8fb8ff; }
+    .lbl.col { background: #2b4a7a; font-weight: 600; font-size: 14px; }
+    .lbl.sel { background: #ffd23f; color: #000; }
+    .row { cursor: pointer; }
+    .row.sel { color: #ffd23f; font-weight: 600; }
     .lbl.new { background: #ffd23f; color: #000; }
   </style>
 </head>
 <body>
-  <div id="hud">Scale check: 1 grid cell = 1 m, blue figure = 1.8 m human. Drag to orbit, wheel to zoom.<div id="list"></div></div>
+  <div id="hud">Scale check: 1 grid cell = 1 m, blue figure = 1.8 m human. Drag to orbit, wheel to zoom, click an asset to highlight it.<div id="list"></div></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

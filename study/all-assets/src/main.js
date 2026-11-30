@@ -1,35 +1,29 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import config from '../new-asset.json';
+import classes from '../classes.json';   // class name -> model slugs; one column per class
 
 // Every GLB in assets/models/ is picked up automatically.
 const found = import.meta.glob('../../../assets/models/*/*.glb', { query: '?url', import: 'default', eager: true });
-const NEW = config.new;
 const GAP = 2;
 const entries = Object.entries(found)
   .map(([path, url]) => ({ name: path.split('/').pop().replace(/\.glb$/, ''), url }))
   .sort((a, b) => a.name.localeCompare(b.name));
-// The new asset goes last, at the far right.
-entries.sort((a, b) => (a.name === NEW) - (b.name === NEW));
+// Group by class: one column per class (stacked towards -Z), columns side by side along X.
+// Models not listed in classes.json go to the last column "Other".
+const classOf = new Map(Object.entries(classes).flatMap(([c, names]) => names.map((n) => [n, c])));
+const columns = [...Object.keys(classes), 'Other'].map((name) => ({ name, items: [] }));
+for (const e of entries) (columns.find((c) => c.name === classOf.get(e.name)) ?? columns[columns.length - 1]).items.push(e);
+const cols = columns.filter((c) => c.items.length);
 
 const scene = new THREE.Scene();
-// blue sky (vertical gradient) and a bright grass-green ground
-const skyCanvas = document.createElement('canvas');
-skyCanvas.width = 2; skyCanvas.height = 256;
-const sg = skyCanvas.getContext('2d');
-const grad = sg.createLinearGradient(0, 0, 0, 256);
-grad.addColorStop(0, '#2f86e0'); grad.addColorStop(1, '#bfe4ff');
-sg.fillStyle = grad; sg.fillRect(0, 0, 2, 256);
-const sky = new THREE.CanvasTexture(skyCanvas);
-sky.colorSpace = THREE.SRGBColorSpace;
-scene.background = sky;
+scene.background = new THREE.Color(0x15181d);
 const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 10000);
 const r = new THREE.WebGLRenderer({ antialias: true });
 r.setSize(innerWidth, innerHeight);
 document.body.appendChild(r.domElement);
 const ctl = new OrbitControls(cam, r.domElement);
-scene.add(new THREE.HemisphereLight(0xdff1ff, 0x6f8a55, 1.5));
+scene.add(new THREE.HemisphereLight(0xdff1ff, 0x59606b, 1.5));
 const sun = new THREE.DirectionalLight(0xffffff, 2);
 sun.position.set(30, 60, 40);
 scene.add(sun);
@@ -40,12 +34,13 @@ scene.add(human);
 
 const labels = [];
 const list = document.getElementById('list');
-function label(text, cls, obj) {
+function label(text, cls, obj, onlySelected = false) {
   const d = document.createElement('div');
   d.className = 'lbl ' + cls;
   d.textContent = text;
   document.body.appendChild(d);
-  labels.push({ d, obj });
+  labels.push({ d, obj, onlySelected });
+  return d;
 }
 label('human 1.8 m', '', human);
 
@@ -119,10 +114,17 @@ const smoke = (() => {
 scene.add(smoke.points);
 
 const loader = new GLTFLoader();
+const assets = [];   // { name, obj, lbl, row } for click selection
 const mixers = [];   // models that ship a glTF animation clip are played with an AnimationMixer
 let playing = true;
-let x = 0, maxH = 2;
-for (const { name, url } of entries) {
+let x = 0, maxH = 2, minZ = 0;
+for (const col of cols) {
+let colW = 0, zc = 0;
+const head = document.createElement('div');
+head.className = 'colhead';
+head.textContent = col.name;
+list.appendChild(head);
+for (const { name, url } of col.items) {
   try {
     const gltf = await loader.loadAsync(url);
     const o = gltf.scene;
@@ -130,42 +132,79 @@ for (const { name, url } of entries) {
     const b = new THREE.Box3().setFromObject(o);
     const s = b.getSize(new THREE.Vector3());
     o.position.x += x - b.min.x;
-    o.position.y -= b.min.y;
-    o.position.z -= (b.min.z + b.max.z) / 2;
+    o.position.y -= Math.max(b.min.y, 0);   // models that float are dropped to the ground; sunken parts (lake bed) stay below it
+    o.position.z += zc - b.max.z;   // front edge at the current depth, the next model goes behind (-Z)
     scene.add(o);
     o.updateMatrixWorld(true);
     let emitterCount = 0;
     o.traverse((m) => { if (m.name.startsWith('Smoke_') && m.userData.emitter === 'smoke') { smoke.add(m); emitterCount++; } });
-    const isNew = name === NEW;
     let dims = `${name}: ${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} m`;
     if (gltf.animations.length) {
       const mixer = new THREE.AnimationMixer(o);
-      for (const clip of gltf.animations) mixer.clipAction(clip).play();
+      // several clips drive the same bones and would blend: play only the first one
+      mixer.clipAction(gltf.animations[0]).play();
       mixers.push(mixer);
-      dims += `  [animated: ${gltf.animations.map((c) => c.name).join(', ')}]`;
+      dims += `  [animated: ${gltf.animations[0].name}${gltf.animations.length > 1 ? ' (+' + (gltf.animations.length - 1) + ' more clips)' : ''}]`;
     }
-    if (isNew) scene.add(new THREE.Box3Helper(new THREE.Box3().setFromObject(o), 0xffd23f));
     if (emitterCount) dims += `  [smoke: ${emitterCount}]`;
-    label(dims + (isNew ? '  (NEW)' : ''), isNew ? 'new' : '', o);
-    list.insertAdjacentHTML('beforeend', `<div>${isNew ? `<b class="new">${dims} (NEW)</b>` : dims}</div>`);
-    x += s.x + GAP;
+    const lbl = label(dims, '', o, true);   // a model's label is only shown while it is selected
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.textContent = dims;
+    row.addEventListener('click', () => select(assets.find((a) => a.obj === o)));
+    list.appendChild(row);
+    assets.push({ name, obj: o, lbl, row });
+    colW = Math.max(colW, s.x);
+    zc -= s.z + GAP;
     maxH = Math.max(maxH, s.y);
   } catch (e) {
     list.insertAdjacentHTML('beforeend', `<div style="color:#f66">${name}: failed to load (${e.message})</div>`);
   }
 }
+const tag = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01));
+tag.position.set(x + colW / 2, 0, 1);
+tag.visible = false;
+scene.add(tag);
+tag.updateMatrixWorld(true);
+label(col.name, 'col', tag);
+minZ = Math.min(minZ, zc);
+x += colW + GAP * 3;
+}
+
+
+// ---- selection: click an asset (or its list row) to outline it in yellow ----
+let selected = null;
+const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xffd23f);
+selBox.visible = false;
+scene.add(selBox);
+function select(a) {
+  if (selected) { selected.lbl.classList.remove('sel'); selected.row.classList.remove('sel'); }
+  selected = a ?? null;
+  selBox.visible = !!selected;
+  if (selected) {
+    selBox.box.setFromObject(selected.obj);
+    selected.lbl.classList.add('sel'); selected.row.classList.add('sel');
+  }
+}
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let down = null;
+r.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+r.domElement.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;   // a drag is an orbit, not a click
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, cam);
+  const hit = ray.intersectObjects(assets.map((a) => a.obj), true)[0];
+  select(hit ? assets.find((a) => { let n = hit.object; while (n) { if (n === a.obj) return true; n = n.parent; } return false; }) : null);
+});
 
 const maxX = Math.max(x, 10);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: 0x3f7d2c }));
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = -0.02;               // just below the models' base so nothing z-fights
-scene.add(ground);
-const grid = new THREE.GridHelper(Math.ceil(maxX + 10), Math.ceil(maxX + 10), 0x28521a, 0x2f6320);
-grid.position.x = maxX / 2 - 2;
-grid.position.y = 0.0;
+const depth = Math.max(-minZ, 10);
+const gridSize = Math.ceil(Math.max(maxX, depth) + 10);
+const grid = new THREE.GridHelper(gridSize, gridSize, 0x4a525e, 0x2a2f38);
+grid.position.set(maxX / 2 - 2, 0, minZ / 2);
 scene.add(grid);
-ctl.target.set(maxX / 2, maxH / 3, 0);
-cam.position.set(maxX / 2, maxH * 1.2 + 4, Math.max(maxX * 0.7, maxH * 3));
+ctl.target.set(maxX / 2, maxH / 3, minZ / 2);
+cam.position.set(maxX / 2, maxH * 1.2 + depth * 0.4, Math.max(maxX * 0.6, maxH * 2) + depth * 0.5);
 ctl.update();
 
 addEventListener('resize', () => {
@@ -202,6 +241,6 @@ r.setAnimationLoop(() => {
     v.project(cam);
     l.d.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px';
     l.d.style.top = (-v.y * 0.5 + 0.5) * innerHeight - 4 + 'px';
-    l.d.style.display = v.z < 1 ? '' : 'none';
+    l.d.style.display = v.z < 1 && (!l.onlySelected || l.d.classList.contains('sel')) ? '' : 'none';
   }
 });
