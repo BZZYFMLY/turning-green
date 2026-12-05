@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import modelUrl from '../../../assets/models/mine/mine.glb?url';
+import modelUrl from '../../../assets/models/coal-mine/coal-mine.glb?url';
 
 // Phaser owns the scene lifecycle and the update loop (headless: no Phaser canvas);
 // Three.js owns the single visible canvas and is rendered from Scene.update.
@@ -50,7 +50,7 @@ class ViewerScene extends Phaser.Scene {
       this.scene3.add(this.model);
       const s = new THREE.Box3().setFromObject(this.model).getSize(new THREE.Vector3());
       document.getElementById('info').textContent =
-        `mine: ${s.x.toFixed(2)} x ${s.z.toFixed(2)} m footprint, ${s.y.toFixed(2)} m high`;
+        `coal-mine: ${s.x.toFixed(2)} x ${s.z.toFixed(2)} m footprint, ${s.y.toFixed(2)} m high`;
     }, undefined, (e) => { document.getElementById('info').textContent = 'Load failed: ' + e.message; });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());

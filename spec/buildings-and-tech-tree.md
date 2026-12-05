@@ -23,7 +23,7 @@
 
 | Épület (slug) | Szükséglet | Termelés | Érték (nettó $/perc) | Szennyezés |
 |---|---|---|---|---|
-| Bánya (`mine`) | 5 energia | 10 szén | ~40 | +3 |
+| Szénbánya (`coal-mine`) | 5 energia | 10 szén | ~40 | +3 |
 | Kotró (`excavator`) | 1 üzemanyag | a bánya kitermelése +50% | +20 | +2 |
 | Erőmű (`powerplant`) | 10 szén | 40 energia | ~30 | +6 |
 | Hőerőmű (`power-station`) | 40 szén | 200 energia | ~200 | +10 |
@@ -65,7 +65,7 @@ Az új mentés **3 000 $ kezdőpénzt és 20 energiaegységet** kapjon. Ebből m
 
 | Tier | Technológia / modell (slug) | Előfeltétel | Feloldás ($) | Építés ($) |
 |---|---|---|---:|---:|
-| 0 | Bánya (`mine`) | nincs | 0 | 500 |
+| 0 | Szénbánya (`coal-mine`) | nincs | 0 | 500 |
 | 0 | Pumpjack (`oil-pumpjack`) | nincs | 0 | 650 |
 | 0 | Raktár (`warehouse`) | nincs | 0 | 200 |
 | 0 | Erdő (`forest`) | Természeti pályaelem, nem feloldható technológia | – | – |
@@ -126,9 +126,9 @@ Tier 4  Urándúsító ─ Atomerőmű
 
 ```mermaid
 flowchart TD
-    mine["Bánya"] --> pp["Erőmű"]
-    mine --> ps["Hőerőmű"]
-    mine --> fac["Gyár"]
+    coal_mine["Szénbánya"] --> pp["Erőmű"]
+    coal_mine --> ps["Hőerőmű"]
+    coal_mine --> fac["Gyár"]
     pp --> ps
     pp --> fac
     pump["Pumpjack"] --> gas["Gázfúrótorony"]
@@ -139,7 +139,7 @@ flowchart TD
     anygen --> tr["Transzformátor"]
     anygen --> gas
     tr --> rig
-    mine --> umine["Uránbánya (tervezett modell)"]
+    coal_mine --> umine["Uránbánya (tervezett modell)"]
     tr --> umine
     umine --> enrich["Urándúsító"]
     tr --> enrich
@@ -148,7 +148,7 @@ flowchart TD
     tr --> ref["Finomító"]
     rig --> ref
     ref --> fac
-    mine --> exc["Kotró"]
+    coal_mine --> exc["Kotró"]
     ref --> exc
     ref --> truck["Teherautó"]
     store["Raktár"] --> truck
