@@ -1,5 +1,7 @@
 # Claude Code instructions
 
+Turnin' Green is an industrial tycoon game built around environmental protection: economic growth versus the load on nature.
+
 For all repository work, read and follow [`AGENTS.md`](./AGENTS.md), which contains the shared project instructions for every AI coding agent.
 
 Use `study/` for prior experiments and technical studies, and develop the production game in `game/`. The GitHub Pages workflow builds `game/` on pushes to `main`, including merges. Keep the Vite build deployable from a GitHub Pages project subpath.
