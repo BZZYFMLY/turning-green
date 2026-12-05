@@ -2,7 +2,7 @@
 
 > **Állapot:** a három alaptechnológia (**Three.js, Phaser, Vite**) a projekt kért stackje. A [jóváhagyott döntések](#jóváhagyott-döntések) kötelezők. Minden **(javaslat)** jelölésű rész még nincs jóváhagyva. A verzió-, licenc- és karbantartottsági adatok 2026-12-05-i lekérdezésből származnak (npm registry, GitHub API). A munkaigény becslés, kipróbálás nélkül.
 
-Kapcsolódó specek: [Főmenü](./main-menu.md) · [Irányítópult](./dashboard.md) · [Fény, árnyék és részecskék](./lighting-shadows-particles.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Épületek és tech tree](./buildings-and-tech-tree.md)
+Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu.md) · [Irányítópult](./dashboard.md) · [Pause menü](./pause-menu.md) · [Zene és hangeffektek](./sfx.md) · [Fény, árnyék és részecskék](./lighting-shadows-particles.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Épületek és tech tree](./buildings-and-tech-tree.md)
 
 ## Jóváhagyott döntések
 
@@ -13,10 +13,10 @@ Kapcsolódó specek: [Főmenü](./main-menu.md) · [Irányítópult](./dashboard
 | Játékelemek | **minden játékelem saját objektum** |
 | Képernyők | **minden képernyő külön Phaser scene** |
 | Célgép | asztali számítógép; a játék **GPU nélküli (dedikált videokártya nélküli, integrált grafikás) gépeken is fusson jól**, de nem csak azokra készül |
-| Grafikai igény | a füst és a részecskék igénye a menüben [csúszkán állítható](./dashboard.md#füst-és-részecskék): `OFF` 0 / `LOW` 500 / `MEDIUM` 1500 (alap) / `HIGH` 3000 / `ULTRA` 4000 részecske |
-| Árnyék | a menüben [külön állítható](./dashboard.md#árnyékok) |
+| Grafikai igény | a füst és a részecskék igénye a menüben [csúszkán állítható](./pause-menu.md#füst-és-részecskék): `OFF` 0 / `LOW` 500 / `MEDIUM` 1500 (alap) / `HIGH` 3000 / `ULTRA` 4000 részecske |
+| Árnyék | a menüben [külön állítható](./pause-menu.md#árnyékok) |
 | Füst és részecskék | **kötelező alapfunkció**, alapból bekapcsolva (`MEDIUM`, gyenge gépen `LOW`); a játékos `OFF`-ra állíthatja |
-| Gyenge gép | grafikus gyorsítás nélkül (szoftveres rajzolás) a játék [`LOW` részecskével, árnyék nélkül indul](./dashboard.md#gyenge-gépek) |
+| Gyenge gép | grafikus gyorsítás nélkül (szoftveres rajzolás) a játék [`LOW` részecskével, árnyék nélkül indul](./pause-menu.md#gyenge-gépek) |
 | Képfrissítés | legalább 30 kép/mp |
 | `BUILD` kártyák | [élő 3D modellek](./dashboard.md#élő-3d-modell-a-kártyán), canvasra rajzolva |
 | Canvasok | több canvas megengedett, ha mindegyik szándékos és egyértelmű gazdája van |
@@ -52,8 +52,8 @@ Az éles játék Phaser 4-gyel készül (4.0.0: 2026-04-10). A meglévő studyk 
 | Réteg | Felelős | Tartalom |
 |---|---|---|
 | 3D világ (alsó canvas) | Three.js | pálya, épületek, kamera, ghost előnézet, fények, effektek |
-| 2D felület (átlátszó középső canvas) | Phaser | főmenü, irányítópult, kördiagram, csúszkák, beállítások, 2D ikonok, hang |
-| Kártyamodellek (felső canvas, csak a `BUILD` oldalon) | Three.js | az épületkártyák élő 3D modelljei |
+| 2D felület (átlátszó középső canvas) | Phaser | főmenü, irányítópult, pause menü, asset-wiki felülete, kördiagram, csúszkák, beállítások, 2D ikonok, hang |
+| Kártyamodellek (felső canvas, a `BUILD` oldalon és az [asset-wikiben](./Wiki_page.md)) | Three.js | az épületkártyák és a wiki élő 3D modelljei |
 | Játéklogika | sima JavaScript (ES) modulok | gazdaság, energia, szennyezés, tech tree, mentés; egyik renderelőtől sem függ |
 | Build | Vite | fejlesztés, csomagolás, eszközök URL-jei |
 
@@ -62,6 +62,7 @@ Szabályok:
 - **Egyetlen játékhurok:** a Phaser léptetése hívja a logikát és a Three.js rendereléseit (pálya és kártyák); nincs második `requestAnimationFrame`.
 - **Több canvas, szándékosan, egy közös konténerben** (jóváhagyva, hogy több lehet): mindegyiknek rögzített gazdája van, véletlen duplikátum nincs. A pálya és a Phaser felület esetében az alternatíva a közös WebGL-kontextus, de a két renderelő állapotkezelése törékeny, ezért nem ez az ajánlott kiindulás.
 - **Épületkártyák** (`BUILD` oldal): élő 3D modellek canvason (jóváhagyva). GPU nélküli gépekhez egy megosztott kártya-renderer, kártyánkénti WebGL-kontextus nélkül, csak a látható kártyák rajzolásával; részletek az [irányítópulton](./dashboard.md#élő-3d-modell-a-kártyán). A kártya-canvas a Phaser fölött van, ezért a kártyákra kinyúló felugró elemeket külön kell kezelni.
+- **Wiki:** az [asset-wiki](./Wiki_page.md) forgó modelljét ugyanaz a közös kártya-renderer rajzolja.
 - **Bemenet:** az egeret és a billentyűket a Phaser canvas kapja (a kártya-canvas átengedi); ha a kattintás nem UI-elemet ér, a koordináta a Three.js raycasternek megy.
 - **Átméretezés és takarítás:** egy helyen kezelve minden canvasra; jelenetváltáskor a Three.js geometriákat, anyagokat, textúrákat fel kell szabadítani (`dispose`).
 - A fenti rétegezést még nem próbáltuk ki ebben a projektben, **először kis study kell rá**.
@@ -82,7 +83,7 @@ A mérce a GPU nélküli gép: az alapbeállításnak ott is jól kell futnia. E
 - a 30 kép/mp mérése **(javaslat)**: stabilan, 1080p-n, 50 épülettel, `LOW` árnyékkal és alap (`MEDIUM`) részecske-fokozaton;
 - legfeljebb 300 draw call és 500 000 háromszög;
 - pixel ratio legfeljebb 1; ha ez sem elég, csökkentett 3D renderfelbontás (pl. 75%), a felület teljes felbontásban marad;
-- alapértelmezésben folt-árnyék, `MEDIUM` részecske-fokozat (legfeljebb 1500), utófeldolgozás nélkül; a további szintek a [csúszka leírásában](./dashboard.md#füst-és-részecskék);
+- alapértelmezésben folt-árnyék, `MEDIUM` részecske-fokozat (legfeljebb 1500), utófeldolgozás nélkül; a további szintek a [csúszka leírásában](./pause-menu.md#füst-és-részecskék);
 - a Phaser felület csak a szükséges elemeket rajzolja a 3D réteg fölé;
 - a `BUILD` kártyák élő modelljei is beleférnek a legalább 30 kép/mp-be: csak a látható kártyák rajzolódnak, és közben a pálya rajzolása ritkítható.
 
@@ -97,13 +98,13 @@ Munka: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több. Rangsor: h
 | 1 | **Különválasztott játéklogika (javaslat):** a gazdaság, energia és tech tree renderelőtől független JavaScript modulokban, JSDoc megjegyzésekkel | Átláthatóbb, önállóan tesztelhető kód | S az elején | Típusellenőrzés nélkül az elgépelések futás közben derülnek ki; a bemeneti adatokat érdemes ellenőrizni |
 | 2 | **Instancing és draw call csökkentés (javaslat):** `InstancedMesh` / `BatchedMesh`, azonos anyagok összevonása | GPU nélküli gépen ez a folyamatosság alapja. Pl. a `coal-mine.glb` 80 primitívet és 55 anyagot tartalmaz | M | Egyedi példány kiválasztása, fejlesztése és animációja bonyolultabb lesz; érdemes az építési rendszerrel együtt tervezni |
 | 3 | **Olcsó, jó megvilágítás (javaslat):** hemisphere + egy irányfény, a renderelő beépített Neutral vagy AgX tone mappingje | A modelleken nincs képtextúra, így a látványt főleg a fény adja | S | A modellek színei módosulhatnak. Környezeti fény (`RoomEnvironment`) és PBR anyagok csak mérés után; ha lassú, egyszerűbb anyag (`MeshLambertMaterial`) |
-| 4 | **Minőség- és mérőeszközök (javaslat):** a jóváhagyott részecske-csúszka és árnyékbeállítás mellett a belső felbontás is kapcsolható; fejlesztői buildben `stats-gl` | A lassulás korán látszik, a gyengébb gépen is játszható marad | S | A felbontáskapcsoló új beállítás az [irányítópulton](./dashboard.md#settings), jóváhagyás kell |
+| 4 | **Minőség- és mérőeszközök (javaslat):** a jóváhagyott részecske-csúszka és árnyékbeállítás mellett a belső felbontás is kapcsolható; fejlesztői buildben `stats-gl` | A lassulás korán látszik, a gyengébb gépen is játszható marad | S | A felbontáskapcsoló új beállítás a [pause menüben](./pause-menu.md#settings), jóváhagyás kell |
 | 5 | **A szennyezés látható a világon (javaslat):** ég-, köd- és fényszín, növényzet árnyalata a terhelés szerint, fokozatosan | A játék fő dilemmája szemmel követhető, kevés GPU-költséggel | M | A köd a CO₂-számtól függ (jóváhagyva); ne rontsa az olvashatóságot |
 | 6 | **Egyszerű árnyék (javaslat):** előre elkészített, elmosott folt az épületek alatt | Az épületek „leülnek” a talajra, szinte ingyen | S | Nem követi a formát. Opcionálisan egy kis felbontású (pl. 1024) árnyéktérkép, csak építéskor frissítve, alapból kikapcsolva; ekkor a mozgó alkatrészek árnyéka nem frissül. `CSM` nem javasolt |
-| 7 | **Hang (javaslat):** Phaser hangkezelő; külön zene- és effekthangerő; váltakozó lerakáshang; távolságfüggő gépzaj | Erős hangulat és visszajelzés kevés munkából | S (térhatás: M) | A böngésző csak felhasználói művelet után enged hangot. A meglévő hangfájlok licencét rögzíteni kell (nem ellenőriztük) |
-| 8 | **Animáció (javaslat):** a meglévő klipek (`excavator`, `oil-pumpjack`, `wind-turbine`) `AnimationMixer`-rel; lerakáskor felépülési tween; sima kameramozgás (`camera-controls`) | Élő gyárváros, jobb visszajelzés | S–M | Sok mixer terheli a CPU-t; képen kívül és távol ritkítani |
+| 7 | **Hang (javaslat):** Phaser hangkezelő; külön zene- és effekthangerő; váltakozó lerakáshang; távolságfüggő gépzaj ([sfx.md](./sfx.md)) | Erős hangulat és visszajelzés kevés munkából | S (térhatás: M) | A böngésző csak felhasználói művelet után enged hangot. A meglévő hangfájlok licencét rögzíteni kell (nem ellenőriztük) |
+| 8 | **Animáció:** a meglévő klipek (`excavator`, `oil-pumpjack`, `wind-turbine`) `AnimationMixer`-rel – jóváhagyva: ami a studyban animál, a játékban is ([animációk](./animations.md)); a többi javaslat: lerakáskor felépülési tween; sima kameramozgás (`camera-controls`) | Élő gyárváros, jobb visszajelzés | S–M | Sok mixer terheli a CPU-t; képen kívül és távol ritkítani |
 | 9 | **GLB tömörítés (javaslat):** `@gltf-transform/cli` + meshopt | Gyorsabb letöltés (a kép/mp-t önmagában nem javítja); a dekóder a Three.js-sel jön | S | Az automatikus összevonás eltüntethet node-okat és elronthatja az animációt; a forrás GLB maradjon meg |
-| 10 | **Visszafogott részecskék** (a funkció kötelező, a megoldás javaslat): kevés füst-sprite a kéményeken (a termeléshez kötve), saját instanced megoldással | A termelés és szennyezés látványos jele | M | Az átlátszó túlrajzolás integrált grafikán drága; darab- és méretkorlát a [csúszka](./dashboard.md#füst-és-részecskék) szintjei szerint |
+| 10 | **Visszafogott részecskék** (a funkció kötelező, a megoldás javaslat): kevés füst-sprite a kéményeken (a termeléshez kötve), saját instanced megoldással | A termelés és szennyezés látványos jele | M | Az átlátszó túlrajzolás integrált grafikán drága; darab- és méretkorlát a [csúszka](./pause-menu.md#füst-és-részecskék) szintjei szerint |
 | 11 | **Mentés verziózása és ellenőrzése (javaslat):** verziószám a mentésben, opcionálisan `zod` séma | Régi mentés frissítés után is betölthető | S | Elhagyott migráció esetén mentésvesztés |
 | 12 | **Tesztek (javaslat):** `vitest` a logikára; `@playwright/test` füstteszt a buildre | Balanszmódosítás és mentés nem törik el észrevétlenül | M | Karbantartási teher; az AGENTS.md szerint tesztet csak kérésre adunk hozzá |
 | 13 | **Hangolópanel (javaslat):** `lil-gui`, csak fejlesztői buildben | Fények gyors beállítása | S | Ne kerüljön az éles buildbe |

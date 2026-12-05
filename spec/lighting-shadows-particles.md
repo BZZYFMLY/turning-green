@@ -51,7 +51,7 @@ Terhelés a GLB-k alapján: a legtöbb modell 1–16 ezer háromszög, de a `coa
 | Éjszaka | emisszív anyagok és olcsó fényfoltok; épületenként **nincs** külön dinamikus fényforrás |
 
 - A napszak **csak látvány**. A napelemek és a szélerőmű termelése az első verzióban állandó (jóváhagyva).
-- A ciklus hossza a még nyitott „mennyi egy játékbeli nap” kérdéshez ([főmenü](./main-menu.md#nyitott-kérdések)) kötődjön. Legyen „mindig nappal” beállítás.
+- A ciklus hossza a játéknaphoz kötődjön (jóváhagyva: 1 játéknap = 2 valós perc, lásd [irányítópult](./dashboard.md#elrendezés)). Legyen „mindig nappal” beállítás.
 - Az éjszaka se rontsa az építést: a ghost és a terep maradjon jól olvasható.
 
 ## Árnyékok
@@ -82,7 +82,7 @@ Első körben a meglévő saját pontfelhő-rendszer bővítése; instanced spri
 | `factory` | kéményfüst | van |
 | `uranium-enrichment-plant`, `uranium-mine` | halvány kibocsátás, a bányánál por | van |
 | `oil-drilling-rig`, `gas-drilling-rig` | motorkipufogó | van |
-| `excavator`, `truck`, `tanker-truck`, `semi-truck` | kipufogó; menet közben por | van (por: új) |
+| `excavator`, `truck`, `tanker-truck`, `semi-truck` | kipufogó; a járművek állnak ([animációk](./animations.md)), menet közbeni por nincs | van |
 | `coal-mine` | por a kitermelésnél (`HIGH` fokozattól) | új |
 | `scrubbers` (nedves) | halvány fehér gőz | új |
 | `scrubber-dry` | alig látható, rövid porpamacs | új |
@@ -104,11 +104,36 @@ A [dilemma spec](./game-dilemma.md) szerint a hatás legyen fokozatos és előre
 
 | Játékállapot | Látvány |
 |---|---|
-| Épület teljesítménye (energiahiány) | az animáció lassul, leállt épületé megáll; a füst megmarad (jóváhagyva), **(javaslat)** halványabban |
+| Épület teljesítménye (energiahiány) | az [animáció](./animations.md) lassul, leállt épületé megáll; a füst megmarad (jóváhagyva), **(javaslat)** halványabban |
 | Gáztisztító hatókörében (nedves -80%, száraz -50%) | kevesebb és világosabb füst a szomszédos épületen |
 | Az utolsó 5 játéknap [kibocsátása](./game-dilemma.md#co₂-szám-a-hud-on) (0–1-re normálva) **(jóváhagyva)** | fokozatosan barnás-szürke köd, fakóbb ég, gyengébb nap; kisebb kibocsátásnál tisztul |
 
-Nyitott: mekkora 5 napos kibocsátás számít 1,0-nak. A köd erősségének legyen felső korlátja, hogy a pálya mindig látható maradjon.
+A köd erősségének felső korlátja van, hogy a pálya mindig látható maradjon.
+
+### Kibocsátás és köd (javaslat)
+
+**Mérés.** `E5` = az utolsó 5 játéknap alatt a CO₂-számhoz hozzáadott kibocsátás összege. Mivel 1 játéknap 2 valós perc, ez a futó játékidő utolsó **10 percének** kibocsátása. A logika 120 rekeszben gyűjti (rekeszenként 1 játékóra = 5 s); így egy nap kiesése nem okoz ugrást. Szünetben nem változik. A gáztisztítók és az energiahiány miatt csökkent kibocsátás már csökkentve kerül bele.
+
+**Normálás.** Ködszint `f = min(1, E5 / E_ref)`, ahol **`E_ref` = 500 pont** (átlagosan 50 pont/perc 10 percen át). Viszonyítás:
+
+| Helyzet | Kibocsátás (pont/perc) | `E5` | `f` |
+|---|---:|---:|---:|
+| Kezdőállapot (1 szénbánya) | 3 | 30 | 0,06 |
+| Korai fosszilis bázis (2 bánya, 2 erőmű, pumpjack) | 21 | 210 | 0,42 |
+| Erős fosszilis bázis (hőerőmű, 2 erőmű, gyár, finomító, 3 bánya, olajfúró) | 52 | 520 | 1,0 |
+| Ugyanez, a hőerőmű, az erőművek, a gyár és a finomító mellett nedves gáztisztítóval | ~22 | ~220 | ~0,44 |
+
+**Látvány.** A megjelenített szint 3 másodperces időállandóval közelít `f`-hez, így a változás fokozatos, felfelé és lefelé is.
+
+| `f` | Köd | Ég és nap |
+|---|---|---|
+| 0 | nincs (tiszta, alap ködszín) | alap égszín, teljes napfény |
+| 0,5 | enyhe, barnás-szürke párásság a távolban | ég 25%-kal fakóbb, nap −15% |
+| 1,0 (korlát) | sűrű barnás-szürke köd (pl. `#8a8170`); a kamera célpontjában lévő épületek legalább 70%-ban látszanak, a látótávolság szélén a köd legfeljebb 85%-ban takar | ég 50%-kal fakóbb, nap −30% |
+
+- Megvalósítás: a Three.js beépített `FogExp2` köde, a sűrűség `f`-fel arányos és a látótávolsághoz igazítva, hogy a korlátok minden fokozaton teljesüljenek.
+- A köd csak látvány: a játékmenetet nem befolyásolja, és a HUD CO₂-száma mellett nem az egyetlen jelzés.
+- Az `E_ref` értékét játékteszt után kell finomítani; a `game/` konfigurációjában egy konstans.
 
 ## Fázisok
 
@@ -130,7 +155,7 @@ Javasolt sorrend: 0 → **3 (kötelező)**; utána, ha van idő, az opcionális 
 
 ## Füst- és részecske-csúszka
 
-A játékos a menüben **csúszkán** állíthatja, mekkora grafikai igényű legyen a füst és a többi részecske (eldöntve). A vezérlő (**(javaslat)** felirata `PARTICLE QUALITY`) definíciója az irányítópult [Füst és részecskék](./dashboard.md#füst-és-részecskék) részében van; az alábbi fokozatok, részecskeszámok és a `MEDIUM` alapérték **jóváhagyottak** (a számok mérés nélküli becslések); a „Hatás” oszlop javaslat.
+A játékos a menüben **csúszkán** állíthatja, mekkora grafikai igényű legyen a füst és a többi részecske (eldöntve). A vezérlő (**(javaslat)** felirata `PARTICLE QUALITY`) definíciója a pause menü [Füst és részecskék](./pause-menu.md#füst-és-részecskék) részében van; az alábbi fokozatok, részecskeszámok és a `MEDIUM` alapérték **jóváhagyottak** (a számok mérés nélküli becslések); a „Hatás” oszlop javaslat.
 
 | Fokozat | Részecskék legfeljebb | Hatás |
 |---|---|---|
@@ -146,7 +171,7 @@ A játékos a menüben **csúszkán** állíthatja, mekkora grafikai igényű le
 
 ## Minőségi beállítások
 
-Árnyék és egyéb grafika, javasolt alapértelmezés: **`LOW`** (gyenge gépen árnyék: `OFF`, jóváhagyva). A részecskéket nem ez, hanem a fenti csúszka szabályozza. Az árnyék a menüben állítható **(jóváhagyva)**, lásd [irányítópult: Árnyékok](./dashboard.md#árnyékok); a táblázat többi sora javaslat.
+Árnyék és egyéb grafika, javasolt alapértelmezés: **`LOW`** (gyenge gépen árnyék: `OFF`, jóváhagyva). A részecskéket nem ez, hanem a fenti csúszka szabályozza. Az árnyék a menüben állítható **(jóváhagyva)**, lásd [pause menü: Árnyékok](./pause-menu.md#árnyékok); a táblázat többi sora javaslat.
 
 | Beállítás | `LOW` (alap) | `MEDIUM` |
 |---|---|---|
@@ -171,4 +196,4 @@ A játékos a menüben **csúszkán** állíthatja, mekkora grafikai igényű le
 
 ## Nyitott kérdések
 
-- Mekkora 5 napos kibocsátásnál legyen a köd a legerősebb?
+- A [köd normálására](#kibocsátás-és-köd-javaslat) javasolt `E_ref` = 500 pont jóváhagyása vagy módosítása.

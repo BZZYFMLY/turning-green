@@ -5,11 +5,11 @@
 ## Egységek
 
 - Érték: becsült nettó $/perc, ha a termelést eladják (a nyersanyag- és energiaköltség levonása után). Ez csak balanszmutató: pénz kizárólag kézi eladásból származik, lásd [Irányítópult](./dashboard.md#eladás).
-- Termelés és szükséglet: egység/perc.
+- Termelés és szükséglet: egység/perc. **Jóváhagyva:** a perc a futó játékidő **valós perce**; 1 játéknap = 2 valós perc, és szünetben, nyitott pause menüben vagy bezárt játéknál az idő nem telik. **(javaslat)** A termelés folyamatos (törtegységekben halmozódik), nem egységenkénti ciklusokban.
 - Szennyezés: pont/perc. A pozitív érték szennyez, a negatív tisztít vagy elnyel.
 - A gazdaság egyetlen központi készletet használ: minden épület ebből veszi fel a működéséhez szükséges erőforrásokat, és ide adja le a termelését. Az épületeknek nincs elkülönített készletük. A központi készlet mérete **véges**, a megépített raktáraktól függ, lásd [Tárolás](#tárolás).
 - Ha a központi készletből elfogy egy épület szükséges, nem energia jellegű alapanyaga, az adott épület termelése leáll, és csak az alapanyag pótlásakor indul újra. Automatikus vásárlás nincs.
-- **Jóváhagyott energiahiány-szabály:** ha kevés az energia, az épületek arányosan kevesebb energiát kapnak, ezért a termelésük arányosan csökken; teljes energiahiánynál leállnak. Részletek: [Játékmeneti dilemma](./game-dilemma.md#gazdaság-és-készletek).
+- **Jóváhagyott energiahiány-szabály:** ha kevés az energia, az épületek arányosan kevesebb energiát kapnak, ezért a termelésük arányosan csökken; teljes energiahiánynál leállnak. **Jóváhagyva:** az elérhető energiába a központi készletben tárolt energia is beleszámít (készlet + friss termelés). Részletek: [Játékmeneti dilemma](./game-dilemma.md#gazdaság-és-készletek).
 
 ## Tárolás
 
@@ -67,13 +67,29 @@ A szenes erőmű nyeresége szándékosan kicsi, mert a szenet ki kell termelni;
 
 **Transzformátor (jóváhagyva):** alapból az energia 10%-a elvész; egy transzformátor ezt teljesen megszünteti, több nem halmozódik. **(javaslat)** A veszteség a megtermelt energiából vonódik le.
 
-**Kotró (jóváhagyva):** csak a bánya az előfeltétele, üzemanyagot nem fogyaszt, és +50% kitermelést ad.
+**Kotró (jóváhagyva):** csak a bánya az előfeltétele, üzemanyagot nem fogyaszt, és +50% kitermelést ad. **Jóváhagyva:** egy kotró pontosan egy szénbányát erősít, és egy szénbányához legfeljebb egy kotró tartozhat; a többlet kotró nem ad bónuszt.
+
+- **(javaslat)** A kotró a vele szomszédos (oldallal vagy sarokkal érintkező), még kotró nélküli szénbányához kapcsolódik; ha több ilyen van, a legközelebbihez. Ha nincs szabad szomszédos bánya, a ghost figyelmeztető színű, és az épület adatablakában `NO MINE` látszik; lerakni ettől még lehet.
+- **(javaslat)** A bánya lerombolásakor a kotró kapcsolata megszűnik, és egy másik szabad szomszédos bányához kapcsolódik, ha van ilyen.
 
 A jóváhagyott működés szerint a nedves gáztisztító 12 energia/percet használ, és 80%-kal csökkenti a közvetlenül szomszédos mezőn lévő épületek szennyezését. A száraz gáztisztító 6 energia/percet használ, és 50%-os csökkentést ad. Mindkét típus kizárólag a közvetlenül szomszédos mezőt érinti. A csökkentés a [CO₂-szám](./game-dilemma.md#co₂-szám-a-hud-on) lassabb növekedésében jelenik meg.
 
+**Gáztisztítók halmozódása (javaslat):** ha egy épület több gáztisztító hatókörébe esik, a csökkentések **szorzódnak** (a megmaradó kibocsátás a megmaradó hányadok szorzata), és az együttes csökkentés legfeljebb **90%**. Így a második tisztító még hasznos, de egyre kevesebbet ad, és egy épület kibocsátása soha nem nullázható ki.
+
+| Hatókör | Számítás | Együttes csökkentés |
+|---|---|---:|
+| 1 száraz | 1 − 0,5 | 50% |
+| 1 nedves | 1 − 0,2 | 80% |
+| 2 száraz | 1 − 0,5 × 0,5 | 75% |
+| 1 nedves + 1 száraz | 1 − 0,2 × 0,5 = 90% | 90% |
+| 2 nedves | 1 − 0,2 × 0,2 = 96% → korlát | 90% |
+
+- A tisztító saját energiaigénye ugyanúgy terheli az energiamérleget; energiahiánynál a csökkentése a kapott energia arányában gyengül (pl. 50% energián a nedves tisztító 40%-ot csökkent).
+- A gáztisztítók egymásra nem hatnak (nekik nincs kibocsátásuk).
+
 ## Pálya
 
-- **Jóváhagyva:** a pálya négyzetrácsos és **végtelen**. Csak a látótávolságon belüli rész renderelődik; a [látótávolság a Settingsben állítható](./dashboard.md#settings).
+- **Jóváhagyva:** a pálya négyzetrácsos és **végtelen**. Csak a látótávolságon belüli rész renderelődik; a [látótávolság a Settingsben állítható](./pause-menu.md#settings).
 - **Jóváhagyva:** egy épület több mezőt is foglalhat, és minden oldallal vagy sarokkal érintkező épület szomszédos.
 - **Jóváhagyva:** a díszítő természeti elemek véletlenszerűen jelennek meg a pályán. Ha a játékos a helyükre épít, az **pénzbüntetéssel** jár. **Jóváhagyva:** 20 $ minden elfoglalt díszített mező után. **(javaslat)** Az építéskor vonódik le, a ghost előre mutatja.
 - **(javaslat)** A látótávolságon kívüli épületek is termelnek, fogyasztanak és növelik a CO₂-számot.
@@ -128,7 +144,7 @@ A bánya (5) és a raktár (2) együtt 7 energia/percet fogyaszt, így a kezdő 
 - **Kiégett fűtőelem:** a reaktor a kiégett fűtőelemet a központi készletbe adja le; nincs helyszíni vagy épületenkénti tároló. A központi kiégett-fűtőelem-készlet kapacitása véges (**100 egység**, jóváhagyva). Ha a készlet betelik és nem tud új hulladékot fogadni, az atomerőmű leáll; az elszállítás után, amikor ismét van hely, újraindulhat. Külön kezelési technológia vagy modell nincs: a hulladékot fizetős elszállítási szolgáltatás távolítja el. A jóváhagyott díj 25 $/egység, automatikusan levonva. Ha nincs elég pénz az elszállításra, a szolgáltatás szünetel, a hulladék gyűlik, és a kapacitás elérésekor a reaktor leáll; ki nem fizetett díjból nem keletkezik adósság vagy hátralék. A készlet nem eladható; az elszállítás eltávolítja a játékból, külön végleges elhelyezési épület nincs modellezve.
 - Az uránérc, reaktorfűtőanyag és kiégett fűtőelem a központi készlet része, nem kézi eladásra szánt termék; mennyiségüket az irányítópult nem eladható készletként mutatja.
 - A kitermelés +4, a dúsítás +1, az atomenergia +0,2 pont/perc értéke játékmeneti terhelésjavaslat, nem valós CO₂-egyenérték vagy nukleáris biztonsági mutató.
-- **Járművek (jóváhagyva):** csak díszítő elemek egy kis bónusszal; nem szállítanak és nem fogyasztanak üzemanyagot. **Bónusz (jóváhagyva):** minden lehelyezett jármű +1% eladási árat ad, összesen legfeljebb +10%-ot. A modellszkript dobozos és konténeres nyerges vontatót ír le, de a készletben csak `semi-truck` modellmappa van; a konténeres változat nem külön játékbeli technológia.
+- **Járművek (jóváhagyva):** csak díszítő elemek egy kis bónusszal; nem szállítanak, nem fogyasztanak üzemanyagot, és nem mozognak (a kerekük sem forog, lásd [Animációk](./animations.md)). **Bónusz (jóváhagyva):** minden lehelyezett jármű +1% eladási árat ad, összesen legfeljebb +10%-ot. A modellszkript dobozos és konténeres nyerges vontatót ír le, de a készletben csak `semi-truck` modellmappa van; a konténeres változat nem külön játékbeli technológia.
 
 ### Ágak közötti szakosodás (jóváhagyott szabály)
 

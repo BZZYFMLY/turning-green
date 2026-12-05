@@ -1,0 +1,40 @@
+# Gazdaság – összefoglaló
+
+> **Jóváhagyva:** a gazdaság szabályainak forrása a [Játékmeneti dilemma](./game-dilemma.md#gazdaság-és-készletek) és az [Épületek és tech tree](./buildings-and-tech-tree.md). Ez az oldal csak összefoglal és hivatkozik; eltérés esetén azok az irányadók. A számok balanszjavaslatok, kivéve a jóváhagyottként jelölteket.
+
+## Alapszabályok
+
+- **Idő:** a termelés és a fogyasztás egység/perc, a futó játékidő valós percében; 1 játéknap = 2 valós perc ([Egységek](./buildings-and-tech-tree.md#egységek)).
+- **Központi készlet:** minden épület ebből vesz és ide termel; mérete a raktáraktól függ (kis raktár 500, nagy raktár 1 000 egység); megtelt raktárnál a többlet elvész ([Tárolás](./buildings-and-tech-tree.md#tárolás)).
+- **Energia:** tárolható és eladható; transzformátor nélkül 10% veszteség; hiánynál arányos elosztás, amelybe a tárolt energia is beleszámít.
+- **Bevétel:** kizárólag kézi eladásból, az [alapárakon](./buildings-and-tech-tree.md#alapárak), termékenkénti működési tartalékkal ([Eladás](./dashboard.md#eladás)).
+- **Kiadás:** technológiafeloldás, építés, a díszített mezőkre építés bírsága, a kiégett fűtőelem elszállítása ([Technológiafeloldási és építési költségek](./buildings-and-tech-tree.md#technológiafeloldási-és-építési-költségek-javaslat)).
+- **`DESTROY`:** a kifizetett építési ár felét visszaadja; ez nem bevétel.
+
+## Termékek
+
+| Termék | Eladható | Ár | Előállítja | Felhasználja |
+|---|---|---:|---|---|
+| Szén (`coal`) | igen | 5 $ | szénbánya (+ kotró) | erőmű, hőerőmű, gyár |
+| Olaj (`oil`) | igen | 8 $ | pumpjack, olajfúrótorony | finomító |
+| Gáz (`gas`) | igen | 6 $ | gázfúrótorony | – |
+| Üzemanyag (`fuel`) | igen | 20 $ | finomító | – |
+| Áru (`goods`) | igen | 30 $ | gyár | – |
+| Energia (`energy`) | igen | 2 $ | erőmű, hőerőmű, szél, nap, atomerőmű | szinte minden épület |
+| Uránérc | nem | – | uránbánya | urándúsító |
+| Reaktorfűtőanyag | nem | – | urándúsító | atomerőmű |
+| Kiégett fűtőelem | nem (díjas elszállítás, 25 $/egység) | – | atomerőmű | – |
+
+## Járművek
+
+**Jóváhagyva:** a járművek (`truck`, `tanker-truck`, `semi-truck`) díszítő elemek kis bónusszal: lehelyezett járművenként +1% eladási ár, összesen legfeljebb +10%. Az eladáshoz **nem** kell jármű, és a járművek nem szállítanak.
+
+## Elvetett korai ötletek
+
+Egy korábbi vázlat ezeket javasolta; a jóváhagyott spec **nem** veszi át őket:
+
+- az eladáshoz jármű kell (olajhoz, gázhoz és üzemanyaghoz tartálykocsi, a többihez teherautó);
+- vasbánya és vas mint a gyár alapanyaga (nincs hozzá modell);
+- két fejlesztési szint (stage 1: 10 s, stage 2: 5 s egységenként) – az `UPGRADE` az első verzióban nincs;
+- eltérő építési árak (pl. pumpa 100 $, bánya 200 $, uránbánya 500 $, erőmű 500 / 850 $);
+- eladható urán és finomított urán.

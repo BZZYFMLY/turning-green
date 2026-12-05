@@ -2,7 +2,7 @@
 
 A felület szövegei angolul jelennek meg. A **(javaslat)** jelölésű részek kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá.
 
-Kapcsolódó specek: [Irányítópult](./dashboard.md) · [Épületek és tech tree](./buildings-and-tech-tree.md)
+Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Pause menü](./pause-menu.md) · [Asset-wiki](./Wiki_page.md) · [Zene és hangeffektek](./sfx.md) · [Irányítópult](./dashboard.md) · [Épületek és tech tree](./buildings-and-tech-tree.md)
 
 Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2fa0c9a09/editor/preview) (bejelentkezést igényelhet; eltérés esetén ez a leírás az irányadó).
 
@@ -20,7 +20,7 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 |   TURNIN'                                                    |
 |   GREEN                                                      |
 |                                                              |
-|   [ NEW GAME > ]   [ CONTINUE ]   (ikon) SETTINGS            |
+|   [ NEW GAME > ]   [ CONTINUE ]   (ikon) SETTINGS  (ikon) WIKI|
 |                                                              |
 |   ----------------------------------------------------       |
 |                                                              |
@@ -37,11 +37,13 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 | `NEW GAME` | Kitöltött, a cím színével; mellette kis nyíl, amely egérráhúzásra animál | Azonnal új játékot indít; mentési helyet csak az első mentéskor kell választani |
 | `CONTINUE` | Átlátszó, csak keret | Betölti a kiválasztott mentést |
 | `SETTINGS` | Nincs kerete és kitöltése; a szöveg bal oldalán ikon | Megnyitja a beállításokat |
+| `WIKI` | Mint a `SETTINGS`: keret és kitöltés nélkül, ikonnal; **(javaslat)** a `SETTINGS` jobb oldalán | Megnyitja az [asset-wikit](./Wiki_page.md) (jóváhagyva) |
 
 - **(javaslat)** A `CONTINUE` halvány és inaktív, amíg nincs kiválasztva nem üres mentés.
-- **(javaslat)** A főmenü `SETTINGS` ablaka ugyanazokat a beállításokat tartalmazza (köztük az effektek hangerejét is), mint az [irányítópulté](./dashboard.md#settings), a mentés és kilépés gombok nélkül.
-- **(javaslat)** Ez a [füst és részecskék csúszkát](./dashboard.md#füst-és-részecskék) és az [árnyékbeállítást](./dashboard.md#árnyékok) is tartalmazza; a két helyen ugyanazt a beállítást módosítja.
-- Gyenge (grafikus gyorsítás nélküli) gépen a grafikai beállítások alacsonyabb értékről indulnak, lásd [Gyenge gépek](./dashboard.md#gyenge-gépek).
+- **(javaslat)** A főmenü `SETTINGS` ablaka ugyanazokat a beállításokat tartalmazza (köztük az effektek hangerejét is), mint a [pause menüé](./pause-menu.md#settings), a mentés és kilépés gombok nélkül.
+- **(javaslat)** Ez a [füst és részecskék csúszkát](./pause-menu.md#füst-és-részecskék) és az [árnyékbeállítást](./pause-menu.md#árnyékok) is tartalmazza; a két helyen ugyanazt a beállítást módosítja.
+- Gyenge (grafikus gyorsítás nélküli) gépen a grafikai beállítások alacsonyabb értékről indulnak, lásd [Gyenge gépek](./pause-menu.md#gyenge-gépek).
+- A háttérzene a főmenüben is szól, az első felhasználói művelet után, lásd [Zene és hangeffektek](./sfx.md).
 
 ## Elválasztó vonal
 
@@ -79,3 +81,4 @@ A játék **csak asztali számítógépen** működik, mobilra nincs optimalizá
 4. A mentések az oldal újratöltése után is megmaradnak, és mindegyik a saját napszámát mutatja.
 5. Mobil eszközön csak a tájékoztató képernyő jelenik meg angol szöveggel; a Phaser, a Three.js, a modellek és a hangok nem töltődnek le.
 6. Asztali gépen a főmenü jelenik meg, keskeny böngészőablakban is.
+7. A `WIKI` gomb megnyitja az asset-wikit, onnan vissza lehet térni a főmenübe.

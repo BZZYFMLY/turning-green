@@ -1,6 +1,6 @@
 # Környezet: füst a modelleken
 
-Kapcsolódó specek: [Fény, árnyék és részecskék](./lighting-shadows-particles.md) (renderelés, teljesítmény) · [Irányítópult – Settings](./dashboard.md#settings) (grafikai csúszka) · [Technológiai stack](./tech-stack.md) · [Épületek és tech tree](./buildings-and-tech-tree.md) · [Játékmeneti dilemma](./game-dilemma.md)
+Kapcsolódó specek: [Fény, árnyék és részecskék](./lighting-shadows-particles.md) (renderelés, teljesítmény) · [Pause menü – Settings](./pause-menu.md#settings) (grafikai csúszka) · [Technológiai stack](./tech-stack.md) · [Épületek és tech tree](./buildings-and-tech-tree.md) · [Játékmeneti dilemma](./game-dilemma.md)
 
 Ez a dokumentum azt rögzíti, **hol** és **hogyan** füstölnek a modellek. A jelölés konvenciója és a jelenlegi viselkedés itt van; a játékbeli technika és a részecskekeret a [részecske-specben](./lighting-shadows-particles.md). A „Static” projektek a `study/` mappa projektjeit jelentik.
 
@@ -12,7 +12,7 @@ Ez a dokumentum azt rögzíti, **hol** és **hogyan** füstölnek a modellek. A 
 2. A füsthelyek a modellből olvasandók ki. Modellenkénti kézi lista vagy kódba írt koordináta nem lehet a forrás.
 3. Új jelölt modell kódmódosítás nélkül füstöljön.
 4. Egy modell minden példánya saját kibocsátási pontokat kap; a lerombolt példányé megszűnik.
-5. A jelölő a modellel együtt mozog (áthelyezés, forgatás, jármű menete, csontanimáció).
+5. A jelölő a modellel együtt mozog (áthelyezés, forgatás, csontanimáció; lásd [Animációk](./animations.md)). A járművek állnak.
 6. A füst és a többi részecske grafikai igényét a játékos a menü csúszkájával állíthatja.
 7. A játék **dedikált GPU nélküli gépeken is jól fusson**, a füsttel együtt.
 
@@ -101,14 +101,14 @@ Ezek nem füstölnek, és ez nem sérti a követelményt. Szintén nincs jelöl�
 
 ## Grafikai csúszka és teljesítmény
 
-A csúszka definíciója (név, állások, alapérték) az [irányítópult Settings](./dashboard.md#füst-és-részecskék) részében van; a renderelési keret a [részecske-specben](./lighting-shadows-particles.md). Jóváhagyott fokozatok (részecske): `OFF` 0 / `LOW` 500 / `MEDIUM` 1500 (alap) / `HIGH` 3000 / `ULTRA` 4000. Az árnyék [külön menübeállítás](./dashboard.md#árnyékok), a csúszka nem érinti. A füstre vonatkozóan:
+A csúszka definíciója (név, állások, alapérték) a [pause menü Settings](./pause-menu.md#füst-és-részecskék) részében van; a renderelési keret a [részecske-specben](./lighting-shadows-particles.md). Jóváhagyott fokozatok (részecske): `OFF` 0 / `LOW` 500 / `MEDIUM` 1500 (alap) / `HIGH` 3000 / `ULTRA` 4000. Az árnyék [külön menübeállítás](./pause-menu.md#árnyékok), a csúszka nem érinti. A füstre vonatkozóan:
 
 - A csúszka a füst és a részecskék mennyiségét, ezzel a grafikai terhelést szabályozza. A jelölőket és a modelleket nem módosítja.
 - A változás játék közben, újratöltés nélkül érvényesül.
 - **Jóváhagyva:** gyenge gépen is teljesen kikapcsolható a füst (`OFF`).
 - Alacsonyabb értéknél a `rate` arányosan csökken és a részecskekeret kisebb, de amíg a füst be van kapcsolva, egyetlen látható, működő jelölő sem némul el teljesen.
 - Az `OFF` fokozat megmarad: ha a játékos kikapcsolja a füstöt, az az ő tudatos döntése, és nem sérti a követelményt. A funkciót ettől még meg kell valósítani, és a játék soha nem indulhat magától `OFF` fokozaton.
-- Az alapértéknek dedikált GPU nélküli gépen is jól kell futnia. [Gyenge gépen](./dashboard.md#gyenge-gépek) (grafikus gyorsítás nélkül, szoftveres rajzolás) a játék automatikusan `LOW` részecskével, árnyék nélkül indul.
+- Az alapértéknek dedikált GPU nélküli gépen is jól kell futnia. [Gyenge gépen](./pause-menu.md#gyenge-gépek) (grafikus gyorsítás nélkül, szoftveres rajzolás) a játék automatikusan `LOW` részecskével, árnyék nélkül indul.
 - Az elvárt minimum **30 FPS**.
 - A kamerán kívüli emitterek leállíthatók, a távoliak ritkíthatók; nézetbe kerülve a füstnek azonnal látszania kell.
 - **Jóváhagyva:** az álló díszjárművek és a nem működő gépek, épületek is füstölnek. A `BUILD` kártyák modelljei is. Gáztisztító hatókörében a füst kevesebb és világosabb lehet.
