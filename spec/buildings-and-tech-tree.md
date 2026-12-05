@@ -4,7 +4,7 @@
 
 ## Egységek
 
-- Érték: nettó $/perc (bevétel a nyersanyag- és energiaköltség levonása után).
+- Érték: becsült nettó $/perc, ha a termelést eladják (a nyersanyag- és energiaköltség levonása után). Ez csak balanszmutató: pénz kizárólag kézi eladásból származik, lásd [Irányítópult](./dashboard.md#eladás).
 - Termelés és szükséglet: egység/perc.
 - Szennyezés: pont/perc. A pozitív érték szennyez, a negatív tisztít vagy elnyel.
 
@@ -125,3 +125,8 @@ Az irány a "turning green" témát követi: a korai szenes és olajos szint sok
 - A számok jóváhagyása vagy átírása.
 - A kotró szükséglete és bónusza, valamint a teherautók szállítási kapacitása.
 - A tisztító épületek hatótávja (szomszédos mező, sugár vagy a teljes térkép).
+- A technológiák feloldási ára, az épületek építési és fejlesztési ára, valamint a kezdőpénz.
+- **Indulási zsákutca:** a bányának energia kell, a szenes erőműnek szén (és előbb a bánya), a zöld energia pedig csak Tier 4. Vásárlás funkció nincs a felületen. Javaslat: az új játék kezdő energiakészlettel vagy egy ingyenes alap energiaforrással induljon.
+- Mi történik, ha elfogy egy épület alapanyaga (leáll, vagy automatikusan vásárol)?
+- Mekkora a raktárkapacitás kezdetben, és mi történik, ha megtelik?
+- Az `assets/models/` mappában van `nuclear-plant`, `uranium-enrichment-plant` és `semi-truck` modell is, de ezek nincsenek a táblázatban.
