@@ -82,3 +82,7 @@ Each canvas follows Phaser's resize event: GameScene resizes the world canvas it
 - The build cards keep one clone and a 300-particle smoke pool per model they have shown, for the whole page (the wiki can
   show every model); count this into the memory budget.
 - Type checks: JSDoc + `// @ts-check` in the renderer-free modules, `npm run typecheck` (TypeScript only as a checker; the game stays plain JavaScript).
+- Audio files (2026-12-05): MP3, joint stereo (mono stays mono), original sample rate, cover art removed; music 128 kbps,
+  effects 96 kbps CBR (7.8 MB -> 4.2 MB, sample-exact lengths, so the loops keep their timing). Made with
+  `ffmpeg -i <in> -map 0:a -c:a libmp3lame -b:a <128k|96k> -joint_stereo 1 -compression_level 0 <out>`; the earlier
+  higher-bitrate files are in the git history.
