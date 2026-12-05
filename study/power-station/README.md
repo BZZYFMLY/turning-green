@@ -9,6 +9,8 @@ npm run dev     # then open the printed URL
 npm run build
 ```
 
+Smoke: every `Smoke_*` marker in the GLB emits particles (`src/smoke.js`, parameters from the marker's glTF extras, see `spec/environment.md`). "Pause rotation" does not pause the smoke; there is no quality slider in the study.
+
 Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
 
 Provenance: `assets/models/power-station/scripts/power-station.py` builds `power-station.blend` and `.glb` in Blender.

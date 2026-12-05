@@ -8,7 +8,7 @@ Layout : soil slab + 1 m grass cells, footprint x -7.5..7.5, y -7.5..7.5 (exactl
          Forest (L-shaped): the back band (y > 1) and the left band (x < -3.5) with a clearing at (3.6, 4.7).
          Meadow (front right): flowers, tall-grass tufts, bushes and boulders; the forest is sparse (about 25
          trees) so the meadow floor stays visible. No path, no pond. Clearing: fallen log, stumps, mushrooms.
-Style  : chunky low-poly flat colours like the other models (mine, factory, loading-warehouse).
+Style  : chunky low-poly flat colours like the other models (coal-mine, factory, loading-warehouse).
 Seed   : fixed (random.Random), so the build is reproducible.
 Run (headless, from the repo root):
   python .github/skills/blender-core/scripts/run_in_blender.py \
