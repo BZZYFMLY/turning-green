@@ -1,6 +1,6 @@
 # Játékmeneti dilemma: gazdaság és kibocsátás
 
-> **Állapot: tervezési vázlat.** Az alapirány jóváhagyott: a játékos a gazdasági növekedés és a HUD-on látható kibocsátási szám között egyensúlyoz. A CO₂-szám százalékban látszik, és **50%-nál vége a játéknak** (jóváhagyva, 2026-12-05); természeti károkat nem okoz. A balanszértékeket játék tesztelésekor vizsgáljuk felül.
+> **Állapot: tervezési vázlat.** Az alapirány jóváhagyott: a játékos a gazdasági növekedés és a HUD-on látható kibocsátási szám között egyensúlyoz. A CO₂-szám százalékban látszik, és **20%-nál vége a játéknak** (jóváhagyva, 2026-12-05); természeti károkat nem okoz. A balanszértékeket játék tesztelésekor vizsgáljuk felül.
 
 ## Alapötlet
 
@@ -19,7 +19,7 @@ A célok összeütközhetnek. Egy új erőmű például megoldhatja az energiahi
 
 ## A dilemma működése
 
-A dilemma folyamatos stratégiai helyzet, nem külön felugró esemény vagy párbeszéd. A játékos döntései az építésen, a rombolásán, a technológiák feloldásán, az erőforrások megtartásán és az eladáson keresztül jelennek meg. **Jóváhagyva (2026-12-05):** ha a CO₂ eléri az 50%-ot, vége a játéknak (game over), lásd [CO₂-szám a HUD-on](#co₂-szám-a-hud-on). (Ez felülírja a korábbi „nincs game over” döntést.)
+A dilemma folyamatos stratégiai helyzet, nem külön felugró esemény vagy párbeszéd. A játékos döntései az építésen, a rombolásán, a technológiák feloldásán, az erőforrások megtartásán és az eladáson keresztül jelennek meg. **Jóváhagyva (2026-12-05):** ha a CO₂ eléri a 20%-ot, vége a játéknak (game over), lásd [CO₂-szám a HUD-on](#co₂-szám-a-hud-on). (Ez felülírja a korábbi „nincs game over” döntést.)
 
 Egy döntés akkor jelentős, ha legalább két szempont között választásra kényszerít. Például:
 
@@ -48,11 +48,11 @@ Ez a rész összehangolandó az [épületek és tech tree](./buildings-and-tech-
 ## CO₂-szám a HUD-on
 
 - A HUD egyetlen, összesített CO₂-pontszámot jelenít meg; külön pillanatnyi rátát vagy második környezeti mutatót nem. Ez játékbeli pontszám, nem valós mértékegység.
-- **Jóváhagyva:** a pontszám **százalékban** látszik. 100% = 6 240 pont, így a szám nagyon lassan nő: egy erős fosszilis bázis (kb. 52 pont/perc) kb. 60 valós perc (30 játéknap) alatt éri el az 50%-ot, a kezdő pumpjack (3 pont/perc) egyedül kb. 17 óra alatt.
+- **Jóváhagyva:** a pontszám **százalékban** látszik. 100% = 6 240 pont, így a szám nagyon lassan nő: egy erős fosszilis bázis (kb. 52 pont/perc) kb. 24 valós perc (12 játéknap) alatt éri el a halálos 20%-ot, a kezdő pumpjack (3 pont/perc) egyedül kb. 7 óra alatt.
 - A számláló a működő létesítmények tényleges kibocsátási értékéből és működési idejéből számítódik, ezért a kibocsátó épületek működése közben fokozatosan nő. Az energiahiány miatt arányosan csökkent termelés a számláló növekedését is arányosan csökkenti.
 - **Jóváhagyva:** a gáztisztítók csökkentik a szomszédos épületek kibocsátását, így a számláló lassabban nő. Több tisztító halmozódása: [javaslat](./buildings-and-tech-tree.md#épületek).
 - **Jóváhagyva:** a pályán a kibocsátás mértékétől függő köd jelenik meg: az **utolsó 5 játéknap** kibocsátását követi, ezért tisztítással és tisztább energiával ritkul. A HUD száma közben összesített marad. A köd csak látvány. A kibocsátás és a köd kapcsolatára vonatkozó javaslat: [Fény, árnyék és részecskék – Kibocsátás és köd](./lighting-shadows-particles.md#kibocsátás-és-köd-javaslat).
-- **Jóváhagyva: 50% a halálos szint.** Ekkor a játék megáll, és `GAME OVER` ablak jelenik meg a túlélt napok számával; onnan csak a főmenübe lehet lépni. A HUD-on a szám 35%-tól sárga, 45%-tól piros **(javaslat)**.
+- **Jóváhagyva (2026-12-05): 20% a halálos szint, 15%-tól figyelmeztetés.** 15%-tól a HUD CO₂-kijelzője pirosan villog (10%-tól sárga, **javaslat**). 20%-nál a játék megáll, és `GAME OVER` ablak jelenik meg a túlélt napok számával. Ezután a játék **nem menthető**; két gomb van: `FŐMENÜ` (vissza a főmenübe) és `FOLYTATÁS`, amely a mentési kártyák közül egy **másik mentést** tölt be.
 - Ezen kívül a kibocsátás nem okoz természeti károkat, nem rontja a termelést, és nem indít el külön büntető hatást.
 - A játék nem modellez természetkárosodást, annak visszafordítását vagy tartós következményeit. Az erdő, a tó és a mezők csak díszítő elemek.
 

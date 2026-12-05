@@ -31,7 +31,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 
 - a pénz;
 - az energiamérleg;
-- az egyetlen, összesített [CO₂-pontszám](./game-dilemma.md#co₂-szám-a-hud-on), százalékban (50% = game over);
+- az egyetlen, összesített [CO₂-pontszám](./game-dilemma.md#co₂-szám-a-hud-on), százalékban (20% = game over; 15%-tól pirosan villog);
 - a játékban eltelt napok száma;
 - a szünet / lejátszás ikon;
 - **(javaslat)** egy gomb, amely az irányítópultot nyitja.
@@ -174,7 +174,7 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 13. A kamera nem kerül a föld alá, és nem hatol be épületbe vagy járműbe.
 14. A játék a teljes böngészőablakot kitölti, átméretezés után is.
 15. A `BUILD` kártyák füstjelölős modelljei füstölnek.
-16. A HUD a CO₂-t százalékban mutatja; 50%-nál `GAME OVER` ablak jelenik meg, és a játék megáll.
+16. A HUD a CO₂-t százalékban mutatja; 15%-tól a kijelző pirosan villog; 20%-nál `GAME OVER` ablak jelenik meg, a játék megáll és nem menthető, csak a főmenü vagy egy másik mentés betöltése (`FOLYTATÁS`) érhető el.
 17. Az eladási csúszka a `-`/`+` gombon kívül húzással és a sávra kattintással is állítható.
 18. A tech tree húzással mozgatható, görgővel nagyítható, és jobbra görgetve minden szint elérhető.
 

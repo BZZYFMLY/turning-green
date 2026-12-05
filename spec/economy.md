@@ -15,12 +15,12 @@
 
 | Termék | Eladható | Ár | Előállítja | Felhasználja |
 |---|---|---:|---|---|
-| Szén (`coal`) | igen | 5 $ | szénbánya (+ kotró) | erőmű, hőerőmű, gyár |
-| Olaj (`oil`) | igen | 8 $ | pumpjack, olajfúrótorony | finomító |
-| Gáz (`gas`) | igen | 6 $ | gázfúrótorony | – |
-| Üzemanyag (`fuel`) | igen | 20 $ | finomító | – |
-| Áru (`goods`) | igen | 30 $ | gyár | – |
-| Energia (`energy`) | igen | 2 $ | erőmű, hőerőmű, szél, nap, atomerőmű | szinte minden épület |
+| Szén (`coal`) | igen | 8 $ | szénbánya (+ kotró) | erőmű, hőerőmű, gyár |
+| Olaj (`oil`) | igen | 12 $ | pumpjack, olajfúrótorony | finomító |
+| Gáz (`gas`) | igen | 9 $ | gázfúrótorony | – |
+| Üzemanyag (`fuel`) | igen | 30 $ | finomító | – |
+| Áru (`goods`) | igen | 45 $ | gyár | – |
+| Energia (`energy`) | igen | 3 $ | erőmű, hőerőmű, szél, nap, atomerőmű | szinte minden épület |
 | Uránérc | nem | – | uránbánya | urándúsító |
 | Reaktorfűtőanyag | nem | – | urándúsító | atomerőmű |
 | Kiégett fűtőelem | nem (díjas elszállítás, 25 $/egység) | – | atomerőmű | – |

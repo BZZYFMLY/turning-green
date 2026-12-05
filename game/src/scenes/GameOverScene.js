@@ -1,17 +1,23 @@
-// GAME OVER (spec/game-dilemma.md#co₂-szám-a-hud-on): the CO2 score reached the lethal 50%.
-// The game stands still; the only way on is back to the main menu.
+// GAME OVER (spec/game-dilemma.md#co₂-szám-a-hud-on): the CO2 score reached the lethal level.
+// The game stands still and cannot be saved any more; the player goes back to the main menu or continues
+// with another save (pick a save card, then LOAD).
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { services } from '../services.js';
 import { BALANCE } from '../config/balance.js';
 import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
+import { drawSaveCards } from '../ui/dialogs.js';
+import { slotInfo, loadSlot } from '../state/saveStore.js';
 
 export class GameOverScene extends Phaser.Scene {
   constructor() { super('GameOver'); }
 
   create() {
     this.ui = new Ui(this);
+    this.picking = false;
+    this.selected = null;
+    this.error = '';
     this.needsBuild = true;
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
@@ -25,13 +31,43 @@ export class GameOverScene extends Phaser.Scene {
     const ui = this.ui;
     ui.clear();
     const sim = services.sim;
-    const m = ui.modal(560, 300, { dim: 0.65 });
-    ui.text(m.x + m.w / 2, m.y + 56, S.gameOver.title, { size: 40, bold: true, color: T.c.bad, origin: [0.5, 0.5] });
-    ui.text(m.x + m.w / 2, m.y + 116, S.gameOver.reason(BALANCE.co2Lethal), { size: 17, wrap: m.w - 40, align: 'center', origin: [0.5, 0.5] });
-    ui.text(m.x + m.w / 2, m.y + 150, S.gameOver.lasted(sim?.day ?? 0), { size: 17, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
-    ui.button(m.x + m.w / 2 - 130, m.y + m.h - 76, 260, 48, S.gameOver.menu, () => {
-      this.scene.stop();
-      this.scene.get('Game').quitToMenu();
-    }, { style: 'filled', size: 17 });
+    const G = S.gameOver;
+    const m = ui.modal(this.picking ? 760 : 580, this.picking ? 420 : 320, { dim: 0.65 });
+    ui.text(m.x + m.w / 2, m.y + 52, G.title, { size: 40, bold: true, color: T.c.bad, origin: [0.5, 0.5] });
+    const rebuild = () => { this.needsBuild = true; };
+    if (!this.picking) {
+      ui.text(m.x + m.w / 2, m.y + 112, G.reason(BALANCE.co2Lethal), { size: 17, wrap: m.w - 40, align: 'center', origin: [0.5, 0.5] });
+      ui.text(m.x + m.w / 2, m.y + 148, G.lasted(sim?.day ?? 0), { size: 17, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
+      ui.text(m.x + m.w / 2, m.y + 178, G.noSave, { size: 13, color: T.c.dim, origin: [0.5, 0.5] });
+      const bw = (m.w - 72) / 2;
+      ui.button(m.x + 24, m.y + m.h - 76, bw, 48, G.menu, () => this.toMenu(), { style: 'outline', size: 16 });
+      const anySave = [1, 2, 3].some((n) => slotInfo(n));
+      ui.button(m.x + 48 + bw, m.y + m.h - 76, bw, 48, G.continue, () => { this.picking = true; rebuild(); }, { style: 'filled', size: 16, enabled: anySave });
+      if (!anySave) ui.text(m.x + m.w / 2, m.y + m.h - 14, G.noSaves, { size: 12, color: T.c.dim, origin: [0.5, 1] });
+      return;
+    }
+    // Pick another save to continue with.
+    ui.text(m.x + 28, m.y + 96, G.pick, { size: 15, color: T.c.dim });
+    drawSaveCards(ui, m.x + 28, m.y + 124, m.w - 56, 140, this.selected, (slot) => { if (slotInfo(slot)) { this.selected = slot; this.error = ''; rebuild(); } });
+    if (this.error) ui.text(m.x + 28, m.y + 278, this.error, { size: 14, color: T.c.bad, wrap: m.w - 56 });
+    ui.button(m.x + 28, m.y + m.h - 72, 180, 46, S.back, () => { this.picking = false; this.selected = null; rebuild(); }, { style: 'outline', size: 15 });
+    ui.button(m.x + m.w - 228, m.y + m.h - 72, 200, 46, G.load, () => this.loadSelected(), { style: 'filled', size: 15, enabled: this.selected !== null });
+  }
+
+  toMenu() {
+    this.scene.stop();
+    this.scene.get('Game').quitToMenu();
+  }
+
+  // not `load`: that name is the scene's Phaser loader
+  loadSelected() {
+    try {
+      const state = loadSlot(this.selected);
+      if (!state) return;
+      this.scene.get('Game').loadGame(state, this.selected);
+    } catch (e) {
+      this.error = S.menu.loadFailed(this.selected, e.message);
+      this.needsBuild = true;
+    }
   }
 }

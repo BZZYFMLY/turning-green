@@ -19,7 +19,9 @@ Game 3D (HUD mindig látszik)
 │                        │     ├── THANKS, NAH ─► Main Menu
 │                        │     └── YES, SURE ──► mentési ablak ─► Main Menu
 │                        └── Esc / X / RESUME ─► Game 3D
-├── CO₂ ≥ 50% ─────────► GAME OVER (a játék áll) ── FŐMENÜ ──► Main Menu
+├── CO₂ ≥ 20% ─────────► GAME OVER (a játék áll, nem menthető)
+│                        ├── FŐMENÜ ──► Main Menu
+│                        └── FOLYTATÁS ─► mentési kártyák ─► BETÖLTÉS ─► Game 3D (másik mentés)
 └── Tab / HUD-gomb ────► In-Game Menu (irányítópult; a játék fut)
                          ├── STATISTICS
                          ├── TECH TREE

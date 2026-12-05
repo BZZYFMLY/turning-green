@@ -344,7 +344,7 @@ A „first release” commit utáni módosítások. A döntések a specben is r�
 | Változás | Spec | Kód |
 |---|---|---|
 | A kezdőépület szénbánya helyett **pumpjack** (+ kis raktár); a kezdő energia 30 percig tart, közben 240 olaj termelődik | [Kezdőállapot](../spec/buildings-and-tech-tree.md#kezdőállapot) | `sim/simulation.js` `newGameState` |
-| A CO₂ **százalékban** látszik, nagyon lassan nő (100% = 6 240 pont; erős fosszilis bázissal 50% kb. 60 perc alatt) | [CO₂-szám](../spec/game-dilemma.md#co₂-szám-a-hud-on) | `config/balance.js`, `HudScene` |
+| A CO₂ **százalékban** látszik, nagyon lassan nő (100% = 6 240 pont; erős fosszilis bázissal 50% kb. 60 perc alatt; a 15. pont szerint később 20%-ra módosult) | [CO₂-szám](../spec/game-dilemma.md#co₂-szám-a-hud-on) | `config/balance.js`, `HudScene` |
 | **50% CO₂ = game over**: a játék megáll, `GAME OVER` ablak a napszámmal, onnan főmenü. Felülírja a korábbi „nincs game over” döntést | [Dilemma](../spec/game-dilemma.md#a-dilemma-működése) | `GameOverScene`, `Simulation.gameOver` |
 | A HUD-on és az irányítópulton **pause / play ikon** felirat helyett | [HUD](../spec/dashboard.md#hud-állandó-kijelző) | `Ui.iconButton` |
 | Az eladási csúszka **húzható és kattintható** is, nem csak `-`/`+` | [Eladás](../spec/dashboard.md#eladás) | `dashboard/statisticsPage.js` |
@@ -405,3 +405,10 @@ A spec által későbbre halasztott extrák elkészültek, `HIGH` részecske-fok
 - **Tech tree:** szélesebb csomópontok; a túl hosszú név kisebb betűvel, szükség esetén két sorban (az „Uranium Enrichment Plant” rácsúszott az árra).
 - **Build oldal:** görgetősáv (húzható csúszka, kattintásra lapozás).
 - **Ellenőrizve:** `npm run simulate` 33 ellenőrzés (helykorlátok, uránbánya +50%, lebontás a rátétekkel, régi mentés visszatérítése); Chrome: ghost a bányán, mindhárom jármű és a két kotró a helyén, zárolt üres sorok, tech tree, görgetősáv.
+
+## 15. CO₂-határ és gazdasági egyensúly (2026-12-05)
+
+- **CO₂:** a halálos szint 20% (eddig 50%), 15%-tól a HUD kijelzője pirosan villog. A skála maradt (100% = 6 240 pont): erős fosszilis bázissal kb. 24 perc a 20%. Game over után nincs mentés; `FŐMENÜ` vagy `FOLYTATÁS` egy másik mentéssel ([spec](../spec/game-dilemma.md#co₂-szám-a-hud-on)).
+- **Gazdasági dilemma:** a zöld energia túl drága volt, az eladásból nem lehetett fejlődni. Javítás ([spec](../spec/buildings-and-tech-tree.md#alapárak)): minden termék kb. +50% (szén 8, olaj 12, gáz 9, energia 3, üzemanyag 30, áru 45 $); szélerőmű 900, napelempark 1 000, napelemfarm 2 000 $. A szélerőmű így gyorsabban térül meg (kb. 28 perc), mint a széntüzelésű erőmű (kb. 54 perc), és a kezdőpénzből is megvehető.
+- **Ellenőrizve:** `npm run simulate` 37 ellenőrzés (15% csak figyelmeztet, 20% game over, megtérülési sorrend); Chrome: villogás, game over ablak mentés nélkül, `Esc` nem nyit pause menüt, `FOLYTATÁS` betölt egy másik mentést.
+- **Figyelem:** a régi mentés, amelyben a CO₂ már 20% fölött van, betöltéskor azonnal game overbe fut.

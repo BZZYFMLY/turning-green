@@ -21,34 +21,36 @@
 
 ## Alapárak
 
+**Jóváhagyva (2026-12-05):** minden termék kb. 50%-kal többet ér, mint az első változatban (szén 5, olaj 8, gáz 6, energia 2, üzemanyag 20, áru 30 $ volt), mert az eladásból túl lassan lehetett fejlődni.
+
 | Nyersanyag | Ár |
 |---|---|
-| Szén | 5 $ |
-| Olaj | 8 $ |
-| Gáz | 6 $ |
-| Energia | 2 $ |
-| Üzemanyag | 20 $ |
-| Áru | 30 $ |
+| Szén | 8 $ |
+| Olaj | 12 $ |
+| Gáz | 9 $ |
+| Energia | 3 $ |
+| Üzemanyag | 30 $ |
+| Áru | 45 $ |
 
 ## Épületek
 
 | Épület (slug) | Szükséglet | Termelés | Érték (nettó $/perc) | Szennyezés |
 |---|---|---|---|---|
-| Szénbánya (`coal-mine`) | 5 energia | 10 szén | ~40 | +3 |
-| Kotró (`excavator`) | – | a bánya kitermelése +50%; bányára kerül ([rátét](#rátétek)) | +25 | +2 |
-| Erőmű (`powerplant`) | 10 szén | 40 energia | ~30 | +6 |
-| Hőerőmű (`power-station`) | 40 szén | 200 energia | ~200 | +10 |
+| Szénbánya (`coal-mine`) | 5 energia | 10 szén | ~65 | +3 |
+| Kotró (`excavator`) | – | a bánya kitermelése +50%; bányára kerül ([rátét](#rátétek)) | +40 | +2 |
+| Erőmű (`powerplant`) | 10 szén | 40 energia | ~40 | +6 |
+| Hőerőmű (`power-station`) | 40 szén | 200 energia | ~280 | +10 |
 | Transzformátor (`transformer-station`) | – | megszünteti a 10%-os energiaveszteséget | 0 | 0 |
-| Napelempark (`solar-park`) | – | 15 energia | 30 | 0 |
-| Napelemfarm (`solar-farm`) | – | 30 energia | 60 | 0 |
-| Szélerőmű (`wind-turbine`) | – | 12 energia | 24 | 0 |
-| Pumpjack (`oil-pumpjack`) | 3 energia | 8 olaj | ~58 | +3 |
-| Gázfúrótorony (`gas-drilling-rig`) | 6 energia | 12 gáz | ~60 | +2 |
-| Olajfúrótorony (`oil-drilling-rig`) | 15 energia | 40 olaj | ~290 | +5 |
-| Finomító (`oil-refinery`) | 20 energia, 30 olaj | 25 üzemanyag | ~220 | +9 |
+| Napelempark (`solar-park`) | – | 15 energia | 45 | 0 |
+| Napelemfarm (`solar-farm`) | – | 30 energia | 90 | 0 |
+| Szélerőmű (`wind-turbine`) | – | 12 energia | 36 | 0 |
+| Pumpjack (`oil-pumpjack`) | 3 energia | 8 olaj | ~87 | +3 |
+| Gázfúrótorony (`gas-drilling-rig`) | 6 energia | 12 gáz | ~90 | +2 |
+| Olajfúrótorony (`oil-drilling-rig`) | 15 energia | 40 olaj | ~435 | +5 |
+| Finomító (`oil-refinery`) | 20 energia, 30 olaj | 25 üzemanyag | ~330 | +9 |
 | Nedves gáztisztító (`scrubbers`) | 12 energia | a közvetlenül szomszédos mezőn lévő épületek szennyezése -80% | 0 | 0 |
 | Száraz gáztisztító (`scrubber-dry`) | 6 energia | a közvetlenül szomszédos mezőn lévő épületek szennyezése -50% | 0 | 0 |
-| Gyár (`factory`) | 20 energia, 10 szén | 6 áru | ~90 | +7 |
+| Gyár (`factory`) | 20 energia, 10 szén | 6 áru | ~130 | +7 |
 | Kis raktár (`warehouse`) | 2 energia | 500 egység tárhely | 0 | 0 |
 | Nagy rakodóraktár (`loading-warehouse`) | 2 energia | 1 000 egység tárhely | 0 | 0 |
 | Teherautó (`truck`, `tanker-truck`) | – | dísz és kis bónusz; raktárhoz kerül ([rátét](#rátétek)) | 0 | 0 |
@@ -110,6 +112,8 @@ A jóváhagyott működés szerint a nedves gáztisztító 12 energia/percet has
 
 ## Technológiafeloldási és építési költségek (javaslat)
 
+**Jóváhagyva (2026-12-05):** a tiszta energia olcsóbb lett (szélerőmű 1 600 → 900, napelempark 1 800 → 1 000, napelemfarm 3 600 → 2 000 $), mert túl drága volt. Megtérülés az új árakkal (építés + feloldás, energiaveszteséggel): szélerőmű kb. 28, napelempark kb. 25, napelemfarm kb. 36, széntüzelésű erőmű kb. 54 perc; a szénbánya kb. 8, a pumpjack kb. 7 perc, de szennyeznek.
+
 Az alábbi összegek **játékegyensúlyi javaslatok**, nem valós építési költségek és még nem jóváhagyott értékek. A feloldási ár egyszeri technológiai költség; az építési ár minden elhelyezett példányra vonatkozik. A játék jelenlegi szabálya szerint pénz kézi eladásból származik. A `0` azt jelenti, hogy nincs feloldási díj, nem azt, hogy az épület ingyen megépíthető.
 
 A költségek a tervezett játékmeneti sorrendet és a termelési ráták nagyságrendjét fejezik ki: a belépő technológiák olcsók, a nagyobb ipari termelés és a nukleáris ág jelentős beruházást kér. Ezek nem valós beruházási költségekből átszámolt árak. Fejlesztési/upgrade ár nincs megadva, mert a fejlesztési szintek és hatásaik még nincsenek specifikálva.
@@ -118,7 +122,7 @@ A költségek a tervezett játékmeneti sorrendet és a termelési ráták nagys
 
 Az új mentés **1 000 $ kezdőpénzt** kap **(a pontos összeg javaslat)**, és egy már megépített pumpjackkel (`oil-pumpjack`, jóváhagyva, 2026-12-05) és kis raktárral (`warehouse`) indul; ezek ára nem vonódik le a kezdőpénzből. A központi készlet **150 energiaegységgel indul** (jóváhagyva); a **0 kezdő szén** alapértelmezett balanszjavaslat.
 
-A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezdő energia 30 percre elég, közben 240 olaj termelődik (1 920 $). A kezdőpénzzel együtt (2 920 $) ez fedez például egy szélerőművet (1 600 $), vagy egy szénbányát (500 $) és egy erőművet (300 + 1 200 $). A szénbánya technológiája a kezdéstől fel van oldva (ingyenes, előfeltétel nélküli).
+A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezdő energia 30 percre elég, közben 240 olaj termelődik (2 880 $). Már a kezdőpénz (1 000 $) is fedez egy szélerőművet (900 $); a 30 perc alatt összejön például egy szénbánya (500 $) és egy erőmű (300 + 1 200 $) ára is. A szénbánya technológiája a kezdéstől fel van oldva (ingyenes, előfeltétel nélküli).
 
 | Tier | Technológia / modell (slug) | Előfeltétel | Feloldás ($) | Építés ($) |
 |---|---|---|---:|---:|
@@ -129,13 +133,13 @@ A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezd�
 | 0 | Tó (`lake`) | Díszítő pályaelem, nem feloldható technológia | – | – |
 | 0 | Famező (`tree-field`) | Díszítő pályaelem, nem feloldható technológia | – | – |
 | 0 | Bokormező (`bush-field`) | Díszítő pályaelem, nem feloldható technológia | – | – |
-| 1 | Szélerőmű (`wind-turbine`) | nincs; a tiszta energiaág közvetlenül elérhető | 0 | 1 600 |
-| 1 | Napelempark (`solar-park`) | nincs; a tiszta energiaág közvetlenül elérhető | 0 | 1 800 |
+| 1 | Szélerőmű (`wind-turbine`) | nincs; a tiszta energiaág közvetlenül elérhető | 0 | 900 |
+| 1 | Napelempark (`solar-park`) | nincs; a tiszta energiaág közvetlenül elérhető | 0 | 1 000 |
 | 1 | Erőmű (`powerplant`) | Bánya | 300 | 1 200 |
 | 1 | Transzformátor (`transformer-station`) | legalább egy energiatermelő technológia | 250 | 800 |
 | 1 | Gázfúrótorony (`gas-drilling-rig`) | Pumpjack és legalább egy energiatermelő technológia | 400 | 1 400 |
 | 1 | Rakodóraktár (`loading-warehouse`) | Raktár | 200 | 500 |
-| 2 | Napelemfarm (`solar-farm`) | Napelempark és Transzformátor | 900 | 3 600 |
+| 2 | Napelemfarm (`solar-farm`) | Napelempark és Transzformátor | 900 | 2 000 |
 | 2 | Hőerőmű (`power-station`) | Bánya és Erőmű | 900 | 3 200 |
 | 2 | Olajfúrótorony (`oil-drilling-rig`) | Pumpjack és Transzformátor | 1 000 | 3 000 |
 | 2 | Finomító (`oil-refinery`) | Olajfúrótorony és Transzformátor | 1 000 | 2 800 |

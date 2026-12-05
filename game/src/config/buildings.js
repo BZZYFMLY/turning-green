@@ -39,14 +39,14 @@ export const BUILDINGS = [
   B('oil-pumpjack', { name: 'Oil Pumpjack', category: 'Extraction', tier: 0, needs: { energy: 3 }, produces: { oil: 8 }, pollution: 3, build: 650, branch: 'fossil' }),
   B('warehouse', { name: 'Warehouse', category: 'Storage', tier: 0, needs: { energy: 2 }, storage: 500, build: 200, effect: '+500 storage' }),
   // Tier 1
-  B('wind-turbine', { name: 'Wind Turbine', category: 'Energy', tier: 1, produces: { energy: 12 }, build: 1600, branch: 'clean' }),
-  B('solar-park', { name: 'Solar Park', category: 'Energy', tier: 1, produces: { energy: 15 }, build: 1800, branch: 'clean' }),
+  B('wind-turbine', { name: 'Wind Turbine', category: 'Energy', tier: 1, produces: { energy: 12 }, build: 900, branch: 'clean' }),
+  B('solar-park', { name: 'Solar Park', category: 'Energy', tier: 1, produces: { energy: 15 }, build: 1000, branch: 'clean' }),
   B('powerplant', { name: 'Power Plant', category: 'Energy', tier: 1, needs: { coal: 10 }, produces: { energy: 40 }, pollution: 6, unlock: 300, build: 1200, prereq: ['coal-mine'], branch: 'fossil' }),
   B('transformer-station', { name: 'Transformer', category: 'Infrastructure', tier: 1, transformer: true, unlock: 250, build: 800, prereq: ['anyEnergy'], effect: 'Removes the 10% energy loss' }),
   B('gas-drilling-rig', { name: 'Gas Drilling Rig', category: 'Extraction', tier: 1, needs: { energy: 6 }, produces: { gas: 12 }, pollution: 2, unlock: 400, build: 1400, prereq: ['oil-pumpjack', 'anyEnergy'], branch: 'fossil' }),
   B('loading-warehouse', { name: 'Loading Warehouse', category: 'Storage', tier: 1, needs: { energy: 2 }, storage: 1000, unlock: 200, build: 500, prereq: ['warehouse'], effect: '+1000 storage' }),
   // Tier 2
-  B('solar-farm', { name: 'Solar Farm', category: 'Energy', tier: 2, produces: { energy: 30 }, unlock: 900, build: 3600, prereq: ['solar-park', 'transformer-station'], branch: 'clean' }),
+  B('solar-farm', { name: 'Solar Farm', category: 'Energy', tier: 2, produces: { energy: 30 }, unlock: 900, build: 2000, prereq: ['solar-park', 'transformer-station'], branch: 'clean' }),
   B('power-station', { name: 'Thermal Power Station', category: 'Energy', tier: 2, needs: { coal: 40 }, produces: { energy: 200 }, pollution: 10, unlock: 900, build: 3200, prereq: ['coal-mine', 'powerplant'], branch: 'fossil' }),
   B('oil-drilling-rig', { name: 'Oil Drilling Rig', category: 'Extraction', tier: 2, needs: { energy: 15 }, produces: { oil: 40 }, pollution: 5, unlock: 1000, build: 3000, prereq: ['oil-pumpjack', 'transformer-station'], branch: 'fossil' }),
   B('oil-refinery', { name: 'Oil Refinery', category: 'Processing', tier: 2, needs: { energy: 20, oil: 30 }, produces: { fuel: 25 }, pollution: 9, unlock: 1000, build: 2800, prereq: ['oil-drilling-rig', 'transformer-station'], branch: 'fossil' }),

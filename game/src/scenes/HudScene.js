@@ -45,6 +45,8 @@ export class HudScene extends Phaser.Scene {
     this.fields = {};
     cells.forEach(([label, key], k) => {
       const x = 16 + k * cw;
+      // Red flash behind the CO2 value from the warning level (spec/game-dilemma.md).
+      if (key === 'co2') { this.co2Flash = ui.rect(x - 8, 4, cw - 10, BAR_H - 8, 0xff3030, 1, { radius: 6 }); this.co2Flash.setAlpha(0); }
       ui.text(x, 6, label, { size: 11, bold: true, color: T.c.dim });
       this.fields[key] = ui.text(x, 22, '', { size: 18, bold: true });
     });
@@ -62,7 +64,7 @@ export class HudScene extends Phaser.Scene {
     if (color && this.last[`${key}-c`] !== color) { f.setColor(color); this.last[`${key}-c`] = color; }
   }
 
-  update(_t, delta) {
+  update(time, delta) {
     if (this.needsBuild) { this.needsBuild = false; this.build(); }
     const sim = services.sim, g = this.game3;
     if (!sim || !g) return;
@@ -70,7 +72,11 @@ export class HudScene extends Phaser.Scene {
     this.set('money', money(sim.money));
     this.set('energy', `${bal >= 0 ? '+' : ''}${num(bal, 1)} ${S.perMin} · ${Math.floor(sim.state.stock.energy)}`, bal >= 0 ? T.c.good : T.c.bad);
     const pct = sim.co2Percent;
-    this.set('co2', `${pct.toFixed(pct < 10 ? 2 : 1)}%`, pct >= BALANCE.co2Lethal - 5 ? T.c.bad : pct >= BALANCE.co2Lethal - 15 ? T.c.warn : T.c.text);
+    // Normal below 10%, yellow from 10%, flashing red from the warning level (15%); 20% is game over.
+    const warn = pct >= BALANCE.co2Warn;
+    const blink = warn && Math.floor(time / 350) % 2 === 0;
+    this.set('co2', `${pct.toFixed(2)}%`, warn ? (blink ? '#ffffff' : T.c.bad) : pct >= BALANCE.co2Warn - 5 ? T.c.warn : T.c.text);
+    this.co2Flash?.setAlpha(blink ? 0.55 : 0);
     this.set('day', String(sim.day));
     const used = sim.used(), cap = sim.capacity();
     this.set('storage', `${Math.floor(used)} / ${cap}`, used >= cap - 0.5 ? T.c.warn : T.c.text);

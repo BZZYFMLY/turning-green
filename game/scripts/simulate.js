@@ -2,6 +2,8 @@
 // Run: npm run simulate. Prints each scenario and fails with exit code 1 if a spec example does not hold.
 import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { BALANCE } from '../src/config/balance.js';
+import { PRODUCT } from '../src/config/products.js';
+import { DEF } from '../src/config/buildings.js';
 
 let failed = 0;
 const check = (name, cond, detail = '') => {
@@ -75,7 +77,7 @@ const place = (sim, slug, i, j, host) => {
   place(sim, 'warehouse', 0, 0); place(sim, 'powerplant', 10, 0); // coal 10/min -> reserve 50
   const r = sim.sell('coal', 1000);
   check('cannot sell below the reserve', r.sold === 50 && sim.state.stock.coal === 50, `sold ${r.sold}`);
-  check('income = amount x price', r.income === 50 * 5);
+  check('income = amount x price', r.income === 50 * PRODUCT.coal.price, `${r.income}`);
 }
 
 // 5. Scrubbers: multiplicative stacking, capped at 90%.
@@ -147,7 +149,7 @@ const place = (sim, slug, i, j, host) => {
   const sim = new Simulation(newGameState(1));
   check('starting pumpjack does not specialize', sim.specialization() === null);
   place(sim, 'wind-turbine', 20, 20);
-  check('clean leads -> 10% off wind', sim.buildPrice('wind-turbine') === 1440 && sim.buildPrice('coal-mine') === 500);
+  check('clean leads -> 10% off wind', sim.buildPrice('wind-turbine') === Math.round(DEF['wind-turbine'].build * 0.9) && sim.buildPrice('coal-mine') === DEF['coal-mine'].build);
   place(sim, 'oil-pumpjack', 30, 30);
   check('tie -> no discount', sim.specialization() === null);
 }
@@ -174,15 +176,33 @@ const place = (sim, slug, i, j, host) => {
   check('destroy refunds half', d.refund === Math.floor(paid / 2), `paid ${paid}, refund ${d.refund}`);
 }
 
-// 11. CO2 in percent; 50% ends the game (100% = 6240 points).
+// 11. CO2 in percent (100% = 6240 points): 15% warns, 20% ends the game.
 {
   const sim = new Simulation(newGameState(1));
-  check('strong fossil base (52/min) reaches 50% in 60 min', near(BALANCE.co2Full * 0.5 / 52, 60, 0.01), `${(BALANCE.co2Full * 0.5 / 52).toFixed(1)} min`);
+  const minutes = BALANCE.co2Full * BALANCE.co2Lethal / 100 / 52;
+  check('strong fossil base (52/min) reaches 20% in ~24 min', near(minutes, 24, 0.01), `${minutes.toFixed(1)} min`);
   const events = [];
   sim.on((e) => events.push(e.type));
-  sim.setCo2Percent(49.999);
+  sim.setCo2Percent(BALANCE.co2Warn + 0.5);
+  run(sim, 5);
+  check('15% only warns', !sim.gameOver && !sim.paused);
+  sim.setCo2Percent(BALANCE.co2Lethal - 0.001);
   run(sim, 30);
-  check('50% -> game over once, simulation paused', events.filter((e) => e === 'gameover').length === 1 && sim.paused && sim.co2Percent >= 50, `${sim.co2Percent.toFixed(3)}%`);
+  check('20% -> game over once, simulation paused', events.filter((e) => e === 'gameover').length === 1 && sim.paused && sim.co2Percent >= 20, `${sim.co2Percent.toFixed(3)}%`);
+}
+
+// 12. Economy after the 2026-12-05 rebalance: clean energy pays back faster than a coal power plant per $.
+{
+  const perMin = (slug, loss = 0.9) => {
+    const d = DEF[slug];
+    const out = Object.entries(d.produces).reduce((a, [k, q]) => a + q * (k === 'energy' ? loss : 1) * PRODUCT[k].price, 0);
+    const inp = Object.entries(d.needs).reduce((a, [k, q]) => a + q * PRODUCT[k].price, 0);
+    return out - inp;
+  };
+  const payback = (slug) => (DEF[slug].build + DEF[slug].unlock) / perMin(slug);
+  console.log(`     payback (min): wind ${payback('wind-turbine').toFixed(0)}, solar park ${payback('solar-park').toFixed(0)}, solar farm ${payback('solar-farm').toFixed(0)}, power plant ${payback('powerplant').toFixed(0)}, coal mine ${payback('coal-mine').toFixed(0)}, pumpjack ${payback('oil-pumpjack').toFixed(0)}`);
+  check('wind pays back faster than a coal power plant', payback('wind-turbine') < payback('powerplant'));
+  check('the starting money buys a wind turbine', BALANCE.startMoney >= DEF['wind-turbine'].build);
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

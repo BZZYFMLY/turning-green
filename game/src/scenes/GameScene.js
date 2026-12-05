@@ -217,6 +217,12 @@ export class GameScene extends Phaser.Scene {
 
   snapshot() { return this.sim.snapshot(); }
 
+  /** Replaces the running game with a loaded save (from the GAME OVER window). */
+  loadGame(state, slot) {
+    for (const k of ['Pause', 'Dashboard', 'Hud', 'GameOver']) this.scene.stop(k);
+    this.scene.restart({ state, slot });
+  }
+
   quitToMenu() {
     for (const k of ['Pause', 'Dashboard', 'Hud', 'GameOver']) this.scene.stop(k);
     this.scene.start('MainMenu');

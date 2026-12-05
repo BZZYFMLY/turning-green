@@ -84,7 +84,10 @@ const en = {
     built: (n) => `built: ${n}`,
   },
   pause: { title: 'PAUSED', note: 'The game stands still while this menu is open. Esc resumes.' },
-  gameOver: { title: 'GAME OVER', reason: (p) => `CO₂ reached ${p}%. Nature could not take any more.`, lasted: (n) => `You lasted ${n} ${n === 1 ? 'day' : 'days'}.`, menu: 'MAIN MENU' },
+  gameOver: {
+    title: 'GAME OVER', reason: (p) => `CO₂ reached ${p}%. Nature could not take any more.`, lasted: (n) => `You lasted ${n} ${n === 1 ? 'day' : 'days'}.`, menu: 'MAIN MENU',
+    continue: 'CONTINUE', noSave: 'This game can no longer be saved.', noSaves: 'There is no save to continue with.', pick: 'Choose a save to continue with:', load: 'LOAD',
+  },
   wikiPage: { title: 'ASSET WIKI', more: 'Scroll for more', deco: 'deco', tier: (n) => `T${n}` },
   describe: {
     produces: 'Produces', needs: 'Needs', emission: 'Emission', unlock: 'Unlock', build: 'Build', requires: 'Requires', cls: 'Class',
@@ -188,7 +191,10 @@ const hu = {
     built: (n) => `megépítve: ${n}`,
   },
   pause: { title: 'SZÜNET', note: 'Amíg ez a menü nyitva van, a játék áll. Esc: folytatás.' },
-  gameOver: { title: 'VÉGE A JÁTÉKNAK', reason: (p) => `A CO₂ elérte a(z) ${p}%-ot. A természet nem bírta tovább.`, lasted: (n) => `${n} napig bírtad.`, menu: 'FŐMENÜ' },
+  gameOver: {
+    title: 'VÉGE A JÁTÉKNAK', reason: (p) => `A CO₂ elérte a(z) ${p}%-ot. A természet nem bírta tovább.`, lasted: (n) => `${n} napig bírtad.`, menu: 'FŐMENÜ',
+    continue: 'FOLYTATÁS', noSave: 'Ez a játék már nem menthető.', noSaves: 'Nincs mentés, amellyel folytatni lehetne.', pick: 'Válaszd ki, melyik mentéssel folytatod:', load: 'BETÖLTÉS',
+  },
   wikiPage: { title: 'ASSET WIKI', more: 'Görgess a többiért', deco: 'dísz', tier: (n) => `${n}. szint` },
   describe: {
     produces: 'Termel', needs: 'Igény', emission: 'Kibocsátás', unlock: 'Feloldás', build: 'Építés', requires: 'Előfeltétel', cls: 'Osztály',

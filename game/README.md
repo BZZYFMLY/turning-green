@@ -61,7 +61,8 @@ Canvas layers (all in `#root`): world (Three.js, owned by `GameScene`), UI (Phas
 - Card and wiki smoke has its own small pool (300 per model), outside the world's PARTICLE QUALITY budget.
 - Language: English or Hungarian, chosen in the settings; default is the browser's language. The choice is stored only once the player picks one.
   The logic returns reason codes (e.g. `noMoney`), the UI translates them. Adding a language = adding a block to `texts.js`.
-- CO₂ is shown in percent: 100% = 6 240 points (`BALANCE.co2Full`); at 50% (`BALANCE.co2Lethal`) the game is over.
+- CO₂ is shown in percent: 100% = 6 240 points (`BALANCE.co2Full`); from 15% (`co2Warn`) the HUD value flashes red, at 20%
+  (`co2Lethal`) the game is over: no saving, only MAIN MENU or CONTINUE with another save.
 - The tech tree is drawn at full size in its own Phaser camera that clips it to the page; drag to move, wheel to zoom.
 - Attachments: excavators stand on coal/uranium mines, vehicles at warehouses (`config/attachments.js` holds the places, measured
   from the model scripts). They take no cells; destroying the host removes them. Old free-standing ones are refunded on load.
