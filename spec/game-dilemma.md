@@ -1,10 +1,10 @@
-# Játékmeneti dilemma: gazdaság és természet
+# Játékmeneti dilemma: gazdaság és kibocsátás
 
-> **Állapot: tervezési vázlat.** Az alapirány jóváhagyott: a játékos a gazdasági növekedés és a természet védelme között egyensúlyoz. A konkrét küszöbértékek, árak és termelési számok még nincsenek jóváhagyva.
+> **Állapot: tervezési vázlat.** Az alapirány jóváhagyott: a játékos a gazdasági növekedés és a HUD-on látható kibocsátási szám között egyensúlyoz. A CO₂-szám statisztika, természeti károkat nem okoz. A balanszértékeket játék tesztelésekor vizsgáljuk felül.
 
 ## Alapötlet
 
-A játékos egy ipari termelési rendszert épít és fejleszt. A nagyobb termelés több eladható árut és több fejlesztési lehetőséget adhat, de általában több energiát és nyersanyagot igényel, és növeli a CO₂-kibocsátást vagy a környezet más terhelését. A tisztább megoldások kisebb terhelést okoznak, de beruházást, helyet, időt vagy más erőforrást kérnek.
+A játékos egy ipari termelési rendszert épít és fejleszt. A nagyobb termelés több eladható árut és több fejlesztési lehetőséget adhat, de általában több energiát és nyersanyagot igényel, és növeli a HUD-on látható összesített CO₂-számot. A tisztább megoldások kisebb kibocsátást adnak, de beruházást, helyet, időt vagy más erőforrást kérnek.
 
 Nincs egyetlen tökéletes épület vagy fejlesztési út. A játékosnak kell eldöntenie, mikor vállal nagyobb termelést, mikor fogja vissza azt, és mikor költ a tisztább technológiára.
 
@@ -12,7 +12,7 @@ Nincs egyetlen tökéletes épület vagy fejlesztési út. A játékosnak kell e
 
 - Növelni a fenntarthatóan működtethető termelést és a pénzügyi tartalékot.
 - Elég energiát és alapanyagot biztosítani a termelési láncoknak.
-- Alacsonyan tartani a CO₂-kibocsátást és a természet összesített terhelését.
+- Figyelni a HUD-on fokozatosan növekvő CO₂-számot.
 - Előrehaladni a technológiai fában úgy, hogy a választott fejlesztéseknek valódi előnye és ára legyen.
 
 A célok összeütközhetnek. Egy új erőmű például megoldhatja az energiahiányt, miközben növeli a kibocsátást és további szénigényt teremt.
@@ -28,38 +28,29 @@ Egy döntés akkor jelentős, ha legalább két szempont között választásra 
 - új termelési kapacitás vagy a meglévő rendszer hatékonyabbá tétele;
 - gyors technológiai előrelépés vagy az alapanyagok és pénz tartalékolása.
 
-A következmények legyenek láthatók a termelési adatokban, a pénzügyi helyzetben, az energia- és nyersanyagkészletben, valamint a kibocsátási mutatóban. A játék jelezze előre, ha egy döntés ellátási hiányhoz vagy nagyobb környezeti terheléshez vezethet.
+A következmények legyenek láthatók a termelési adatokban, a pénzügyi helyzetben, az energia- és nyersanyagkészletben, valamint a HUD egyetlen CO₂-számában. A játék jelezze előre, ha egy döntés ellátási hiányhoz vagy nagyobb kibocsátási értékhez vezethet.
 
 ## Gazdaság és készletek
 
 - A pénz elsősorban termékek kézi eladásából származik, az [irányítópult](./dashboard.md#eladás) leírása szerint.
+- Az új mentés 150 $-ral, egy már megépített bányával és 150 energiaegységgel indul; a bánya nem kerül pénzbe a játék kezdetén. A kezdőpénz, a bánya és a 150 energiaegység jóváhagyott; a 0 kezdő szén alapértelmezett balanszjavaslat. Ezzel a bánya elegendő szenet termelhet az első erőmű feloldásához és megépítéséhez, ha a játékos 10 szenet megtart az erőmű induló működéséhez.
 - Az energia és a termelési láncokhoz szükséges alapanyagok nem automatikusan eladható „feleslegek”: a játékosnak számolnia kell a saját erőművek és épületek jövőbeli igényével.
-- Eladáskor a játékos ne tudja véletlenül eladni azt a készletet, amely a működéshez szükséges. **Javasolt szabály:** az eladható mennyiséget a pillanatnyi készlet és a beállított működési tartalék különbsége adja. A tartalék beállítása és az eladási felület pontos viselkedése még nyitott kérdés.
-- **Energiahiány:** ha az összes elérhető energia kevesebb, mint az aktív épületek igénye, az energiát arányosan kell elosztani a fogyasztók között. Az épületek termelése az általuk megkapott energia arányában csökken: például egy 20 energiát igénylő gyár 10 energia mellett 50%-os teljesítménnyel termel. Teljes energiahiánynál a termelés leáll. A csökkentett termelést az épület adatain és az irányítópulton is jelezni kell. Az energiahiány miatt csökkent termelés kibocsátása is arányosan csökken.
-- Ha egy épület más szükséges alapanyag nélkül marad, az alapanyaghiány kezelését külön szabályban kell meghatározni; az automatikus vásárlás még nincs eldöntve.
-- Az új kapacitás önmagában nem jelent nyereséget: figyelembe kell venni az energia-, alapanyag-, tárolási és környezeti költségeket is.
+- A járművek szállítási kapacitása és a központi készlet kapacitása korlátlan, kivéve a kiégett fűtőelem készletét, amely véges; pontos limitje még meghatározandó.
+- Egyetlen központi készlet van: minden épület ebből veszi fel a szükséges erőforrásokat, és ebbe adja le a termelését. Az épületeknek nincs saját vagy elkülönített raktárkészletük.
+- Nincs épületenkénti alapanyagkészlet: minden épület ugyanabból a központi készletből vesz fel erőforrást. Az eladási felület központi működési tartalékának szabálya még nyitott; az eladás nem hoz létre épületenként elkülönített készletet.
+- **Jóváhagyott energiahiány-szabály:** ha az összes elérhető energia kevesebb, mint az aktív épületek igénye, az energiát arányosan kell elosztani a fogyasztók között. Az épületek termelése az általuk megkapott energia arányában csökken: például egy 20 energiát igénylő gyár 10 energia mellett 50%-os teljesítménnyel termel. Teljes energiahiánynál a termelés leáll. A csökkentett termelést az épület adatain és az irányítópulton is jelezni kell. Az energiahiány miatt csökkent termelés kibocsátása is arányosan csökken.
+- Ha egy épület szükséges, nem energia jellegű alapanyaga elfogy a központi készletből, az adott épület termelése leáll, és az alapanyag pótlásakor újraindul. Automatikus vásárlás nincs.
+- A központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyisége az irányítópulton látható. A kiégett fűtőelem a központi készlet véges kapacitását fogyasztja. Ha a készlet betelik, az atomerőmű leáll; a fizetős elszállítási szolgáltatás után, amikor ismét van hely, újraindulhat. Külön hulladékkezelő technológia vagy modell nincs.
+- Az új kapacitás önmagában nem jelent nyereséget: figyelembe kell venni az energia-, alapanyag-, logisztikai/építési és környezeti költségeket is.
 
 Ez a rész összehangolandó az [épületek és tech tree](./buildings-and-tech-tree.md) és az [irányítópult](./dashboard.md) szabályaival.
 
-## CO₂ és a természet terhelése
+## CO₂-szám a HUD-on
 
-A kibocsátás legyen a gazdasági döntések egyik fő következménye, ne csupán épületkártyán szereplő díszítő adat.
-
-- Minden termelő épület mutassa a kibocsátását és azt, hogy az érték idővel hogyan változik.
-- Tisztító, erdősítő és más környezetvédő épületek csökkenthessék a terhelést, de működésüknek legyen költsége, energiaigénye, hatótávja vagy helyigénye.
-- A kibocsátás és az elnyelés együtt határozza meg a rendszer nettó terhelését.
-- **Javaslat:** legyen külön látható az időegység alatti nettó CO₂-kibocsátás és a felhalmozódó összesített terhelés. A pontos értelmezést és a hozzájuk tartozó játékmeneti következményeket még ki kell választani.
-- A természet állapotára gyakorolt hatás legyen fokozatos és előre jelezhető. Ne egyetlen, váratlan küszöb büntesse meg a játékost.
-- A természetvédő megoldásnak gazdasági értéke legyen: csökkentse a terhelést, mérsékeljen egy későbbi működési kockázatot, vagy nyisson meg tisztább fejlődési utat. A játékosnak látnia kell, miért éri meg rá költeni.
-
-### Lehetséges környezeti következmények
-
-Az alábbiak ötletek, nem végleges szabályok. Csak olyan következmény kerüljön a játékba, amely a meglévő építési, termelési és készletkezelési rendszerekben világosan megjeleníthető.
-
-- Magas kibocsátásnál romolhat egy környezeti mutató, vagy csökkenhet a természetes elnyelés.
-- A tartós túlterhelés csökkentheti egyes erőforrások vagy termelő területek hatékonyságát.
-- A tisztítás és a kibocsátáscsökkentés visszafordíthatja a romlást, de ne legyen azonnali és ingyenes megoldás.
-- A természeti területek elhelyezése és megőrzése korlátozza az ipari terjeszkedést, miközben elnyelő vagy más védelmi előnyt adhat.
+- A HUD egyetlen, összesített CO₂-pontszámot jelenít meg; külön pillanatnyi rátát vagy második környezeti mutatót nem. Ez játékbeli pontszám, nem valós mértékegység.
+- A számláló a működő létesítmények tényleges kibocsátási értékéből és működési idejéből számítódik, ezért a kibocsátó épületek működése közben fokozatosan nő. Az energiahiány miatt arányosan csökkent termelés a számláló növekedését is arányosan csökkenti.
+- A CO₂-szám csak statisztika. A kibocsátás nem okoz természeti károkat, nem rontja a termelést, és nem indít el külön büntető hatást.
+- A játék nem modellez természetkárosodást, annak visszafordítását vagy tartós következményeit.
 
 ## Tech tree: nehéz, érdekes és tartós döntések
 
@@ -71,15 +62,15 @@ A technológiai fa ne pusztán egyre erősebb épületek listája legyen. A felo
 - A fejlesztés következménye maradjon érezhető később is: termelési előny, kisebb kibocsátás, más készletigény vagy új építési lehetőség formájában.
 - A játékos a feloldás előtt lássa a fő hatást és a fontos költségeket.
 
-**Rögzített irány:** a fő energiaágak nem zárják ki egymást; egy mentésben mindegyik feloldható. A játékos választhat szakosodási irányt, amely enyhe, tartós előnyt ad, de nem tiltja le a többi ágat. **Javasolt bónusz:** a kiválasztott energiaág épületeinek építése 10%-kal kevesebbe kerül. A kedvezmény jóváhagyása, kiválasztásának időpontja és módosíthatósága még nyitott.
+**Rögzített irány:** a fő energiaágak nem zárják ki egymást; egy mentésben mindegyik feloldható. A szakosodás nem kötelező, automatikusan és csendben történik: a legtöbb, adott energiaághoz tartozó épületet tartalmazó ág kapja a szakosodást; a közös infrastruktúra nem számít bele. **Jóváhagyott bónusz:** az aktuálisan szakosodott ág épületeinek építése 10%-kal kevesebbe kerül. Döntetlennél egyik ág sem kap bónuszt, amíg valamelyik egyedül nem vezet.
 
 ### Példák lehetséges fejlesztési dilemmákra
 
-| Döntés | Gazdasági előny | Környezeti vagy ellátási ár |
+| Döntés | Gazdasági előny | Kibocsátási vagy ellátási ár |
 |---|---|---|
 | Nagyobb szénerőmű | Sok energia, gyorsan növelhető kapacitás | Magas kibocsátás és folyamatos szénigény |
 | Szél- vagy napenergia | Alacsonyabb kibocsátás, kevesebb tüzelőanyag-igény | Kisebb vagy változó termelés, nagyobb kezdeti beruházás |
-| Tisztító technológia | Csökkenti a meglévő ipari rendszer terhelését | Energiát és pénzt használ, amit más fejlesztésre is lehetne költeni |
+| Tisztító technológia | Csökkenti a kijelzett kibocsátási szám növekedését | Energiát és pénzt használ, amit más fejlesztésre is lehetne költeni |
 | Hatékonyságfejlesztés | Ugyanannyi erőforrásból több hasznos termelés | Késleltetheti az új termelőépületek feloldását vagy megépítését |
 
 Ezek a példák irányt mutatnak; a pontos értékeket és azt, hogy melyik épület melyik ághoz tartozik, az épülettáblázattal együtt kell jóváhagyni.
@@ -105,17 +96,13 @@ Egy működő, de szennyező épület lecserélése átmeneti termeléskiesést 
 ## Elkerülendő megoldások
 
 - Ne legyen minden tiszta technológia minden szempontból jobb; különben nincs valódi választás.
-- Ne legyen a szennyezés pusztán pontlevonás vagy homályos figyelmeztetés, amely nem kapcsolódik a játékos döntéseihez.
-- Ne büntessen a játék olyan környezeti következménnyel, amelyet nem jelzett előre.
+- A CO₂-szám statisztika marad; nem okoz természeti kárt vagy játékmeneti büntetést.
 - Ne váljon minden erőforrás automatikusan pénzzé. Az energia és a termelési láncok alapanyagai a saját gazdaság működéséhez kellenek.
 - Ne épüljön a dilemma lakossági elégedettségre, munkahelyekre vagy társadalmi konfliktusra; a fókusz a gazdaság és a természet.
 
 ## Nyitott döntések
 
-1. A CO₂ csak termelési statisztika legyen, vagy a magas és tartós kibocsátás fokozatosan a termelésre és a természet állapotára is hasson?
-2. Legyen külön nettó kibocsátás és felhalmozódó összesített terhelés, vagy egyetlen egyszerű környezeti mutató?
-3. Az eladási felület automatikusan tartson vissza épületenként szükséges alapanyagot, vagy a játékos állíthassa be a tartalékot?
-4. A természet terhelése visszafordítható legyen, ha csökken a kibocsátás, vagy bizonyos károk maradjanak tartósak?
+1. Az eladási felület hogyan kezelje a központi működési tartalékot?
 
 ## Kapcsolódó specifikációk
 
