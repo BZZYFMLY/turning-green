@@ -125,6 +125,9 @@ function mergeByMaterial(root) {
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
     toFloatAttributes(g);   // quantized (compressed) attributes cannot be transformed or merged as they are
     if (!g.attributes.normal) g.computeVertexNormals();
+    // Skinned meshes: bake the pose through their bones. The compressed build keeps the dequantization scale in the
+    // inverse bind matrices, so the node transform alone would leave the model in its tiny quantized space.
+    if (o.isSkinnedMesh) bakeSkin(o, g, o.geometry.index ? o.geometry.toNonIndexed() : o.geometry);
     g.applyMatrix4(o.matrixWorld);
     const parts = Array.isArray(o.material) && o.geometry.groups.length
       ? o.geometry.groups.map((gr) => ({ start: gr.start, count: gr.count, mat: mats[gr.materialIndex] ?? mats[0] }))
@@ -157,6 +160,35 @@ function mergeByMaterial(root) {
     });
     return { geometry, material };
   });
+}
+
+const _m = new THREE.Matrix4(), _skin = new THREE.Matrix4(), _n = new THREE.Matrix3(), _v = new THREE.Vector3();
+/**
+ * Applies the skinning of a SkinnedMesh (its bones as they stand now, the rest pose after loading) to g's positions
+ * and normals, in the mesh's local space. src has the skin attributes, in the same (non-indexed) vertex order as g.
+ */
+function bakeSkin(mesh, g, src) {
+  const sk = mesh.skeleton, idx = src.attributes.skinIndex, wgt = src.attributes.skinWeight;
+  if (!sk || !idx || !wgt) return;
+  sk.bones.forEach((b) => b.updateMatrixWorld(true));
+  const pos = g.attributes.position, nor = g.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    _skin.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    for (let k = 0; k < 4; k++) {
+      const w = wgt.getComponent(i, k);
+      if (!w) continue;
+      const j = idx.getComponent(i, k);
+      _m.multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]);
+      for (let e = 0; e < 16; e++) _skin.elements[e] += _m.elements[e] * w;
+    }
+    _m.multiplyMatrices(mesh.bindMatrixInverse, _skin).multiply(mesh.bindMatrix);
+    _v.fromBufferAttribute(pos, i).applyMatrix4(_m);
+    pos.setXYZ(i, _v.x, _v.y, _v.z);
+    if (nor) {
+      _v.fromBufferAttribute(nor, i).applyMatrix3(_n.getNormalMatrix(_m)).normalize();
+      nor.setXYZ(i, _v.x, _v.y, _v.z);
+    }
+  }
 }
 
 /** Replaces quantized or interleaved attributes (meshopt build) with plain Float32 ones, values denormalised. */
