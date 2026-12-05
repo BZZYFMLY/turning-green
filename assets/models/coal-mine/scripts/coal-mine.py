@@ -1,5 +1,5 @@
 """
-mine: a 30 x 30 m mine site with a large hill (~9.5 m) that has been bitten into: four scooped-out pits with
+coal-mine: a 30 x 30 m coal mine site with a large hill (~9.5 m) that has been bitten into: four scooped-out pits with
 flat floors and terraced rock walls (coloured strata), guard-rail fences along the pit rims, a gravel haul road
 (ruts, edge stones, signs) up to the lowest pit, a timbered tunnel portal with lamps, a rail track with two ore
 carts running to a tipple chute at the pit edge, spoil heaps, a wheelbarrow and boulders; a steel lattice
@@ -10,11 +10,11 @@ a floodlight mast; pine and broadleaf trees, bushes, grass and flower tufts and 
 No plinth: the terrain edge lies on z = 0.
 
 Run headless (Blender 5.2+):
-    blender -b --factory-startup --python assets/models/mine/scripts/mine.py
+    blender -b --factory-startup --python assets/models/coal-mine/scripts/coal-mine.py
 
 Outputs (model folder = parent of this script's folder):
-    assets/models/mine/mine.blend
-    assets/models/mine/mine.glb
+    assets/models/coal-mine/coal-mine.blend
+    assets/models/coal-mine/coal-mine.glb
 
 Conventions: 1 BU = 1 m, Z up, footprint x -15..20, y -15..15 (35 x 30 m: the +X side, beside the dump truck, is 5 m longer for the excavator), flat ground at z = 0
 (terrain skirt 0.3 m below; the whole model is finally lifted so the skirt bottom lies on z = 0 = the grid), origin at the centre of the original 30 x 30 m square (the +5 m strip lies on +X). Static model (no armature / animation).
@@ -32,8 +32,8 @@ from mathutils import Vector
 try:
     ROOT = Path(__file__).resolve().parents[1]
 except NameError:
-    ROOT = Path(r"d:/Development/turning-green/assets/models/mine")
-SLUG = "mine"
+    ROOT = Path(r"d:/Development/turning-green/assets/models/coal-mine")
+SLUG = "coal-mine"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene

@@ -12,7 +12,7 @@ Layout : concrete slab x -10..10, y -10..10, top at z = 0.2 (footprint exactly 2
          (-8.4, -1.9), air cooler (6.2, -2.2). Entrance gap in the front fence at x -2..2.
 Smoke  : two emitters, Smoke_Stack (heater stack) and Smoke_Flare (flare tip), see model-script-and-scale-sheet.
          Their heights are measured from the mesh (top of the faces using M_Stack / M_Flame).
-Style  : chunky low-poly flat colours like the factory / mine models.
+Style  : chunky low-poly flat colours like the factory / coal-mine models.
 Run (headless, from the repo root):
   python .github/skills/blender-core/scripts/run_in_blender.py \
       assets/models/oil-refinery/scripts/oil-refinery.py
