@@ -40,6 +40,8 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 
 - **(javaslat)** A `CONTINUE` halvány és inaktív, amíg nincs kiválasztva nem üres mentés.
 - **(javaslat)** A főmenü `SETTINGS` ablaka ugyanazokat a beállításokat tartalmazza, mint az [irányítópulté](./dashboard.md#settings), a mentés és kilépés gombok nélkül.
+- **(javaslat)** Ez a [füst és részecskék csúszkát](./dashboard.md#füst-és-részecskék) és az [árnyékbeállítást](./dashboard.md#árnyékok) is tartalmazza; a két helyen ugyanazt a beállítást módosítja.
+- Gyenge (grafikus gyorsítás nélküli) gépen a grafikai beállítások alacsonyabb értékről indulnak, lásd [Gyenge gépek](./dashboard.md#gyenge-gépek).
 
 ## Elválasztó vonal
 
@@ -59,14 +61,27 @@ A gombok alatt vízszintes vonal fut a képernyőn keresztül, de egyik vége se
 - **Jelenleg:** a mentés bejelentkezés nélkül, a böngészőben (`localStorage`) tárolódik.
 - **Később:** ha a felhasználó fiók nélkül akar mentést létrehozni, bejelentkező ablak jelenik meg, így az adatok fiókhoz köthetők. A részletes terv később készül. A játék statikus GitHub Pages oldalon fut, ezért ehhez külső szolgáltatás kell.
 
+## Mobil eszközök
+
+A játék **csak asztali számítógépen** működik, mobilra nincs optimalizálva. Mobil eszközön egyetlen képernyő jelenik meg, amely ezt közli; a játék nem töltődik be, a főmenü sem érhető el.
+
+- **(javaslat)** A képernyő szövege: `THIS GAME ONLY WORKS ON A DESKTOP COMPUTER.`
+- **(javaslat)** Megjelenése a főmenüt követi: sötétkék háttér fehér négyzethálóval, felül a `TURNIN' GREEN` cím, alatta középen a szöveg. Álló és fekvő tájolásban is olvasható, gombok nélkül.
+- **(javaslat)** Felismerés: az oldal egy kis belépő szkripttel indul. Mobilnak számít az eszköz, ha a `navigator.userAgentData.mobile` igaz, vagy a user agent mobil eszközre utal, vagy az elsődleges mutatóeszköz érintés (`matchMedia('(hover: none) and (pointer: coarse)')`). A játék kódja (Phaser, Three.js) és eszközei csak asztali gépen töltődnek be, dinamikus `import()`-tal.
+- **(javaslat)** Az ablak szélessége önmagában nem számít: a keskenyre húzott asztali böngészőablak és az érintőképernyős laptop (egér vagy touchpad az elsődleges) nem mobil.
+- **(javaslat)** A táblagép is mobilnak számít.
+
 ## Elfogadási feltételek
 
 1. A főmenü a fenti elrendezést, színeket és három mentési kártyát mutatja.
 2. A `NEW GAME` melletti nyíl egérráhúzásra animál.
 3. Kitöltött kártya kiválasztása, majd `CONTINUE`: a hozzá tartozó mentés töltődik be.
 4. A mentések az oldal újratöltése után is megmaradnak, és mindegyik a saját napszámát mutatja.
+5. Mobil eszközön csak a tájékoztató képernyő jelenik meg angol szöveggel; a Phaser, a Three.js, a modellek és a hangok nem töltődnek le.
+6. Asztali gépen a főmenü jelenik meg, keskeny böngészőablakban is.
 
 ## Nyitott kérdések
 
+- A táblagép mobilnak számítson-e?
 - Mennyi valós idő egy játékbeli nap?
 - Mi történik `NEW GAME` után: azonnal indul a játék, és a mentési helyet csak az első mentéskor kell kiválasztani?
