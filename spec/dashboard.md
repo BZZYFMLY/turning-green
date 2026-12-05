@@ -84,14 +84,24 @@ Itt érhetők el a feloldott technológiák.
 ```
 +--------+----------------------------------+
 |        |  OIL PUMPJACK                    |
-|  3D    |  Needs: 3 energy                 |
-|  kép   |  Average output: 8 oil           |
+|  élő   |  Needs: 3 energy                 |
+|  3D    |  Average output: 8 oil           |
 |        |  PRICE        $ ...              |
 +--------+----------------------------------+
 ```
 
-- Balra négyzet alakú 3D-s kép az adott modellről, illetve a továbbfejlesztett változatáról.
+- Balra négyzet alakú, **élő 3D modell** az adott épületről, illetve a továbbfejlesztett változatáról; a kártyán is canvasra rajzolódik (nem előre elkészített kép).
 - Mellette felül az épület neve, alatta a szükséges erőforrások, az átlagos termelés és az építési ár.
+
+#### Élő 3D modell a kártyán
+
+Az élő, canvasra rajzolt 3D modell jóváhagyott követelmény. Az alábbi megoldás **(javaslat)**, hogy GPU nélküli gépen is meglegyen a legalább 30 kép/mp:
+
+- **(javaslat)** Egyetlen, közös kártya-renderer egy saját canvason (egy WebGL-kontextus az összes kártyára, nem kártyánként egy). A kártyák képnegyedeit `viewport` / `scissor` jelöli ki; a canvas nem fogja el az egeret, a kattintás a kártyáé.
+- **(javaslat)** Csak a látható kártyák rajzolódnak; a görgetéssel kikerülők nem. Ha nem a `BUILD` oldal látszik, vagy az irányítópult zárva van, a kártyák nem rajzolódnak.
+- **(javaslat)** A modell lassan forog, és ha van animációs klipje, az lejátszódik. A forgatás ugyanabból a játékhurokból frissül, legfeljebb 30 kép/mp-cel; ha ez sem tartható, ritkábban.
+- **(javaslat)** A kártyákon pixel ratio 1, nincs árnyék és utófeldolgozás. A betöltött modell a pálya példányaival közös forrásból származzon, kártyánkénti újratöltés nélkül.
+- **(javaslat)** Amíg az irányítópult eltakarja a pályát, a pálya rajzolása ritkítható; a játéklogikát ez nem érinti.
 
 ### Építés menete
 
@@ -127,8 +137,53 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 | `MUSIC` | `ON / OFF` kapcsoló |
 | `SENSITIVITY` | csúszka (kamera érzékenysége) |
 | `FOV` | csúszka (kamera látószöge) |
+| `PARTICLE QUALITY` **(javaslat: felirat)** | csúszka: a [füst és a részecskék](#füst-és-részecskék) grafikai igénye |
+| `SHADOWS` **(javaslat: felirat)** | választó: az [árnyékok](#árnyékok) minősége |
 
 A beállítások alatt két gomb: `CREATE SAVE` és `QUIT TO MAIN MENU`.
+
+#### Füst és részecskék
+
+A játékos csúszkán állíthatja, mekkora grafikai igényű legyen a füst és a többi részecske. A csúszka kizárólag a látványt módosítja: a termelést, az energiát és a szennyezés értékeit nem.
+
+A füst és a részecskék a játék **kötelező alapfunkciója**: alapból be vannak kapcsolva (`MEDIUM`, [gyenge gépen](#gyenge-gépek) `LOW`), a játékos pedig `OFF`-ra állíthatja őket.
+
+- **(javaslat)** Felirat: `PARTICLE QUALITY`; a csúszka mellett az aktuális állás neve látható.
+- Öt fix állás, balról jobbra, az egyszerre élő részecskék felső korlátjával:
+
+| Állás | Részecskék egyszerre, legfeljebb | Megjegyzés |
+|---|---:|---|
+| `OFF` | 0 | nincs füst és részecske |
+| `LOW` | 500 | a leggyengébb gépekre |
+| `MEDIUM` | 1 500 | **alapérték**; GPU nélküli gépen is jól kell futnia |
+| `HIGH` | 3 000 | erősebb gépekre |
+| `ULTRA` | 4 000 | erősebb gépekre |
+
+- **(javaslat)** `OFF` felett minden látható, működő füsthely füstöl; kisebb fokozaton ritkábban, de nem némul el. A jelölt füsthelyek: [környezet](./environment.md).
+- **(javaslat)** A legalsó állásban (`OFF`) semmilyen füst, gőz, por vagy időjárás-részecske nem jelenik meg és nem is számolódik. A modellek animációi és a felület számadatai változatlanul látszanak.
+- **(javaslat)** A változás azonnal érvényesül, újraindítás nélkül.
+- **(javaslat)** Tárolás: eszközszintű beállításként a böngésző `localStorage`-ában (projekt-előtagú kulccsal), nem mentésenként; hiányzó vagy érvénytelen érték esetén `MEDIUM`.
+- Az állások, a részecskeszámok és a `MEDIUM` alapérték jóváhagyottak; a számok mérés nélküli becslések. Gyenge gépen eltérő az induló érték, lásd [Gyenge gépek](#gyenge-gépek). A renderelés részletei: [Fény, árnyék és részecskék](./lighting-shadows-particles.md).
+
+#### Árnyékok
+
+Az árnyékok minősége a menüben külön beállítás, a részecske-csúszkától független. Csak a látványt módosítja.
+
+| Állás **(javaslat)** | Árnyék |
+|---|---|
+| `OFF` | nincs árnyék |
+| `LOW` | lágy folt az épületek alatt; **alapérték (javaslat)** |
+| `MEDIUM` | valódi napárnyék (1024-es árnyéktérkép), erősebb gépekre |
+
+- **(javaslat)** Felirat: `SHADOWS`.
+- **(javaslat)** A változás azonnal érvényesül; tárolása a részecske-csúszkáéval azonos módon, eszközszinten történik.
+
+#### Gyenge gépek
+
+Ha a gép gyenge, mert a böngésző grafikus gyorsítás nélkül, szoftveresen rajzol, a játék automatikusan `LOW` részecske-fokozaton és **árnyék nélkül** (`OFF`) indul.
+
+- **(javaslat)** Ez csak az induló érték: a játékos átállíthatja, és a mentett saját beállítása az elsődleges.
+- **(javaslat)** A szoftveres rajzolás felismerésének módját fejlesztéskor kell kiválasztani és kipróbálni.
 
 ### Create Save
 
@@ -161,9 +216,16 @@ Megerősítő ablak kérdezi meg, hogy elmented-e a játékállást. **(javaslat
 5. `DESTROY` a kifizetett összeg felét visszaadja.
 6. `UPGRADE` csak a kiválasztott példányt fejleszti.
 7. Foglalt mentési hely nem íródik felül és nem törlődik megerősítés nélkül.
+8. A `Settings` alatt a füst és a részecskék grafikai igénye csúszkán állítható; a változás a pályán látszik, a beállítás az oldal újratöltése után is megmarad, a játékmeneti értékek nem változnak.
+9. A `Settings` alatt az árnyék külön állítható; a változás a pályán látszik, és a beállítás az oldal újratöltése után is megmarad.
+10. Grafikus gyorsítás nélküli böngészőben, mentett beállítás nélkül a játék `LOW` részecske-fokozaton, árnyék nélkül indul.
+11. GPU nélküli gépen az alapbeállítás legalább 30 kép/mp-et ad (a mérési körülmények: [tech stack](./tech-stack.md#teljesítmény)).
+12. A `BUILD` oldal minden látható kártyáján élő, canvasra rajzolt 3D modell látszik; `UPGRADE` után a továbbfejlesztett változaté.
+13. **(javaslat)** GPU nélküli gépen a `BUILD` oldal görgetés közben is tartja a legalább 30 kép/mp-et; a kártyák száma nem növeli a WebGL-kontextusok számát, és a nem látható kártyák nem rajzolódnak.
 
 ## Nyitott kérdések
 
 - Megáll-e a játék, amíg az irányítópult nyitva van?
+- Füstöljenek-e a kártyákon élő modellek is ([környezet](./environment.md))? A részecskék a kártyákon is a `PARTICLE QUALITY` keretbe számítsanak-e?
 - Mit jelent pontosan a `Deliveries` kategória? Az [épülettáblázat](./buildings-and-tech-tree.md) termékei között nincs ilyen; lehet, hogy az **Áru** (goods) megfelelője.
 - Hány fejlesztési szintje van egy épületnek, mit javít, és mennyibe kerül? Van-e minden szinthez külön 3D modell?

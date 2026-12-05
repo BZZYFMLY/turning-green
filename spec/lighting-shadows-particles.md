@@ -1,0 +1,171 @@
+# Fény, árnyék és részecskék
+
+> **Állapot:** a **füst és a részecskék a játék kötelező alapfunkciója** (jóváhagyva). A **fény- és árnyékterv, a szennyezés-köd, a napszakok és az extrák opcionálisak**, nem jóváhagyottak. A technikai megoldások, számok és ütemezés **javaslatok**, kivéve a **(jóváhagyva)** jelölésű tételeket; a munkaigény és a teljesítménykeret mérés nélküli becslés.
+>
+> **Jóváhagyva:** füst és részecskék kötelezően, alapból bekapcsolva (`MEDIUM`, gyenge gépen `LOW`), a játékos által `OFF`-ra állíthatóan; a részecske-csúszka fokozatai és számai; legalább 30 FPS; gyenge gépen indulás árnyék nélkül; árnyékbeállítás a menüben.
+
+Kapcsolódó specek: [Technológiai stack](./tech-stack.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Épületek és tech tree](./buildings-and-tech-tree.md) · [Irányítópult](./dashboard.md) · [Főmenü](./main-menu.md) · [Környezet: füst a modelleken](./environment.md)
+
+A verziók, könyvtárak és licencek a [tech-stack.md](./tech-stack.md)-ben vannak; ez a dokumentum csak a látványrétegeket írja le. Alap: **Three.js** a 3D világ (fény, árnyék, 3D részecskék), **Phaser 4** a 2D felület és játékhurok, **Vite** a build, a nyelv **JavaScript** (TypeScript nélkül).
+
+## Célgép (eldöntve)
+
+- **A játék GPU nélküli asztali gépeken is jól fusson.** Az alapértelmezések és a keretek erre készülnek (jellemzően integrált grafika); erősebb gépen a játékos feljebb állíthatja a grafikai igényt.
+- Ha a böngésző szoftveres WebGL-renderelésre kényszerül (egyáltalán nincs grafikus gyorsítás), a játék a részecskéket `LOW` fokozaton, árnyék nélkül indítja **(jóváhagyva)**. Ez az eset külön mérendő; a keret teljesülése nem garantált.
+- **Mobilra nincs optimalizálás.** Mobilon egyetlen képernyő jelenik meg azzal a közléssel, hogy a játék csak asztali számítógépen működik; ott 3D jelenet, fény, árnyék és részecske nem indul.
+- A meglévő studyk Phaser 3.90-en futnak; a Phaser 4-gyel való együttműködés (renderhurok, rétegezés) még nincs kipróbálva.
+
+## Alapelvek
+
+1. A látvány a játékállapotot **mutatja**, nem számolja. A termelést, szennyezést és energiát nem módosíthatja.
+2. A részecske és a köd nem lehet az egyetlen jelzés: a számszerű adatok a felületen is látszanak.
+3. Minden effekt kikapcsolható, és kikapcsolva a játék ugyanúgy játszható. A füst és a részecskék ettől még kötelezően elkészülnek, és alapból be vannak kapcsolva.
+4. Egyetlen renderhurok (Phaser lépteti; a `BUILD` kártyák [élő modelljei](./dashboard.md#élő-3d-modell-a-kártyán) is ebből frissülnek), a részecskék poolozva, jelenetváltáskor minden GPU-erőforrás felszabadítva.
+
+## Meglévő kiindulópont
+
+| Mi | Hol | Állapot |
+|---|---|---|
+| Félgömbfény + egy irányfény, árnyék nélkül | `study/all-assets`, modell-studyk | működő minta |
+| Poolozott füst (`THREE.Points` + saját shader, max. 4000 részecske, állandó szél) | `study/all-assets/src/main.js`, `study/uranium-mine` | átvehető alap |
+| `Smoke_*` üres node-ok a GLB-kben (`emitter`, `rate`, `radius`, `speed`, `life`, `grow`, `color`) | `assets/models/` | adatvezérelt kibocsátási pontok |
+| GLB animáció | `excavator`, `oil-pumpjack`, `wind-turbine` | használható „üzemel” jelzésnek |
+| Produkciós `game/` mappa | – | még nincs |
+
+Terhelés a GLB-k alapján: a legtöbb modell 1–16 ezer háromszög, de a `mine` (~58e, 80 draw call), az `uranium-mine` (~45e, 78) és a `semi-truck` (~16e, 104) kiugró. Az árnyékmenet ezeket még egyszer kirajzolja.
+
+## Fények
+
+| Elem | Javaslat |
+|---|---|
+| Nap | egy `DirectionalLight`; csak ez vet árnyékot |
+| Környezeti fény | `HemisphereLight` (égszín / talajszín); `RoomEnvironment` környezettérkép fémes anyagokhoz csak `MEDIUM`-on, és csak ha a mérés engedi |
+| Tónusleképezés | AgX vagy Neutral; a kiválasztás után a modellek színeit újra ellenőrizni |
+| Napszakok | 4 kulcsállapot (hajnal, dél, alkony, éjszaka) interpolációja: napirány, fényszín, erősség, égszín, köd |
+| Éjszaka | emisszív anyagok és olcsó fényfoltok; épületenként **nincs** külön dinamikus fényforrás |
+
+- A napszak **csak látvány**. A napelemek és a szélerőmű termelése ettől nem változik, hacsak a projekt gazdája nem dönt másképp.
+- A ciklus hossza a még nyitott „mennyi egy játékbeli nap” kérdéshez ([főmenü](./main-menu.md#nyitott-kérdések)) kötődjön. Legyen „mindig nappal” beállítás.
+- Az éjszaka se rontsa az építést: a ghost és a terep maradjon jól olvasható.
+
+## Árnyékok
+
+| Minőség | Technika | Megjegyzés |
+|---|---|---|
+| `OFF` | nincs | ha a blob is sok |
+| `LOW` | épület alatti lágy folt (blob) | **javasolt alapértelmezés**, szinte ingyenes |
+| `MEDIUM` | egy napfény shadow map, 1024, PCF, a kamera környezetére szűkítve | kézzel kapcsolható, erősebb gépekre |
+
+Ennél nagyobb shadow map és kaszkádolt árnyék (CSM) ezen a célgépen nem tervezett.
+
+- Statikus pályán a shadow map csak építéskor, rombolásnál és érezhető napállás-változáskor frissüljön. A mozgó elemek (járművek, rotor, himba) ehhez gyakoribb frissítést vagy blob árnyékot kapnak.
+- A részecskék nem vetnek árnyékot; az apró részletek (korlát, cső) `castShadow` nélkül maradhatnak.
+- A `bias` / `normalBias` a valós modellméreteken hangolandó. A rendelkezésre álló shadow map típusokat a rögzített Three.js verzión ellenőrizni kell.
+
+## Részecskék (kötelező)
+
+Kötelező alap: a részecskerendszer, a füst és gőz a jelölt füsthelyeken, valamint a menü csúszkája. Az alábbi táblázat többi hatása (por, láng, szikra, levél, pára, építési por, időjárás) javaslat.
+
+Első körben a meglévő saját pontfelhő-rendszer bővítése; instanced sprite vagy könyvtár csak akkor, ha ez kevés (pontméret-korlát, forgatás, textúra). GPU nélkül a fő költség az átlátszó rétegek túlrajzolása, ezért a részecskeszám korlátos (lásd [részecske-csúszka](#füst--és-részecske-csúszka); alapból **1500**), a képernyőn mért pontméretnek is van felső korlátja. A kamerán kívüli emitterek leállíthatók, a távoliak ritkíthatók; a látható, működő füsthely a keret miatt nem némulhat el teljesen (a játékos általi kikapcsolás kivétel). A füsthelyek jelölése, a jelölt modellek és a füstkövetelmény: [environment.md](./environment.md).
+
+| Épület (slug) | Effekt | `Smoke_*` node |
+|---|---|---|
+| `powerplant`, `power-station` | kéményfüst (sötétszürke) + hűtőtorony-gőz (fehér) | van |
+| `nuclear-plant` | csak fehér gőz | van a hűtőtornyokon; a szellőzőkémény jelöletlen |
+| `oil-refinery` | füst + fáklyaláng | van (a lánghoz külön effekt kell) |
+| `factory` | kéményfüst | van |
+| `uranium-enrichment-plant`, `uranium-mine` | halvány kibocsátás, a bányánál por | van |
+| `oil-drilling-rig`, `gas-drilling-rig` | motorkipufogó | van |
+| `excavator`, `truck`, `tanker-truck`, `semi-truck` | kipufogó; menet közben por | van (por: új) |
+| `mine` | por a kitermelésnél | új |
+| `scrubbers` (nedves) | halvány fehér gőz | új |
+| `scrubber-dry` | alig látható, rövid porpamacs | új |
+| `oil-pumpjack`, `wind-turbine` | nincs; az animáció jelzi a működést | – |
+| `transformer-station` | opcionális, ritka szikra | új |
+| `solar-park`, `solar-farm`, `warehouse`, `loading-warehouse` | nincs | – |
+| `forest`, `tree-field`, `bush-field` | ritka levél / pollen | új |
+| `lake` | reggeli pára | új |
+| Építés / rombolás | rövid porfelhő | kódból |
+| Időjárás (eső, hó, köd) | a kamerát követő egyetlen rendszer | kódból |
+
+Új kibocsátási pont ugyanazzal a `Smoke_*` konvencióval kerüljön a modellbe, vagy konfigurációból, a modell módosítása nélkül. Az időjárás is csak látvány.
+
+## Kapcsolat a szennyezéssel
+
+A [dilemma spec](./game-dilemma.md) szerint a hatás legyen fokozatos és előre jelezhető.
+
+| Játékállapot | Látvány |
+|---|---|
+| Épület teljesítménye (energiahiány) | a füst mennyisége arányosan csökken; leállt épület nem füstöl, animációja megáll |
+| Gáztisztító hatókörében (-60%) | kevesebb és világosabb füst a szomszédos épületen |
+| Nettó terhelés (0–1-re normálva) | fokozatosan barnás-szürke köd, fakóbb ég, gyengébb nap |
+| Elnyelés / javulás | a köd lassan tisztul, nem ugrásszerűen |
+
+Nyitott, a dilemma spectől függ: a látvány a nettó vagy a felhalmozott terhelést kövesse, és mi számít 1,0-nak. A köd erősségének legyen felső korlátja, hogy a pálya mindig látható maradjon.
+
+## Fázisok
+
+Munkaigény: egy fejlesztő, nagyságrendi becslés. A **3. fázis (füst és részecskék) kötelező**, a hozzá tartozó csúszkával együtt; a többi fény-, árnyék- és látványfázis önállóan elhagyható. Előfeltétel: létezik a `game/` alap 3D jelenettel.
+
+Javasolt teljesítménykeret GPU nélküli asztali gépen, 1080p-n, 50 épülettel, `LOW` árnyékkal és alap (`MEDIUM`) részecske-fokozaton: **legalább stabil 30 FPS** (a minimum 30 FPS jóváhagyva, a mérési körülmények javaslatok), azaz képkockánként legfeljebb 33 ms; az alábbi ms értékek a fázis többletköltségei.
+
+| Fázis | Tartalom | Munkaigény | Keret | Fő kockázat | Elfogadási feltétel |
+|---|---|---|---|---|---|
+| 0. Mérés (a 3. fázis keretéhez) | tesztpálya 50 épülettel, FPS / draw call kijelző, mérés a célgépen | 1–2 nap | ≤ 300 draw call, ≤ 500e háromszög | a mostani modellek összevonás vagy instancing nélkül biztosan túllépik | rögzített alapmérés GPU nélküli gépen |
+| 1. Alapfény | nap, félgömbfény, tónusleképezés | 1–2 nap | ≤ 2 ms | a modellek színei elcsúsznak | minden modell jól olvasható, nincs kiégett vagy fekete felület |
+| 2. Árnyék | `OFF` / `LOW` (blob), utána `MEDIUM` | 2–4 nap | `LOW`: ≤ 0,5 ms; `MEDIUM`: ≤ 6 ms | a shadow map GPU nélkül túl drága; shadow acne, draw call duplázódás | nincs feltűnő hiba; `LOW`-n a 30 FPS tartható |
+| **3. Füst és részecskék (kötelező)** | meglévő rendszer a `game/`-be, termeléshez kötve, csúszkával | 3–5 nap | ≤ 3 ms, ≤ 1500 részecske | átlátszó rétegek túlrajzolása közeli nézetben | leállt épület nem füstöl; lerombolt épület emittere megszűnik; nincs szivárgás; közeli nézetben is tartható a 30 FPS; alapból `MEDIUM` (gyenge gépen `LOW`), `OFF`-ra állítható |
+| 4. Szennyezés | beépített köd és égszín a terhelés alapján | 2–3 nap | ≤ 0,5 ms | zavaró vagy félreérthető jelzés | a változás fokozatos, a számszerű mutatóval együtt mozog, visszafelé is |
+| 5. Napszakok | 4 állapot, éjszakai emisszió | 3–5 nap | ≤ 1 ms | rossz éjszakai olvashatóság, gyakori árnyékfrissítés | átmenet ugrás nélkül; „mindig nappal” működik |
+| 6. Extrák | ritka időjárás, por, láng | 4+ nap | ≤ 3 ms, csak `HIGH` részecske-fokozattól | a túlrajzolás felemészti a tartalékot | `MEDIUM` részecske-fokozaton és alatta nincs mérhető költség |
+
+Javasolt sorrend: 0 → **3 (kötelező)**; utána, ha van idő, az opcionális 1 → 2 (csak blob árnyék) → a többi.
+
+## Füst- és részecske-csúszka
+
+A játékos a menüben **csúszkán** állíthatja, mekkora grafikai igényű legyen a füst és a többi részecske (eldöntve). A vezérlő (**(javaslat)** felirata `PARTICLE QUALITY`) definíciója az irányítópult [Füst és részecskék](./dashboard.md#füst-és-részecskék) részében van; az alábbi fokozatok, részecskeszámok és a `MEDIUM` alapérték **jóváhagyottak** (a számok mérés nélküli becslések); a „Hatás” oszlop javaslat.
+
+| Fokozat | Részecskék legfeljebb | Hatás |
+|---|---|---|
+| `OFF` | 0 | nincs füst és részecske; a játékos tudatos döntése |
+| `LOW` | 500 | ritkább, rövidebb életű füst; extrák nélkül |
+| `MEDIUM` **(alap)** | 1500 | teljes füst és gőz, minimális por |
+| `HIGH` | 3000 | por, láng, ritka időjárás is |
+| `ULTRA` | 4000 | erősebb gépekre |
+
+- A csúszka a kibocsátási rátát, a részecske-élettartamot és a pool felső korlátját skálázza; a változás azonnal, újratöltés nélkül érvényesül.
+- `OFF` felett minden látható, működő füsthely adjon füstöt, alacsony fokozaton is ([environment.md](./environment.md)).
+- Eszközszintű beállítás (`localStorage`), nem mentésenkénti; hiányzó vagy érvénytelen érték esetén `MEDIUM` (kivétel: gyenge gépen, szoftveres renderelésnél az induló érték `LOW`). A `prefers-reduced-motion` beállításnál az időjárás alapból ki.
+
+## Minőségi beállítások
+
+Árnyék és egyéb grafika, javasolt alapértelmezés: **`LOW`** (gyenge gépen árnyék: `OFF`, jóváhagyva). A részecskéket nem ez, hanem a fenti csúszka szabályozza. Az árnyék a menüben állítható **(jóváhagyva)**, lásd [irányítópult: Árnyékok](./dashboard.md#árnyékok); a táblázat többi sora javaslat.
+
+| Beállítás | `LOW` (alap) | `MEDIUM` |
+|---|---|---|
+| Árnyék | blob | 1024 shadow map, ritka frissítéssel |
+| Időjárás, extrák | ki | opcionális |
+| Napszak | ki (mindig nappal) | bekapcsolható |
+| Pixel ratio felső korlát | 1 | 1 |
+| Élsimítás (antialias) | mérés dönti el | be, ha a keret engedi |
+| Utófeldolgozás (bloom, AO stb.) | nincs | nincs |
+
+- Külön kapcsoló: árnyék, időjárás, napszak.
+- Ha `LOW`-n sem tartható a keret: csökkentett renderfelbontás (pl. 75%), a felület teljes felbontásban marad.
+- Az árnyékbeállítás javasolt felirata `SHADOWS`, állásai `OFF / LOW / MEDIUM`. Eszközszintű, `localStorage`-ban tárolt, nem mentésenkénti.
+- Automatikus visszaminősítés csak tartósan alacsony FPS esetén, jelzéssel, és kézzel felülírható.
+
+## GitHub Pages alútvonal
+
+- Textúrát, környezettérképet, modellt `import ... from '...?url'` formában vagy `import.meta.env.BASE_URL` előtaggal kell betölteni; gyökérrel kezdődő (`/assets/...`) útvonal tilos.
+- A részecsketextúrák lehetőleg kódból generáltak; külső CDN-függés ne legyen.
+- Ellenőrzés: build alútvonalas `--base` értékkel, majd `vite preview`.
+- A `.github/workflows/deploy-pages.yml` a `game/` buildjét telepíti; a `game/` mappa elkészültéig a telepítés nem tud lefutni.
+
+## Nyitott kérdések
+
+- Kell-e az opcionális fény-, árnyék- és látványterv, és melyik fázisig?
+- A füstön és gőzön kívül mely részecskehatások (por, láng, szikra, levél, pára, időjárás) tartoznak a kötelező alaphoz?
+- Maradjon a napszak és az időjárás tisztán látvány, vagy hasson a nap- és szélenergiára?
+- A köd a nettó vagy a felhalmozott terhelést mutassa?
+- Megfelelnek-e az árnyékbeállítás javasolt állásai, alapértéke és felirata?
