@@ -53,6 +53,10 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 - Pénz **csak kézi eladásból** származik; automatikus bevétel nincs.
 - **(javaslat)** Egy gombnyomás a készlet 10%-át adja hozzá vagy veszi el.
 
+### Központi, nem eladható készletek
+
+Az irányítópult read-only módon mutatja a központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyiségét. Ezek nem jelennek meg az eladási sorokban, és nem adhatók el. A kiégett fűtőelemnél a kijelzett mennyiség mellett a központi kapacitáslimit is látható; a limit pontos értékét játék tesztelésekor kell meghatározni.
+
 ### Épületkártyák
 
 A diagram és az eladási sorok alatt hosszúkás kártyák sorakoznak egymás alatt, a tartalmi terület teljes szélességében. Minden megépített **épülettípusnak** egy kártyája van, ezekkel az adatokkal:
