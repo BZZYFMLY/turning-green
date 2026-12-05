@@ -1,6 +1,18 @@
 // Device-level settings in localStorage (not per save). Spec: spec/pause-menu.md#settings.
 const KEY = 'turning-green:settings';
 
+/** Supported UI languages (texts in src/i18n/texts.js). */
+export const LANGUAGE_CODES = ['en', 'hu'];
+/** The browser's preferred supported language, English otherwise. */
+export function browserLanguage() {
+  const prefs = typeof navigator === 'undefined' ? [] : (navigator.languages?.length ? navigator.languages : [navigator.language]);
+  for (const l of prefs) {
+    const code = String(l ?? '').toLowerCase().split('-')[0];
+    if (LANGUAGE_CODES.includes(code)) return code;
+  }
+  return 'en';
+}
+
 export const PARTICLE_LEVELS = ['OFF', 'LOW', 'MEDIUM', 'HIGH', 'ULTRA'];
 export const PARTICLE_CAP = { OFF: 0, LOW: 500, MEDIUM: 1500, HIGH: 3000, ULTRA: 4000 };
 export const SHADOW_LEVELS = ['OFF', 'LOW', 'MEDIUM'];
@@ -18,6 +30,7 @@ const BASE = {
   renderDistance: 'MEDIUM',
   particles: 'MEDIUM',
   shadows: 'LOW',
+  language: 'en',   // replaced by the browser's language in init()
 };
 
 /** Starting values on a machine without graphics acceleration (spec/pause-menu.md#gyenge-gépek). */
@@ -33,6 +46,7 @@ const VALID = {
   renderDistance: (v) => RENDER_DISTANCES.includes(v),
   particles: (v) => PARTICLE_LEVELS.includes(v),
   shadows: (v) => SHADOW_LEVELS.includes(v),
+  language: (v) => LANGUAGE_CODES.includes(v),
 };
 
 class SettingsStore {
@@ -45,10 +59,12 @@ class SettingsStore {
   /** Loads saved values; missing or invalid ones fall back to the (weak-machine aware) defaults. */
   init(weakMachine) {
     this.weak = weakMachine;
-    const defaults = { ...BASE, ...(weakMachine ? WEAK : {}) };
+    const defaults = { ...BASE, language: browserLanguage(), ...(weakMachine ? WEAK : {}) };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { saved = {}; }
     this.values = Object.fromEntries(Object.keys(BASE).map((k) => [k, VALID[k](saved[k]) ? saved[k] : defaults[k]]));
+    // The language is stored only once the player picks one; until then it follows the browser.
+    this.languageChosen = VALID.language(saved.language);
   }
 
   get(k) { return this.values[k]; }
@@ -56,7 +72,10 @@ class SettingsStore {
   set(k, v) {
     if (!VALID[k](v) || this.values[k] === v) return;
     this.values[k] = v;
-    try { localStorage.setItem(KEY, JSON.stringify(this.values)); } catch { /* storage full or blocked: keep in memory */ }
+    if (k === 'language') this.languageChosen = true;
+    const stored = { ...this.values };
+    if (!this.languageChosen) delete stored.language;
+    try { localStorage.setItem(KEY, JSON.stringify(stored)); } catch { /* storage full or blocked: keep in memory */ }
     for (const fn of this.listeners) fn(k, v);
   }
 

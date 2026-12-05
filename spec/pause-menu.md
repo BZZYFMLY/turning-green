@@ -1,6 +1,6 @@
 # Pause menü
 
-A felület szövegei angolul jelennek meg. A **(javaslat)** jelölésű részek kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá.
+A felület szövegei angolul és magyarul jelennek meg (lásd a `LANGUAGE` beállítást). A **(javaslat)** jelölésű részek kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá.
 
 Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Irányítópult](./dashboard.md) · [Főmenü](./main-menu.md)
 
@@ -19,6 +19,7 @@ Felül a beállítások ([Settings](#settings)), alattuk két gomb: `CREATE SAVE
 
 | Beállítás | Vezérlő |
 |---|---|
+| `LANGUAGE` | választó: `ENGLISH` / `MAGYAR` (jóváhagyva); minden nyelvnév a saját nyelvén |
 | `MAIN VOLUME` | csúszka |
 | `MUSIC VOLUME` | csúszka |
 | `SFX VOLUME` | csúszka (effektek hangereje) |
@@ -30,6 +31,7 @@ Felül a beállítások ([Settings](#settings)), alattuk két gomb: `CREATE SAVE
 | `SHADOWS` | választó: az [árnyékok](#árnyékok) minősége |
 
 - A főmenü `SETTINGS` ablaka ugyanezeket a beállításokat mutatja, lásd [Főmenü](./main-menu.md#gombok).
+- **Nyelv (jóváhagyva, 2026-12-05):** angol és magyar. Az alapérték a böngésző nyelve (magyar böngészőben magyar, minden más esetben angol); a játékos választása eszközszinten tárolódik, és felülírja a böngésző nyelvét. A váltás azonnal érvényes minden képernyőn. A szövegek egyetlen JavaScript-objektumban vannak (`game/src/i18n/texts.js`).
 - **Jóváhagyva:** a játék mindig kitölti a teljes böngészőablakot, átméretezéskor is. Külön felbontásbeállítás nincs.
 
 ### Füst és részecskék
@@ -106,3 +108,4 @@ Megerősítő ablak kérdezi meg, hogy elmented-e a játékállást. **(javaslat
 5. Grafikus gyorsítás nélküli böngészőben, mentett beállítás nélkül a játék `LOW` részecske-fokozaton, árnyék nélkül indul.
 6. Az effektek hangereje a zenétől külön állítható.
 7. A `QUIT TO MAIN MENU` mindig rákérdez a mentésre; `THANKS, NAH` után a főmenü jelenik meg.
+8. A nyelv a beállításokban angolra és magyarra váltható, azonnal minden képernyőn; mentett választás nélkül a böngésző nyelve az alapérték.

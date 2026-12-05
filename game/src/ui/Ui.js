@@ -81,9 +81,12 @@ export class Ui {
    * @param {'filled'|'outline'|'plain'|'danger'} style
    * @returns {{ setLabel: (s: string) => void, setEnabled: (b: boolean) => void, zone: Phaser.GameObjects.Zone, label: Phaser.GameObjects.Text }}
    */
-  button(x, y, w, h, label, onClick, { style = 'outline', size = 16, enabled = true, selected = false, icon = null } = {}) {
+  button(x, y, w, h, label, onClick, { style = 'outline', size = 16, enabled = true, selected = false, icon = null, fit = true } = {}) {
     const g = this.graphics();
     const t = this.text(x + w / 2 + (icon ? 12 : 0), y + h / 2, label, { size, bold: true, origin: [0.5, 0.5] });
+    // Never narrower than its content: the label (and icon) must stay inside the button and its hover background.
+    const need = t.width + (icon ? size + 14 : 0) + 24;
+    if (fit && need > w) { w = Math.ceil(need); t.setX(x + w / 2 + (icon ? 12 : 0)); }
     let ic = null;
     if (icon) ic = this.image(x + w / 2 - t.width / 2 - 8, y + h / 2, icon, size + 6);
     const z = this.zone(x, y, w, h);
@@ -115,11 +118,41 @@ export class Ui {
     z.on('pointerup', (p) => { if (on && pressed) onClick(p); pressed = false; });
     draw();
     return {
-      zone: z, label: t,
+      zone: z, label: t, width: w,
       setLabel: (s) => { t.setText(s); },
       setEnabled: (b) => { on = b; z.input.cursor = b ? 'pointer' : 'default'; draw(); },
       setSelected: (b) => { sel = b; draw(); },
     };
+  }
+
+  /**
+   * Square button with a drawn emblem instead of a label.
+   * @param {'pause'|'play'} kind
+   */
+  iconButton(x, y, size, kind, onClick, { title = '' } = {}) {
+    const g = this.graphics();
+    const z = this.zone(x, y, size, size);
+    let hover = false, current = kind, pressed = false;
+    const draw = () => {
+      g.clear();
+      g.fillStyle(hover ? T.panel3 : T.panel2, 0.95); g.fillRoundedRect(x, y, size, size, 6);
+      g.lineStyle(2, T.accent, 1); g.strokeRoundedRect(x, y, size, size, 6);
+      g.fillStyle(hover ? 0xffffff : T.accent, 1);
+      const c = size / 2, s = size * 0.22;
+      if (current === 'pause') {
+        g.fillRect(x + c - s - 1, y + c - s * 1.3, s * 0.8, s * 2.6);
+        g.fillRect(x + c + s * 0.2 + 1, y + c - s * 1.3, s * 0.8, s * 2.6);
+      } else {
+        g.fillTriangle(x + c - s * 0.9, y + c - s * 1.3, x + c - s * 0.9, y + c + s * 1.3, x + c + s * 1.4, y + c);
+      }
+    };
+    z.on('pointerover', () => { hover = true; draw(); });
+    z.on('pointerout', () => { hover = false; pressed = false; draw(); });
+    z.on('pointerdown', (p) => { pressed = p.leftButtonDown(); });
+    z.on('pointerup', (p) => { if (pressed) onClick(p); pressed = false; });
+    if (title) z.setData('title', title);
+    draw();
+    return { zone: z, setKind: (k) => { if (k !== current) { current = k; draw(); } } };
   }
 
   /** Horizontal slider 0..1 that can be clicked or dragged. */
@@ -144,10 +177,15 @@ export class Ui {
   choice(x, y, w, options, value, onChange, { h = 30, size = 13 } = {}) {
     const gap = 4;
     const bw = (w - gap * (options.length - 1)) / options.length;
+    // Equal widths; the font shrinks (down to 9 px) until the longest label fits, instead of buttons overlapping.
+    const probe = this.scene.add.text(0, 0, options.reduce((a, b) => (b.length > a.length ? b : a), ''), { fontFamily: T.font, fontSize: `${size}px`, fontStyle: 'bold' });
+    let fs = size;
+    while (fs > 9 && probe.width * (fs / size) > bw - 10) fs--;
+    probe.destroy();
     const buttons = options.map((opt, i) => this.button(x + i * (bw + gap), y, bw, h, opt, () => {
       buttons.forEach((b, k) => b.setSelected(k === i));
       onChange(opt);
-    }, { style: 'outline', size, selected: opt === value }));
+    }, { style: 'outline', size: fs, selected: opt === value, fit: false }));
     return buttons;
   }
 

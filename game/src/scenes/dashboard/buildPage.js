@@ -3,9 +3,9 @@
 // the ghost follows the mouse.
 import { T, money } from '../../ui/Ui.js';
 import { TECHS } from '../../config/buildings.js';
-import { listRates } from '../../ui/describe.js';
+import { perMin } from '../../ui/describe.js';
 import { services } from '../../services.js';
-import { S } from '../../strings.js';
+import { S, nameOf, effectOf } from '../../strings.js';
 
 export function buildBuildPage(ui, R, ctx) {
   const { sim, memory } = ctx;
@@ -19,7 +19,7 @@ export function buildBuildPage(ui, R, ctx) {
   const maxScroll = Math.max(0, rows - visibleRows);
   const scroll = Math.min(memory.scroll.build ?? 0, maxScroll);
   const spec = sim.specialization();
-  ui.text(R.x, R.y, `UNLOCKED TECHNOLOGIES (${list.length})${spec ? ` · ${spec} branch specialised: -10% build price` : ''}${maxScroll ? ' · scroll for more' : ''}`,
+  ui.text(R.x, R.y, S.buildPage.header(list.length, spec ? S.branch[spec] : '', maxScroll > 0),
     { size: 12, bold: true, color: T.c.dim });
 
   const cards = [];
@@ -33,16 +33,17 @@ export function buildBuildPage(ui, R, ctx) {
     ui.rect(x + 8, y + 8, m, m, T.navy, 0.9, { radius: 6 });
     cards.push({ slug: b.slug, x: x + 8, y: y + 8, w: m, h: m });
     const tx = x + m + 22, tw = cardW - m - 34;
-    ui.text(tx, y + 12, b.name.toUpperCase(), { size: 17, bold: true, color: T.c.accent, wrap: tw });
-    const needs = Object.keys(b.needs).length ? `Needs: ${listRates(b.needs)} / min` : 'Needs: nothing';
-    const out = Object.keys(b.produces).length ? `Average output: ${listRates(b.produces)} / min` : b.effect;
-    ui.text(tx, y + 42, `${needs}\n${out}${b.pollution ? `\nEmission: +${b.pollution} / min` : ''}`, { size: 13, wrap: tw, color: T.c.text });
+    ui.text(tx, y + 12, nameOf(b.slug).toUpperCase(), { size: 17, bold: true, color: T.c.accent, wrap: tw });
+    const P = S.buildPage;
+    const needs = Object.keys(b.needs).length ? P.needs(perMin(b.needs)) : P.needsNothing;
+    const out = Object.keys(b.produces).length ? P.output(perMin(b.produces)) : effectOf(b.slug);
+    ui.text(tx, y + 42, `${needs}\n${out}${b.pollution ? `\n${P.emission(`${b.pollution} ${S.perMin}`)}` : ''}`, { size: 13, wrap: tw, color: T.c.text });
     const price = sim.buildPrice(b.slug);
     const label = sel ? S.purchase : S.price;
     ui.text(tx, y + cardH - 34, label, { size: 15, bold: true, color: sel ? T.c.good : T.c.dim });
     const pt = ui.text(tx + (sel ? 104 : 64), y + cardH - 34, money(price) + (price < b.build ? ' (-10%)' : ''), { size: 15, bold: true });
     priceTexts.push({ pt, price });
-    ui.text(x + cardW - 12, y + cardH - 32, `built: ${sim.count(b.slug)}`, { size: 12, color: T.c.dim, origin: [1, 0] });
+    ui.text(x + cardW - 12, y + cardH - 32, P.built(sim.count(b.slug)), { size: 12, color: T.c.dim, origin: [1, 0] });
     ui.zone(x, y, cardW, cardH).on('pointerup', () => {
       if (memory.buildSelected === b.slug) { memory.buildSelected = null; ctx.place(b.slug); } else { memory.buildSelected = b.slug; ctx.rebuild(); }
     });

@@ -19,7 +19,8 @@ export function drawSaveCards(ui, x, y, w, h, selected, onSelect) {
 }
 
 /** Yes/No dialog on top of everything. */
-export function confirmDialog(scene, message, onYes, { yes = S.confirm, no = S.cancel, onNo = () => {} } = {}) {
+export function confirmDialog(scene, message, onYes, { yes = null, no = null, onNo = () => {} } = {}) {
+  yes ??= S.confirm; no ??= S.cancel;
   const ui = new Ui(scene, 2000);
   const m = ui.modal(440, 190);
   ui.text(m.x + m.w / 2, m.y + 56, message, { size: 17, bold: true, align: 'center', wrap: m.w - 48, origin: [0.5, 0.5] });
@@ -40,7 +41,7 @@ export function saveDialog(scene, getState, { onSaved = () => {}, onClose = () =
   const rebuild = () => scene.time.delayedCall(0, build);
   const close = () => scene.time.delayedCall(0, () => ui.clear());
   const write = (slot) => {
-    if (saveSlot(slot, getState())) { message = `Saved to SAVE ${slot}.`; rebuild(); onSaved(slot); } else { message = 'The browser refused to store the save.'; rebuild(); }
+    if (saveSlot(slot, getState())) { message = S.dialogs.saved(slot); rebuild(); onSaved(slot); } else { message = S.dialogs.refused; rebuild(); }
   };
   function build() {
     ui.clear();
@@ -52,7 +53,7 @@ export function saveDialog(scene, getState, { onSaved = () => {}, onClose = () =
     const bx = m.x + m.w - 24;
     if (slotInfo(selected)) {
       ui.button(bx - 160, m.y + m.h - 64, 160, 42, S.overwrite, () => confirmDialog(scene, S.confirmOverwrite(selected), () => write(selected)), { style: 'filled' });
-      ui.button(bx - 336, m.y + m.h - 64, 164, 42, S.removeSave, () => confirmDialog(scene, S.confirmRemove(selected), () => { removeSlot(selected); message = `SAVE ${selected} removed.`; rebuild(); }), { style: 'danger' });
+      ui.button(bx - 336, m.y + m.h - 64, 164, 42, S.removeSave, () => confirmDialog(scene, S.confirmRemove(selected), () => { removeSlot(selected); message = S.dialogs.removed(selected); rebuild(); }), { style: 'danger' });
     } else {
       ui.button(bx - 160, m.y + m.h - 64, 160, 42, S.saveGame, () => write(selected), { style: 'filled' });
     }

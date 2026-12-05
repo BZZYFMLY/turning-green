@@ -6,6 +6,7 @@ import { CardRenderer } from '../cards/CardRenderer.js';
 import { AudioController, AUDIO_FILES } from '../audio/AudioController.js';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
+import { S } from '../strings.js';
 
 const ICONS = import.meta.glob('../../../assets/icons/*.png', { query: '?url', import: 'default', eager: true });
 
@@ -16,8 +17,8 @@ export class BootScene extends Phaser.Scene {
     for (const [key, url] of Object.entries(AUDIO_FILES)) this.load.audio(key, url);
     for (const [path, url] of Object.entries(ICONS)) this.load.image(`icon-${path.split('/').pop().replace('.png', '')}`, url);
     this.ui = new Ui(this);
-    this.drawProgress(0, 'Loading sounds and icons');
-    this.load.on('progress', (v) => this.drawProgress(v * 0.2, 'Loading sounds and icons'));
+    this.drawProgress(0, S.boot.sounds);
+    this.load.on('progress', (v) => this.drawProgress(v * 0.2, S.boot.sounds));
   }
 
   drawProgress(v, label) {
@@ -33,9 +34,9 @@ export class BootScene extends Phaser.Scene {
   async create() {
     services.lib = new ModelLibrary();
     try {
-      await services.lib.loadAll((done, total, slug) => this.drawProgress(0.2 + 0.8 * done / total, `Loading models ${done} / ${total}  (${slug})`));
+      await services.lib.loadAll((done, total, slug) => this.drawProgress(0.2 + 0.8 * done / total, S.boot.models(done, total, slug)));
     } catch (e) {
-      this.drawProgress(0, `Loading failed: ${e.message}`);
+      this.drawProgress(0, S.boot.failed(e.message));
       console.error(e);
       return;
     }

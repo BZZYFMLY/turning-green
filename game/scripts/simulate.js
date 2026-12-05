@@ -26,15 +26,16 @@ const place = (sim, slug, i, j) => {
   return r.unit;
 };
 
-// 1. Starting state: energy lasts ~21 minutes (mine 5 + warehouse 2 per minute), ~214 coal by then.
+// 1. Starting state: energy lasts 30 minutes (pumpjack 3 + warehouse 2 per minute), 240 oil by then.
 {
   const sim = new Simulation(newGameState(1));
   let t = 0;
   while (sim.state.stock.energy > 0.001 && t < 3600) { sim.step(BALANCE.simStep); t += BALANCE.simStep; }
-  check('start energy lasts ~21.4 min', near(t / 60, 150 / 7, 0.02), `${(t / 60).toFixed(2)} min`);
-  check('~214 coal mined meanwhile', near(sim.state.stock.coal, 150 / 7 * 10, 0.03), sim.state.stock.coal.toFixed(1));
+  check('starts with an oil pumpjack and a warehouse', sim.units.map((u) => u.p.slug).join() === 'oil-pumpjack,warehouse');
+  check('start energy lasts 30 min', near(t / 60, 30, 0.02), `${(t / 60).toFixed(2)} min`);
+  check('240 oil pumped meanwhile', near(sim.state.stock.oil, 240, 0.03), sim.state.stock.oil.toFixed(1));
   run(sim, 60);
-  check('without energy the mine stops', sim.units[0].status === 'noEnergy' && sim.units[0].ratio === 0);
+  check('without energy the pumpjack stops', sim.units[0].status === 'noEnergy' && sim.units[0].ratio === 0);
 }
 
 // 2. Energy shortage: a 20-energy factory on 10 energy works at 50%.
@@ -114,13 +115,13 @@ const place = (sim, slug, i, j) => {
   sim.state.stock.energy = 400; sim.state.unlocked.push('transformer-station'); place(sim, 'solar-farm', 20, 20);
   place(sim, 'transformer-station', 30, 20);
   run(sim, 600);
-  check('start (1 coal mine, 3/min) -> f ~ 0.06', near(sim.fogLevel(), 0.06, 0.05), sim.fogLevel().toFixed(3));
+  check('start (1 pumpjack, 3/min) -> f ~ 0.06', near(sim.fogLevel(), 0.06, 0.05), sim.fogLevel().toFixed(3));
 }
 
 // 8. Specialization: the leading branch gets -10%, ties none.
 {
   const sim = new Simulation(newGameState(1));
-  check('starter mine does not specialize', sim.specialization() === null);
+  check('starting pumpjack does not specialize', sim.specialization() === null);
   place(sim, 'wind-turbine', 20, 20);
   check('clean leads -> 10% off wind', sim.buildPrice('wind-turbine') === 1440 && sim.buildPrice('coal-mine') === 500);
   place(sim, 'oil-pumpjack', 30, 30);
@@ -147,6 +148,17 @@ const place = (sim, slug, i, j) => {
   const paid = before - sim.money;
   const d = sim.destroy(r.unit.id);
   check('destroy refunds half', d.refund === Math.floor(paid / 2), `paid ${paid}, refund ${d.refund}`);
+}
+
+// 11. CO2 in percent; 50% ends the game (100% = 6240 points).
+{
+  const sim = new Simulation(newGameState(1));
+  check('strong fossil base (52/min) reaches 50% in 60 min', near(BALANCE.co2Full * 0.5 / 52, 60, 0.01), `${(BALANCE.co2Full * 0.5 / 52).toFixed(1)} min`);
+  const events = [];
+  sim.on((e) => events.push(e.type));
+  sim.setCo2Percent(49.999);
+  run(sim, 30);
+  check('50% -> game over once, simulation paused', events.filter((e) => e === 'gameover').length === 1 && sim.paused && sim.co2Percent >= 50, `${sim.co2Percent.toFixed(3)}%`);
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

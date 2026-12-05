@@ -1,6 +1,6 @@
 # Irányítópult – Build
 
-> Összefoglaló. Az irányadó leírás: [Irányítópult – Build](../dashboard.md#build). A felület szövegei angolul jelennek meg.
+> Összefoglaló. Az irányadó leírás: [Irányítópult – Build](../dashboard.md#build). A felület szövegei angolul és magyarul jelennek meg (a nyelv a [beállításokban](../pause-menu.md#settings) választható).
 
 Itt érhetők el a [Tech Tree](./tech-tree.md)-ben feloldott technológiák, és itt lehet őket pénzért megépíteni.
 

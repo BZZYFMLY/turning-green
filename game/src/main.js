@@ -13,6 +13,7 @@ import { GameScene } from './scenes/GameScene.js';
 import { HudScene } from './scenes/HudScene.js';
 import { DashboardScene } from './scenes/DashboardScene.js';
 import { PauseScene } from './scenes/PauseScene.js';
+import { GameOverScene } from './scenes/GameOverScene.js';
 
 services.root = document.getElementById('root');
 services.weak = detectWeakMachine();
@@ -26,7 +27,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
   input: { mouse: { preventDefaultWheel: true } },
   disableContextMenu: true,
-  scene: [BootScene, MainMenuScene, WikiScene, GameScene, HudScene, DashboardScene, PauseScene],
+  scene: [BootScene, MainMenuScene, WikiScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
 });
 
 // Resizing is handled in one place for the Three.js canvases; Phaser resizes its own.
@@ -37,5 +38,9 @@ game.scale.on('resize', (size) => {
 
 document.getElementById('loading')?.remove();
 
-// ?debug exposes the running objects for automated checks and the browser console.
-if (new URLSearchParams(location.search).has('debug')) window.__tg = { game, services, settings };
+// Debug tools exist only on the local dev server (npm run dev): import.meta.env.DEV is false in the production
+// build, so this branch and the panel module are removed from it.
+if (import.meta.env.DEV) {
+  window.__tg = { game, services, settings };
+  import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel());
+}

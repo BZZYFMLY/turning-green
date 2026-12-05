@@ -19,6 +19,7 @@ Game 3D (HUD mindig látszik)
 │                        │     ├── THANKS, NAH ─► Main Menu
 │                        │     └── YES, SURE ──► mentési ablak ─► Main Menu
 │                        └── Esc / X / RESUME ─► Game 3D
+├── CO₂ ≥ 50% ─────────► GAME OVER (a játék áll) ── FŐMENÜ ──► Main Menu
 └── Tab / HUD-gomb ────► In-Game Menu (irányítópult; a játék fut)
                          ├── STATISTICS
                          ├── TECH TREE
@@ -32,6 +33,7 @@ Game 3D (HUD mindig látszik)
 | Asset Wiki | [Wiki_page.md](./Wiki_page.md) |
 | Settings | [pause-menu.md#settings](./pause-menu.md#settings) (a főmenüben ugyanezek) |
 | Pause Menu | [pause-menu.md](./pause-menu.md) |
+| Game Over | [game-dilemma.md](./game-dilemma.md#co₂-szám-a-hud-on) |
 | In-Game Menu (irányítópult), HUD | [dashboard.md](./dashboard.md); oldalanként: [statistics](./in-game-menu/statistics.md), [tech-tree](./in-game-menu/tech-tree.md), [build-menu](./in-game-menu/build-menu.md) |
 
 - **Jóváhagyva:** a pause menü és az irányítópult két külön képernyő; a pause menü megállítja a játékot, az irányítópult mögött a játék fut.

@@ -6,6 +6,7 @@ import { drawSaveCards } from '../ui/dialogs.js';
 import { buildSettings, settingsHeight } from '../ui/SettingsPanel.js';
 import { slotInfo, loadSlot } from '../state/saveStore.js';
 import { S } from '../strings.js';
+import { settings } from '../state/settingsStore.js';
 
 export class MainMenuScene extends Phaser.Scene {
   constructor() { super('MainMenu'); }
@@ -19,7 +20,8 @@ export class MainMenuScene extends Phaser.Scene {
     this.needsBuild = true;
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', this.onResize));
+    this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.scale.off('resize', this.onResize); });
     this.input.keyboard.on('keydown-ESC', () => { if (this.settingsOpen) { this.settingsOpen = false; this.needsBuild = true; } });
   }
 
@@ -42,17 +44,24 @@ export class MainMenuScene extends Phaser.Scene {
 
     const by = titleY + titleSize * 2.35;
     // NEW GAME: filled with the title colour, small arrow that animates on hover.
-    const ng = ui.button(left, by, 200, 52, `${S.newGame}`, () => this.startGame(null), { style: 'filled', size: 18 });
-    ng.label.setX(left + 86);
-    const arrow = ui.text(left + 168, by + 26, '>', { size: 22, bold: true, color: T.c.dark, origin: [0.5, 0.5] });
+    const probe = this.add.text(0, 0, S.newGame, { fontFamily: T.font, fontSize: '18px', fontStyle: 'bold' });
+    const ngW = Math.max(200, Math.ceil(probe.width) + 80);   // room for the label and the arrow
+    probe.destroy();
+    const ng = ui.button(left, by, ngW, 52, S.newGame, () => this.startGame(null), { style: 'filled', size: 18 });
+    ng.label.setX(left + 24 + ng.label.width / 2);
+    const arrowX = left + 24 + ng.label.width + 22;
+    const arrow = ui.text(arrowX, by + 26, '>', { size: 22, bold: true, color: T.c.dark, origin: [0.5, 0.5] });
     let tween = null;
-    ng.zone.on('pointerover', () => { tween = this.tweens.add({ targets: arrow, x: left + 180, duration: 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); });
-    ng.zone.on('pointerout', () => { tween?.stop(); arrow.setX(left + 168); });
+    ng.zone.on('pointerover', () => { tween = this.tweens.add({ targets: arrow, x: arrowX + 12, duration: 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); });
+    ng.zone.on('pointerout', () => { tween?.stop(); arrow.setX(arrowX); });
 
     const canContinue = this.selected !== null && !!slotInfo(this.selected);
-    ui.button(left + 220, by, 180, 52, S.continue, () => this.continueGame(), { style: 'outline', size: 18, enabled: canContinue });
-    ui.button(left + 420, by, 170, 52, `⚙  ${S.settings}`, () => { this.settingsOpen = true; this.needsBuild = true; }, { style: 'plain', size: 18 });
-    ui.button(left + 600, by, 130, 52, `☰  ${S.wiki}`, () => this.scene.start('Wiki'), { style: 'plain', size: 18 });
+    let bx = left + ng.width + 20;
+    const cont = ui.button(bx, by, 180, 52, S.continue, () => this.continueGame(), { style: 'outline', size: 18, enabled: canContinue });
+    bx += cont.width + 20;
+    const st = ui.button(bx, by, 160, 52, `⚙  ${S.settings}`, () => { this.settingsOpen = true; this.needsBuild = true; }, { style: 'plain', size: 18 });
+    bx += st.width + 12;
+    ui.button(bx, by, 120, 52, `☰  ${S.wiki}`, () => this.scene.start('Wiki'), { style: 'plain', size: 18 });
 
     // Divider: does not reach either edge of the screen, same colour as the CONTINUE border.
     const ly = by + 88;
@@ -84,7 +93,7 @@ export class MainMenuScene extends Phaser.Scene {
       if (!state) return;
       this.startGame(state, this.selected);
     } catch (e) {
-      this.error = `SAVE ${this.selected} could not be loaded: ${e.message}`;
+      this.error = S.menu.loadFailed(this.selected, e.message);
       this.needsBuild = true;
     }
   }

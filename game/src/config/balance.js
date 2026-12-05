@@ -19,5 +19,7 @@ export const BALANCE = {
   fogWindowBuckets: 120,            // (javaslat) 120 buckets of 5 s = last 5 game days
   fogBucketSeconds: 5,
   fogReference: 500,                // (javaslat) E_ref: emission of the last 5 days that means full fog
+  co2Full: 6240,                    // CO2 points that make 100% (approved: 50% in ~60 min for a strong fossil base)
+  co2Lethal: 50,                    // percent: game over (approved)
   simStep: 0.1,                     // seconds per logic step
 };

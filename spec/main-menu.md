@@ -1,6 +1,6 @@
 # Főmenü (Main Menu)
 
-A felület szövegei angolul jelennek meg. A **(javaslat)** jelölésű részek kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá.
+A felület szövegei angolul és magyarul jelennek meg (a nyelv a [beállításokban](./pause-menu.md#settings) választható). A **(javaslat)** jelölésű részek kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá.
 
 Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Pause menü](./pause-menu.md) · [Asset-wiki](./Wiki_page.md) · [Zene és hangeffektek](./sfx.md) · [Irányítópult](./dashboard.md) · [Épületek és tech tree](./buildings-and-tech-tree.md)
 

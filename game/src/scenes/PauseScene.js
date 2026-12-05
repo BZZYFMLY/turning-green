@@ -5,6 +5,7 @@ import { Ui, T } from '../ui/Ui.js';
 import { buildSettings, settingsHeight } from '../ui/SettingsPanel.js';
 import { saveDialog } from '../ui/dialogs.js';
 import { S } from '../strings.js';
+import { settings } from '../state/settingsStore.js';
 
 export class PauseScene extends Phaser.Scene {
   constructor() { super('Pause'); }
@@ -14,7 +15,8 @@ export class PauseScene extends Phaser.Scene {
     this.needsBuild = true;
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', this.onResize));
+    this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.scale.off('resize', this.onResize); });
   }
 
   get game3() { return this.scene.get('Game'); }
@@ -26,9 +28,9 @@ export class PauseScene extends Phaser.Scene {
   build() {
     const ui = this.ui;
     ui.clear();
-    const m = ui.modal(640, settingsHeight() + 210, { title: 'PAUSED', dim: 0.45 });
+    const m = ui.modal(640, settingsHeight() + 210, { title: S.pause.title, dim: 0.45 });
     ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => this.game3.closePause(), { style: 'plain', size: 18 });
-    ui.text(m.x + 28, m.y + 50, 'The game stands still while this menu is open. Esc resumes.', { size: 13, color: T.c.dim });
+    ui.text(m.x + 28, m.y + 50, S.pause.note, { size: 13, color: T.c.dim });
     ui.text(m.x + 28, m.y + 78, S.settings, { size: 13, bold: true, color: T.c.accent });
     const h = buildSettings(ui, m.x + 28, m.y + 100, m.w - 56);
     const by = m.y + 100 + h + 22;

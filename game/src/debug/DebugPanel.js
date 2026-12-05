@@ -1,0 +1,86 @@
+// Local debug panel (npm run dev only; main.js loads it behind import.meta.env.DEV, so it is not in the
+// production build). A small red window: set money, stored energy, CO2 % and which technologies are unlocked.
+import { services } from '../services.js';
+import { TECHS } from '../config/buildings.js';
+
+const CSS = `
+#tg-debug { position: fixed; left: 12px; bottom: 12px; z-index: 50; width: 270px; background: #b3261e; color: #fff;
+  font: 12px "Segoe UI", Roboto, Arial, sans-serif; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.45); user-select: none; }
+#tg-debug header { padding: 6px 10px; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; }
+#tg-debug .body { padding: 4px 10px 10px; }
+#tg-debug.closed .body { display: none; }
+#tg-debug .row { display: grid; grid-template-columns: 72px 1fr 44px; gap: 6px; align-items: center; margin: 4px 0; }
+#tg-debug input[type=number] { width: 100%; box-sizing: border-box; border: 0; border-radius: 4px; padding: 3px 5px; }
+#tg-debug button { border: 0; border-radius: 4px; padding: 3px 6px; background: #fff; color: #b3261e; font-weight: bold; cursor: pointer; }
+#tg-debug .techs { max-height: 220px; overflow: auto; background: rgba(0,0,0,.18); border-radius: 4px; padding: 4px 6px; margin-top: 4px; }
+#tg-debug .techs label { display: block; padding: 1px 0; cursor: pointer; }
+#tg-debug .btns { display: flex; gap: 6px; margin-top: 8px; }
+#tg-debug .note { opacity: .8; margin: 4px 0; }
+`;
+
+export function mountDebugPanel() {
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  document.head.appendChild(style);
+  const el = document.createElement('div');
+  el.id = 'tg-debug';
+  el.className = 'closed';   // starts folded so it does not cover the game; click the header to open
+  el.innerHTML = `
+    <header><span>DEBUG (local only)</span><span class="toggle">+</span></header>
+    <div class="body">
+      <div class="note state">No game running.</div>
+      <div class="row"><span>Money $</span><input type="number" data-k="money" step="100" /><button data-set="money">SET</button></div>
+      <div class="row"><span>Energy</span><input type="number" data-k="energy" step="10" /><button data-set="energy">SET</button></div>
+      <div class="row"><span>CO₂ %</span><input type="number" data-k="co2" step="0.5" min="0" max="100" /><button data-set="co2">SET</button></div>
+      <div class="btns"><button data-act="all">UNLOCK ALL</button><button data-act="none">LOCK ALL</button></div>
+      <div class="techs">${TECHS.map((t) => `<label><input type="checkbox" data-tech="${t.slug}" /> T${t.tier} ${t.name}</label>`).join('')}</div>
+    </div>`;
+  document.body.appendChild(el);
+
+  // Keys typed into the panel must not move the camera or open menus.
+  for (const type of ['keydown', 'keyup']) el.addEventListener(type, (e) => e.stopPropagation());
+  el.querySelector('header').addEventListener('click', () => {
+    el.classList.toggle('closed');
+    el.querySelector('.toggle').textContent = el.classList.contains('closed') ? '+' : '–';
+  });
+
+  const input = (k) => el.querySelector(`input[data-k="${k}"]`);
+  const changed = () => services.sim?.emit('debug');
+  const setters = {
+    money: (v) => { services.sim.state.money = Math.max(0, v); },
+    energy: (v) => { services.sim.state.stock.energy = Math.max(0, v); },
+    co2: (v) => { services.sim.setCo2Percent(v); },
+  };
+  el.querySelectorAll('button[data-set]').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.set, v = Number(input(k).value);
+    if (!services.sim || !Number.isFinite(v)) return;
+    setters[k](v);
+    changed();
+  }));
+  el.querySelectorAll('input[data-k]').forEach((i) => i.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') el.querySelector(`button[data-set="${i.dataset.k}"]`).click();
+  }));
+
+  const setUnlocked = (slugs) => { services.sim.state.unlocked = [...new Set(slugs)]; changed(); };
+  // "Lock all" keeps the technologies a new save starts with, so the BUILD page is never empty.
+  const free = TECHS.filter((t) => t.unlock === 0 && t.prereq.length === 0).map((t) => t.slug);
+  el.querySelector('[data-act="all"]').addEventListener('click', () => services.sim && setUnlocked(TECHS.map((t) => t.slug)));
+  el.querySelector('[data-act="none"]').addEventListener('click', () => services.sim && setUnlocked(free));
+  el.querySelectorAll('input[data-tech]').forEach((c) => c.addEventListener('change', () => {
+    const sim = services.sim;
+    if (!sim) return;
+    const set = new Set(sim.state.unlocked);
+    if (c.checked) set.add(c.dataset.tech); else set.delete(c.dataset.tech);
+    setUnlocked([...set]);
+  }));
+
+  // Show the current values; fields being edited are left alone.
+  setInterval(() => {
+    const sim = services.sim;
+    el.querySelector('.state').textContent = sim ? `Day ${sim.day} · CO₂ ${sim.co2Percent.toFixed(2)}%${sim.gameOver ? ' · GAME OVER' : ''}` : 'No game running.';
+    if (!sim) return;
+    const now = { money: Math.floor(sim.state.money), energy: Math.floor(sim.state.stock.energy), co2: +sim.co2Percent.toFixed(2) };
+    for (const [k, v] of Object.entries(now)) if (document.activeElement !== input(k)) input(k).value = v;
+    el.querySelectorAll('input[data-tech]').forEach((c) => { c.checked = sim.state.unlocked.includes(c.dataset.tech); });
+  }, 400);
+}

@@ -1,11 +1,12 @@
 // Settings rows shared by the main menu and the pause menu (spec/pause-menu.md#settings).
 // Every change is applied at once and stored per device.
-import { settings, PARTICLE_LEVELS, SHADOW_LEVELS, RENDER_DISTANCES } from '../state/settingsStore.js';
+import { settings, PARTICLE_LEVELS, SHADOW_LEVELS, RENDER_DISTANCES, LANGUAGE_CODES } from '../state/settingsStore.js';
+import { TEXTS } from '../i18n/texts.js';
 import { S } from '../strings.js';
 import { T } from './Ui.js';
 
 export const SETTINGS_ROW = 38;
-export const settingsHeight = () => SETTINGS_ROW * 9 + (settings.weak ? 22 : 0);
+export const settingsHeight = () => SETTINGS_ROW * 10 + (settings.weak ? 22 : 0);
 
 /** @param {import('./Ui.js').Ui} ui @returns {number} height used */
 export function buildSettings(ui, x, y, w) {
@@ -26,18 +27,22 @@ export function buildSettings(ui, x, y, w) {
     });
     row++;
   };
-  const choice = (k, opts) => {
+  // Choices show translated labels but store the fixed codes.
+  const choice = (k, codes, labelOf = (c) => S.levels[c] ?? c) => {
     label(k);
-    ui.choice(x + labelW, y + row * SETTINGS_ROW, cw, opts, settings.get(k), (o) => settings.set(k, o), { h: 28, size: 12 });
+    const labels = codes.map(labelOf);
+    ui.choice(x + labelW, y + row * SETTINGS_ROW, cw, labels, labels[codes.indexOf(settings.get(k))], (o) => settings.set(k, codes[labels.indexOf(o)]), { h: 28, size: 12 });
     row++;
   };
   const pct = (v) => `${Math.round(v * 100)}%`;
 
+  // Language first, each name written in its own language (spec/pause-menu.md#settings).
+  choice('language', LANGUAGE_CODES, (c) => TEXTS[c].languageName);
   slider('mainVolume', 0, 1, pct);
   slider('musicVolume', 0, 1, pct);
   slider('sfxVolume', 0, 1, pct);
   label('music');
-  ui.toggle(x + labelW, y + row * SETTINGS_ROW, settings.get('music'), (v) => settings.set('music', v));
+  ui.toggle(x + labelW, y + row * SETTINGS_ROW, settings.get('music'), (v) => settings.set('music', v), { labels: [S.levels.OFF, S.levels.ON] });
   row++;
   slider('sensitivity', 0.25, 2, (v) => `${v.toFixed(2)}x`);
   slider('fov', 40, 80, (v) => `${Math.round(v)}°`);
@@ -46,7 +51,7 @@ export function buildSettings(ui, x, y, w) {
   choice('shadows', SHADOW_LEVELS);
   let h = row * SETTINGS_ROW;
   if (settings.weak) {
-    ui.text(x, y + h, 'No graphics acceleration detected: graphics started on low settings.', { size: 12, color: T.c.warn });
+    ui.text(x, y + h, S.weakNote, { size: 12, color: T.c.warn });
     h += 22;
   }
   return h;

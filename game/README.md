@@ -18,7 +18,14 @@ GitHub Pages builds with `npm run build -- --base=/<repo>/` (see `.github/workfl
 To check the subpath build locally: `npx vite build --base=/turning-green/` then `npx vite preview --base=/turning-green/`
 (in Git Bash prefix both with `MSYS_NO_PATHCONV=1`, otherwise the base path is turned into a Windows path).
 
-`?debug` in the URL exposes `window.__tg` (game, services, settings) for automated checks; `F3` in game shows fps, draw calls and triangles.
+## Debug tools (local only)
+
+Only on the dev server (`npm run dev`): `import.meta.env.DEV` is false in `npm run build`, so none of this is in the production build.
+
+- A small red **DEBUG** window bottom left (click its header to open): set money, stored energy and CO₂ %, and tick which technologies are unlocked (UNLOCK ALL / LOCK ALL).
+- `window.__tg` (game, services, settings) for the browser console and automated checks.
+
+`F3` in game shows fps, draw calls and triangles (all builds).
 
 ## Structure
 
@@ -32,8 +39,11 @@ To check the subpath build locally: `npx vite build --base=/turning-green/` then
 | `src/fx/` | pooled smoke particles |
 | `src/cards/` | one shared renderer for the live models on the BUILD cards and in the wiki |
 | `src/audio/` | music, placement sounds, distance-based engine sounds |
-| `src/scenes/` | Phaser scenes: Boot, MainMenu, Wiki, Game, Hud, Dashboard (+ `dashboard/` pages), Pause |
-| `src/ui/` | small UI toolkit, settings panel, save dialogs, shared texts |
+| `src/scenes/` | Phaser scenes: Boot, MainMenu, Wiki, Game, Hud, Dashboard (+ `dashboard/` pages), Pause, GameOver |
+| `src/ui/` | small UI toolkit, settings panel, save dialogs |
+| `src/i18n/texts.js` | **every user-facing text**, English and Hungarian, in one JavaScript object |
+| `src/strings.js` | text lookup for the current language (`S.key`, `nameOf`, `productName`, ...) |
+| `src/debug/` | local debug panel (dev server only) |
 
 Canvas layers (all in `#root`): world (Three.js, owned by `GameScene`), UI (Phaser, transparent), cards (Three.js, owned by
 `CardRenderer`, lets the pointer through). One loop: Phaser steps the scenes, the scenes run the logic and call the Three.js renders.
@@ -49,3 +59,7 @@ Canvas layers (all in `#root`): world (Three.js, owned by `GameScene`), UI (Phas
   this went from 17–29 fps to 31–39 fps. `?aa=1` turns MSAA on for comparison. Cards and the wiki keep the original PBR materials.
 - The dashboard opens with `Tab` or the HUD button; `Esc` cancels placement, then closes the dashboard or info popup, then opens the pause menu.
 - Card and wiki smoke has its own small pool (300 per model), outside the world's PARTICLE QUALITY budget.
+- Language: English or Hungarian, chosen in the settings; default is the browser's language. The choice is stored only once the player picks one.
+  The logic returns reason codes (e.g. `noMoney`), the UI translates them. Adding a language = adding a block to `texts.js`.
+- CO₂ is shown in percent: 100% = 6 240 points (`BALANCE.co2Full`); at 50% (`BALANCE.co2Lethal`) the game is over.
+- The tech tree is drawn at full size in its own Phaser camera that clips it to the page; drag to move, wheel to zoom.

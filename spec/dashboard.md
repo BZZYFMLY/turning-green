@@ -1,6 +1,6 @@
 # Irányítópult (játék közbeni menü)
 
-A játék közbeni felület nem csak a szokásos menüfunkciókra való, ezért a neve **irányítópult**. A felület szövegei angolul jelennek meg. A **(javaslat)** jelölésű részek kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá.
+A játék közbeni felület nem csak a szokásos menüfunkciókra való, ezért a neve **irányítópult**. A felület szövegei angolul és magyarul jelennek meg (a nyelv a [beállításokban](./pause-menu.md#settings) választható). A **(javaslat)** jelölésű részek kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá.
 
 Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Pause menü](./pause-menu.md) · [Főmenü](./main-menu.md) · [Épületek és tech tree](./buildings-and-tech-tree.md) · oldalankénti összefoglalók: [Statistics](./in-game-menu/statistics.md), [Tech Tree](./in-game-menu/tech-tree.md), [Build](./in-game-menu/build-menu.md)
 
@@ -21,7 +21,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - Jobb felül `X` gomb zárja be az irányítópultot.
 - **Jóváhagyva:** a beállítások, a mentés és a kilépés nem itt, hanem a külön [pause menüben](./pause-menu.md) vannak, amelyet az `Esc` nyit.
 - **(javaslat)** Az irányítópultot a `Tab` billentyű és egy HUD-gomb nyitja és zárja; nyitott irányítópultnál az `Esc` bezárja.
-- **Jóváhagyva:** a játék az irányítópult mögött is fut. `PAUSE` / `START` gomb van az irányítópulton és a HUD-on is.
+- **Jóváhagyva:** a játék az irányítópult mögött is fut. Szünet / lejátszás gomb van az irányítópulton és a HUD-on is; **jóváhagyva:** felirat helyett ikon (❚❚ szünet, ▶ lejátszás).
 - **Jóváhagyva:** 1 játéknap 2 valós perc; bezárt játéknál az idő nem telik.
 - A termelést a játékos építéssel és rombolással szabályozza; az épületeknek nincs ki/be kapcsolója.
 
@@ -31,9 +31,9 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 
 - a pénz;
 - az energiamérleg;
-- az egyetlen, összesített [CO₂-pontszám](./game-dilemma.md#co₂-szám-a-hud-on);
+- az egyetlen, összesített [CO₂-pontszám](./game-dilemma.md#co₂-szám-a-hud-on), százalékban (50% = game over);
 - a játékban eltelt napok száma;
-- a `PAUSE` / `START` gomb;
+- a szünet / lejátszás ikon;
 - **(javaslat)** egy gomb, amely az irányítópultot nyitja.
 
 ## Kamera és irányítás
@@ -75,7 +75,7 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 
 - A csúszka színe megegyezik a termék jelölőszínével.
 - A csúszka felett a készlet mennyisége látható.
-- A csúszkának nincs húzható fogantyúja: a `-` és `+` gombbal állítható, hogy a sáv mekkora része legyen kitöltve.
+- **Jóváhagyva (2026-12-05):** a kitöltés a `-` és `+` gombbal, a csúszka húzásával és a sávra kattintással is állítható.
 - A `SELL` a kitöltött résznek megfelelő mennyiséget adja el az [alapáron](./buildings-and-tech-tree.md#alapárak).
 - Bevétel **csak kézi eladásból** származik; automatikus bevétel nincs. (A [`DESTROY`](#lehelyezett-épület) visszatérítése nem bevétel.)
 - **Jóváhagyva:** termékenként működési tartalék állítható, alapból 5 percnyi fogyasztás; a `SELL` a tartalék alá nem enged. Így a játékos nem akaszthatja el véletlenül a saját termelését.
@@ -102,6 +102,7 @@ A diagram és az eladási sorok alatt hosszúkás kártyák sorakoznak egymás a
 - A megvett technológia megjelenik a `BUILD` oldalon.
 - A feloldások mentésenként külön tárolódnak.
 - **(javaslat)** Egy technológia csak akkor vehető meg, ha az előfeltételei már fel vannak oldva.
+- **Jóváhagyva (2026-12-05):** a fa teljes méretben, összetolás nélkül jelenik meg; jobbra görgethető, bal egérgombbal húzva mozgatható, görgővel nagyítható és kicsinyíthető. Kattintásra alul látszik a kiválasztott technológia hatása és ára.
 
 ## Build
 
@@ -169,6 +170,9 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 13. A kamera nem kerül a föld alá, és nem hatol be épületbe vagy járműbe.
 14. A játék a teljes böngészőablakot kitölti, átméretezés után is.
 15. A `BUILD` kártyák füstjelölős modelljei füstölnek.
+16. A HUD a CO₂-t százalékban mutatja; 50%-nál `GAME OVER` ablak jelenik meg, és a játék megáll.
+17. Az eladási csúszka a `-`/`+` gombon kívül húzással és a sávra kattintással is állítható.
+18. A tech tree húzással mozgatható, görgővel nagyítható, és jobbra görgetve minden szint elérhető.
 
 A beállításokra, a mentésre és a kilépésre vonatkozó feltételek a [pause menüben](./pause-menu.md#elfogadási-feltételek) vannak.
 

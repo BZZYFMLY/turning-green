@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { services } from '../services.js';
 import { Simulation, newGameState } from '../sim/simulation.js';
 import { World } from '../world/World.js';
+import { reasonText } from '../strings.js';
 
 const DRAG_THRESHOLD = 6;
 
@@ -34,6 +35,15 @@ export class GameScene extends Phaser.Scene {
     this.setupKeys();
 
     this.scene.launch('Hud');
+    // 50% CO2 ends the game (spec/game-dilemma.md): everything stops and the GAME OVER window opens.
+    this.offSim = sim.on((e) => {
+      if (e.type !== 'gameover') return;
+      this.stopPlacing();
+      this.toggleDashboard(false);
+      this.scene.stop('Pause');
+      this.menuPaused = true;
+      this.scene.launch('GameOver');
+    });
     services.audio.startEngines();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
   }
@@ -77,10 +87,11 @@ export class GameScene extends Phaser.Scene {
     this.keys = kb.addKeys('W,A,S,D,Q,E,UP,DOWN,LEFT,RIGHT,SHIFT');
     kb.addCapture('TAB');
     kb.on('keydown-ESC', () => this.onEsc());
-    kb.on('keydown-TAB', () => { if (!this.menuPaused) this.toggleDashboard(); });
+    kb.on('keydown-TAB', () => { if (!this.menuPaused && !this.sim.gameOver) this.toggleDashboard(); });
   }
 
   onEsc() {
+    if (this.sim.gameOver) return;
     if (this.scene.isActive('Pause')) { this.closePause(); return; }
     if (this.placing) { this.stopPlacing(); return; }
     if (this.scene.isActive('Dashboard')) { this.toggleDashboard(false); return; }
@@ -115,7 +126,7 @@ export class GameScene extends Phaser.Scene {
     services.audio.setMusicDuck(1);
   }
 
-  togglePause() { this.sim.paused = !this.sim.paused; }
+  togglePause() { if (!this.sim.gameOver) this.sim.paused = !this.sim.paused; }
 
   // ---------- placement ----------
   startPlacing(slug) {
@@ -146,7 +157,7 @@ export class GameScene extends Phaser.Scene {
     if (!a) return;
     const slug = this.placing;
     const res = this.sim.build(slug, a.i, a.j);
-    if (!res.ok) { this.hud?.toast(res.reason, 'bad'); return; }
+    if (!res.ok) { this.hud?.toast(reasonText(res.reason), 'bad'); return; }
     services.audio.playPlace();
     const shift = this.keys.SHIFT.isDown || p.event?.shiftKey;
     if (!shift) this.stopPlacing(); else this.updateGhost(p);
@@ -180,11 +191,12 @@ export class GameScene extends Phaser.Scene {
   snapshot() { return this.sim.snapshot(); }
 
   quitToMenu() {
-    for (const k of ['Pause', 'Dashboard', 'Hud']) this.scene.stop(k);
+    for (const k of ['Pause', 'Dashboard', 'Hud', 'GameOver']) this.scene.stop(k);
     this.scene.start('MainMenu');
   }
 
   cleanup() {
+    this.offSim?.();
     this.scale.off('resize', this.onResize);
     services.audio.stopEngines();
     services.audio.setMusicDuck(1);

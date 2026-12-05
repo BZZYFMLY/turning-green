@@ -39,9 +39,10 @@ export function newGameState(seed = (Math.random() * 2 ** 31) | 0) {
     elapsed: 0,
     // Techs without an unlock price and without prerequisites are available from the start.
     unlocked: TECHS.filter((t) => t.unlock === 0 && t.prereq.length === 0).map((t) => t.slug),
+    // A new save starts with an oil pumpjack and a small warehouse (spec/buildings-and-tech-tree.md#kezdőállapot).
     buildings: [
-      { id: 1, slug: 'coal-mine', i: -3, j: -3, paid: 0, starter: true },
-      { id: 2, slug: 'warehouse', i: 5, j: -3, paid: 0, starter: true },
+      { id: 1, slug: 'oil-pumpjack', i: 0, j: -1, paid: 0, starter: true },
+      { id: 2, slug: 'warehouse', i: 3, j: -3, paid: 0, starter: true },
     ],
     cleared: [],
     reserves: Object.fromEntries(PRODUCTS.filter((p) => p.sellable).map((p) => [p.key, BALANCE.reserveMinutesDefault])),
@@ -117,6 +118,10 @@ export class Simulation {
   // ---------- queries ----------
   get money() { return this.state.money; }
   get day() { return Math.floor(this.state.elapsed / BALANCE.secondsPerDay); }
+  /** The single CO2 score shown on the HUD, in percent; at BALANCE.co2Lethal the game is over. */
+  get co2Percent() { return (this.state.co2 / BALANCE.co2Full) * 100; }
+  setCo2Percent(pct) { this.state.co2 = Math.max(0, pct) / 100 * BALANCE.co2Full; }
+  get gameOver() { return this.co2Percent >= BALANCE.co2Lethal; }
   unit(id) { return this.units.find((u) => u.id === id) ?? null; }
   count(slug) { return this.units.filter((u) => u.p.slug === slug).length; }
   hasTransformer() { return this.units.some((u) => u.def.transformer); }
@@ -130,7 +135,7 @@ export class Simulation {
   }
   sellPrice(product) { return PRODUCT[product].price * (1 + this.vehicleBonus()); }
 
-  /** The branch with strictly the most branch buildings (the starter mine excluded), or null on a tie. */
+  /** The branch with strictly the most branch buildings (the starting buildings excluded), or null on a tie. */
   specialization() {
     const n = { fossil: 0, clean: 0, nuclear: 0 };
     for (const u of this.units) if (u.def.branch && !u.p.starter) n[u.def.branch]++;
@@ -151,9 +156,9 @@ export class Simulation {
           : this.isUnlocked(p));
   }
   canUnlock(slug) {
-    if (this.isUnlocked(slug)) return { ok: false, reason: 'Already unlocked' };
-    if (!this.prereqMet(slug)) return { ok: false, reason: 'Prerequisites missing' };
-    if (this.state.money < DEF[slug].unlock) return { ok: false, reason: 'Not enough money' };
+    if (this.isUnlocked(slug)) return { ok: false, reason: 'alreadyUnlocked' };
+    if (!this.prereqMet(slug)) return { ok: false, reason: 'prereq' };
+    if (this.state.money < DEF[slug].unlock) return { ok: false, reason: 'noMoney' };
     return { ok: true };
   }
 
@@ -193,20 +198,21 @@ export class Simulation {
     return n;
   }
 
-  /** @returns {{ ok: boolean, reason?: string, price: number, fine: number, total: number, warning?: string }} */
+  /** reason and warning are codes (texts in src/i18n/texts.js under reasons).
+   * @returns {{ ok: boolean, reason?: string, price: number, fine: number, total: number, warning?: string }} */
   canPlace(slug, i, j) {
     const def = DEF[slug];
     const price = this.buildPrice(slug);
     const fine = this.decoratedCells(i, j, def.w, def.d) * BALANCE.decorationFine;
     const total = price + fine;
     const res = { ok: true, price, fine, total };
-    if (!this.isUnlocked(slug)) return { ...res, ok: false, reason: 'Not unlocked' };
-    if (this.occupiedBy(i, j, def.w, def.d).length) return { ...res, ok: false, reason: 'Occupied' };
-    if (this.state.money < total) return { ...res, ok: false, reason: 'Not enough money' };
+    if (!this.isUnlocked(slug)) return { ...res, ok: false, reason: 'notUnlocked' };
+    if (this.occupiedBy(i, j, def.w, def.d).length) return { ...res, ok: false, reason: 'occupied' };
+    if (this.state.money < total) return { ...res, ok: false, reason: 'noMoney' };
     if (def.excavator) {
       const r = { i, j, w: def.w, d: def.d };
       const free = this.units.some((u) => u.p.slug === 'coal-mine' && !u.excavator && rectsAdjacent(u.rect, r));
-      if (!free) res.warning = 'No free coal mine next to it';
+      if (!free) res.warning = 'noFreeMine';
     }
     return res;
   }
@@ -385,6 +391,11 @@ export class Simulation {
       emission += u.emission * m;
     }
     this.state.co2 += emission;
+    if (!this.overSent && this.gameOver) {
+      this.overSent = true;
+      this.paused = true;
+      this.emit('gameover', { day: this.day, co2: this.co2Percent });
+    }
     this.state.fogAcc += emission;
     this.state.elapsed += dt;
     const bucket = Math.floor(this.state.elapsed / BALANCE.fogBucketSeconds);

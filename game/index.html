@@ -36,6 +36,9 @@
       || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)   // iPadOS reports itself as a Mac
       || matchMedia('(hover: none) and (pointer: coarse)').matches;
     if (mobile) {
+      // Same language rule as the game: the browser's language if supported, English otherwise.
+      const hu = (navigator.languages || [navigator.language]).some((l) => /^hu/i.test(l || '')) && !/^en/i.test(navigator.language || '');
+      if (hu) document.querySelector('#mobile p').textContent = 'EZ A JÁTÉK CSAK ASZTALI SZÁMÍTÓGÉPEN MŰKÖDIK.';
       document.getElementById('loading').remove();
       document.getElementById('root').remove();
       document.getElementById('mobile').style.display = 'flex';

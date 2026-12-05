@@ -1,36 +1,49 @@
-// Text describing a building from the config tables (cards, wiki, info popup): no hand-written copies.
-import { PRODUCT } from '../config/products.js';
+// Text describing a building from the config tables (cards, wiki, tech tree, info popup), in the current language.
 import { DEF } from '../config/buildings.js';
+import { S, nameOf, effectOf, productName, categoryName } from '../strings.js';
 
-const unitName = (k) => (PRODUCT[k]?.name ?? k).toLowerCase();
 export const fmtAmount = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
-/** "5 energy, 10 coal" per minute, optionally scaled. */
+/** "5 energy, 10 coal" (per minute), optionally scaled. */
 export function listRates(rec, scale = 1) {
-  const parts = Object.entries(rec).filter(([, q]) => q).map(([k, q]) => `${fmtAmount(q * scale)} ${unitName(k)}`);
+  const parts = Object.entries(rec).filter(([, q]) => q).map(([k, q]) => `${fmtAmount(q * scale)} ${productName(k).toLowerCase()}`);
   return parts.length ? parts.join(', ') : '–';
 }
+/** Same with the unit: "5 energy / min". */
+export const perMin = (rec, scale = 1) => `${listRates(rec, scale)} ${S.perMin}`;
 
 export function prereqText(slug) {
   const p = DEF[slug].prereq;
-  if (!p.length) return 'none';
-  return p.map((x) => (x === 'anyEnergy' ? 'any energy producer' : x === 'anyPolluting' ? 'any polluting technology' : DEF[x].name)).join(' + ');
+  if (!p.length) return S.describe.none;
+  return p.map((x) => (x === 'anyEnergy' ? S.describe.anyEnergy : x === 'anyPolluting' ? S.describe.anyPolluting : nameOf(x))).join(' + ');
 }
 
-/** Lines for the wiki and the tech tree details. */
+const money = (v) => `$${v.toLocaleString('en-US')}`;
+
+/**
+ * Fields and labelled lines for the wiki and the tech tree details.
+ * @returns {{ title: string, decoration: boolean, produces: string, needs: string, emission: string, cls: string, lines: [string, string][] }}
+ */
 export function describe(slug) {
-  const d = DEF[slug];
-  if (d.kind === 'decoration') return { title: d.name, lines: [['', 'DECORATION'], ['', 'Random map element. Building over it costs $20 per covered cell.']] };
+  const d = DEF[slug], D = S.describe;
+  if (d.kind === 'decoration') {
+    return { title: nameOf(slug), decoration: true, produces: '–', needs: '–', emission: '0', cls: categoryName(d.category), lines: [['', D.decoration], ['', D.decorationText]] };
+  }
+  const hasOutput = Object.keys(d.produces).length > 0;
+  const produces = hasOutput ? perMin(d.produces) : effectOf(slug) || '–';
+  const needs = Object.keys(d.needs).length ? perMin(d.needs) : '–';
+  const emission = d.pollution ? `+${fmtAmount(d.pollution)} ${S.perMin}` : '0';
+  const cls = categoryName(d.category) + (d.branch ? ` · ${D.branch(S.branch[d.branch])}` : '');
   const lines = [
-    ['Produces', d.effect && !Object.keys(d.produces).length ? d.effect : `${listRates(d.produces)} / min`],
-    ['Needs', Object.keys(d.needs).length ? `${listRates(d.needs)} / min` : '–'],
-    ['Emission', d.pollution ? `+${fmtAmount(d.pollution)} / min` : '0'],
-    ['Unlock', d.unlock ? `$${d.unlock.toLocaleString('en-US')}` : 'free'],
-    ['Build', `$${d.build.toLocaleString('en-US')}`],
-    ['Requires', prereqText(slug)],
-    ['Class', d.category + (d.branch ? ` · ${d.branch} branch` : '')],
-    ['Size', `${d.w} × ${d.d} cells`],
+    [D.produces, produces],
+    [D.needs, needs],
+    [D.emission, emission],
+    [D.unlock, d.unlock ? money(d.unlock) : D.free],
+    [D.build, money(d.build)],
+    [D.requires, prereqText(slug)],
+    [D.cls, cls],
+    [D.size, D.cells(d.w, d.d)],
   ];
-  if (d.effect && Object.keys(d.produces).length) lines.splice(1, 0, ['Effect', d.effect]);
-  return { title: d.name, lines };
+  if (hasOutput && effectOf(slug)) lines.splice(1, 0, [D.effect, effectOf(slug)]);
+  return { title: nameOf(slug), decoration: false, produces, needs, emission, cls, lines };
 }

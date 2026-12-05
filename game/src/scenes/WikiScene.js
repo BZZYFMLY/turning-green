@@ -5,7 +5,8 @@ import { gridBackground } from '../ui/background.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { describe } from '../ui/describe.js';
 import { services } from '../services.js';
-import { S } from '../strings.js';
+import { S, nameOf } from '../strings.js';
+import { settings } from '../state/settingsStore.js';
 
 const ORDER = [...BUILDINGS.filter((b) => b.kind !== 'decoration').sort((a, b) => a.tier - b.tier), ...BUILDINGS.filter((b) => b.kind === 'decoration')];
 
@@ -19,11 +20,12 @@ export class WikiScene extends Phaser.Scene {
     this.needsBuild = true;
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
+    this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
     this.input.keyboard.on('keydown-ESC', () => this.back());
     this.input.on('wheel', (p, _o, _dx, dy) => {
       if (p.x < this.listW + 40) { this.scroll = Phaser.Math.Clamp(this.scroll + Math.sign(dy) * 3, 0, Math.max(0, ORDER.length - this.visibleRows)); this.needsBuild = true; }
     });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.scale.off('resize', this.onResize); services.cards.hide(); });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.scale.off('resize', this.onResize); services.cards.hide(); });
   }
 
   back() { this.scene.start('MainMenu'); }
@@ -39,7 +41,7 @@ export class WikiScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     gridBackground(ui, W, H);
     const pad = 28;
-    ui.text(pad, pad, 'ASSET WIKI', { size: 28, bold: true, color: T.c.accent });
+    ui.text(pad, pad, S.wikiPage.title, { size: 28, bold: true, color: T.c.accent });
     ui.button(W - pad - 120, pad - 4, 120, 40, `< ${S.back}`, () => this.back(), { style: 'outline' });
 
     // List
@@ -52,11 +54,11 @@ export class WikiScene extends Phaser.Scene {
       const sel = b.slug === this.selected;
       if (sel) ui.rect(pad + 4, y + 2, this.listW - 8, rowH - 4, T.panel3, 1, { radius: 6 });
       ui.image(pad + 22, y + rowH / 2, `icon-${b.slug}`, 22);
-      ui.text(pad + 42, y + rowH / 2, b.name, { size: 15, bold: sel, color: sel ? T.c.accent : T.c.text, origin: [0, 0.5] });
-      ui.text(pad + this.listW - 12, y + rowH / 2, b.kind === 'decoration' ? 'deco' : `T${b.tier}`, { size: 12, color: T.c.dim, origin: [1, 0.5] });
+      ui.text(pad + 42, y + rowH / 2, nameOf(b.slug), { size: 15, bold: sel, color: sel ? T.c.accent : T.c.text, origin: [0, 0.5] });
+      ui.text(pad + this.listW - 12, y + rowH / 2, b.kind === 'decoration' ? S.wikiPage.deco : S.wikiPage.tier(b.tier), { size: 12, color: T.c.dim, origin: [1, 0.5] });
       ui.zone(pad, y, this.listW, rowH).on('pointerup', () => { this.selected = b.slug; this.needsBuild = true; });
     });
-    if (ORDER.length > this.visibleRows) ui.text(pad, top + this.visibleRows * rowH + 4, 'Scroll for more', { size: 12, color: T.c.dim });
+    if (ORDER.length > this.visibleRows) ui.text(pad, top + this.visibleRows * rowH + 4, S.wikiPage.more, { size: 12, color: T.c.dim });
 
     // Detail: live model + numbers from the config tables
     const dx = pad * 2 + this.listW, dw = W - dx - pad;
@@ -75,7 +77,7 @@ export class WikiScene extends Phaser.Scene {
     ty += 44;
     for (const [k, v] of info.lines) {
       if (k) ui.text(lx, ty, k.toUpperCase(), { size: 12, bold: true, color: T.c.dim });
-      const t = ui.text(lx + (k ? 110 : 0), ty - 2, v, { size: 16, wrap: (stacked ? dw - 40 : textW) - 110 });
+      const t = ui.text(lx + (k ? 130 : 0), ty - 2, v, { size: 16, wrap: (stacked ? dw - 40 : textW) - 130 });
       ty += Math.max(30, t.height + 10);
     }
   }

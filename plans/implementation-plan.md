@@ -335,4 +335,54 @@ Az első játszható verzió elkészült a `game/` mappában; felépítés és d
 
 **Mérés** (Chrome, Intel UHD integrált GPU, 1920×1080, 50 épület, `LOW` árnyék, `MEDIUM` részecske): 31–39 kép/mp, kb. 205–220 draw call, kb. 600–630 ezer háromszög. A háromszögszám a keret (500 ezer) felett van, főleg a `coal-mine` (58 ezer) és az `uranium-mine` (45 ezer) miatt; a 30 kép/mp ettől még teljesült, de kis tartalékkal. A mérés zajos volt (ugyanaz a nézet 17–39 kép/mp között szórt a módosítások előtt és után).
 
-**Nem ellenőrzött:** Edge és Firefox; valódi (nem headless) böngészőablak; a hangok hallhatósága és a térbeli gépzaj; GitHub Pages-telepítés (csak helyi alútvonalas `vite preview`); hosszú játékmenet és balansz.
+**Nem ellenőrzött (1. kör):** Edge és Firefox; valódi (nem headless) böngészőablak; a hangok hallhatósága és a térbeli gépzaj; GitHub Pages-telepítés (csak helyi alútvonalas `vite preview`); hosszú játékmenet és balansz.
+
+## 11. Második kör (2026-12-05): változások
+
+A „first release” commit utáni módosítások. A döntések a specben is rögzítve vannak.
+
+| Változás | Spec | Kód |
+|---|---|---|
+| A kezdőépület szénbánya helyett **pumpjack** (+ kis raktár); a kezdő energia 30 percig tart, közben 240 olaj termelődik | [Kezdőállapot](../spec/buildings-and-tech-tree.md#kezdőállapot) | `sim/simulation.js` `newGameState` |
+| A CO₂ **százalékban** látszik, nagyon lassan nő (100% = 6 240 pont; erős fosszilis bázissal 50% kb. 60 perc alatt) | [CO₂-szám](../spec/game-dilemma.md#co₂-szám-a-hud-on) | `config/balance.js`, `HudScene` |
+| **50% CO₂ = game over**: a játék megáll, `GAME OVER` ablak a napszámmal, onnan főmenü. Felülírja a korábbi „nincs game over” döntést | [Dilemma](../spec/game-dilemma.md#a-dilemma-működése) | `GameOverScene`, `Simulation.gameOver` |
+| A HUD-on és az irányítópulton **pause / play ikon** felirat helyett | [HUD](../spec/dashboard.md#hud-állandó-kijelző) | `Ui.iconButton` |
+| Az eladási csúszka **húzható és kattintható** is, nem csak `-`/`+` | [Eladás](../spec/dashboard.md#eladás) | `dashboard/statisticsPage.js` |
+| A **tech tree** teljes méretű, jobbra görgethető, **bal egérgombbal húzható, görgővel zoomolható** (saját Phaser-kamera) | [Tech Tree](../spec/dashboard.md#tech-tree) | `dashboard/techTreePage.js` |
+| **Debug-panel** csak helyben (`npm run dev`): pénz, energia, CO₂ %, tech tree feloldások; az éles buildben nincs benne | – (fejlesztői eszköz) | `debug/DebugPanel.js`, `main.js` |
+| **Angol és magyar** nyelv, választható a beállításokban (főmenü és pause menü), alapértelmezés a böngésző nyelve; minden szöveg egy JS-objektumban | [Settings](../spec/pause-menu.md#settings) | `i18n/texts.js`, `strings.js` |
+| A gombok a feliratukhoz méreteződnek (a hover-háttér nem keskenyebb a szövegnél); a választósorok betűmérete szükség szerint kisebb | – | `ui/Ui.js` |
+
+**Ellenőrizve:** `npm run simulate` (25 ellenőrzés, köztük a pumpjackes kezdés és az 50%-os game over); Chrome-ban a fejlesztői szerveren: magyar alapnyelv magyar böngészőben, nyelvváltás, csúszka kattintás és húzás, tech tree húzás és zoom, debug-panel (pénz, feloldások; a panelbe gépelés nem mozgatja a kamerát), game over; az éles buildben nincs debug-kód.
+**Nem ellenőrzött:** Edge és Firefox; a teljes magyar szöveg minden képernyőn kis ablakméretnél.
+
+## 12. Ami az első körből kimaradt
+
+A 4. pont mérföldköveihez és a spec elfogadási feltételeihez képest. A lista a második kör után is érvényes.
+
+**A tervből kihagyva vagy részben kész**
+
+1. **M0 integrációs study:** kihagyva; a rétegezést közvetlenül a `game/`-ben mértük.
+2. **GLB-tömörítés** (meshopt, `@gltf-transform/cli`): nincs; a modellek tömörítés nélkül, kb. 16 MB-ban töltődnek le.
+3. **Háromszögkeret:** 50 épülettel kb. 600–630 ezer háromszög az 500 ezres keret helyett; a `coal-mine` (58 ezer) és az `uranium-mine` (45 ezer) modellhez egyszerűsített (LOD) változat kellene.
+4. **Épületforgatás:** nincs; minden épület egy irányba néz.
+5. **Csökkentett renderfelbontás és automatikus visszaminősítés tartósan alacsony FPS-nél** (spec: javaslat): nincs.
+6. **Tesztek** (`vitest`, `@playwright/test`): nincsenek a repóban (AGENTS.md: csak kérésre); a logikát az `npm run simulate`, a felületet ideiglenes puppeteer-szkriptek ellenőrizték.
+
+**A specből még hiányzik**
+
+7. **Előrejelzés** (game-dilemma.md): „a játék jelezze előre, ha egy döntés ellátási hiányhoz vagy nagyobb kibocsátáshoz vezethet” – a ghost csak az árat és a bírságot mutatja, a várható energiamérleget és kibocsátást nem.
+8. **Az energiaveszteség** (10% transzformátor nélkül) a felületen nem látszik külön, csak a mérlegben.
+9. **Tech tree:** a „bármely energiatermelő / szennyező technológia” feltételek nincsenek vonallal jelölve, csak a részleteknél szövegesen.
+10. **Napszakok, időjárás, extra részecskék** (láng, szikra, por): a spec szerint későbbre halasztva.
+11. **Fiókos mentés:** a spec szerint később.
+
+**Nem ellenőrzött**
+
+12. Edge és Firefox; valódi (nem headless) ablak; a hangok hallhatósága és a távolságfüggő gépzaj; a GitHub Pages-telepítés (csak helyi, alútvonalas `vite preview`); hosszú játékmenet és balansz.
+
+**Eszköz- és tartalomoldali teendők**
+
+13. A hangfájlok forrása és licence nincs rögzítve (spec: publikálás előtt tisztázandó).
+14. A `truck` modellnek nincs `.blend` forrása; a füstjelölőt egy utólagos szkript írja a GLB-be, egy újraexportálás eltüntetheti.
+15. A látótávolság-fokozatok méterértékei (260 / 420 / 700 m) és a köd `E_ref` = 500 értéke mérés, illetve játékteszt nélküli becslések.

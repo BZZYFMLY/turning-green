@@ -102,9 +102,9 @@ A költségek a tervezett játékmeneti sorrendet és a termelési ráták nagys
 
 ### Kezdőállapot
 
-Az új mentés **1 000 $ kezdőpénzt** kap **(a pontos összeg javaslat)**, és egy már megépített szénbányával (`coal-mine`) és kis raktárral (`warehouse`) indul; ezek ára nem vonódik le a kezdőpénzből. A központi készlet **150 energiaegységgel indul** (jóváhagyva); a **0 kezdő szén** alapértelmezett balanszjavaslat.
+Az új mentés **1 000 $ kezdőpénzt** kap **(a pontos összeg javaslat)**, és egy már megépített pumpjackkel (`oil-pumpjack`, jóváhagyva, 2026-12-05) és kis raktárral (`warehouse`) indul; ezek ára nem vonódik le a kezdőpénzből. A központi készlet **150 energiaegységgel indul** (jóváhagyva); a **0 kezdő szén** alapértelmezett balanszjavaslat.
 
-A bánya (5) és a raktár (2) együtt 7 energia/percet fogyaszt, így a kezdő energia kb. 21 percre, kb. 214 szénre elég. Ebből 10-et az erőmű első percére megtartva a maradék 1 020 $-t ér; a kezdőpénzzel együtt (2 020 $) ez fedezi az erőmű 300 $-os feloldását és 1 200 $-os építését.
+A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezdő energia 30 percre elég, közben 240 olaj termelődik (1 920 $). A kezdőpénzzel együtt (2 920 $) ez fedez például egy szélerőművet (1 600 $), vagy egy szénbányát (500 $) és egy erőművet (300 + 1 200 $). A szénbánya technológiája a kezdéstől fel van oldva (ingyenes, előfeltétel nélküli).
 
 | Tier | Technológia / modell (slug) | Előfeltétel | Feloldás ($) | Építés ($) |
 |---|---|---|---:|---:|
@@ -156,7 +156,7 @@ Egyik energiaág se zárja ki a többit: a játékos később mindet feloldhatja
 | Tiszta | `wind-turbine`, `solar-park`, `solar-farm` |
 | Nukleáris | `uranium-mine`, `uranium-enrichment-plant`, `nuclear-plant` |
 
-A többi épület közös infrastruktúra, nem számít bele; a kezdéskor kapott szénbánya sem.
+A többi épület közös infrastruktúra, nem számít bele; a kezdéskor kapott pumpjack és raktár sem.
 
 ## Tech tree
 
@@ -220,7 +220,7 @@ flowchart TD
     tr --> farm
 ```
 
-A diagram nyilai előfeltételt jelölnek; az „legalább egy energiatermelő technológia” csomópont alternatív (OR) feltétel, nem követeli meg egyszerre a szenes, szél- és napenergiaágat. Az ágak szándékosan nem kényszerítik a játékost előbb gáztisztítót építeni ahhoz, hogy tiszta energiához jusson: a szél- és napenergia már Tier 1-ben elérhető. Ez a dilemma-specifikáció azon célját szolgálja, hogy a tisztább út valódi alternatíva legyen, ne csak a fosszilis ág végső jutalma. A gáztisztítók feltételét már a kezdő szénbánya teljesíti, így az elejétől feloldhatók. A természetes pályaelemek (erdő, tó, famező, bokormező) díszítő elemek, nem technológiai feloldások.
+A diagram nyilai előfeltételt jelölnek; az „legalább egy energiatermelő technológia” csomópont alternatív (OR) feltétel, nem követeli meg egyszerre a szenes, szél- és napenergiaágat. Az ágak szándékosan nem kényszerítik a játékost előbb gáztisztítót építeni ahhoz, hogy tiszta energiához jusson: a szél- és napenergia már Tier 1-ben elérhető. Ez a dilemma-specifikáció azon célját szolgálja, hogy a tisztább út valódi alternatíva legyen, ne csak a fosszilis ág végső jutalma. A gáztisztítók feltételét már a kezdéskor feloldott szénbánya és pumpjack teljesíti, így az elejétől feloldhatók. A természetes pályaelemek (erdő, tó, famező, bokormező) díszítő elemek, nem technológiai feloldások.
 
 ## Nyitott kérdések
 

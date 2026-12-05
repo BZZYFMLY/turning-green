@@ -118,7 +118,7 @@ A köd erősségének felső korlátja van, hogy a pálya mindig látható marad
 
 | Helyzet | Kibocsátás (pont/perc) | `E5` | `f` |
 |---|---:|---:|---:|
-| Kezdőállapot (1 szénbánya) | 3 | 30 | 0,06 |
+| Kezdőállapot (1 pumpjack) | 3 | 30 | 0,06 |
 | Korai fosszilis bázis (2 bánya, 2 erőmű, pumpjack) | 21 | 210 | 0,42 |
 | Erős fosszilis bázis (hőerőmű, 2 erőmű, gyár, finomító, 3 bánya, olajfúró) | 52 | 520 | 1,0 |
 | Ugyanez, a hőerőmű, az erőművek, a gyár és a finomító mellett nedves gáztisztítóval | ~22 | ~220 | ~0,44 |
