@@ -19,7 +19,7 @@ A célok összeütközhetnek. Egy új erőmű például megoldhatja az energiahi
 
 ## A dilemma működése
 
-A dilemma folyamatos stratégiai helyzet, nem külön felugró esemény vagy párbeszéd. A játékos döntései az építésen, a fejlesztéseken, a termelés szabályozásán, az erőforrások megtartásán és az eladáson keresztül jelennek meg.
+A dilemma folyamatos stratégiai helyzet, nem külön felugró esemény vagy párbeszéd. A játékos döntései az építésen, a rombolásán, a technológiák feloldásán, az erőforrások megtartásán és az eladáson keresztül jelennek meg. **Jóváhagyva:** a játékban nincs game over.
 
 Egy döntés akkor jelentős, ha legalább két szempont között választásra kényszerít. Például:
 
@@ -33,11 +33,11 @@ A következmények legyenek láthatók a termelési adatokban, a pénzügyi hely
 ## Gazdaság és készletek
 
 - A pénz elsősorban termékek kézi eladásából származik, az [irányítópult](./dashboard.md#eladás) leírása szerint.
-- Az új mentés 150 $-ral, egy már megépített bányával és 150 energiaegységgel indul; a bánya nem kerül pénzbe a játék kezdetén. A kezdőpénz, a bánya és a 150 energiaegység jóváhagyott; a 0 kezdő szén alapértelmezett balanszjavaslat. Ezzel a bánya elegendő szenet termelhet az első erőmű feloldásához és megépítéséhez, ha a játékos 10 szenet megtart az erőmű induló működéséhez.
+- Az új mentés kezdőpénzzel, 150 energiaegységgel, egy megépített szénbányával és kis raktárral indul, lásd [Kezdőállapot](./buildings-and-tech-tree.md#kezdőállapot).
 - Az energia és a termelési láncokhoz szükséges alapanyagok nem automatikusan eladható „feleslegek”: a játékosnak számolnia kell a saját erőművek és épületek jövőbeli igényével.
-- A járművek szállítási kapacitása és a központi készlet kapacitása korlátlan, kivéve a kiégett fűtőelem készletét, amely véges; pontos limitje még meghatározandó.
+- **Jóváhagyva:** a központi készlet mérete véges, a raktáraktól függ; megtelt raktáraknál a további termelés elvész, lásd [Tárolás](./buildings-and-tech-tree.md#tárolás). A kiégett fűtőelemnek külön, véges kapacitása van. A járművek szállítási kapacitása korlátlan.
 - Egyetlen központi készlet van: minden épület ebből veszi fel a szükséges erőforrásokat, és ebbe adja le a termelését. Az épületeknek nincs saját vagy elkülönített raktárkészletük.
-- Nincs épületenkénti alapanyagkészlet: minden épület ugyanabból a központi készletből vesz fel erőforrást. Az eladási felület központi működési tartalékának szabálya még nyitott; az eladás nem hoz létre épületenként elkülönített készletet.
+- **Jóváhagyva:** eladásnál termékenként állítható működési tartalék véd, alapból 5 percnyi fogyasztás, lásd [irányítópult: Eladás](./dashboard.md#eladás).
 - **Jóváhagyott energiahiány-szabály:** ha az összes elérhető energia kevesebb, mint az aktív épületek igénye, az energiát arányosan kell elosztani a fogyasztók között. Az épületek termelése az általuk megkapott energia arányában csökken: például egy 20 energiát igénylő gyár 10 energia mellett 50%-os teljesítménnyel termel. Teljes energiahiánynál a termelés leáll. A csökkentett termelést az épület adatain és az irányítópulton is jelezni kell. Az energiahiány miatt csökkent termelés kibocsátása is arányosan csökken.
 - Ha egy épület szükséges, nem energia jellegű alapanyaga elfogy a központi készletből, az adott épület termelése leáll, és az alapanyag pótlásakor újraindul. Automatikus vásárlás nincs.
 - A központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyisége az irányítópulton látható. A kiégett fűtőelem a központi készlet véges kapacitását fogyasztja. Ha a készlet betelik, az atomerőmű leáll; a fizetős elszállítási szolgáltatás után, amikor ismét van hely, újraindulhat. Külön hulladékkezelő technológia vagy modell nincs.
@@ -49,8 +49,10 @@ Ez a rész összehangolandó az [épületek és tech tree](./buildings-and-tech-
 
 - A HUD egyetlen, összesített CO₂-pontszámot jelenít meg; külön pillanatnyi rátát vagy második környezeti mutatót nem. Ez játékbeli pontszám, nem valós mértékegység.
 - A számláló a működő létesítmények tényleges kibocsátási értékéből és működési idejéből számítódik, ezért a kibocsátó épületek működése közben fokozatosan nő. Az energiahiány miatt arányosan csökkent termelés a számláló növekedését is arányosan csökkenti.
+- **Jóváhagyva:** a gáztisztítók csökkentik a szomszédos épületek kibocsátását, így a számláló lassabban nő.
+- **Jóváhagyva:** a pályán a kibocsátás mértékétől függő köd jelenik meg: az **utolsó 5 játéknap** kibocsátását követi, ezért tisztítással és tisztább energiával ritkul. A HUD száma közben összesített marad. A köd csak látvány.
 - A CO₂-szám csak statisztika. A kibocsátás nem okoz természeti károkat, nem rontja a termelést, és nem indít el külön büntető hatást.
-- A játék nem modellez természetkárosodást, annak visszafordítását vagy tartós következményeit.
+- A játék nem modellez természetkárosodást, annak visszafordítását vagy tartós következményeit. Az erdő, a tó és a mezők csak díszítő elemek.
 
 ## Tech tree: nehéz, érdekes és tartós döntések
 
@@ -69,17 +71,17 @@ A technológiai fa ne pusztán egyre erősebb épületek listája legyen. A felo
 | Döntés | Gazdasági előny | Kibocsátási vagy ellátási ár |
 |---|---|---|
 | Nagyobb szénerőmű | Sok energia, gyorsan növelhető kapacitás | Magas kibocsátás és folyamatos szénigény |
-| Szél- vagy napenergia | Alacsonyabb kibocsátás, kevesebb tüzelőanyag-igény | Kisebb vagy változó termelés, nagyobb kezdeti beruházás |
+| Szél- vagy napenergia | Alacsonyabb kibocsátás, nincs tüzelőanyag-igény | Kisebb termelés, nagyobb kezdeti beruházás |
 | Tisztító technológia | Csökkenti a kijelzett kibocsátási szám növekedését | Energiát és pénzt használ, amit más fejlesztésre is lehetne költeni |
-| Hatékonyságfejlesztés | Ugyanannyi erőforrásból több hasznos termelés | Késleltetheti az új termelőépületek feloldását vagy megépítését |
+| Transzformátor | Megszünteti az energiaveszteséget | Késleltetheti új termelőépület megépítését |
 
-Ezek a példák irányt mutatnak; a pontos értékeket és azt, hogy melyik épület melyik ághoz tartozik, az épülettáblázattal együtt kell jóváhagyni.
+Ezek a példák irányt mutatnak; a pontos értékeket az épülettáblázat tartalmazza, az ágak beosztását az [ágak közötti szakosodás](./buildings-and-tech-tree.md#ágak-közötti-szakosodás-jóváhagyott-szabály).
 
 ## Példák a játékos folyamatos döntéseire
 
 ### 1. Új erőmű vagy kisebb fogyasztás?
 
-Egy új gyár miatt nő az energiaigény. A játékos építhet nagyobb, szennyező erőművet, vagy előbb fejlesztheti az elosztást és a hatékonyságot. Az első gyorsabban ad kapacitást; a második kevesebb tüzelőanyagot igényelhet, de lassabban térül meg.
+Egy új gyár miatt nő az energiaigény. A játékos építhet nagyobb, szennyező erőművet, vagy előbb transzformátort a veszteség megszüntetésére. Az első gyorsabban ad sok kapacitást; a második nem kér több tüzelőanyagot, de kevesebbet hoz.
 
 ### 2. Eladás vagy üzemi tartalék?
 
@@ -99,10 +101,6 @@ Egy működő, de szennyező épület lecserélése átmeneti termeléskiesést 
 - A CO₂-szám statisztika marad; nem okoz természeti kárt vagy játékmeneti büntetést.
 - Ne váljon minden erőforrás automatikusan pénzzé. Az energia és a termelési láncok alapanyagai a saját gazdaság működéséhez kellenek.
 - Ne épüljön a dilemma lakossági elégedettségre, munkahelyekre vagy társadalmi konfliktusra; a fókusz a gazdaság és a természet.
-
-## Nyitott döntések
-
-1. Az eladási felület hogyan kezelje a központi működési tartalékot?
 
 ## Kapcsolódó specifikációk
 

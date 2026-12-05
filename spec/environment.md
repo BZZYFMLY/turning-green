@@ -94,7 +94,7 @@ A 22 jelölő egyszerre kb. 1000 élő részecske (`rate` × `life`), ez belefé
 |---|---|
 | `scrubbers` | a két mosótorony tetején lévő kürtő |
 | `scrubber-dry` | 17 m-es kémény |
-| `mine` | a gépház téglakéménye, a generátorház kipufogója, a parkoló dömper kipufogója |
+| `coal-mine` | a gépház téglakéménye, a generátorház kipufogója, a parkoló dömper kipufogója |
 | `nuclear-plant` | 15 m-es szellőzőkémény (csak a két hűtőtorony jelölt) |
 
 Ezek nem füstölnek, és ez nem sérti a követelményt. Szintén nincs jelölő: `bush-field`, `forest`, `tree-field`, `lake`, `loading-warehouse`, `warehouse`, `oil-pumpjack`, `solar-farm`, `solar-park`, `transformer-station`, `wind-turbine`.
@@ -105,12 +105,13 @@ A csúszka definíciója (név, állások, alapérték) az [irányítópult Sett
 
 - A csúszka a füst és a részecskék mennyiségét, ezzel a grafikai terhelést szabályozza. A jelölőket és a modelleket nem módosítja.
 - A változás játék közben, újratöltés nélkül érvényesül.
+- **Jóváhagyva:** gyenge gépen is teljesen kikapcsolható a füst (`OFF`).
 - Alacsonyabb értéknél a `rate` arányosan csökken és a részecskekeret kisebb, de amíg a füst be van kapcsolva, egyetlen látható, működő jelölő sem némul el teljesen.
 - Az `OFF` fokozat megmarad: ha a játékos kikapcsolja a füstöt, az az ő tudatos döntése, és nem sérti a követelményt. A funkciót ettől még meg kell valósítani, és a játék soha nem indulhat magától `OFF` fokozaton.
 - Az alapértéknek dedikált GPU nélküli gépen is jól kell futnia. [Gyenge gépen](./dashboard.md#gyenge-gépek) (grafikus gyorsítás nélkül, szoftveres rajzolás) a játék automatikusan `LOW` részecskével, árnyék nélkül indul.
 - Az elvárt minimum **30 FPS**.
 - A kamerán kívüli emitterek leállíthatók, a távoliak ritkíthatók; nézetbe kerülve a füstnek azonnal látszania kell.
-- Leállt vagy energia nélküli épület a csúszka állásától függetlenül nem füstöl; gáztisztító hatókörében a füst kevesebb és világosabb lehet.
+- **Jóváhagyva:** az álló díszjárművek és a nem működő gépek, épületek is füstölnek. A `BUILD` kártyák modelljei is. Gáztisztító hatókörében a füst kevesebb és világosabb lehet.
 
 ## Elfogadási feltételek
 
@@ -128,8 +129,6 @@ A csúszka definíciója (név, állások, alapérték) az [irányítópult Sett
 
 ## Nyitott kérdések
 
-- Jóváhagyott-e, hogy bekapcsolt füstnél alacsony csúszkaállásnál ritkulhat a füst, de látható jelölő nem némulhat el?
-- Melyik a referenciagép a 30 FPS méréséhez, és jóváhagyott-e a javasolt mérési körülmény (1080p, 50 épület)?
-- Az álló jármű vagy a nem dolgozó kotrógép füstöljön-e?
+- A pontos referencia-laptop kiválasztása a 30 FPS méréséhez.
 - A `Smoke_Flare` kapjon-e a füst mellé külön lángeffektet?
 - Nagy hűtőtorony-pamacsoknál a GPU pontméret-korlátja levághatja a részecskéket; kell-e instanced sprite?

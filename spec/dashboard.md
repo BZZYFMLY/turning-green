@@ -21,19 +21,43 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 
 - Jobb felül `X` gomb zárja be az irányítópultot.
 - **(javaslat)** Az `Esc` billentyű nyitja és zárja.
+- **Jóváhagyva:** a játék az irányítópult mögött is fut. `PAUSE` / `START` gomb van az irányítópulton és a HUD-on is.
+- **Jóváhagyva:** 1 játéknap 2 valós perc; bezárt játéknál az idő nem telik.
+- A termelést a játékos építéssel és rombolással szabályozza; az épületeknek nincs ki/be kapcsolója.
+
+## HUD (állandó kijelző)
+
+**Jóváhagyva:** a pályán mindig látszik:
+
+- a pénz;
+- az energiamérleg;
+- az egyetlen, összesített [CO₂-pontszám](./game-dilemma.md#co₂-szám-a-hud-on);
+- a játékban eltelt napok száma;
+- a `PAUSE` / `START` gomb.
+
+## Kamera és irányítás
+
+**Jóváhagyva:** a kamera szabadon mozgatható, de nem vihető a föld alá, és nem vihető be épületekbe vagy járművekbe.
+
+| Művelet | Vezérlés |
+|---|---|
+| Mozgatás | `WASD` vagy egérhúzás |
+| Zoom | egérgörgő |
+| Forgatás | `Q` / `E` |
+| Dőlésszög | **(javaslat)** jobb egérgombos húzás |
 
 ## Statistics
 
 ### Kördiagram
 
-A **raktárkészlet** megoszlását mutatja termékenként. **(javaslat)** A szeletek aránya az eladási értéken alapul, mert a különböző termékek egységei nem összemérhetők. Eladáskor a diagram azonnal frissül.
+A **raktárkészlet** megoszlását mutatja termékenként. **(javaslat)** A szeletek aránya az eladási értéken alapul, mert a különböző termékek egységei nem összemérhetők. Eladáskor a diagram azonnal frissül. **(javaslat)** A diagram mellett látszik a foglalt és a teljes [raktárkapacitás](./buildings-and-tech-tree.md#tárolás).
 
 | Termék | Szín |
 |---|---|
 | Energy | zöld |
 | Gas | szürke |
 | Oil | bordó |
-| Deliveries | narancssárga |
+| Goods (áru) | narancssárga |
 | Coal **(javaslat)** | sötétbarna |
 | Fuel **(javaslat)** | sárga |
 
@@ -50,12 +74,13 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 - A csúszka felett a készlet mennyisége látható.
 - A csúszkának nincs húzható fogantyúja: a `-` és `+` gombbal állítható, hogy a sáv mekkora része legyen kitöltve.
 - A `SELL` a kitöltött résznek megfelelő mennyiséget adja el az [alapáron](./buildings-and-tech-tree.md#alapárak).
-- Pénz **csak kézi eladásból** származik; automatikus bevétel nincs.
+- Bevétel **csak kézi eladásból** származik; automatikus bevétel nincs. (A [`DESTROY`](#lehelyezett-épület) visszatérítése nem bevétel.)
+- **Jóváhagyva:** termékenként működési tartalék állítható, alapból 5 percnyi fogyasztás; a `SELL` a tartalék alá nem enged. Így a játékos nem akaszthatja el véletlenül a saját termelését.
 - **(javaslat)** Egy gombnyomás a készlet 10%-át adja hozzá vagy veszi el.
 
 ### Központi, nem eladható készletek
 
-Az irányítópult read-only módon mutatja a központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyiségét. Ezek nem jelennek meg az eladási sorokban, és nem adhatók el. A kiégett fűtőelemnél a kijelzett mennyiség mellett a központi kapacitáslimit is látható; a limit pontos értékét játék tesztelésekor kell meghatározni.
+Az irányítópult read-only módon mutatja a központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyiségét. Ezek nem jelennek meg az eladási sorokban, és nem adhatók el. A kiégett fűtőelemnél a kijelzett mennyiség mellett a központi kapacitáslimit is látható (100 egység).
 
 ### Épületkártyák
 
@@ -90,7 +115,7 @@ Itt érhetők el a feloldott technológiák.
 +--------+----------------------------------+
 ```
 
-- Balra négyzet alakú, **élő 3D modell** az adott épületről, illetve a továbbfejlesztett változatáról; a kártyán is canvasra rajzolódik (nem előre elkészített kép).
+- Balra négyzet alakú, **élő 3D modell** az adott épületről; a kártyán is canvasra rajzolódik (nem előre elkészített kép).
 - Mellette felül az épület neve, alatta a szükséges erőforrások, az átlagos termelés és az építési ár.
 
 #### Élő 3D modell a kártyán
@@ -116,15 +141,13 @@ Az élő, canvasra rajzolt 3D modell jóváhagyott követelmény. Az alábbi meg
 
 ### Lehelyezett épület
 
-Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adataival, alatta két gombbal:
+Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adataival, alatta egy gombbal:
 
 | Gomb | Működés |
 |---|---|
 | `DESTROY` | Lerombolja az épületet, és visszaadja a rá kifizetett pénz felét |
-| `UPGRADE` | A `BUILD` oldalra visz, ahol **ezt az egy példányt** lehet pénzért továbbfejleszteni |
 
-- **(javaslat)** `UPGRADE` után a kiválasztott épület kártyája nyílik meg, a fejlesztett változat képével, adataival és árával.
-- **(javaslat)** A `DESTROY` visszatérítése a fejlesztésekre költött pénz felét is tartalmazza.
+Épületfejlesztés (`UPGRADE`) az első verzióban **nincs** (jóváhagyva).
 
 ## Menu
 
@@ -134,11 +157,13 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 |---|---|
 | `MAIN VOLUME` | csúszka |
 | `MUSIC VOLUME` | csúszka |
+| `SFX VOLUME` | csúszka (effektek hangereje) |
 | `MUSIC` | `ON / OFF` kapcsoló |
 | `SENSITIVITY` | csúszka (kamera érzékenysége) |
 | `FOV` | csúszka (kamera látószöge) |
+| `RENDER DISTANCE` **(javaslat: felirat)** | háromállású csúszka (közeli / **közepes**, alapérték / távoli): a [végtelen pályából](./buildings-and-tech-tree.md#pálya) renderelt látótávolság |
 | `PARTICLE QUALITY` **(javaslat: felirat)** | csúszka: a [füst és a részecskék](#füst-és-részecskék) grafikai igénye |
-| `SHADOWS` **(javaslat: felirat)** | választó: az [árnyékok](#árnyékok) minősége |
+| `SHADOWS` | választó: az [árnyékok](#árnyékok) minősége |
 
 A beállítások alatt két gomb: `CREATE SAVE` és `QUIT TO MAIN MENU`.
 
@@ -169,18 +194,20 @@ A füst és a részecskék a játék **kötelező alapfunkciója**: alapból be 
 
 Az árnyékok minősége a menüben külön beállítás, a részecske-csúszkától független. Csak a látványt módosítja.
 
-| Állás **(javaslat)** | Árnyék |
+| Állás (jóváhagyva) | Árnyék |
 |---|---|
 | `OFF` | nincs árnyék |
-| `LOW` | lágy folt az épületek alatt; **alapérték (javaslat)** |
+| `LOW` | lágy folt az épületek alatt; **alapérték** |
 | `MEDIUM` | valódi napárnyék (1024-es árnyéktérkép), erősebb gépekre |
 
-- **(javaslat)** Felirat: `SHADOWS`.
+- **Jóváhagyva:** felirat: `SHADOWS`.
+
+**Jóváhagyva:** a játék mindig kitölti a teljes böngészőablakot, átméretezéskor is. Külön felbontásbeállítás nincs.
 - **(javaslat)** A változás azonnal érvényesül; tárolása a részecske-csúszkáéval azonos módon, eszközszinten történik.
 
 #### Gyenge gépek
 
-Ha a gép gyenge, mert a böngésző grafikus gyorsítás nélkül, szoftveresen rajzol, a játék automatikusan `LOW` részecske-fokozaton és **árnyék nélkül** (`OFF`) indul.
+Ha a gép gyenge, mert a böngésző grafikus gyorsítás nélkül, szoftveresen rajzol, a játék automatikusan `LOW` részecske-fokozaton, **árnyék nélkül** (`OFF`) és közeli látótávolsággal indul.
 
 - **(javaslat)** Ez csak az induló érték: a játékos átállíthatja, és a mentett saját beállítása az elsődleges.
 - **(javaslat)** A szoftveres rajzolás felismerésének módját fejlesztéskor kell kiválasztani és kipróbálni.
@@ -210,22 +237,27 @@ Megerősítő ablak kérdezi meg, hogy elmented-e a játékállást. **(javaslat
 ## Elfogadási feltételek
 
 1. A négy navigációs pont a jobb oldali tartalmat váltja.
-2. `SELL` után a készlet csökken, a pénz az eladott mennyiség árával nő, a diagram frissül.
+2. `SELL` után a készlet csökken, a pénz az eladott mennyiség árával nő, a diagram frissül; a működési tartalék alá nem lehet eladni.
 3. A Tech Tree-ben megvett technológia megjelenik a `BUILD` oldalon, de másik mentésben nem.
 4. A kártyára kétszer kattintva ghost jelenik meg; kattintásra az épület lekerül, `SHIFT`-tel több is.
 5. `DESTROY` a kifizetett összeg felét visszaadja.
-6. `UPGRADE` csak a kiválasztott példányt fejleszti.
+6. Nyitott irányítópultnál a játék fut; `PAUSE` megállítja, `START` újraindítja, a HUD-ról is.
 7. Foglalt mentési hely nem íródik felül és nem törlődik megerősítés nélkül.
 8. A `Settings` alatt a füst és a részecskék grafikai igénye csúszkán állítható; a változás a pályán látszik, a beállítás az oldal újratöltése után is megmarad, a játékmeneti értékek nem változnak.
 9. A `Settings` alatt az árnyék külön állítható; a változás a pályán látszik, és a beállítás az oldal újratöltése után is megmarad.
 10. Grafikus gyorsítás nélküli böngészőben, mentett beállítás nélkül a játék `LOW` részecske-fokozaton, árnyék nélkül indul.
 11. GPU nélküli gépen az alapbeállítás legalább 30 kép/mp-et ad (a mérési körülmények: [tech stack](./tech-stack.md#teljesítmény)).
-12. A `BUILD` oldal minden látható kártyáján élő, canvasra rajzolt 3D modell látszik; `UPGRADE` után a továbbfejlesztett változaté.
+12. A `BUILD` oldal minden látható kártyáján élő, canvasra rajzolt 3D modell látszik.
 13. **(javaslat)** GPU nélküli gépen a `BUILD` oldal görgetés közben is tartja a legalább 30 kép/mp-et; a kártyák száma nem növeli a WebGL-kontextusok számát, és a nem látható kártyák nem rajzolódnak.
+14. A HUD mindig mutatja a pénzt, az energiamérleget, az összesített CO₂-számot és a napok számát.
+15. Az effektek hangereje a zenétől külön állítható.
+16. Megtelt raktáraknál a készlet nem nő tovább.
+17. A látótávolság állítása a pályán azonnal látszik, és a játékmeneti értékeket nem változtatja.
+18. A kamera nem kerül a föld alá, és nem hatol be épületbe vagy járműbe.
+19. A játék a teljes böngészőablakot kitölti, átméretezés után is.
+20. A `BUILD` kártyák füstjelölős modelljei füstölnek.
 
 ## Nyitott kérdések
 
-- Megáll-e a játék, amíg az irányítópult nyitva van?
-- Füstöljenek-e a kártyákon élő modellek is ([környezet](./environment.md))? A részecskék a kártyákon is a `PARTICLE QUALITY` keretbe számítsanak-e?
-- Mit jelent pontosan a `Deliveries` kategória? Az [épülettáblázat](./buildings-and-tech-tree.md) termékei között nincs ilyen; lehet, hogy az **Áru** (goods) megfelelője.
-- Hány fejlesztési szintje van egy épületnek, mit javít, és mennyibe kerül? Van-e minden szinthez külön 3D modell?
+- A három látótávolság-fokozat méterértékei (méréssel beállítandó).
+- A kártyák részecskéi a `PARTICLE QUALITY` keretbe számítsanak-e? **(javaslat)** Igen.

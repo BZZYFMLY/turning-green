@@ -10,6 +10,8 @@ Kapcsolódó specek: [Főmenü](./main-menu.md) · [Irányítópult](./dashboard
 |---|---|
 | Phaser verzió | **Phaser 4** |
 | Programnyelv | **sima JavaScript**, TypeScript nélkül |
+| Játékelemek | **minden játékelem saját objektum** |
+| Képernyők | **minden képernyő külön Phaser scene** |
 | Célgép | asztali számítógép; a játék **GPU nélküli (dedikált videokártya nélküli, integrált grafikás) gépeken is fusson jól**, de nem csak azokra készül |
 | Grafikai igény | a füst és a részecskék igénye a menüben [csúszkán állítható](./dashboard.md#füst-és-részecskék): `OFF` 0 / `LOW` 500 / `MEDIUM` 1500 (alap) / `HIGH` 3000 / `ULTRA` 4000 részecske |
 | Árnyék | a menüben [külön állítható](./dashboard.md#árnyékok) |
@@ -18,7 +20,10 @@ Kapcsolódó specek: [Főmenü](./main-menu.md) · [Irányítópult](./dashboard
 | Képfrissítés | legalább 30 kép/mp |
 | `BUILD` kártyák | [élő 3D modellek](./dashboard.md#élő-3d-modell-a-kártyán), canvasra rajzolva |
 | Canvasok | több canvas megengedett, ha mindegyik szándékos és egyértelmű gazdája van |
-| Telepítés | a GitHub Actions a `game/` buildjét teszi ki a GitHub Pagesre (nem a `study/all-assets/` projektet) |
+| Telepítés | a GitHub Actions a `game/` buildjét teszi ki a GitHub Pagesre; a `study/all-assets/` projekt nem lesz publikálva |
+| Ablak | a játék mindig kitölti a teljes böngészőablakot; külön felbontásbeállítás nincs |
+| Mérés | 30 kép/mp 1080p-n, 50 épülettel, átlagos integrált grafikás laptopon |
+| Böngészők | friss Chrome, Edge és Firefox |
 | Mobil | nincs mobilra optimalizálás; mobilon csak egy tájékoztató képernyő jelenik meg, lásd [Főmenü](./main-menu.md#mobil-eszközök) |
 
 ## Jelenlegi állapot
@@ -72,7 +77,7 @@ Szabályok:
 
 ## Teljesítmény
 
-A mérce a GPU nélküli gép: az alapbeállításnak ott is jól kell futnia. Erősebb gépen a játékos nagyobb grafikai igényt választhat. Dedikált GPU nélkül a szűk keresztmetszet várhatóan a kitöltött pixelek száma és a draw callok száma. A **legalább 30 kép/mp** jóváhagyott cél; a mérési körülmények és a többi keret **(javaslat)**, mérés előtti becslés, a [fény, árnyék és részecske tervvel](./lighting-shadows-particles.md) egyeztetve:
+A mérce a GPU nélküli gép: az alapbeállításnak ott is jól kell futnia. Erősebb gépen a játékos nagyobb grafikai igényt választhat. Dedikált GPU nélkül a szűk keresztmetszet várhatóan a kitöltött pixelek száma és a draw callok száma. A **legalább 30 kép/mp** jóváhagyott cél; a mérési körülmények is jóváhagyottak (1080p, 50 épület), a többi keret **(javaslat)**, mérés előtti becslés, a [fény, árnyék és részecske tervvel](./lighting-shadows-particles.md) egyeztetve:
 
 - a 30 kép/mp mérése **(javaslat)**: stabilan, 1080p-n, 50 épülettel, `LOW` árnyékkal és alap (`MEDIUM`) részecske-fokozaton;
 - legfeljebb 300 draw call és 500 000 háromszög;
@@ -90,10 +95,10 @@ Munka: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több. Rangsor: h
 | # | Javaslat | Mire jó | Munka | Kockázat |
 |---|---|---|---|---|
 | 1 | **Különválasztott játéklogika (javaslat):** a gazdaság, energia és tech tree renderelőtől független JavaScript modulokban, JSDoc megjegyzésekkel | Átláthatóbb, önállóan tesztelhető kód | S az elején | Típusellenőrzés nélkül az elgépelések futás közben derülnek ki; a bemeneti adatokat érdemes ellenőrizni |
-| 2 | **Instancing és draw call csökkentés (javaslat):** `InstancedMesh` / `BatchedMesh`, azonos anyagok összevonása | GPU nélküli gépen ez a folyamatosság alapja. Pl. a `mine.glb` 80 primitívet és 55 anyagot tartalmaz | M | Egyedi példány kiválasztása, fejlesztése és animációja bonyolultabb lesz; érdemes az építési rendszerrel együtt tervezni |
+| 2 | **Instancing és draw call csökkentés (javaslat):** `InstancedMesh` / `BatchedMesh`, azonos anyagok összevonása | GPU nélküli gépen ez a folyamatosság alapja. Pl. a `coal-mine.glb` 80 primitívet és 55 anyagot tartalmaz | M | Egyedi példány kiválasztása, fejlesztése és animációja bonyolultabb lesz; érdemes az építési rendszerrel együtt tervezni |
 | 3 | **Olcsó, jó megvilágítás (javaslat):** hemisphere + egy irányfény, a renderelő beépített Neutral vagy AgX tone mappingje | A modelleken nincs képtextúra, így a látványt főleg a fény adja | S | A modellek színei módosulhatnak. Környezeti fény (`RoomEnvironment`) és PBR anyagok csak mérés után; ha lassú, egyszerűbb anyag (`MeshLambertMaterial`) |
 | 4 | **Minőség- és mérőeszközök (javaslat):** a jóváhagyott részecske-csúszka és árnyékbeállítás mellett a belső felbontás is kapcsolható; fejlesztői buildben `stats-gl` | A lassulás korán látszik, a gyengébb gépen is játszható marad | S | A felbontáskapcsoló új beállítás az [irányítópulton](./dashboard.md#settings), jóváhagyás kell |
-| 5 | **A szennyezés látható a világon (javaslat):** ég-, köd- és fényszín, növényzet árnyalata a terhelés szerint, fokozatosan | A játék fő dilemmája szemmel követhető, kevés GPU-költséggel | M | A mutató értelmezése még nyitott; ne rontsa az olvashatóságot |
+| 5 | **A szennyezés látható a világon (javaslat):** ég-, köd- és fényszín, növényzet árnyalata a terhelés szerint, fokozatosan | A játék fő dilemmája szemmel követhető, kevés GPU-költséggel | M | A köd a CO₂-számtól függ (jóváhagyva); ne rontsa az olvashatóságot |
 | 6 | **Egyszerű árnyék (javaslat):** előre elkészített, elmosott folt az épületek alatt | Az épületek „leülnek” a talajra, szinte ingyen | S | Nem követi a formát. Opcionálisan egy kis felbontású (pl. 1024) árnyéktérkép, csak építéskor frissítve, alapból kikapcsolva; ekkor a mozgó alkatrészek árnyéka nem frissül. `CSM` nem javasolt |
 | 7 | **Hang (javaslat):** Phaser hangkezelő; külön zene- és effekthangerő; váltakozó lerakáshang; távolságfüggő gépzaj | Erős hangulat és visszajelzés kevés munkából | S (térhatás: M) | A böngésző csak felhasználói művelet után enged hangot. A meglévő hangfájlok licencét rögzíteni kell (nem ellenőriztük) |
 | 8 | **Animáció (javaslat):** a meglévő klipek (`excavator`, `oil-pumpjack`, `wind-turbine`) `AnimationMixer`-rel; lerakáskor felépülési tween; sima kameramozgás (`camera-controls`) | Élő gyárváros, jobb visszajelzés | S–M | Sok mixer terheli a CPU-t; képen kívül és távol ritkítani |
@@ -144,8 +149,4 @@ Semmi nincs telepítve; csak akkor kerüljön be, ha a hozzá tartozó javaslato
 
 ## Nyitott kérdések
 
-- Megfelelnek-e az árnyékbeállítás javasolt állásai (`OFF` / `LOW` / `MEDIUM`), alapértéke és felirata?
-- Kell-e felbontásra is grafikai beállítás?
-- Melyik konkrét integrált grafikás gép legyen a mérési referencia, és mely böngészőket kell támogatni?
-- Kell-e figyelmeztetés, ha a böngésző grafikus gyorsítás nélkül rajzol, és hogyan ismerjük fel megbízhatóan?
-- Kell-e még valahol publikálni a `study/all-assets` oldalt, miután a Pages a `game/`-é lett?
+- A pontos referencia-laptop kiválasztása.

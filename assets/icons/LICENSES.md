@@ -38,7 +38,7 @@ Az alábbi táblákban a fájlnevek a készletek `icons/` mappájára vonatkozna
 
 | Fájl | Forrás | Módosítás |
 |---|---|---|
-| `mine.png` | Temaki `pick_hammer.svg` | – |
+| `coal-mine.png` | Temaki `pick_hammer.svg` | – |
 | `excavator.png` | Temaki `bulldozer.svg` + saját | tolólap levágva, tükrözve; saját gém és kanál |
 | `oil-pumpjack.png` | Temaki `oil_well.svg` | – |
 | `gas-drilling-rig.png` | saját + Temaki `gas.svg` | saját fúrótorony, mellette láng |
