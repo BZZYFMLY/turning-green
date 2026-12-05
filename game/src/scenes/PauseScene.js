@@ -10,6 +10,9 @@ import { settings } from '../state/settingsStore.js';
 export class PauseScene extends Phaser.Scene {
   constructor() { super('Pause'); }
 
+  /** @param {{ session: import('../session/GameSession.js').GameSession }} data */
+  init(data) { this.session = data.session; }
+
   create() {
     this.ui = new Ui(this);
     this.needsBuild = true;
@@ -19,8 +22,6 @@ export class PauseScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.scale.off('resize', this.onResize); });
   }
 
-  get game3() { return this.scene.get('Game'); }
-
   update() {
     if (this.needsBuild) { this.needsBuild = false; this.build(); }
   }
@@ -29,14 +30,14 @@ export class PauseScene extends Phaser.Scene {
     const ui = this.ui;
     ui.clear();
     const m = ui.modal(640, settingsHeight() + 210, { title: S.pause.title, dim: 0.45 });
-    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => this.game3.closePause(), { style: 'plain', size: 18 });
+    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => this.session.closePause(), { style: 'plain', size: 18 });
     ui.text(m.x + 28, m.y + 50, S.pause.note, { size: 13, color: T.c.dim });
     ui.text(m.x + 28, m.y + 78, S.settings, { size: 13, bold: true, color: T.c.accent });
     const h = buildSettings(ui, m.x + 28, m.y + 100, m.w - 56);
     const by = m.y + 100 + h + 22;
     const bw = (m.w - 56 - 24) / 3;
-    ui.button(m.x + 28, by, bw, 46, S.resume, () => this.game3.closePause(), { style: 'outline', size: 15 });
-    ui.button(m.x + 40 + bw, by, bw, 46, S.createSave, () => saveDialog(this, () => this.game3.snapshot()), { style: 'filled', size: 15 });
+    ui.button(m.x + 28, by, bw, 46, S.resume, () => this.session.closePause(), { style: 'outline', size: 15 });
+    ui.button(m.x + 40 + bw, by, bw, 46, S.createSave, () => saveDialog(this, () => this.session.snapshot()), { style: 'filled', size: 15 });
     ui.button(m.x + 52 + bw * 2, by, bw, 46, S.quitToMenu, () => this.askQuit(), { style: 'outline', size: 14 });
   }
 
@@ -47,11 +48,11 @@ export class PauseScene extends Phaser.Scene {
     ui.text(m.x + m.w / 2, m.y + 58, S.saveBeforeQuit, { size: 20, bold: true, origin: [0.5, 0.5] });
     const close = () => this.time.delayedCall(0, () => ui.clear());
     const bw = (m.w - 64) / 2;
-    ui.button(m.x + 24, m.y + m.h - 66, bw, 44, S.thanksNah, () => { close(); this.game3.quitToMenu(); });
+    ui.button(m.x + 24, m.y + m.h - 66, bw, 44, S.thanksNah, () => { close(); this.session.quitToMenu(); });
     ui.button(m.x + 40 + bw, m.y + m.h - 66, bw, 44, S.yesSure, () => {
       close();
       // After a successful save the game returns to the main menu; closing the window goes back to the pause menu.
-      saveDialog(this, () => this.game3.snapshot(), { onSaved: () => this.time.delayedCall(600, () => this.game3.quitToMenu()) });
+      saveDialog(this, () => this.session.snapshot(), { onSaved: () => this.time.delayedCall(600, () => this.session.quitToMenu()) });
     }, { style: 'filled' });
   }
 }

@@ -1,3 +1,4 @@
+// @ts-check
 // Attachments: the excavator stands on a mine, vehicles stand at warehouses (approved 2026-12-05).
 // They take no grid cells; each host has a fixed number of places. Source: spec/buildings-and-tech-tree.md#rátétek.
 //

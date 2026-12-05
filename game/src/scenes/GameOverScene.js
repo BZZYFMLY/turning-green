@@ -3,7 +3,6 @@
 // with another save (pick a save card, then LOAD).
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
-import { services } from '../services.js';
 import { BALANCE } from '../config/balance.js';
 import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
@@ -12,6 +11,9 @@ import { slotInfo, loadSlot } from '../state/saveStore.js';
 
 export class GameOverScene extends Phaser.Scene {
   constructor() { super('GameOver'); }
+
+  /** @param {{ session: import('../session/GameSession.js').GameSession }} data */
+  init(data) { this.session = data.session; }
 
   create() {
     this.ui = new Ui(this);
@@ -30,7 +32,7 @@ export class GameOverScene extends Phaser.Scene {
     this.needsBuild = false;
     const ui = this.ui;
     ui.clear();
-    const sim = services.sim;
+    const sim = this.session.sim;
     const G = S.gameOver;
     const m = ui.modal(this.picking ? 760 : 580, this.picking ? 420 : 320, { dim: 0.65 });
     ui.text(m.x + m.w / 2, m.y + 52, G.title, { size: 40, bold: true, color: T.c.bad, origin: [0.5, 0.5] });
@@ -55,8 +57,7 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   toMenu() {
-    this.scene.stop();
-    this.scene.get('Game').quitToMenu();
+    this.session.quitToMenu();
   }
 
   // not `load`: that name is the scene's Phaser loader
@@ -64,7 +65,7 @@ export class GameOverScene extends Phaser.Scene {
     try {
       const state = loadSlot(this.selected);
       if (!state) return;
-      this.scene.get('Game').loadGame(state, this.selected);
+      this.session.loadGame(state, this.selected);
     } catch (e) {
       this.error = S.menu.loadFailed(this.selected, e.message);
       this.needsBuild = true;

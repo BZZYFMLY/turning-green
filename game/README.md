@@ -11,6 +11,7 @@ npm run dev          # dev server (reads the shared ../assets folder)
 npm run build        # production build into dist/ (base './')
 npm run preview      # serve dist/
 npm run simulate     # rule and balance checks of the game logic in Node (no browser)
+npm run typecheck    # JSDoc type check of the files marked // @ts-check (logic, session, config, state)
 npm run footprints   # regenerate src/config/footprints.js after a model changes size
 ```
 
@@ -23,7 +24,8 @@ To check the subpath build locally: `npx vite build --base=/turning-green/` then
 Only on the dev server (`npm run dev`): `import.meta.env.DEV` is false in `npm run build`, so none of this is in the production build.
 
 - A small red **DEBUG** window bottom left (click its header to open): set money, stored energy and CO₂ %, and tick which technologies are unlocked (UNLOCK ALL / LOCK ALL).
-- `window.__tg` (game, services, settings) for the browser console and automated checks.
+- `window.__tg` (game, services, settings, session) for the browser console and automated checks; `session` is the running
+  `GameSession` or `null` outside a game.
 
 `F3` in game shows fps, draw calls and triangles (all builds).
 
@@ -32,21 +34,25 @@ Only on the dev server (`npm run dev`): `import.meta.env.DEV` is false in `npm r
 | Folder | Owns |
 |---|---|
 | `src/config/` | data from the spec tables: buildings, products, balance, generated footprints |
-| `src/sim/` | renderer-independent logic (`Simulation`, decorations); runs in Node |
+| `src/sim/` | renderer-independent logic (`Simulation`, decorations); runs in Node. `state` is changed only by `Simulation` methods (`debugSet` for the debug panel and the rule checks) |
+| `src/session/` | `GameSession`: one play session (sim, world, the flow between HUD/dashboard/pause/game over, selection, events); `PlacementController`: ghost and building |
 | `src/state/` | save slots and device settings (`localStorage`, `turning-green:` prefix) |
 | `src/assets/` | `ModelLibrary`: loads every GLB once, merges static models per material class, reads `Smoke_*` markers |
-| `src/world/` | Three.js world: instanced buildings and decorations, animated instances, camera, ghost, shadows, fog |
+| `src/world/` | Three.js world. `World` owns renderer, camera, ground, ghost and picking and puts together `UnitViews` (buildings: instanced or animated, smoke outlets, blob shadows), `DecorLayer` (decorations, near/far LOD) and `Atmosphere` (lights, sky, emission fog, sun shadow map) |
 | `src/fx/` | pooled smoke particles |
 | `src/cards/` | one shared renderer for the live models on the BUILD cards and in the wiki |
 | `src/audio/` | music, placement sounds, distance-based engine sounds |
-| `src/scenes/` | Phaser scenes: Boot, MainMenu, Wiki, Game, Hud, Dashboard (+ `dashboard/` pages), Pause, GameOver |
+| `src/scenes/` | Phaser scenes: Boot, MainMenu, Wiki, Game, Hud, Dashboard (+ `dashboard/` pages), Pause, GameOver. Game owns the session; Hud, Dashboard, Pause and GameOver get it as `{ session }` in their launch data |
 | `src/ui/` | small UI toolkit, settings panel, save dialogs |
 | `src/i18n/texts.js` | **every user-facing text**, English and Hungarian, in one JavaScript object |
 | `src/strings.js` | text lookup for the current language (`S.key`, `nameOf`, `productName`, ...) |
 | `src/debug/` | local debug panel (dev server only) |
+| `src/services.js` | page-lifetime objects only (model library, card renderer, audio, DOM root); no per-game state |
+| `scripts/` | rule checks (`simulate.js`), footprint generator, build-time GLB compression (`compressGlb.js`) |
 
 Canvas layers (all in `#root`): world (Three.js, owned by `GameScene`), UI (Phaser, transparent), cards (Three.js, owned by
 `CardRenderer`, lets the pointer through). One loop: Phaser steps the scenes, the scenes run the logic and call the Three.js renders.
+Each canvas follows Phaser's resize event: GameScene resizes the world canvas it owns, `main.js` the card canvas.
 
 ## Implementation decisions not fixed by the spec
 
@@ -69,3 +75,10 @@ Canvas layers (all in `#root`): world (Three.js, owned by `GameScene`), UI (Phas
 - Particle extras (flame, sparks, dust, scrubber steam, leaves, pollen, mist, construction dust, rain, snow) run in `fx/WorldEffects.js`
   with the presets in `fx/extras.js`, only from PARTICLE QUALITY = HIGH. Flames follow any `Smoke_Flare*` marker. The debug panel has
   RAIN / SNOW / CLEAR buttons.
+- Production build: the GLBs in `dist/` are meshopt-compressed copies (quantized attributes + `EXT_meshopt_compression`,
+  `scripts/compressGlb.js`, 16.3 MB -> 5.1 MB); the sources in `assets/models/` and the dev server stay uncompressed.
+  `ModelLibrary` decodes them and turns quantized attributes back into floats before merging. Phaser and Three.js are
+  separate chunks. The music (4.5 MB) is fetched after the boot screen and starts when it is decoded.
+- The build cards keep one clone and a 300-particle smoke pool per model they have shown, for the whole page (the wiki can
+  show every model); count this into the memory budget.
+- Type checks: JSDoc + `// @ts-check` in the renderer-free modules, `npm run typecheck` (TypeScript only as a checker; the game stays plain JavaScript).

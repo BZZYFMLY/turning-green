@@ -1,3 +1,4 @@
+// @ts-check
 // Three save slots in localStorage (spec/main-menu.md#mentés-tárolása-és-fiók).
 // Keys carry a project prefix because localStorage is shared by every *.github.io project.
 import { migrateState } from '../sim/simulation.js';

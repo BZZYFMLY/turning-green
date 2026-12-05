@@ -1,3 +1,4 @@
+// @ts-check
 // Deterministic decorations of the infinite map (spec/buildings-and-tech-tree.md#pálya).
 // The map is split into chunks; each chunk's forests, lakes and fields come from the save's seed,
 // so a save only stores the seed and the ids of the decorations built over.

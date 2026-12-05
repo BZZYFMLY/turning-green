@@ -1,6 +1,5 @@
 // Local debug panel (npm run dev only; main.js loads it behind import.meta.env.DEV, so it is not in the
 // production build). A small red window: set money, stored energy, CO2 % and which technologies are unlocked.
-import { services } from '../services.js';
 import { TECHS } from '../config/buildings.js';
 
 const CSS = `
@@ -18,7 +17,9 @@ const CSS = `
 #tg-debug .note { opacity: .8; margin: 4px 0; }
 `;
 
-export function mountDebugPanel() {
+/** @param {() => import('../session/GameSession.js').GameSession | null} getSession the running session, if any */
+export function mountDebugPanel(getSession) {
+  const simOf = () => getSession()?.sim ?? null;
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -47,33 +48,32 @@ export function mountDebugPanel() {
   });
 
   const input = (k) => el.querySelector(`input[data-k="${k}"]`);
-  const changed = () => services.sim?.emit('debug');
   const setters = {
-    money: (v) => { services.sim.state.money = Math.max(0, v); },
-    energy: (v) => { services.sim.state.stock.energy = Math.max(0, v); },
-    co2: (v) => { services.sim.setCo2Percent(v); },
+    money: (sim, v) => sim.debugSet({ money: v }),
+    energy: (sim, v) => sim.debugSet({ stock: { energy: v } }),
+    co2: (sim, v) => sim.debugSet({ co2Percent: v }),
   };
   el.querySelectorAll('button[data-set]').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.set, v = Number(input(k).value);
-    if (!services.sim || !Number.isFinite(v)) return;
-    setters[k](v);
-    changed();
+    const sim = simOf();
+    if (!sim || !Number.isFinite(v)) return;
+    setters[k](sim, v);
   }));
   el.querySelectorAll('input[data-k]').forEach((i) => i.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') el.querySelector(`button[data-set="${i.dataset.k}"]`).click();
   }));
 
-  const setUnlocked = (slugs) => { services.sim.state.unlocked = [...new Set(slugs)]; changed(); };
+  const setUnlocked = (slugs) => simOf()?.debugSet({ unlocked: slugs });
   // "Lock all" keeps the technologies a new save starts with, so the BUILD page is never empty.
   const free = TECHS.filter((t) => t.unlock === 0 && t.prereq.length === 0).map((t) => t.slug);
-  el.querySelector('[data-act="all"]').addEventListener('click', () => services.sim && setUnlocked(TECHS.map((t) => t.slug)));
-  el.querySelector('[data-act="none"]').addEventListener('click', () => services.sim && setUnlocked(free));
+  el.querySelector('[data-act="all"]').addEventListener('click', () => setUnlocked(TECHS.map((t) => t.slug)));
+  el.querySelector('[data-act="none"]').addEventListener('click', () => setUnlocked(free));
   for (const kind of ['rain', 'snow']) {
-    el.querySelector(`[data-act="${kind}"]`).addEventListener('click', () => services.world?.fx.startWeather(kind, 120));
+    el.querySelector(`[data-act="${kind}"]`).addEventListener('click', () => getSession()?.world.fx.startWeather(kind, 120));
   }
-  el.querySelector('[data-act="clear"]').addEventListener('click', () => { const w = services.world?.fx.weatherState; if (w) w.until = w.clock; });
+  el.querySelector('[data-act="clear"]').addEventListener('click', () => { const w = getSession()?.world.fx.weatherState; if (w) w.until = w.clock; });
   el.querySelectorAll('input[data-tech]').forEach((c) => c.addEventListener('change', () => {
-    const sim = services.sim;
+    const sim = simOf();
     if (!sim) return;
     const set = new Set(sim.state.unlocked);
     if (c.checked) set.add(c.dataset.tech); else set.delete(c.dataset.tech);
@@ -82,10 +82,10 @@ export function mountDebugPanel() {
 
   // Show the current values; fields being edited are left alone.
   setInterval(() => {
-    const sim = services.sim;
+    const sim = simOf();
     el.querySelector('.state').textContent = sim ? `Day ${sim.day} · CO₂ ${sim.co2Percent.toFixed(2)}%${sim.gameOver ? ' · GAME OVER' : ''}` : 'No game running.';
     if (!sim) return;
-    const now = { money: Math.floor(sim.state.money), energy: Math.floor(sim.state.stock.energy), co2: +sim.co2Percent.toFixed(2) };
+    const now = { money: Math.floor(sim.money), energy: Math.floor(sim.stock('energy')), co2: +sim.co2Percent.toFixed(2) };
     for (const [k, v] of Object.entries(now)) if (document.activeElement !== input(k)) input(k).value = v;
     el.querySelectorAll('input[data-tech]').forEach((c) => { c.checked = sim.state.unlocked.includes(c.dataset.tech); });
   }, 400);

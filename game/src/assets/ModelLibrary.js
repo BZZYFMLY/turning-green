@@ -4,6 +4,7 @@
 // Smoke outlets are read from the model (Smoke_* empties with userData.emitter === 'smoke'), never from code.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { DEF } from '../config/buildings.js';
@@ -56,7 +57,8 @@ export class ModelLibrary {
 
   /** @param {(done: number, total: number, slug: string) => void} onProgress */
   async loadAll(onProgress = () => {}) {
-    const loader = new GLTFLoader();
+    // The production build compresses the GLBs with meshopt (scripts/compressGlb.js); the dev server serves the originals.
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const slugs = Object.keys(MODEL_URLS).filter((s) => DEF[s]);
     let done = 0;
     await Promise.all(slugs.map(async (slug) => {
@@ -121,6 +123,7 @@ function mergeByMaterial(root) {
     const mats = [].concat(o.material);
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    toFloatAttributes(g);   // quantized (compressed) attributes cannot be transformed or merged as they are
     if (!g.attributes.normal) g.computeVertexNormals();
     g.applyMatrix4(o.matrixWorld);
     const parts = Array.isArray(o.material) && o.geometry.groups.length
@@ -154,6 +157,17 @@ function mergeByMaterial(root) {
     });
     return { geometry, material };
   });
+}
+
+/** Replaces quantized or interleaved attributes (meshopt build) with plain Float32 ones, values denormalised. */
+function toFloatAttributes(g) {
+  for (const [k, a] of Object.entries(g.attributes)) {
+    if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute && !a.normalized) continue;
+    const out = new Float32Array(a.count * a.itemSize);
+    const get = [a.getX, a.getY, a.getZ, a.getW];
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out[i * a.itemSize + c] = get[c].call(a, i);
+    g.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize));
+  }
 }
 
 function sliceGeometry(g, start, count) {

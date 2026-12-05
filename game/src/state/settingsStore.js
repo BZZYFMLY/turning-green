@@ -1,3 +1,4 @@
+// @ts-check
 // Device-level settings in localStorage (not per save). Spec: spec/pause-menu.md#settings.
 const KEY = 'turning-green:settings';
 
@@ -62,7 +63,7 @@ class SettingsStore {
     const defaults = { ...BASE, language: browserLanguage(), ...(weakMachine ? WEAK : {}) };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { saved = {}; }
-    this.values = Object.fromEntries(Object.keys(BASE).map((k) => [k, VALID[k](saved[k]) ? saved[k] : defaults[k]]));
+    this.values = /** @type {typeof BASE} */ (Object.fromEntries(Object.keys(BASE).map((k) => [k, VALID[k](saved[k]) ? saved[k] : defaults[k]])));
     // The language is stored only once the player picks one; until then it follows the browser.
     this.languageChosen = VALID.language(saved.language);
   }

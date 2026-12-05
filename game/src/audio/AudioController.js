@@ -1,10 +1,13 @@
 // Music and sound effects through Phaser's sound manager (spec/sfx.md).
 // Engine sounds are positional in a simple way: one loop per kind, from the nearest working instance,
 // fading with the distance to the camera.
+import Phaser from 'phaser';
 import { settings } from '../state/settingsStore.js';
 
+/** The music is the largest file (4.5 MB): it is fetched after the boot screen, see loadMusic(). */
+export const MUSIC_URL = new URL('../../../assets/music/zene.mp3', import.meta.url).href;
+/** Short sounds, loaded by the boot screen. */
 export const AUDIO_FILES = {
-  music: new URL('../../../assets/music/zene.mp3', import.meta.url).href,
   place1: new URL('../../../assets/sfx/elsolerakas.mp3', import.meta.url).href,
   place2: new URL('../../../assets/sfx/masodiklerakas.mp3', import.meta.url).href,
   factory: new URL('../../../assets/sfx/factorysound.mp3', import.meta.url).href,
@@ -35,7 +38,34 @@ export class AudioController {
 
   get sfxVolume() { return settings.get('mainVolume') * settings.get('sfxVolume'); }
 
+  /** Web Audio can decode a fetched file at any time; the HTML5 audio fallback needs the boot loader. */
+  get canLoadLater() { return typeof this.sound.decodeAudio === 'function'; }
+
+  /**
+   * Fetches and decodes the music in the background (once).
+   * @returns {Promise<boolean>} true when the music is in the audio cache
+   */
+  loadMusic() {
+    const cache = this.sound.game.cache.audio;
+    if (!this.musicLoad) {
+      this.musicLoad = cache.exists('music') || !this.canLoadLater ? Promise.resolve(cache.exists('music'))
+        : fetch(MUSIC_URL)
+          .then((r) => { if (!r.ok) throw new Error(`music: HTTP ${r.status}`); return r.arrayBuffer(); })
+          .then((buf) => new Promise((resolve) => {
+            this.sound.once(Phaser.Sound.Events.DECODED_ALL, () => resolve(cache.exists('music')));
+            this.sound.decodeAudio('music', buf);
+          }))
+          .catch((e) => { console.warn(e); return false; });
+    }
+    return this.musicLoad;
+  }
+
+  /** Music plays in the main menu and in the game (spec/sfx.md); it starts as soon as it is loaded. */
   startMusic() {
+    this.loadMusic().then((ok) => { if (ok) this.playMusic(); });
+  }
+
+  playMusic() {
     if (!this.music) this.music = this.sound.add('music', { loop: true });
     const start = () => { if (!this.music.isPlaying) this.music.play(); this.updateMusic(); };
     if (this.sound.locked) this.sound.once('unlocked', start); else start();
