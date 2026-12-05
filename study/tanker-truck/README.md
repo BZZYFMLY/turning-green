@@ -3,6 +3,8 @@
 Interactive viewer for `assets/models/tanker-truck/tanker-truck.glb`: a long-nose (conventional cab) tanker truck, ~10.6 m long, ~2.5 m wide (3.1 m with mirrors), ~3.9 m high, with a tandem rear axle and a 6 m tank.
 A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
 
+Smoke rises from every marked `Smoke_*` node (`src/smoke.js`, parameters from the node's glTF extras; see `spec/environment.md`).
+
 ```
 npm install
 npm run dev     # then open the printed URL

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import modelUrl from '../../../assets/models/gas-drilling-rig/gas-drilling-rig.glb?url';
+import { createSmoke } from './smoke.js';
 
 // Phaser owns the scene lifecycle and the update loop (headless: no Phaser canvas);
 // Three.js owns the single visible canvas and is rendered from Scene.update.
@@ -32,8 +33,11 @@ class ViewerScene extends Phaser.Scene {
       this.renderer.setSize(w, h);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.smoke.setScale(h * this.renderer.getPixelRatio(), this.camera.fov);
     };
     addEventListener('resize', this.resize);
+    this.smoke = createSmoke();
+    this.scene3.add(this.smoke.points);
     this.resize();
 
     const rotate = document.getElementById('rotate');
@@ -48,9 +52,12 @@ class ViewerScene extends Phaser.Scene {
     new GLTFLoader().load(modelUrl, (gltf) => {
       this.model = gltf.scene;
       this.scene3.add(this.model);
+      const emitters = this.smoke.addModel(this.model);
+      if (emitters) this.smoke.prewarm(8);
       const s = new THREE.Box3().setFromObject(this.model).getSize(new THREE.Vector3());
       document.getElementById('info').textContent =
-        `gas-drilling-rig: ${s.x.toFixed(2)} x ${s.z.toFixed(2)} m footprint, ${s.y.toFixed(2)} m high`;
+        `gas-drilling-rig: ${s.x.toFixed(2)} x ${s.z.toFixed(2)} m footprint, ${s.y.toFixed(2)} m high` +
+        (emitters ? ` [smoke: ${emitters}]` : '');
     }, undefined, (e) => { document.getElementById('info').textContent = 'Load failed: ' + e.message; });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -62,7 +69,8 @@ class ViewerScene extends Phaser.Scene {
     this.controls.update();
   }
 
-  update() {
+  update(_time, delta) {
+    this.smoke.update(Math.min(delta / 1000, 0.05));
     this.controls.update();
     this.renderer.render(this.scene3, this.camera);
   }

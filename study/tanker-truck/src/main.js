@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import modelUrl from '../../../assets/models/tanker-truck/tanker-truck.glb?url';
+import { createSmoke } from './smoke.js';
 
 // Phaser owns the scene lifecycle and the update loop (headless: no Phaser canvas);
 // Three.js owns the single visible canvas and is rendered from Scene.update.
@@ -32,8 +33,11 @@ class ViewerScene extends Phaser.Scene {
       this.renderer.setSize(w, h);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.smoke.setScale(h * this.renderer.getPixelRatio(), this.camera.fov);
     };
     addEventListener('resize', this.resize);
+    this.smoke = createSmoke();
+    this.scene3.add(this.smoke.points);
     this.resize();
 
     const rotate = document.getElementById('rotate');
@@ -55,12 +59,15 @@ class ViewerScene extends Phaser.Scene {
     new GLTFLoader().load(modelUrl, (gltf) => {
       this.model = gltf.scene;
       this.scene3.add(this.model);
+      const emitters = this.smoke.addModel(this.model);
+      if (emitters) this.smoke.prewarm(8);
       // Wheel_* nodes have their origin at the wheel centre; spin around the axle (local X).
       this.wheels = [];
       this.model.traverse((o) => { if (o.name.startsWith('Wheel_')) this.wheels.push(o); });
       const s = new THREE.Box3().setFromObject(this.model).getSize(new THREE.Vector3());
       document.getElementById('info').textContent =
-        `tanker-truck: ${s.x.toFixed(2)} m wide x ${s.z.toFixed(2)} m long x ${s.y.toFixed(2)} m high`;
+        `tanker-truck: ${s.x.toFixed(2)} m wide x ${s.z.toFixed(2)} m long x ${s.y.toFixed(2)} m high` +
+        (emitters ? ` [smoke: ${emitters}]` : '');
     }, undefined, (e) => { document.getElementById('info').textContent = 'Load failed: ' + e.message; });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -74,6 +81,7 @@ class ViewerScene extends Phaser.Scene {
 
   update(_time, delta) {
     if (this.wheelsSpin) this.wheels?.forEach((w) => { w.rotation.x -= delta * 0.006; });
+    this.smoke.update(Math.min(delta / 1000, 0.05));
     this.controls.update();
     this.renderer.render(this.scene3, this.camera);
   }

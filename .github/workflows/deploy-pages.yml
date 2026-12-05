@@ -1,4 +1,4 @@
-name: Deploy all-assets to GitHub Pages
+name: Deploy game to GitHub Pages
 
 on:
   push:
@@ -31,8 +31,8 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Install all-assets dependencies
-        working-directory: study/all-assets
+      - name: Install game dependencies
+        working-directory: game
         run: |
           if [ -f package-lock.json ]; then
             npm ci
@@ -40,8 +40,8 @@ jobs:
             npm install
           fi
 
-      - name: Build all-assets for GitHub Pages
-        working-directory: study/all-assets
+      - name: Build game for GitHub Pages
+        working-directory: game
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: |
@@ -51,7 +51,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: study/all-assets/dist
+          path: game/dist
 
   deploy:
     environment:
