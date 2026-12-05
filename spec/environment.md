@@ -130,5 +130,5 @@ A csúszka definíciója (név, állások, alapérték) a [pause menü Settings]
 ## Nyitott kérdések
 
 - A pontos referencia-laptop kiválasztása a 30 FPS méréséhez.
-- A `Smoke_Flare` kapjon-e a füst mellé külön lángeffektet?
+- ~~A `Smoke_Flare` kapjon-e a füst mellé külön lángeffektet?~~ **Eldöntve (2026-12-05):** igen; minden `Smoke_Flare*` jelölő `HIGH` fokozattól lángot is kap, lásd [Részecske-extrák](./lighting-shadows-particles.md#részecske-extrák-megvalósítva).
 - Nagy hűtőtorony-pamacsoknál a GPU pontméret-korlátja levághatja a részecskéket; kell-e instanced sprite?

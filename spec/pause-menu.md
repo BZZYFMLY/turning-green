@@ -48,7 +48,7 @@ A füst és a részecskék a játék **kötelező alapfunkciója**: alapból be 
 | `OFF` | 0 | nincs füst és részecske |
 | `LOW` | 500 | a leggyengébb gépekre |
 | `MEDIUM` | 1 500 | **alapérték**; GPU nélküli gépen is jól kell futnia |
-| `HIGH` | 3 000 | erősebb gépekre |
+| `HIGH` | 3 000 | erősebb gépekre; ettől a fokozattól láng, szikra, por, levél, pára és ritka időjárás is ([extrák](./lighting-shadows-particles.md#részecske-extrák-megvalósítva)) |
 | `ULTRA` | 4 000 | erősebb gépekre |
 
 - **(javaslat)** `OFF` felett minden látható, működő füsthely füstöl; kisebb fokozaton ritkábban, de nem némul el. A jelölt füsthelyek: [környezet](./environment.md).

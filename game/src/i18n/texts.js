@@ -48,6 +48,7 @@ const en = {
   reasons: {
     notUnlocked: 'Not unlocked', occupied: 'Occupied', noMoney: 'Not enough money', prereq: 'Prerequisites missing',
     alreadyUnlocked: 'Already unlocked', noFreeMine: 'No free coal mine next to it',
+    needsHost: 'Put it on a building with a free place for it', slotTaken: 'No free place on this building',
   },
   branch: { fossil: 'fossil', clean: 'clean', nuclear: 'nuclear' },
   boot: { sounds: 'Loading sounds and icons', models: (d, t, s) => `Loading models ${d} / ${t}  (${s})`, failed: (m) => `Loading failed: ${m}` },
@@ -60,7 +61,7 @@ const en = {
   info: {
     status: 'Status', produces: 'Produces', uses: 'Uses', needs: (x) => `(needs ${x})`, effect: 'Effect', excavator: 'Excavator',
     excavatorBoost: '+50% output', mine: 'Mine', mineRef: (id) => `Coal mine #${id}`, emission: 'Emission',
-    scrubbed: (p) => `(scrubbed -${p}%)`, starting: 'starting building',
+    scrubbed: (p) => `(scrubbed -${p}%)`, starting: 'starting building', on: 'Stands on', carries: 'Standing here',
   },
   dash: { keepsRunning: 'The game keeps running.\nTab or Esc closes.' },
   stats: {
@@ -151,6 +152,7 @@ const hu = {
   reasons: {
     notUnlocked: 'Nincs feloldva', occupied: 'Foglalt hely', noMoney: 'Nincs elég pénz', prereq: 'Hiányzó előfeltétel',
     alreadyUnlocked: 'Már fel van oldva', noFreeMine: 'Nincs mellette szabad szénbánya',
+    needsHost: 'Olyan épületre tedd, ahol van neki szabad hely', slotTaken: 'Ezen az épületen nincs szabad hely',
   },
   branch: { fossil: 'fosszilis', clean: 'tiszta', nuclear: 'nukleáris' },
   boot: { sounds: 'Hangok és ikonok betöltése', models: (d, t, s) => `Modellek betöltése ${d} / ${t}  (${s})`, failed: (m) => `A betöltés nem sikerült: ${m}` },
@@ -163,7 +165,7 @@ const hu = {
   info: {
     status: 'Állapot', produces: 'Termel', uses: 'Felhasznál', needs: (x) => `(igény: ${x})`, effect: 'Hatás', excavator: 'Kotró',
     excavatorBoost: '+50% kitermelés', mine: 'Bánya', mineRef: (id) => `Szénbánya #${id}`, emission: 'Kibocsátás',
-    scrubbed: (p) => `(tisztítva: -${p}%)`, starting: 'kezdő épület',
+    scrubbed: (p) => `(tisztítva: -${p}%)`, starting: 'kezdő épület', on: 'Helye', carries: 'Rajta áll',
   },
   dash: { keepsRunning: 'A játék közben fut.\nTab vagy Esc: bezárás.' },
   stats: {
@@ -217,13 +219,13 @@ const hu = {
     'power-station': { name: 'Hőerőmű' },
     'oil-drilling-rig': { name: 'Olajfúrótorony' },
     'oil-refinery': { name: 'Finomító' },
-    excavator: { name: 'Kotró', effect: '+50% kitermelés egy szomszédos szénbányánál' },
+    excavator: { name: 'Kotró', effect: 'Szén- vagy uránbányára kerül: +50% kitermelés (bányánként 1)' },
     scrubbers: { name: 'Nedves gáztisztító', effect: '-80% szennyezés a szomszédos épületeknél' },
     'scrubber-dry': { name: 'Száraz gáztisztító', effect: '-50% szennyezés a szomszédos épületeknél' },
     'uranium-mine': { name: 'Uránbánya' },
-    truck: { name: 'Teherautó', effect: '+1% eladási ár (a járművekkel együtt legfeljebb +10%)' },
-    'tanker-truck': { name: 'Tartálykocsi', effect: '+1% eladási ár (a járművekkel együtt legfeljebb +10%)' },
-    'semi-truck': { name: 'Nyerges vontató', effect: '+1% eladási ár (a járművekkel együtt legfeljebb +10%)' },
+    truck: { name: 'Teherautó', effect: 'Raktárhoz kerül: +1% eladási ár (a járművekkel együtt legfeljebb +10%)' },
+    'tanker-truck': { name: 'Tartálykocsi', effect: 'Raktárhoz kerül: +1% eladási ár (a járművekkel együtt legfeljebb +10%)' },
+    'semi-truck': { name: 'Nyerges vontató', effect: 'Rakodóraktár nyitott öblébe kerül: +1% eladási ár (legfeljebb +10%)' },
     factory: { name: 'Gyár' },
     'uranium-enrichment-plant': { name: 'Urándúsító' },
     'nuclear-plant': { name: 'Atomerőmű' },

@@ -6,6 +6,7 @@ import { services } from '../services.js';
 import { Simulation, newGameState } from '../sim/simulation.js';
 import { World } from '../world/World.js';
 import { reasonText } from '../strings.js';
+import { isAttachment } from '../config/attachments.js';
 
 const DRAG_THRESHOLD = 6;
 
@@ -143,8 +144,29 @@ export class GameScene extends Phaser.Scene {
     this.world.setGhost(null);
   }
 
+  /** Building under the pointer that could take an attachment (pointing at a vehicle means its host). */
+  hostUnder(p) {
+    const id = this.world.unitAt(this.ndc(p).x, this.ndc(p).y);
+    const u = id ? this.sim.unit(id) : null;
+    return u?.host ?? u;
+  }
+
+  /** Excavator / vehicles: the ghost jumps onto a free place of the building under the pointer. */
+  updateAttachGhost(p) {
+    const host = this.hostUnder(p);
+    const chk = this.sim.canAttach(this.placing, host?.id);
+    if (chk.ok) {
+      this.world.placeGhostPose(this.world.slotPose(chk.host, chk.slot, this.placing), 'ok');
+    } else {
+      const g = this.world.groundAt(this.ndc(p).x, this.ndc(p).y);
+      if (!g) { this.world.ghost.visible = false; } else this.world.placeGhostPose({ pos: g, rot: 0 }, 'bad');
+    }
+    this.ghostInfo = { ok: chk.ok, reason: chk.reason, price: chk.price, fine: 0, total: chk.total, host: host?.id };
+  }
+
   updateGhost(p) {
     if (!this.placing || !this.world.ghost) return;
+    if (isAttachment(this.placing)) { this.updateAttachGhost(p); return; }
     const a = this.world.anchorUnder(this.ndc(p).x, this.ndc(p).y, this.placing);
     if (!a) { this.world.ghost.visible = false; return; }
     const chk = this.sim.canPlace(this.placing, a.i, a.j);
@@ -153,10 +175,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   tryPlace(p) {
-    const a = this.world.anchorUnder(this.ndc(p).x, this.ndc(p).y, this.placing);
-    if (!a) return;
     const slug = this.placing;
-    const res = this.sim.build(slug, a.i, a.j);
+    let res;
+    if (isAttachment(slug)) {
+      res = this.sim.build(slug, 0, 0, { host: this.hostUnder(p)?.id });
+    } else {
+      const a = this.world.anchorUnder(this.ndc(p).x, this.ndc(p).y, slug);
+      if (!a) return;
+      res = this.sim.build(slug, a.i, a.j);
+    }
     if (!res.ok) { this.hud?.toast(reasonText(res.reason), 'bad'); return; }
     services.audio.playPlace();
     const shift = this.keys.SHIFT.isDown || p.event?.shiftKey;

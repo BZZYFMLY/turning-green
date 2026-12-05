@@ -50,14 +50,39 @@ export function buildBuildPage(ui, R, ctx) {
   });
   services.cards.setCards(cards);
 
+  // ---- scrollbar right of the cards: drag the thumb, or click the track to page ----
+  const setScroll = (v) => {
+    memory.scroll.build = Math.max(0, Math.min(maxScroll, Math.round(v)));
+    if (memory.scroll.build !== scroll) ctx.rebuild();
+  };
+  const scene = ctx.scene;
+  const onMove = (ptr) => {
+    const d = memory.buildDrag;
+    if (!d || !ptr.isDown) return;
+    setScroll(d.s0 + ((ptr.y - d.y0) / Math.max(1, d.span)) * maxScroll);
+  };
+  const onUp = () => { memory.buildDrag = null; };
+  if (maxScroll > 0) {
+    const tx = R.x + R.w + 16, ty = R.y + 44, tw = 12, th = R.h - 44;   // starts below the X button
+    const thumbH = Math.max(40, th * visibleRows / rows);
+    const thumbY = ty + (th - thumbH) * (scroll / maxScroll);
+    ui.rect(tx, ty, tw, th, T.navy, 0.9, { radius: 6 });
+    const dragging = !!memory.buildDrag;
+    ui.rect(tx, thumbY, tw, thumbH, dragging ? 0xb5e3ff : T.accent, 1, { radius: 6 });
+    ui.zone(tx - 6, ty, tw + 12, th).on('pointerdown', (ptr) => {
+      if (ptr.y >= thumbY && ptr.y <= thumbY + thumbH) memory.buildDrag = { y0: ptr.y, s0: scroll, span: th - thumbH };
+      else setScroll(scroll + (ptr.y < thumbY ? -visibleRows : visibleRows));
+    });
+    scene.input.on('pointermove', onMove);
+    scene.input.on('pointerup', onUp);
+  }
+
   let timer = 0;
   const refresh = () => { for (const { pt, price } of priceTexts) pt.setColor(sim.money >= price ? T.c.text : T.c.bad); };
   refresh();
   return {
     refresh(dt) { timer += dt; if (timer > 300) { timer = 0; refresh(); } },
-    wheel(dy) {
-      memory.scroll.build = Math.max(0, Math.min(maxScroll, scroll + Math.sign(dy)));
-      if (memory.scroll.build !== scroll) ctx.rebuild();
-    },
+    wheel(dy) { setScroll(scroll + Math.sign(dy)); },
+    destroy() { scene.input.off('pointermove', onMove); scene.input.off('pointerup', onUp); },
   };
 }

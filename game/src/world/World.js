@@ -8,6 +8,8 @@ import { CELL, footprintCenter, anchorAt } from './grid.js';
 import { InstancedBatch } from './InstancedBatch.js';
 import { CameraRig } from './CameraRig.js';
 import { SmokeSystem } from '../fx/SmokeSystem.js';
+import { WorldEffects } from '../fx/WorldEffects.js';
+import { HOST_SLOTS, isAttachment } from '../config/attachments.js';
 import { isSmokeNode, readEmitterParams } from '../assets/ModelLibrary.js';
 import { settings, PARTICLE_CAP, RENDER_METRES } from '../state/settingsStore.js';
 
@@ -80,6 +82,8 @@ export class World {
 
     this.smoke = new SmokeSystem(4000);
     this.scene.add(this.smoke.points);
+    // Extras from the HIGH particle level: flame, sparks, dust, leaves, mist, weather (fx/extras.js).
+    this.fx = new WorldEffects(this.scene, () => this.rig.target, () => this.camera.position);
 
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -95,8 +99,13 @@ export class World {
       if (e.type === 'build') {
         this.addUnit(e.unit);
         for (const o of e.removedDecorations) this.decorRemove(o);
+        this.fx.burst(e.unit.def, this.views.get(e.unit.id)?.center ?? new THREE.Vector3());
       }
-      if (e.type === 'destroy') this.removeUnit(e.unit);
+      if (e.type === 'destroy') {
+        const c = this.views.get(e.unit.id)?.center;
+        this.removeUnit(e.unit);
+        if (c) this.fx.burst(e.unit.def, c);
+      }
     });
 
     this.applySettings();
@@ -149,7 +158,8 @@ export class World {
     this.ground.scale.set(size, size, 1);
     this.groundTex.repeat.set(size / CELL, size / CELL);
     const p = settings.get('particles');
-    this.smoke.setQuality(p, PARTICLE_CAP[p]);
+    this.smoke.setQuality(p, WorldEffects.smokeCap(p, PARTICLE_CAP[p]));
+    this.fx.setQuality(p, PARTICLE_CAP[p]);
     const sh = settings.get('shadows');
     this.sun.castShadow = sh === 'MEDIUM';
     for (const b of this.batches.values()) b.setCastShadow(sh === 'MEDIUM');
@@ -179,15 +189,30 @@ export class World {
     return b;
   }
 
+  /**
+   * Where an attachment stands on its host: world position and yaw (config/attachments.js).
+   * @returns {{ pos: THREE.Vector3, rot: number }}
+   */
+  slotPose(host, slot, slug) {
+    const hc = footprintCenter(host.p.i, host.p.j, host.def.w, host.def.d);
+    const len = this.lib.get(slug)?.box.getSize(new THREE.Vector3()).z ?? 0;
+    const z = slot.z ?? (slot.rearZ !== undefined ? slot.rearZ + len / 2 : slot.frontZ - len / 2);
+    return { pos: new THREE.Vector3(hc.x + slot.x, 0, hc.z + z), rot: slot.rot ?? 0 };
+  }
+
   addUnit(u) {
     const proto = this.lib.get(u.p.slug);
     if (!proto) return;
     const c = footprintCenter(u.p.i, u.p.j, u.def.w, u.def.d);
-    const view = { unit: u, center: new THREE.Vector3(c.x, 0, c.z), emitters: [], obj: null, mixer: null, acc: 0 };
+    const view = { unit: u, center: new THREE.Vector3(c.x, 0, c.z), rot: 0, emitters: [], flares: [], obj: null, mixer: null, acc: 0 };
+    // An excavator or vehicle stands on its place on the host building.
+    const slot = u.host && (HOST_SLOTS[u.host.p.slug] ?? []).find((s) => s.id === u.p.slot);
+    if (slot) { const pose = this.slotPose(u.host, slot, u.p.slug); view.center.copy(pose.pos); view.rot = pose.rot; }
     if (proto.clips.length) {
       // Animated in its study -> animated here (spec/animations.md): its own clone and mixer, first clip looping.
       const obj = this.lib.cloneScene(u.p.slug);
       obj.position.copy(view.center);
+      obj.rotation.y = view.rot;
       obj.userData.unitId = u.id;
       obj.traverse((o) => { if (o.isMesh) o.castShadow = settings.get('shadows') === 'MEDIUM'; });
       this.root.add(obj);
@@ -196,20 +221,27 @@ export class World {
       view.mixer.clipAction(proto.clips[0]).play();
       obj.updateMatrixWorld(true);
       obj.traverse((o) => {
-        if (isSmokeNode(o)) view.emitters.push(this.smoke.add({ getPos: (out) => o.getWorldPosition(out), params: readEmitterParams(o.userData) }));
+        if (!isSmokeNode(o)) return;
+        view.emitters.push(this.smoke.add({ getPos: (out) => o.getWorldPosition(out), params: readEmitterParams(o.userData) }));
+        if (/flare/i.test(o.name)) view.flares.push((out) => o.getWorldPosition(out));
       });
     } else {
-      const m = new THREE.Matrix4().makeTranslation(view.center.x, 0, view.center.z);
+      const q = new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, view.rot);
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(view.center.x, 0, view.center.z), q, new THREE.Vector3(1, 1, 1));
       this.batchFor(u.p.slug, this.batches, 'building').add(u.id, m);
       for (const e of proto.emitters) {
-        const p = e.local.clone().add(view.center);
+        const p = e.local.clone().applyQuaternion(q).add(view.center);
         view.emitters.push(this.smoke.add({ getPos: (out) => out.copy(p), params: e.params }));
+        if (/flare/i.test(e.name)) view.flares.push((out) => out.copy(p));
       }
     }
-    const blob = new THREE.Matrix4().compose(new THREE.Vector3(view.center.x, 0.05, view.center.z), new THREE.Quaternion(),
-      new THREE.Vector3(u.def.w * CELL * 1.3, 1, u.def.d * CELL * 1.3));
-    this.blobs.add(u.id, blob);
+    if (!slot) {   // attachments sit inside the host's soft shadow
+      const blob = new THREE.Matrix4().compose(new THREE.Vector3(view.center.x, 0.05, view.center.z), new THREE.Quaternion(),
+        new THREE.Vector3(u.def.w * CELL * 1.3, 1, u.def.d * CELL * 1.3));
+      this.blobs.add(u.id, blob);
+    }
     this.views.set(u.id, view);
+    this.fx.addUnit(u, view.center, view.flares);
     this.shadowAnchor.set(1e9, 0, 0);
   }
 
@@ -217,6 +249,7 @@ export class World {
     const view = this.views.get(u.id);
     if (!view) return;
     for (const e of view.emitters) this.smoke.remove(e);   // a destroyed instance's outlets stop
+    this.fx.removeUnit(u);
     if (view.obj) {
       view.mixer.stopAllAction();
       this.root.remove(view.obj);
@@ -248,6 +281,7 @@ export class World {
   }
 
   decorRemove(o) {
+    this.fx.removeDecor(o.id);
     this.decorBatches.get(o.slug)?.remove(o.id);
     this.proxyBatches.get(o.slug)?.remove(o.id);
   }
@@ -283,6 +317,7 @@ export class World {
         q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turns * Math.PI / 2);
         m.compose(p.set(c.x, 0, c.z), q, s);
         (lod === 'near' ? this.batchFor(o.slug, this.decorBatches, 'decoration') : this.proxyBatch(o.slug)).add(o.id, m);
+        if (lod === 'near') this.fx.addDecor(o, p, DEF[o.slug].h);   // leaves, pollen, mist only near the camera
       }
       this.chunkLod.set(key, lod);
     }
@@ -298,8 +333,10 @@ export class World {
     const g = new THREE.Group();
     for (const grp of proto.groups) g.add(new THREE.Mesh(grp.geometry, this.ghostMat));
     const def = DEF[slug];
+    // Attachments show only the model (they take no cells); buildings also show their footprint.
     this.ghostPad = new THREE.Mesh(new THREE.PlaneGeometry(def.w * CELL, def.d * CELL).rotateX(-Math.PI / 2), this.ghostMat);
     this.ghostPad.position.y = 0.08;
+    this.ghostPad.visible = !isAttachment(slug);
     g.add(this.ghostPad);
     g.renderOrder = 5;
     this.ghost = g;
@@ -307,8 +344,18 @@ export class World {
     this.scene.add(g);
   }
 
+  /** Ghost of an attachment at a pose (its place on a host, or under the pointer). @param {'ok'|'bad'} state */
+  placeGhostPose(pose, state) {
+    if (!this.ghost) return;
+    this.ghost.position.copy(pose.pos);
+    this.ghost.rotation.y = pose.rot;
+    this.ghost.visible = true;
+    this.ghostMat.color.setHex(state === 'bad' ? 0xff5a5a : 0x7cf29c);
+  }
+
   /** @param {'ok'|'bad'|'warn'} state */
   placeGhost(i, j, state) {
+    if (this.ghost) this.ghost.rotation.y = 0;
     if (!this.ghost) return;
     const def = DEF[this.ghostSlug];
     const c = footprintCenter(i, j, def.w, def.d);
@@ -413,9 +460,12 @@ export class World {
       }
     }
     if (running) {
+      const view = { frustum: this.frustum, camPos: this.camera.position, farDistance: this.renderDistance };
       this.smoke.setScale(this.height, this.camera.fov);
-      this.smoke.update(Math.min(dt, 0.1), { frustum: this.frustum, camPos: this.camera.position, farDistance: this.renderDistance });
+      this.smoke.update(Math.min(dt, 0.1), view);
+      this.fx.setScale(this.height, this.camera.fov);
     }
+    this.fx.update(Math.min(dt, 0.1), { frustum: this.frustum, camPos: this.camera.position, farDistance: this.renderDistance }, running);
 
     // Emission fog: follows the last 5 game days, eased with a 3 s time constant.
     const target = this.sim.fogLevel();
@@ -441,8 +491,11 @@ export class World {
     this.scene.fog.color.copy(col);
     this.scene.fog.density = density;
     this.scene.background.copy(sky).lerp(col, 0.35);
-    this.sun.intensity = SUN_INTENSITY * (1 - 0.3 * f);
-    this.hemi.intensity = 1.5 * (1 - 0.15 * f);
+    // Rain or snow (extras) darkens the light a little on top of the emission fog.
+    const wd = this.fx?.darken ?? 0;
+    if (wd) this.scene.background.lerp(new THREE.Color(0x8d969e), wd * 2);
+    this.sun.intensity = SUN_INTENSITY * (1 - 0.3 * f) * (1 - wd);
+    this.hemi.intensity = 1.5 * (1 - 0.15 * f) * (1 - wd * 0.5);
   }
 
   render() {
@@ -466,6 +519,7 @@ export class World {
     for (const v of this.views.values()) v.mixer?.stopAllAction();
     this.setGhost(null);
     this.smoke.dispose();
+    this.fx.dispose();
     this.ground.geometry.dispose();
     this.ground.material.dispose();
     this.groundTex.dispose();

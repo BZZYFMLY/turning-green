@@ -9,7 +9,7 @@ import { describe, prereqText } from '../../ui/describe.js';
 import { S, nameOf, reasonText } from '../../strings.js';
 
 const OX = 20000, OY = 20000;            // tree space, outside the main camera's view
-const NODE_W = 250, NODE_H = 50, COL_GAP = 120, ROW_GAP = 16, PAD = 40;
+const NODE_W = 280, NODE_H = 50, COL_GAP = 120, ROW_GAP = 16, PAD = 40;
 const MIN_ZOOM = 0.45, MAX_ZOOM = 1.8;
 const DRAG_THRESHOLD = 6;
 
@@ -95,9 +95,15 @@ export function buildTechTree(ui, R, ctx) {
     ui.rect(p.x, p.y, p.w, p.h, unlocked ? T.panel3 : T.panel2, unlocked || avail ? 1 : 0.6,
       { stroke: sel ? 3 : 2, strokeColor: sel ? 0xffffff : unlocked ? T.accent : avail ? T.warn : T.line, radius: 8 });
     ui.image(p.x + 26, p.y + p.h / 2, `icon-${b.slug}`, 32)?.setAlpha(unlocked || avail ? 1 : 0.45);
-    ui.text(p.x + 50, p.y + p.h / 2, nameOf(b.slug), { size: 15, bold: true, color: unlocked || avail ? T.c.text : T.c.dim, origin: [0, 0.5] });
-    ui.text(p.x + p.w - 10, p.y + p.h / 2, unlocked ? '✓' : b.unlock ? money(b.unlock) : L.free,
+    const price = ui.text(p.x + p.w - 10, p.y + p.h / 2, unlocked ? '✓' : b.unlock ? money(b.unlock) : L.free,
       { size: 14, bold: true, color: unlocked ? T.c.good : avail ? T.c.warn : T.c.dim, origin: [1, 0.5] });
+    // The name never runs into the price: smaller font first, then two lines.
+    const room = p.w - 50 - price.width - 14;
+    const name = ui.text(p.x + 50, p.y + p.h / 2, nameOf(b.slug), { size: 15, bold: true, color: unlocked || avail ? T.c.text : T.c.dim, origin: [0, 0.5] });
+    if (name.width > room) {
+      name.setFontSize(13);
+      if (name.width > room) name.setWordWrapWidth(room).setLineSpacing(-2);
+    }
     ui.zone(p.x, p.y, p.w, p.h).on('pointerup', () => {
       if (drag?.moved) return;   // the end of a drag is not a click
       memory.techSelected = b.slug;

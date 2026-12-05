@@ -10,7 +10,7 @@ export function listRates(rec, scale = 1) {
   return parts.length ? parts.join(', ') : '–';
 }
 /** Same with the unit: "5 energy / min". */
-export const perMin = (rec, scale = 1) => `${listRates(rec, scale)} ${S.perMin}`;
+export const perMin = (rec, scale = 1) => { const r = listRates(rec, scale); return r === '–' ? r : `${r} ${S.perMin}`; };
 
 export function prereqText(slug) {
   const p = DEF[slug].prereq;

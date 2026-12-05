@@ -12,7 +12,7 @@ A verziók, könyvtárak és licencek a [tech-stack.md](./tech-stack.md)-ben van
 
 Az első verzió látványa: füst, kibocsátásfüggő köd, alapfény és folt-árnyék. Napszakok és időjárás nincsenek benne (mindig nappal).
 
-**Későbbre halasztva (jóváhagyva):** a füstön és gőzön kívüli részecskehatások (láng, szikra, levél, pára, por, időjárás) nem részei a kötelező alapnak; későbbi extraként vesszük elő őket.
+**Későbbre halasztva (jóváhagyva):** a füstön és gőzön kívüli részecskehatások (láng, szikra, levél, pára, por, időjárás) nem részei a kötelező alapnak; későbbi extraként vesszük elő őket. **Megvalósítva (2026-12-05):** `HIGH` részecske-fokozattól, lásd [Részecske-extrák](#részecske-extrák-megvalósítva).
 
 ## Célgép (eldöntve)
 
@@ -97,6 +97,25 @@ Első körben a meglévő saját pontfelhő-rendszer bővítése; instanced spri
 **Jóváhagyva:** minden porhatás (kitermelés, menet közbeni, építési és gáztisztító-por) csak `HIGH` részecske-fokozattól jelenik meg.
 
 Új kibocsátási pont ugyanazzal a `Smoke_*` konvencióval kerüljön a modellbe, vagy konfigurációból, a modell módosítása nélkül. Az időjárás is csak látvány.
+
+### Részecske-extrák (megvalósítva)
+
+**Jóváhagyva (2026-12-05):** az extrák elkészültek. A por szabálya szerint (csak `HIGH` fokozattól) **minden extra csak `HIGH` és `ULTRA` fokozaton** jelenik meg, így `MEDIUM` alatt nincs költségük. A paraméterek adatként a `game/src/fx/extras.js` fájlban vannak.
+
+| Hatás | Hol | Mikor |
+|---|---|---|
+| Láng (additív, sárgából vörösbe) | minden `Smoke_Flare*` jelölőn a füst mellett (most: `oil-refinery`), a `BUILD` kártyán és a wikiben is | amíg az épület működik |
+| Szikra (rövid, gravitációval hulló villanások) | `transformer-station`, a modell felső részén | ritka impulzusokban, mindig |
+| Kitermelési por | `coal-mine`, `uranium-mine` (porfelhő a bánya fölött), `excavator` | amíg dolgoznak, a termelési aránnyal |
+| Porpamacs | `scrubber-dry` | ritka impulzusokban, működés közben |
+| Halvány fehér gőz | `scrubbers` (a két torony teteje) | működés közben |
+| Hulló levelek / virágpor / pára | erdő és famező / bokormező / tó | csak a kamera közelében lévő díszítőkön |
+| Építési porfelhő | a lábnyom pereme | épület lerakásakor és lerombolásakor |
+| Eső (függőleges csíkok) vagy hó | egyetlen, a kamerát követő rendszer | ritkán: 90 másodpercenként 30% esély, 60–140 s, a események negyede hó; eső alatt a fény kicsit gyengébb |
+
+- **Keret (javaslat):** `HIGH` és `ULTRA` fokozaton a csúszka kerete megoszlik: füst 55% (legalább 1500), por és természet 20%, láng és szikra 10%, időjárás 15%. `HIGH` = 1650 / 600 / 300 / 450, `ULTRA` = 2200 / 800 / 400 / 600 részecske.
+- A `prefers-reduced-motion` beállításnál az időjárás nem jelenik meg.
+- **Mérés** (Intel UHD integrált GPU, 1080p, 50 épület): `MEDIUM` 45–47, `HIGH` 44–47, `HIGH` + eső 46, `ULTRA` + eső 45 kép/mp, vagyis az extrák költsége a mérés zaján belül van.
 
 ## Kapcsolat a szennyezéssel
 

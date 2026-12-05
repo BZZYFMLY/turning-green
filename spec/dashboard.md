@@ -76,6 +76,7 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 - A csúszka színe megegyezik a termék jelölőszínével.
 - A csúszka felett a készlet mennyisége látható.
 - **Jóváhagyva (2026-12-05):** a kitöltés a `-` és `+` gombbal, a csúszka húzásával és a sávra kattintással is állítható.
+- **Jóváhagyva:** amiből nincs készlet (0), annak a sora zárolt: a csúszka nem mozdul, a `-`/`+` és a `SELL` nem használható. A csúszka és a gombok között látható térköz van.
 - A `SELL` a kitöltött résznek megfelelő mennyiséget adja el az [alapáron](./buildings-and-tech-tree.md#alapárak).
 - Bevétel **csak kézi eladásból** származik; automatikus bevétel nincs. (A [`DESTROY`](#lehelyezett-épület) visszatérítése nem bevétel.)
 - **Jóváhagyva:** termékenként működési tartalék állítható, alapból 5 percnyi fogyasztás; a `SELL` a tartalék alá nem enged. Így a játékos nem akaszthatja el véletlenül a saját termelését.
@@ -138,6 +139,9 @@ Az élő, canvasra rajzolt 3D modell jóváhagyott követelmény. Az alábbi meg
 2. Második kattintás: az irányítópult bezárul, és megjelenik az épület átlátszó előnézete (ghost), amely követi az egeret.
 3. Kattintás a pályán: az épület véglegesen lekerül.
 4. `SHIFT` nyomva tartásával további kattintásokkal több ugyanilyen épület helyezhető le.
+5. **Kotró és járművek:** nem a pályára, hanem egy gazdaépület szabad helyére kerülnek (bánya, illetve raktár); a ghost a kurzor alatti épület helyére ugrik, lásd [Rátétek](./buildings-and-tech-tree.md#rátétek).
+
+- **Jóváhagyva:** a kártyák listája mellett görgetősáv van; a csúszkája húzható, a sávra kattintva oldalanként lapoz, a görgő is működik.
 
 - **(javaslat)** A pénz lerakáskor vonódik le, darabonként.
 - **(javaslat)** Jobb kattintás vagy `Esc` megszakítja az elhelyezést, költség nélkül.

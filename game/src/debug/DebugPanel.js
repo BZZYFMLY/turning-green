@@ -33,6 +33,8 @@ export function mountDebugPanel() {
       <div class="row"><span>Energy</span><input type="number" data-k="energy" step="10" /><button data-set="energy">SET</button></div>
       <div class="row"><span>CO₂ %</span><input type="number" data-k="co2" step="0.5" min="0" max="100" /><button data-set="co2">SET</button></div>
       <div class="btns"><button data-act="all">UNLOCK ALL</button><button data-act="none">LOCK ALL</button></div>
+      <div class="btns"><button data-act="rain">RAIN</button><button data-act="snow">SNOW</button><button data-act="clear">CLEAR</button></div>
+      <div class="note">Extras (flame, dust, weather) show from PARTICLE QUALITY = HIGH.</div>
       <div class="techs">${TECHS.map((t) => `<label><input type="checkbox" data-tech="${t.slug}" /> T${t.tier} ${t.name}</label>`).join('')}</div>
     </div>`;
   document.body.appendChild(el);
@@ -66,6 +68,10 @@ export function mountDebugPanel() {
   const free = TECHS.filter((t) => t.unlock === 0 && t.prereq.length === 0).map((t) => t.slug);
   el.querySelector('[data-act="all"]').addEventListener('click', () => services.sim && setUnlocked(TECHS.map((t) => t.slug)));
   el.querySelector('[data-act="none"]').addEventListener('click', () => services.sim && setUnlocked(free));
+  for (const kind of ['rain', 'snow']) {
+    el.querySelector(`[data-act="${kind}"]`).addEventListener('click', () => services.world?.fx.startWeather(kind, 120));
+  }
+  el.querySelector('[data-act="clear"]').addEventListener('click', () => { const w = services.world?.fx.weatherState; if (w) w.until = w.clock; });
   el.querySelectorAll('input[data-tech]').forEach((c) => c.addEventListener('change', () => {
     const sim = services.sim;
     if (!sim) return;

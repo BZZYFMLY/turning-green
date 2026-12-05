@@ -374,7 +374,7 @@ A 4. pont mérföldköveihez és a spec elfogadási feltételeihez képest. A li
 7. **Előrejelzés** (game-dilemma.md): „a játék jelezze előre, ha egy döntés ellátási hiányhoz vagy nagyobb kibocsátáshoz vezethet” – a ghost csak az árat és a bírságot mutatja, a várható energiamérleget és kibocsátást nem.
 8. **Az energiaveszteség** (10% transzformátor nélkül) a felületen nem látszik külön, csak a mérlegben.
 9. **Tech tree:** a „bármely energiatermelő / szennyező technológia” feltételek nincsenek vonallal jelölve, csak a részleteknél szövegesen.
-10. **Napszakok, időjárás, extra részecskék** (láng, szikra, por): a spec szerint későbbre halasztva.
+10. **Napszakok:** a spec szerint későbbre halasztva. (Az extra részecskék és az időjárás a 13. pont szerint elkészültek.)
 11. **Fiókos mentés:** a spec szerint később.
 
 **Nem ellenőrzött**
@@ -386,3 +386,22 @@ A 4. pont mérföldköveihez és a spec elfogadási feltételeihez képest. A li
 13. A hangfájlok forrása és licence nincs rögzítve (spec: publikálás előtt tisztázandó).
 14. A `truck` modellnek nincs `.blend` forrása; a füstjelölőt egy utólagos szkript írja a GLB-be, egy újraexportálás eltüntetheti.
 15. A látótávolság-fokozatok méterértékei (260 / 420 / 700 m) és a köd `E_ref` = 500 értéke mérés, illetve játékteszt nélküli becslések.
+
+## 13. Részecske-extrák (2026-12-05)
+
+A spec által későbbre halasztott extrák elkészültek, `HIGH` részecske-fokozattól; leírás: [Részecske-extrák](../spec/lighting-shadows-particles.md#részecske-extrák-megvalósítva).
+
+- Láng a finomító fáklyáján (minden `Smoke_Flare*` jelölőn), a kártyán és a wikiben is; szikra a transzformátoron; kitermelési por a bányák és a kotró fölött; porpamacs a száraz, gőz a nedves tisztítón; levél, virágpor és pára a közeli díszítőkön; porfelhő építéskor és rombolásnál; ritka eső vagy hó.
+- Kód: `fx/SmokeSystem.js` általánosítva (gravitáció, szórás, végszín, terület, impulzus, additív és csík alak), `fx/extras.js` (adatok), `fx/WorldEffects.js` (a pálya extrái), `CardRenderer` (láng a kártyán), debug-panel: RAIN / SNOW / CLEAR.
+- Eldöntött nyitott kérdés: a `Smoke_Flare` lángot is kap.
+- Mérés: az extrák költsége a mérési zajon belül van (`MEDIUM` 45–47, `HIGH` + eső 45–46 kép/mp, 50 épület, Intel UHD).
+- Ismert korlát: a szikra és a nedves tisztító gőze a modell befoglaló dobozához mért becsült helyen jelenik meg, mert ezeknek nincs jelölője a modellben; pontosabb helyhez `Smoke_*`-szerű jelölő kellene a modellbe (Blender-munka).
+- Nyitott marad: a nagy hűtőtorony-pamacsoknál a GPU pontméret-korlátja (spec: environment.md).
+
+## 14. Rátétek és felületi javítások (2026-12-05)
+
+- **Rátétek** ([spec](../spec/buildings-and-tech-tree.md#rátétek)): a kotró a szén- és az uránbányára kerül (1/bánya, a szénbányán a sárga keretes beállóba), a teherautó és a tartálykocsi a kis raktár nyitott kapujába tolatva vagy a rakodóraktár csukott kapuja elé, a nyerges vontató a rakodóraktár nyitott öblébe. A bónuszok változatlanok (kotró +50%, járművenként +1%, legfeljebb +10%). Kód: `config/attachments.js`, `Simulation.canAttach/freeSlot`, `World.slotPose`, a ghost a szabad helyre ugrik.
+- **Eladás:** 0 készletnél zárolt sor; nagyobb térköz a csúszka, a `-`/`+` és a `SELL` között.
+- **Tech tree:** szélesebb csomópontok; a túl hosszú név kisebb betűvel, szükség esetén két sorban (az „Uranium Enrichment Plant” rácsúszott az árra).
+- **Build oldal:** görgetősáv (húzható csúszka, kattintásra lapozás).
+- **Ellenőrizve:** `npm run simulate` 33 ellenőrzés (helykorlátok, uránbánya +50%, lebontás a rátétekkel, régi mentés visszatérítése); Chrome: ghost a bányán, mindhárom jármű és a két kotró a helyén, zárolt üres sorok, tech tree, görgetősáv.

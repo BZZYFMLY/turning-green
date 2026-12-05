@@ -35,7 +35,7 @@
 | Épület (slug) | Szükséglet | Termelés | Érték (nettó $/perc) | Szennyezés |
 |---|---|---|---|---|
 | Szénbánya (`coal-mine`) | 5 energia | 10 szén | ~40 | +3 |
-| Kotró (`excavator`) | – | a bánya kitermelése +50% | +25 | +2 |
+| Kotró (`excavator`) | – | a bánya kitermelése +50%; bányára kerül ([rátét](#rátétek)) | +25 | +2 |
 | Erőmű (`powerplant`) | 10 szén | 40 energia | ~30 | +6 |
 | Hőerőmű (`power-station`) | 40 szén | 200 energia | ~200 | +10 |
 | Transzformátor (`transformer-station`) | – | megszünteti a 10%-os energiaveszteséget | 0 | 0 |
@@ -51,7 +51,7 @@
 | Gyár (`factory`) | 20 energia, 10 szén | 6 áru | ~90 | +7 |
 | Kis raktár (`warehouse`) | 2 energia | 500 egység tárhely | 0 | 0 |
 | Nagy rakodóraktár (`loading-warehouse`) | 2 energia | 1 000 egység tárhely | 0 | 0 |
-| Teherautó (`truck`, `tanker-truck`) | – | dísz és kis bónusz | 0 | 0 |
+| Teherautó (`truck`, `tanker-truck`) | – | dísz és kis bónusz; raktárhoz kerül ([rátét](#rátétek)) | 0 | 0 |
 | Erdő (`forest`) | – | díszítő elem | 0 | 0 |
 | Tó (`lake`) | – | díszítő elem | 0 | 0 |
 | Famező (`tree-field`) | – | díszítő elem | 0 | 0 |
@@ -67,10 +67,24 @@ A szenes erőmű nyeresége szándékosan kicsi, mert a szenet ki kell termelni;
 
 **Transzformátor (jóváhagyva):** alapból az energia 10%-a elvész; egy transzformátor ezt teljesen megszünteti, több nem halmozódik. **(javaslat)** A veszteség a megtermelt energiából vonódik le.
 
-**Kotró (jóváhagyva):** csak a bánya az előfeltétele, üzemanyagot nem fogyaszt, és +50% kitermelést ad. **Jóváhagyva:** egy kotró pontosan egy szénbányát erősít, és egy szénbányához legfeljebb egy kotró tartozhat; a többlet kotró nem ad bónuszt.
+**Kotró (jóváhagyva):** csak a bánya az előfeltétele, üzemanyagot nem fogyaszt, és +50% kitermelést ad annak a bányának, amelyen áll; lásd [Rátétek](#rátétek).
 
-- **(javaslat)** A kotró a vele szomszédos (oldallal vagy sarokkal érintkező), még kotró nélküli szénbányához kapcsolódik; ha több ilyen van, a legközelebbihez. Ha nincs szabad szomszédos bánya, a ghost figyelmeztető színű, és az épület adatablakában `NO MINE` látszik; lerakni ettől még lehet.
-- **(javaslat)** A bánya lerombolásakor a kotró kapcsolata megszűnik, és egy másik szabad szomszédos bányához kapcsolódik, ha van ilyen.
+### Rátétek
+
+**Jóváhagyva (2026-12-05):** a kotró és a járművek nem önálló mezőkre kerülnek, hanem egy gazdaépület kijelölt helyére („rátét”). Rácsmezőt nem foglalnak.
+
+| Gazdaépület | Hely | Mi kerülhet rá | Hol áll a modellen |
+|---|---|---|---|
+| Szénbánya (`coal-mine`) | 1 | kotró | a sárga keretes kotróbeállóban |
+| Uránbánya (`uranium-mine`) | 1 | kotró | a szállítóút mellett, a kapu és a rakodóudvar között, az úttal párhuzamosan |
+| Kis raktár (`warehouse`) | 1 | teherautó vagy tartálykocsi | a nyitott kapuba betolatva, a fülke kint |
+| Nagy rakodóraktár (`loading-warehouse`) | 1 kicsi + 1 nagy | kicsi: teherautó vagy tartálykocsi; nagy: nyerges vontató | a kicsi a jobb oldali, csukott kapu előtt; a nyerges a bal oldali nyitott öbölbe tolatva |
+
+- **Hatás (jóváhagyva, változatlan):** a kotró +50% kitermelést ad a bányájának – a szénbányán szenet, az uránbányán uránércet; járművenként +1% eladási ár, összesen legfeljebb +10%.
+- **Elhelyezés:** a ghost a kurzor alatti épület szabad helyére ugrik (zöld); ha az épület nem fogadja vagy nincs szabad helye, a ghost piros, és a sáv kiírja az okát.
+- **Lebontás:** a gazdaépülettel együtt a rajta álló rátétek is lebomlanak; mindegyik a kifizetett ára felét adja vissza. A rátét külön is lebontható.
+- **Régi mentés:** a korábban önállóan lerakott kotró és jármű betöltéskor eltűnik, és a teljes ára visszajár.
+- A helyek pontos koordinátái a modellszkriptekből számolva: `game/src/config/attachments.js`.
 
 A jóváhagyott működés szerint a nedves gáztisztító 12 energia/percet használ, és 80%-kal csökkenti a közvetlenül szomszédos mezőn lévő épületek szennyezését. A száraz gáztisztító 6 energia/percet használ, és 50%-os csökkentést ad. Mindkét típus kizárólag a közvetlenül szomszédos mezőt érinti. A csökkentés a [CO₂-szám](./game-dilemma.md#co₂-szám-a-hud-on) lassabb növekedésében jelenik meg.
 

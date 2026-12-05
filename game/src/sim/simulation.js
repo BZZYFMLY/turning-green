@@ -4,11 +4,13 @@ import { BUILDINGS, DEF, TECHS, ENERGY_PRODUCERS, POLLUTERS, validateBuildings }
 import { PRODUCTS, PRODUCT } from '../config/products.js';
 import { BALANCE } from '../config/balance.js';
 import { DecorMap } from './decor.js';
+import { HOST_SLOTS, ATTACH_KIND, isAttachment } from '../config/attachments.js';
 
 export const SAVE_VERSION = 1;
 
 /**
- * @typedef {{ id: number, slug: string, i: number, j: number, paid: number, starter?: boolean }} PlacedBuilding
+ * @typedef {{ id: number, slug: string, i: number, j: number, paid: number, starter?: boolean, host?: number, slot?: string }} PlacedBuilding
+ *   host/slot: attachments (excavator, vehicles) stand on a place of their host building and take no cells
  * @typedef {object} GameState
  * @property {number} version
  * @property {number} seed
@@ -61,6 +63,12 @@ export function migrateState(s) {
   for (const k of Object.keys(fresh)) if (s[k] === undefined) s[k] = fresh[k];
   for (const p of PRODUCTS) if (typeof s.stock[p.key] !== 'number') s.stock[p.key] = 0;
   s.buildings = s.buildings.filter((b) => DEF[b.slug]);
+  // Excavators and vehicles stand on a host now: older free-standing ones are removed with a full refund.
+  const ids = new Set(s.buildings.map((b) => b.id));
+  for (const b of s.buildings) {
+    if (isAttachment(b.slug) && !(b.host && ids.has(b.host))) { s.money += b.paid; b.removed = true; }
+  }
+  s.buildings = s.buildings.filter((b) => !b.removed);
   s.version = SAVE_VERSION;
   return s;
 }
@@ -80,12 +88,16 @@ class Unit {
     this.status = 'ok';      // ok | lowEnergy | noEnergy | noInput | lowInput | noMine | spentFull
     this.scrub = 0;          // pollution reduction from neighbouring scrubbers (0..cap)
     this.scrubbers = [];     // neighbouring scrubber units
-    this.mine = null;        // excavator: assigned coal mine unit
-    this.excavator = null;   // coal mine: assigned excavator unit
+    this.mine = null;        // excavator: the mine it stands on
+    this.excavator = null;   // mine: the excavator standing on it
+    this.host = null;        // attachment: the building it stands on
+    this.attachments = [];   // host: units standing on it
     this.emission = 0;       // pollution points per minute after reductions
   }
   get id() { return this.p.id; }
-  get rect() { return { i: this.p.i, j: this.p.j, w: this.def.w, d: this.def.d }; }
+  get attached() { return isAttachment(this.p.slug); }
+  /** Grid cells taken; attachments take none. */
+  get rect() { return { i: this.p.i, j: this.p.j, w: this.attached ? 0 : this.def.w, d: this.attached ? 0 : this.def.d }; }
   get center() { return { x: this.p.i + this.def.w / 2, z: this.p.j + this.def.d / 2 }; }
 }
 
@@ -202,6 +214,7 @@ export class Simulation {
    * @returns {{ ok: boolean, reason?: string, price: number, fine: number, total: number, warning?: string }} */
   canPlace(slug, i, j) {
     const def = DEF[slug];
+    if (isAttachment(slug)) return { ok: false, reason: 'needsHost', price: this.buildPrice(slug), fine: 0, total: this.buildPrice(slug) };
     const price = this.buildPrice(slug);
     const fine = this.decoratedCells(i, j, def.w, def.d) * BALANCE.decorationFine;
     const total = price + fine;
@@ -209,15 +222,43 @@ export class Simulation {
     if (!this.isUnlocked(slug)) return { ...res, ok: false, reason: 'notUnlocked' };
     if (this.occupiedBy(i, j, def.w, def.d).length) return { ...res, ok: false, reason: 'occupied' };
     if (this.state.money < total) return { ...res, ok: false, reason: 'noMoney' };
-    if (def.excavator) {
-      const r = { i, j, w: def.w, d: def.d };
-      const free = this.units.some((u) => u.p.slug === 'coal-mine' && !u.excavator && rectsAdjacent(u.rect, r));
-      if (!free) res.warning = 'noFreeMine';
-    }
     return res;
   }
 
-  build(slug, i, j) {
+  /** First free place for an attachment on a host, or null. */
+  freeSlot(host, slug) {
+    const kind = ATTACH_KIND[slug];
+    const used = new Set(host.attachments.map((a) => a.p.slot));
+    return (HOST_SLOTS[host.p.slug] ?? []).find((s) => s.kind === kind && !used.has(s.id)) ?? null;
+  }
+
+  /** Can an attachment (excavator, vehicle) be put on this host? */
+  canAttach(slug, hostId) {
+    const price = this.buildPrice(slug);
+    const res = { ok: true, price, fine: 0, total: price };
+    const host = hostId ? this.unit(hostId) : null;
+    if (!this.isUnlocked(slug)) return { ...res, ok: false, reason: 'notUnlocked' };
+    if (!host || host.attached || !(HOST_SLOTS[host.p.slug] ?? []).some((s) => s.kind === ATTACH_KIND[slug])) return { ...res, ok: false, reason: 'needsHost' };
+    const slot = this.freeSlot(host, slug);
+    if (!slot) return { ...res, ok: false, reason: 'slotTaken' };
+    if (this.state.money < price) return { ...res, ok: false, reason: 'noMoney' };
+    return { ...res, host, slot };
+  }
+
+  /** @param {{ host?: number }} [opts] attachments need the host id */
+  build(slug, i, j, opts = {}) {
+    if (isAttachment(slug)) {
+      const chk = this.canAttach(slug, opts.host);
+      if (!chk.ok) return { ok: false, reason: chk.reason };
+      this.state.money -= chk.total;
+      const p = { id: this.state.nextId++, slug, i: chk.host.p.i, j: chk.host.p.j, paid: chk.total, host: chk.host.id, slot: chk.slot.id };
+      this.state.buildings.push(p);
+      const u = new Unit(p);
+      this.units.push(u);
+      this.relink();
+      this.emit('build', { unit: u, removedDecorations: [] });
+      return { ok: true, unit: u };
+    }
     const chk = this.canPlace(slug, i, j);
     if (!chk.ok) return { ok: false, reason: chk.reason };
     const def = DEF[slug];
@@ -236,13 +277,16 @@ export class Simulation {
   destroy(id) {
     const u = this.unit(id);
     if (!u) return { ok: false };
+    // What stands on it goes with it (each refunds half of its price, too).
+    let extra = 0;
+    for (const a of [...u.attachments]) extra += this.destroy(a.id).refund ?? 0;
     const refund = Math.floor(u.p.paid * BALANCE.destroyRefund);
     this.state.money += refund;
     this.units = this.units.filter((x) => x !== u);
     this.state.buildings = this.state.buildings.filter((p) => p !== u.p);
     this.relink();
     this.emit('destroy', { unit: u, refund });
-    return { ok: true, refund };
+    return { ok: true, refund, refundAttached: extra };
   }
 
   unlock(slug) {
@@ -268,20 +312,23 @@ export class Simulation {
     this.state.reserves[product] = Math.max(0, Math.min(60, Math.round(minutes)));
   }
 
-  /** Recomputes neighbour links: scrubbers, excavator–mine pairs. */
+  /** Recomputes links: attachments and their hosts, excavator–mine pairs, neighbouring scrubbers. */
   relink() {
-    for (const u of this.units) { u.scrubbers = []; u.mine = null; u.excavator = null; }
+    for (const u of this.units) { u.scrubbers = []; u.mine = null; u.excavator = null; u.host = null; u.attachments = []; }
+    for (const u of this.units) {
+      if (!u.p.host) continue;
+      const h = this.unit(u.p.host);
+      if (!h) continue;
+      u.host = h;
+      h.attachments.push(u);
+      // 1 excavator = 1 mine: the one it stands on (coal or uranium mine).
+      if (u.def.excavator) { u.mine = h; h.excavator = u; }
+    }
     const scrubbers = this.units.filter((u) => u.def.scrub);
     for (const u of this.units) {
-      if (u.def.pollution > 0) u.scrubbers = scrubbers.filter((s) => rectsAdjacent(s.rect, u.rect));
-    }
-    // 1 excavator = 1 coal mine: the nearest adjacent mine that has no excavator yet.
-    for (const ex of this.units.filter((u) => u.def.excavator).sort((a, b) => a.id - b.id)) {
-      const c = ex.center;
-      const free = this.units
-        .filter((m) => m.p.slug === 'coal-mine' && !m.excavator && rectsAdjacent(m.rect, ex.rect))
-        .sort((a, b) => Math.hypot(a.center.x - c.x, a.center.z - c.z) - Math.hypot(b.center.x - c.x, b.center.z - c.z));
-      if (free[0]) { ex.mine = free[0]; free[0].excavator = ex; }
+      if (u.def.pollution <= 0) continue;
+      const r = (u.host ?? u).rect;   // an attachment is scrubbed like its host
+      u.scrubbers = scrubbers.filter((s) => rectsAdjacent(s.rect, r));
     }
   }
 

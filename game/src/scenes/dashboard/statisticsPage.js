@@ -62,49 +62,62 @@ export function buildStatistics(ui, R, ctx) {
   // ---- sell rows ----
   const bonus = sim.vehicleBonus();
   ui.text(x0, rowsTop - 2, L.sellHeader(Math.round(bonus * 100)), { size: 12, bold: true, color: T.c.dim });
-  const nameW = 136, btn = 28, sellW = 74, resW = 150;
-  const barX = x0 + nameW + btn + 6;
-  const barW = Math.max(80, rowW - nameW - btn * 2 - 12 - sellW - resW - 24);
+  // Row: name | [-] gap bar gap [+] | SELL | reserve. The gaps keep the knob (radius 9) clear of the buttons.
+  const nameW = 136, btn = 28, gapBtn = 20, sellW = 74, gapSell = 18, resW = 150;
+  const minusX = x0 + nameW;
+  const barX = minusX + btn + gapBtn;
+  const barW = Math.max(80, rowW - nameW - (btn + gapBtn) * 2 - gapSell - sellW - gapSell - resW);
+  const plusX = barX + barW + gapBtn;
+  const sellX = plusX + btn + gapSell;
+  const rx = sellX + sellW + gapSell;
   SELLABLE.forEach((p, k) => {
     const y = rowsTop + 18 + k * rowH;
-    const frac = () => memory.sell[p.key] ?? 0;
+    const has = () => Math.floor(sim.state.stock[p.key]) > 0;   // nothing to sell: the row is locked
+    const frac = () => (has() ? memory.sell[p.key] ?? 0 : 0);
     const amount = () => Math.min(Math.round(frac() * sim.state.stock[p.key]), sim.sellable(p.key));
     const dot = ui.graphics(); dot.fillStyle(p.color, 1); dot.fillCircle(x0 + 7, y + 22, 7);
     ui.image(x0 + 26, y + 22, `icon-${p.icon}`, 20);
     ui.text(x0 + 40, y + 13, productName(p.key).toUpperCase(), { size: 14, bold: true });
     const amountText = ui.text(barX, y, '', { size: 13, bold: true });
-    ui.button(barX - btn - 4, y + 16, btn, btn, '-', () => { memory.sell[p.key] = Math.max(0, +(frac() - STEP).toFixed(2)); refresh(); }, { size: 18 });
+    const minus = ui.button(minusX, y + 16, btn, btn, '-', () => { if (has()) { memory.sell[p.key] = Math.max(0, +(frac() - STEP).toFixed(2)); refresh(); } }, { size: 18 });
     const bar = ui.graphics();
     const setFrac = (px) => {
+      if (!has()) return;
       memory.sell[p.key] = Math.round(Math.min(1, Math.max(0, (px - barX) / barW)) * 100) / 100;
       refresh();
     };
-    ui.zone(barX - 6, y + 14, barW + 12, 32).on('pointerdown', (ptr) => { dragging = setFrac; setFrac(ptr.x); });
-    ui.button(barX + barW + 4, y + 16, btn, btn, '+', () => { memory.sell[p.key] = Math.min(1, +(frac() + STEP).toFixed(2)); refresh(); }, { size: 18 });
-    const sellBtn = ui.button(barX + barW + btn + 12, y + 14, sellW, 32, S.sell, () => {
+    ui.zone(barX - 10, y + 14, barW + 20, 32).on('pointerdown', (ptr) => { if (has()) { dragging = setFrac; setFrac(ptr.x); } });
+    const plus = ui.button(plusX, y + 16, btn, btn, '+', () => { if (has()) { memory.sell[p.key] = Math.min(1, +(frac() + STEP).toFixed(2)); refresh(); } }, { size: 18 });
+    const sellBtn = ui.button(sellX, y + 14, sellW, 32, S.sell, () => {
       const r = sim.sell(p.key, amount());
       if (r.ok) memory.sell[p.key] = 0;
       refresh();
-    }, { style: 'filled', size: 14 });
-    const rx = barX + barW + btn + 12 + sellW + 12;
+    }, { style: 'filled', size: 14, fit: false });
     const resText = ui.text(rx + 22, y + 6, '', { size: 12, color: T.c.dim });
-    ui.button(rx, y + 22, 20, 20, '‹', () => { sim.setReserve(p.key, (sim.state.reserves[p.key] ?? 0) - 1); refresh(); }, { style: 'plain', size: 14 });
-    ui.button(rx + resW - 24, y + 22, 20, 20, '›', () => { sim.setReserve(p.key, (sim.state.reserves[p.key] ?? 0) + 1); refresh(); }, { style: 'plain', size: 14 });
+    ui.button(rx, y + 22, 20, 20, '‹', () => { sim.setReserve(p.key, (sim.state.reserves[p.key] ?? 0) - 1); refresh(); }, { style: 'plain', size: 14, fit: false });
+    ui.button(rx + resW - 24, y + 22, 20, 20, '›', () => { sim.setReserve(p.key, (sim.state.reserves[p.key] ?? 0) + 1); refresh(); }, { style: 'plain', size: 14, fit: false });
     const resAmt = ui.text(rx + 22, y + 24, '', { size: 12 });
     refreshers.push(() => {
       const stock = Math.floor(sim.state.stock[p.key]);
+      const on = stock > 0;
+      if (!on) memory.sell[p.key] = 0;
       const n = amount();
       amountText.setText(`${stock}${n ? `   ${L.preview(n, money(n * sim.sellPrice(p.key)))}` : ''}`);
+      amountText.setAlpha(on ? 1 : 0.5);
       bar.clear();
-      bar.fillStyle(T.line, 1); bar.fillRoundedRect(barX, y + 22, barW, 16, 8);
-      if (frac() > 0) { bar.fillStyle(p.color, 1); bar.fillRoundedRect(barX, y + 22, Math.max(16, barW * frac()), 16, 8); }
-      bar.fillStyle(0xffffff, 1); bar.fillCircle(barX + barW * frac(), y + 30, 9);
-      bar.lineStyle(2, p.color, 1); bar.strokeCircle(barX + barW * frac(), y + 30, 9);
+      bar.fillStyle(T.line, on ? 1 : 0.45); bar.fillRoundedRect(barX, y + 22, barW, 16, 8);
+      if (on) {
+        if (frac() > 0) { bar.fillStyle(p.color, 1); bar.fillRoundedRect(barX, y + 22, Math.max(16, barW * frac()), 16, 8); }
+        bar.fillStyle(0xffffff, 1); bar.fillCircle(barX + barW * frac(), y + 30, 9);
+        bar.lineStyle(2, p.color, 1); bar.strokeCircle(barX + barW * frac(), y + 30, 9);
+      }
       const reserve = sim.reserveAmount(p.key);
-      if (reserve > 0 && stock > 0) {
+      if (reserve > 0 && on) {
         const rxp = barX + barW * Math.min(1, reserve / Math.max(1, sim.state.stock[p.key]));
         bar.lineStyle(2, 0xffffff, 0.8); bar.lineBetween(rxp, y + 19, rxp, y + 41);
       }
+      minus.setEnabled(on);
+      plus.setEnabled(on);
       sellBtn.setEnabled(n > 0);
       resText.setText(L.reserve(sim.state.reserves[p.key] ?? 0));
       resAmt.setText(L.keeps(Math.ceil(reserve)));

@@ -17,10 +17,10 @@ const empty = (extra = {}) => {
   Object.assign(s, extra);
   return new Simulation(s);
 };
-const place = (sim, slug, i, j) => {
+const place = (sim, slug, i, j, host) => {
   if (!sim.isUnlocked(slug)) sim.state.unlocked.push(slug);
   sim.state.money += 1e6;
-  const r = sim.build(slug, i, j);
+  const r = sim.build(slug, i, j, { host: host?.id });
   sim.state.money -= 1e6;
   if (!r.ok) throw new Error(`${slug} at ${i},${j}: ${r.reason}`);
   return r.unit;
@@ -95,18 +95,42 @@ const place = (sim, slug, i, j) => {
   check('capped at 90%', near(pp.scrub, 0.9, 0.001), pp.scrub.toFixed(3));
 }
 
-// 6. Excavator: 1 excavator = 1 mine, +50%.
+// 6. Attachments: the excavator stands on a mine (+50%), vehicles stand at warehouses; places are limited.
 {
   const sim = empty({ stock: { ...newGameState().stock, energy: 400 } });
-  place(sim, 'loading-warehouse', 40, 40);
-  const mine = place(sim, 'coal-mine', 0, 0);           // 7x6
-  const ex1 = place(sim, 'excavator', 7, 0);
-  const ex2 = place(sim, 'excavator', 8, 0);            // not adjacent to the mine
-  const ex3 = place(sim, 'excavator', 7, 2);            // adjacent, but the mine is taken
+  const lw = place(sim, 'loading-warehouse', 40, 40);
+  const mine = place(sim, 'coal-mine', 0, 0);
+  const ex1 = place(sim, 'excavator', 0, 0, mine);
+  const second = sim.canAttach('excavator', mine.id);
+  check('excavator stands on the mine, takes no cells', ex1.host === mine && mine.excavator === ex1 && ex1.mine === mine && sim.occupiedBy(0, 0, 7, 6).length === 1);
+  check('a mine takes only 1 excavator', !second.ok && second.reason === 'slotTaken');
+  check('not on the ground', sim.build('excavator', 20, 20).reason === 'needsHost');
   run(sim, 6);
-  check('first excavator assigned', ex1.mine === mine && mine.excavator === ex1);
-  check('others have no mine', !ex2.mine && !ex3.mine && ex3.status === 'noMine');
   check('mine output +50%', near(sim.rates.produced.coal, 15, 0.01), sim.rates.produced.coal.toFixed(2));
+  const umine = place(sim, 'uranium-mine', 20, 0);
+  place(sim, 'excavator', 0, 0, umine);
+  run(sim, 6);
+  check('uranium mine with an excavator +50%', near(sim.rates.produced.uraniumOre, 12, 0.01), sim.rates.produced.uraniumOre.toFixed(2));
+  const wh = place(sim, 'warehouse', 0, 20);
+  sim.state.unlocked.push('truck', 'tanker-truck', 'semi-truck');
+  place(sim, 'truck', 0, 0, wh);
+  check('a warehouse takes 1 vehicle', sim.canAttach('tanker-truck', wh.id).reason === 'slotTaken');
+  check('no semi truck at a small warehouse', sim.canAttach('semi-truck', wh.id).reason === 'needsHost');
+  place(sim, 'tanker-truck', 0, 0, lw);
+  place(sim, 'semi-truck', 0, 0, lw);
+  check('a loading warehouse takes 1 small + 1 large', sim.canAttach('truck', lw.id).reason === 'slotTaken' && sim.canAttach('semi-truck', lw.id).reason === 'slotTaken');
+  check('vehicle bonus +1% each', near(sim.vehicleBonus(), 0.03, 0.001), sim.vehicleBonus().toFixed(2));
+  const before = sim.units.length;
+  const money = sim.money;
+  const d = sim.destroy(lw.id);
+  check('destroying the host removes what stands on it, with half refunds', sim.units.length === before - 3 && near(sim.money - money, d.refund + d.refundAttached, 0.001) && d.refundAttached > 0);
+}
+// Old saves: free-standing excavators and vehicles are removed and fully refunded.
+{
+  const st = newGameState(1);
+  st.buildings.push({ id: 9, slug: 'truck', i: 20, j: 20, paid: 750 });
+  const sim = new Simulation(st);
+  check('old free-standing vehicle refunded on load', !sim.units.some((u) => u.p.slug === 'truck') && sim.money === 1000 + 750);
 }
 
 // 7. Fog level examples (spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat).

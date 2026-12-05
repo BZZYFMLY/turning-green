@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { isSmokeNode, readEmitterParams } from '../assets/ModelLibrary.js';
 import { SmokeSystem } from '../fx/SmokeSystem.js';
 import { settings } from '../state/settingsStore.js';
+import { FX, EXTRAS_LEVELS } from '../fx/extras.js';
 
 const SPIN = -0.45;          // rad/s; negative = turning right (clockwise seen from above)
 const CARD_SMOKE_POOL = 300; // per model; counted on top of the world budget (spec/dashboard.md nyitott kérdés)
@@ -66,11 +67,14 @@ export class CardRenderer {
     const mixer = proto.clips.length ? new THREE.AnimationMixer(obj) : null;
     mixer?.clipAction(proto.clips[0]).play();
     const smoke = new SmokeSystem(CARD_SMOKE_POOL);
+    const glow = new SmokeSystem(80, { additive: true });   // flame on Smoke_Flare markers, from the HIGH level
     holder.updateMatrixWorld(true);
     obj.traverse((o) => {
-      if (isSmokeNode(o)) smoke.add({ getPos: (out) => o.getWorldPosition(out), params: readEmitterParams(o.userData), scale: s });
+      if (!isSmokeNode(o)) return;
+      smoke.add({ getPos: (out) => o.getWorldPosition(out), params: readEmitterParams(o.userData), scale: s });
+      if (/flare/i.test(o.name)) glow.add({ getPos: (out) => o.getWorldPosition(out), params: FX.flame, scale: s });
     });
-    m = { holder, mixer, smoke, scale: s, warm: false };
+    m = { holder, mixer, smoke, glow, scale: s, warm: false };
     this.models.set(slug, m);
     return m;
   }
@@ -96,25 +100,28 @@ export class CardRenderer {
         m.mixer?.update(dt);
         m.holder.updateMatrixWorld(true);
         m.smoke.setQuality(level, Math.min(CARD_SMOKE_POOL, level === 'OFF' ? 0 : CARD_SMOKE_POOL));
+        m.glow.setQuality(level, m.glow.emitters.size && EXTRAS_LEVELS.includes(level) ? 80 : 0);
         if (!m.warm) { m.smoke.prewarm(4, { windScale: m.scale }); m.warm = true; }
         m.smoke.update(dt, { windScale: m.scale });
+        m.glow.update(dt, { windScale: m.scale });
       }
-      this.scene.add(m.holder, m.smoke.points);
+      this.scene.add(m.holder, m.smoke.points, m.glow.points);
       this.camera.aspect = c.w / c.h;
       this.camera.position.set(0, 0.9, 3.9);
       this.camera.lookAt(0, -0.05, 0);
       this.camera.updateProjectionMatrix();
       m.smoke.setScale(c.h, this.camera.fov);
+      m.glow.setScale(c.h, this.camera.fov);
       const y = this.height - c.y - c.h;
       this.renderer.setViewport(c.x, y, c.w, c.h);
       this.renderer.setScissor(c.x, y, c.w, c.h);
       this.renderer.render(this.scene, this.camera);
-      this.scene.remove(m.holder, m.smoke.points);
+      this.scene.remove(m.holder, m.smoke.points, m.glow.points);
     }
   }
 
   dispose() {
-    for (const m of this.models.values()) { m.mixer?.stopAllAction(); m.smoke.dispose(); }
+    for (const m of this.models.values()) { m.mixer?.stopAllAction(); m.smoke.dispose(); m.glow.dispose(); }
     this.models.clear();
     this.renderer.dispose();
     this.canvas.remove();

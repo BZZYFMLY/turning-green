@@ -136,7 +136,8 @@ export class HudScene extends Phaser.Scene {
     if (Object.keys(d.needs).length) lines.push([I.uses, `${perMin(d.needs, u.ratio)} ${I.needs(listRates(d.needs))}`]);
     if (effectOf(d.slug)) lines.push([I.effect, effectOf(d.slug)]);
     if (u.excavator) lines.push([I.excavator, I.excavatorBoost]);
-    if (d.excavator) lines.push([I.mine, u.mine ? I.mineRef(u.mine.id) : S.status.noMine]);
+    if (u.host) lines.push([I.on, `${nameOf(u.host.p.slug)} #${u.host.id}`]);
+    if (u.attachments?.length) lines.push([I.carries, u.attachments.map((a) => nameOf(a.p.slug)).join(', ')]);
     if (d.pollution) lines.push([I.emission, `${fmtAmount(u.emission)} ${S.perMin}${u.scrub ? ` ${I.scrubbed(Math.round(u.scrub * 100))}` : ''}`]);
     const w = 380, lineH = 24;
     const h = 64 + lines.length * lineH + 56;
