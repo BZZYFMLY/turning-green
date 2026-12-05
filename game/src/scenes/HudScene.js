@@ -2,7 +2,6 @@
 // pause/play emblem and a dashboard button; also the placement hint, the building info popup and toasts.
 import Phaser from 'phaser';
 import { Ui, T, money, num } from '../ui/Ui.js';
-import { services } from '../services.js';
 import { S, nameOf, effectOf, categoryName, reasonText } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 import { listRates, perMin, fmtAmount } from '../ui/describe.js';
@@ -13,25 +12,36 @@ const BAR_H = 52;
 export class HudScene extends Phaser.Scene {
   constructor() { super('Hud'); }
 
+  /** @param {{ session: import('../session/GameSession.js').GameSession }} data */
+  init(data) { this.session = data.session; }
+
   create() {
     this.ui = new Ui(this);
     this.infoUi = new Ui(this, 50);
     this.hintUi = new Ui(this, 40);
     this.toastUi = new Ui(this, 60);
-    this.infoId = null;
+    this.info = null;   // { id, x, y } of the open info popup
     this.debug = false;
     this.last = {};
     this.needsBuild = true;
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
     this.input.keyboard.on('keydown-F3', () => { this.debug = !this.debug; this.needsBuild = true; });
-    this.offSim = services.sim.on((e) => { if (e.type === 'destroy' && e.unit.id === this.infoId) this.hideInfo(); });
+    const s = this.session;
+    const onSelect = (id, x, y) => { this.info = { id, x, y }; this.drawInfo(); };
+    const onDeselect = () => { this.info = null; this.infoUi.clear(); };
+    const onToast = (text, kind) => this.toast(text, kind);
+    s.on('select', onSelect).on('deselect', onDeselect).on('toast', onToast);
     // A new language redraws everything.
-    this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; if (this.infoId) this.drawInfo(); } });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.scale.off('resize', this.onResize); this.offSim(); this.offSettings(); });
+    this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; if (this.info) this.drawInfo(); } });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off('resize', this.onResize);
+      s.off('select', onSelect).off('deselect', onDeselect).off('toast', onToast);
+      this.offSettings();
+    });
   }
 
-  get game3() { return this.scene.get('Game'); }
+  get sim() { return this.session.sim; }
 
   build() {
     const ui = this.ui;
@@ -51,8 +61,8 @@ export class HudScene extends Phaser.Scene {
       this.fields[key] = ui.text(x, 22, '', { size: 18, bold: true });
     });
     // Pause / play emblem instead of a text label.
-    this.pauseBtn = ui.iconButton(W - 236, 9, 34, services.sim?.paused ? 'play' : 'pause', () => this.game3.togglePause());
-    ui.button(W - 188, 9, 172, 34, `${S.dashboard} [Tab]`, () => this.game3.toggleDashboard(), { style: 'filled', size: 14 });
+    this.pauseBtn = ui.iconButton(W - 236, 9, 34, this.sim.paused ? 'play' : 'pause', () => this.session.togglePause());
+    ui.button(W - 188, 9, 172, 34, `${S.dashboard} [Tab]`, () => this.session.toggleDashboard(), { style: 'filled', size: 14 });
     this.pausedLabel = ui.text(W / 2, BAR_H + 12, '', { size: 16, bold: true, color: T.c.warn, origin: [0.5, 0] });
     this.debugText = this.debug ? ui.text(12, this.scale.height - 28, '', { size: 13, color: T.c.dim }) : null;
     this.last = {};
@@ -66,11 +76,10 @@ export class HudScene extends Phaser.Scene {
 
   update(time, delta) {
     if (this.needsBuild) { this.needsBuild = false; this.build(); }
-    const sim = services.sim, g = this.game3;
-    if (!sim || !g) return;
+    const sim = this.sim;
     const bal = sim.energyBalance();
     this.set('money', money(sim.money));
-    this.set('energy', `${bal >= 0 ? '+' : ''}${num(bal, 1)} ${S.perMin} · ${Math.floor(sim.state.stock.energy)}`, bal >= 0 ? T.c.good : T.c.bad);
+    this.set('energy', `${bal >= 0 ? '+' : ''}${num(bal, 1)} ${S.perMin} · ${Math.floor(sim.stock('energy'))}`, bal >= 0 ? T.c.good : T.c.bad);
     const pct = sim.co2Percent;
     // Normal below 10%, yellow from 10%, flashing red from the warning level (15%); 20% is game over.
     const warn = pct >= BALANCE.co2Warn;
@@ -81,28 +90,28 @@ export class HudScene extends Phaser.Scene {
     const used = sim.used(), cap = sim.capacity();
     this.set('storage', `${Math.floor(used)} / ${cap}`, used >= cap - 0.5 ? T.c.warn : T.c.text);
     this.pauseBtn.setKind(sim.paused ? 'play' : 'pause');
-    const pausedText = sim.paused && !sim.gameOver ? S.hud.paused : '';
+    const pausedText = sim.playerPaused && !sim.ended ? S.hud.paused : '';
     if (this.last.paused !== pausedText) { this.pausedLabel.setText(pausedText); this.last.paused = pausedText; }
     if (this.debugText) {
-      const st = services.world.stats;
+      const st = this.session.world.stats;
       this.debugText.setText(`${Math.round(this.game.loop.actualFps)} fps · ${st.calls} draw calls · ${Math.round(st.triangles / 1000)}k triangles · particle cap ${st.particles} · fog ${sim.fogLevel().toFixed(2)}`);
     }
     this.updateHint();
     this.infoTimer = (this.infoTimer ?? 0) + delta;
-    if (this.infoId && this.infoTimer > 400) { this.infoTimer = 0; this.drawInfo(); }
+    if (this.info && this.infoTimer > 400) { this.infoTimer = 0; this.drawInfo(); }
   }
 
   // ---------- placement hint ----------
   updateHint() {
-    const g = this.game3;
-    const key = g.placing ? `${g.placing}|${g.ghostInfo?.total}|${g.ghostInfo?.ok}|${g.ghostInfo?.reason}|${g.ghostInfo?.warning}|${this.scale.width}` : '';
+    const pl = this.session.placement;
+    const info = pl.info;
+    const key = pl.slug ? `${pl.slug}|${info?.total}|${info?.ok}|${info?.reason}|${info?.warning}|${this.scale.width}` : '';
     if (key === this.lastHint) return;
     this.lastHint = key;
     this.hintUi.clear();
-    if (!g.placing) return;
+    if (!pl.slug) return;
     const W = this.scale.width, H = this.scale.height;
-    const info = g.ghostInfo;
-    let text = S.hud.placing(nameOf(g.placing));
+    let text = S.hud.placing(nameOf(pl.slug));
     if (info) {
       text += ` · ${money(info.price)}`;
       if (info.fine) text += ` ${S.hud.fine(money(info.fine))}`;
@@ -115,23 +124,12 @@ export class HudScene extends Phaser.Scene {
     this.hintUi.text(W / 2, H - 46, S.hud.placeHelp, { size: 13, color: T.c.dim, origin: [0.5, 0] });
   }
 
-  // ---------- building info popup ----------
-  showInfo(id, x, y) {
-    this.infoId = id;
-    this.infoPos = { x, y };
-    this.drawInfo();
-  }
-
-  hideInfo() {
-    this.infoId = null;
-    this.infoUi.clear();
-  }
-
+  // ---------- building info popup (opened and closed through the session: 'select' / 'deselect') ----------
   drawInfo() {
-    const sim = services.sim;
-    const u = sim?.unit(this.infoId);
+    const sim = this.sim;
+    const u = this.info && sim.unit(this.info.id);
     this.infoUi.clear();
-    if (!u) { this.infoId = null; return; }
+    if (!u) { this.info = null; this.session.deselect(); return; }
     const d = u.def;
     const ui = this.infoUi;
     const lines = [], I = S.info;
@@ -147,20 +145,20 @@ export class HudScene extends Phaser.Scene {
     if (d.pollution) lines.push([I.emission, `${fmtAmount(u.emission)} ${S.perMin}${u.scrub ? ` ${I.scrubbed(Math.round(u.scrub * 100))}` : ''}`]);
     const w = 380, lineH = 24;
     const h = 64 + lines.length * lineH + 56;
-    const x = Phaser.Math.Clamp(this.infoPos.x + 18, 8, this.scale.width - w - 8);
-    const y = Phaser.Math.Clamp(this.infoPos.y - 20, BAR_H + 8, this.scale.height - h - 8);
+    const x = Phaser.Math.Clamp(this.info.x + 18, 8, this.scale.width - w - 8);
+    const y = Phaser.Math.Clamp(this.info.y - 20, BAR_H + 8, this.scale.height - h - 8);
     ui.rect(x, y, w, h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 8 });
     ui.blocker(x, y, w, h);
     ui.text(x + 16, y + 12, nameOf(d.slug).toUpperCase(), { size: 18, bold: true, color: T.c.accent });
     ui.text(x + 16, y + 36, `${categoryName(d.category)}${u.p.starter ? ` · ${I.starting}` : ''}`, { size: 12, color: T.c.dim });
-    ui.button(x + w - 40, y + 10, 28, 28, 'X', () => this.time.delayedCall(0, () => this.hideInfo()), { style: 'plain', size: 15 });
+    ui.button(x + w - 40, y + 10, 28, 28, 'X', () => this.time.delayedCall(0, () => this.session.deselect()), { style: 'plain', size: 15 });
     lines.forEach(([k, v, c], n) => {
       ui.text(x + 16, y + 62 + n * lineH, k.toUpperCase(), { size: 11, bold: true, color: T.c.dim });
       ui.text(x + 118, y + 59 + n * lineH, v, { size: 14, color: c ?? T.c.text, wrap: w - 134 });
     });
     const refund = Math.floor(u.p.paid * BALANCE.destroyRefund);
     ui.button(x + 16, y + h - 48, w - 32, 36, `${S.destroy}  (+${money(refund)})`, () => {
-      this.time.delayedCall(0, () => { sim.destroy(u.id); this.hideInfo(); });
+      this.time.delayedCall(0, () => { sim.destroy(u.id); this.session.deselect(); });
     }, { style: 'danger', size: 15 });
   }
 

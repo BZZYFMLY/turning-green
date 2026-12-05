@@ -30,6 +30,7 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu
 
 - A `game/` első játszható verziója elkészült (2026-12-05): `phaser ^4.2.1`, `three ^0.187.0`, `vite ^8.4.1`; leírás és a megvalósítási döntések: [`game/README.md`](../game/README.md), állapot: [implementációs terv](../plans/implementation-plan.md#10-megvalósítás-állapota-2026-12-05).
 - A `.github/workflows/deploy-pages.yml` a `game/` projektet építi és `game/dist`-et teszi ki.
+- Architektúra-refaktor (2026-12-05): a játékmenet a `GameSession`-ön keresztül megy a scene-ek között (nincs globális `sim`/`world`), a `World` három részre bontva, a build a GLB-ket meshopt-tal tömöríti (16,3 MB → 5,1 MB, a forrás GLB-k változatlanok), a Phaser és a Three.js külön chunk, a zene a betöltőképernyő után töltődik. A 9. javaslat (GLB tömörítés) így build-időben megvalósult, a `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions` és `meshoptimizer` fejlesztői függőségként; a típusellenőrzés (`npm run typecheck`) JSDoc-ra és a TypeScript fordítóra épül, a játék sima JavaScript marad. Részletek: [`game/README.md`](../game/README.md).
 - A `study/` projektek a `three ^0.187.0`, `vite ^8.4.0` és (ahol van Phaser) `phaser ^3.90.0` verziókat adják meg.
 - Elkészült eszközök: GLB modellek (`assets/models/`, 46 MB a forrásfájlokkal együtt), zene és hangeffektek (`assets/music/`, `assets/sfx/`), ikonok (`assets/icons/`).
 

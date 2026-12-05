@@ -1,16 +1,16 @@
-# Gas drilling rig study
+# Gázfúró torony study
 
-Interactive viewer for `assets/models/gas-drilling-rig/gas-drilling-rig.glb`: a 5 x 5 m natural-gas drilling rig, ~16 m high, with concrete pad, steel substructure and drill floor, lattice derrick with crown block, rotary table over the BOP stack, dog house, engine house with two exhausts (`Smoke_Exhaust1/2` emitters), mud pump house, pipe rack, ladder and railings.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/gas-drilling-rig/gas-drilling-rig.glb` modellhez: egy 5 x 5 m-es földgázfúró torony, kb. 16 m magas, betonalappal, acél alépítménnyel és fúrópadlóval, rácsos fúrótoronnyal és koronablokkal, a kitörésgátló (BOP) fölötti forgóasztallal, fúrómesteri kabinnal, gépházzal két kipufogóval (`Smoke_Exhaust1/2` kibocsátók), iszapszivattyú-házzal, csőállvánnyal, létrával és korlátokkal.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
-Smoke rises from every marked `Smoke_*` node (`src/smoke.js`, parameters from the node's glTF extras; see `spec/environment.md`).
+Minden `Smoke_*` jelölésű node-ból füst száll fel (`src/smoke.js`, a paraméterek a node glTF extras mezőjéből jönnek; lásd `spec/environment.md`).
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/gas-drilling-rig/scripts/gas-drilling-rig.py` builds `gas-drilling-rig.blend` and `.glb` in Blender.
+Eredet: az `assets/models/gas-drilling-rig/scripts/gas-drilling-rig.py` készíti el Blenderben a `gas-drilling-rig.blend` és a `.glb` fájlt.

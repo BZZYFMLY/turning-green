@@ -1,14 +1,14 @@
-# Uranium enrichment plant study
+# Urándúsító üzem study
 
-Interactive viewer for `assets/models/uranium-enrichment-plant/uranium-enrichment-plant.glb`: a uranium enrichment plant on a 10 x 15 m pad, 13.7 m high to the top of the stack (gate on the -Y side): cascade hall with gabled roof, skylights, roller shutter door and roof vents; control building and guard booth; four UF6 transport cylinders on cradles; two cooling units with fans and pipework; a 13 m red/white striped stack; a transformer; a fence with a gate and radiation warning signs. A `Smoke_Stack` emitter (light grey steam) sits above the stack (rendered here and in `study/all-assets`). Static, no animation.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB and smoke emitters on the single visible canvas.
+Interaktív nézegető az `assets/models/uranium-enrichment-plant/uranium-enrichment-plant.glb` modellhez: egy urándúsító üzem 10 x 15 m-es alapon, a kémény tetejéig 13,7 m magas (kapu a −Y oldalon): kaszkádcsarnok nyeregtetővel, tetőablakokkal, redőnyös kapuval és tetőszellőzőkkel; vezérlőépület és portásfülke; négy UF6 szállítóhenger bölcsőkön; két hűtőegység ventilátorokkal és csövezéssel; 13 m-es piros-fehér csíkos kémény; egy transzformátor; kapus kerítés sugárveszély-táblákkal. A kémény fölött egy `Smoke_Stack` kibocsátó van (világosszürke gőz; itt és a `study/all-assets` oldalon is látszik). Statikus, animáció nélkül.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t és a füstkibocsátókat az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/uranium-enrichment-plant/scripts/uranium-enrichment-plant.py` builds the `.blend` and `.glb` in Blender.
+Eredet: az `assets/models/uranium-enrichment-plant/scripts/uranium-enrichment-plant.py` készíti el Blenderben a `.blend` és a `.glb` fájlt.

@@ -1,3 +1,4 @@
+// @ts-check
 // Balance constants. Source: spec/buildings-and-tech-tree.md, spec/game-dilemma.md,
 // spec/dashboard.md, spec/lighting-shadows-particles.md. (javaslat) = proposal not yet approved.
 

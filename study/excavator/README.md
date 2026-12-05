@@ -1,14 +1,14 @@
-# Excavator study
+# Kotró study
 
-Interactive viewer for `assets/models/excavator/excavator.glb`: a tracked excavator, ~2.8 m wide, 8.4 m long (arm toward -Y in rest pose) and 4.0 m high, with an 11-bone skeleton (`Root`, `Swing` upper body with a full 360 degree turn, `Boom`, `Stick`, `Bucket`, and the hydraulic cylinder/rod pairs `BoomCyl/BoomRod`, `StickCyl/StickRod`, `BucketCyl/BucketRod`) and two looping clips at 24 fps, frames 0..120: `Dig` (reach, lower, curl, scoop, lift, swing 90 degrees, dump, swing back) and `Swing` (arm in transport pose, full turn). The clips drive the same bones, so the viewer plays one at a time (dropdown). A `Smoke_Exhaust` emitter is attached to the `Swing` bone (rendered here and in `study/all-assets`).
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB and smoke emitters and plays the clip with an `AnimationMixer`; the smoke follows the swinging exhaust.
+Interaktív nézegető az `assets/models/excavator/excavator.glb` modellhez: lánctalpas kotró, kb. 2,8 m széles, 8,4 m hosszú (alappózban a gém −Y felé néz) és 4,0 m magas, 11 csontos vázzal (`Root`, a 360 fokban körbeforduló `Swing` felsőtest, `Boom`, `Stick`, `Bucket`, valamint a hidraulikus henger–dugattyú párok: `BoomCyl/BoomRod`, `StickCyl/StickRod`, `BucketCyl/BucketRod`) és két ismétlődő animációval 24 fps-sel, 0..120. képkocka: `Dig` (kinyúlás, leengedés, behajlítás, merítés, emelés, 90 fokos fordulás, ürítés, visszafordulás) és `Swing` (gém szállítási pózban, teljes fordulat). A két animáció ugyanazokat a csontokat mozgatja, ezért a nézegető egyszerre egyet játszik le (legördülő lista). A `Swing` csonthoz egy `Smoke_Exhaust` füstkibocsátó tartozik (itt és a `study/all-assets` oldalon is látszik).
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t és a füstkibocsátókat, és `AnimationMixer`-rel játssza le az animációt; a füst követi a forduló kipufogót.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause rotation/animation, dropdown to pick the clip, slider for playback speed.
+Irányítás: húzással forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető a forgatás és az animáció, legördülő listából választható az animáció, csúszkával állítható a lejátszási sebesség.
 
-Provenance: `assets/models/excavator/scripts/excavator.py` builds `excavator.blend` and `.glb` in Blender.
+Eredet: az `assets/models/excavator/scripts/excavator.py` készíti el Blenderben a `excavator.blend` és a `.glb` fájlt.

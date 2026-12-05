@@ -1,3 +1,4 @@
+// @ts-check
 // Renderer-independent game logic. No Phaser or Three.js imports: runs in Node too (scripts/simulate.js).
 // Rules: spec/game-dilemma.md, spec/buildings-and-tech-tree.md, spec/economy.md, spec/dashboard.md (Eladás).
 import { BUILDINGS, DEF, TECHS, ENERGY_PRODUCERS, POLLUTERS, validateBuildings } from '../config/buildings.js';
@@ -101,6 +102,11 @@ class Unit {
   get center() { return { x: this.p.i + this.def.w / 2, z: this.p.j + this.def.d / 2 }; }
 }
 
+/**
+ * The rules engine. Ownership: `state` is the saved data and is changed only by the methods of this class
+ * (game actions, `step`, and `debugSet` for the local debug panel); the UI reads it through the queries below.
+ * Runtime-only values (`units`, `rates`, timers) are rebuilt from `state` on load.
+ */
 export class Simulation {
   /** @param {GameState} state */
   constructor(state) {
@@ -110,8 +116,15 @@ export class Simulation {
     this.cleared = new Set(this.state.cleared);
     /** @type {Unit[]} */
     this.units = this.state.buildings.map((p) => new Unit(p));
-    this.paused = false;
+    /** @type {Map<number, Unit>} */
+    this.byId = new Map(this.units.map((u) => [u.id, u]));
+    /** Paused by the player (pause/play button). */
+    this.playerPaused = false;
+    /** The game is over (lethal CO2). Set once; a loaded save that is already over starts ended. */
+    this.ended = this.gameOver;
     this.acc = 0;
+    /** Fog bucket of the current game time; derived from the saved time, so it survives a load. */
+    this.lastBucket = Math.floor(this.state.elapsed / BALANCE.fogBucketSeconds);
     this.listeners = new Set();
     /** per-minute rates of the last step: { produced, consumed, demand } per product */
     this.rates = this.emptyRates();
@@ -127,14 +140,24 @@ export class Simulation {
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit(type, data = {}) { for (const fn of this.listeners) fn({ type, ...data }); }
 
+  // ---------- pause ----------
+  /** The logic stands still: paused by the player or the game is over. */
+  get paused() { return this.playerPaused || this.ended; }
+  setPaused(v) { if (!this.ended) this.playerPaused = !!v; }
+  togglePause() { this.setPaused(!this.playerPaused); }
+
   // ---------- queries ----------
   get money() { return this.state.money; }
+  /** Amount of a product in the central stock. */
+  stock(key) { return this.state.stock[key] ?? 0; }
+  /** Operating reserve of a product (minutes). */
+  reserve(key) { return this.state.reserves[key] ?? 0; }
   get day() { return Math.floor(this.state.elapsed / BALANCE.secondsPerDay); }
   /** The single CO2 score shown on the HUD, in percent; at BALANCE.co2Lethal the game is over. */
   get co2Percent() { return (this.state.co2 / BALANCE.co2Full) * 100; }
   setCo2Percent(pct) { this.state.co2 = Math.max(0, pct) / 100 * BALANCE.co2Full; }
   get gameOver() { return this.co2Percent >= BALANCE.co2Lethal; }
-  unit(id) { return this.units.find((u) => u.id === id) ?? null; }
+  unit(id) { return this.byId.get(id) ?? null; }
   count(slug) { return this.units.filter((u) => u.p.slug === slug).length; }
   hasTransformer() { return this.units.some((u) => u.def.transformer); }
 
@@ -232,7 +255,10 @@ export class Simulation {
     return (HOST_SLOTS[host.p.slug] ?? []).find((s) => s.kind === kind && !used.has(s.id)) ?? null;
   }
 
-  /** Can an attachment (excavator, vehicle) be put on this host? */
+  /**
+   * Can an attachment (excavator, vehicle) be put on this host? reason is a code (see canPlace).
+   * @returns {{ ok: boolean, reason?: string, price: number, fine: number, total: number, host?: Unit, slot?: (typeof HOST_SLOTS)[string][number] }}
+   */
   canAttach(slug, hostId) {
     const price = this.buildPrice(slug);
     const res = { ok: true, price, fine: 0, total: price };
@@ -252,10 +278,7 @@ export class Simulation {
       if (!chk.ok) return { ok: false, reason: chk.reason };
       this.state.money -= chk.total;
       const p = { id: this.state.nextId++, slug, i: chk.host.p.i, j: chk.host.p.j, paid: chk.total, host: chk.host.id, slot: chk.slot.id };
-      this.state.buildings.push(p);
-      const u = new Unit(p);
-      this.units.push(u);
-      this.relink();
+      const u = this.addUnit(p);
       this.emit('build', { unit: u, removedDecorations: [] });
       return { ok: true, unit: u };
     }
@@ -266,12 +289,19 @@ export class Simulation {
     for (const o of removed) { this.cleared.add(o.id); this.state.cleared.push(o.id); }
     this.state.money -= chk.total;
     const p = { id: this.state.nextId++, slug, i, j, paid: chk.total };
+    const u = this.addUnit(p);
+    this.emit('build', { unit: u, removedDecorations: removed });
+    return { ok: true, unit: u };
+  }
+
+  /** @param {PlacedBuilding} p */
+  addUnit(p) {
     this.state.buildings.push(p);
     const u = new Unit(p);
     this.units.push(u);
+    this.byId.set(u.id, u);
     this.relink();
-    this.emit('build', { unit: u, removedDecorations: removed });
-    return { ok: true, unit: u };
+    return u;
   }
 
   destroy(id) {
@@ -283,6 +313,7 @@ export class Simulation {
     const refund = Math.floor(u.p.paid * BALANCE.destroyRefund);
     this.state.money += refund;
     this.units = this.units.filter((x) => x !== u);
+    this.byId.delete(u.id);
     this.state.buildings = this.state.buildings.filter((p) => p !== u.p);
     this.relink();
     this.emit('destroy', { unit: u, refund });
@@ -310,6 +341,18 @@ export class Simulation {
 
   setReserve(product, minutes) {
     this.state.reserves[product] = Math.max(0, Math.min(60, Math.round(minutes)));
+  }
+
+  /**
+   * Local debug panel and the rule checks (scripts/simulate.js) only: sets values directly and tells the screens.
+   * @param {{ money?: number, stock?: Record<string, number>, co2Percent?: number, unlocked?: string[] }} v
+   */
+  debugSet(v) {
+    if (v.money !== undefined) this.state.money = Math.max(0, v.money);
+    for (const [k, n] of Object.entries(v.stock ?? {})) if (PRODUCT[k]) this.state.stock[k] = Math.max(0, n);
+    if (v.co2Percent !== undefined) this.setCo2Percent(v.co2Percent);
+    if (v.unlocked) this.state.unlocked = [...new Set(v.unlocked)];
+    this.emit('debug');
   }
 
   /** Recomputes links: attachments and their hosts, excavator–mine pairs, neighbouring scrubbers. */
@@ -358,13 +401,14 @@ export class Simulation {
       for (const u of group) {
         let r = base(u), lack = null;
         for (const p of Object.keys(u.def.needs)) if (p !== 'energy' && share[p] < 1) { r = Math.min(r, base(u) * share[p]); lack = p; }
+        if (lack) u.status = r <= 0 ? 'noInput' : 'lowInput';
+        // A full spent-fuel store limits further; when it is the tighter limit, it is the status shown.
         if (u.def.produces.spentFuel) {
           const free = BALANCE.spentFuelCapacity - S.spentFuel;
           const want = u.def.produces.spentFuel * m * r;
-          if (want > free) { r = want > 0 ? r * Math.max(0, free) / want : r; u.status = 'spentFull'; }
+          if (want > free && want > 0) { r *= Math.max(0, free) / want; u.status = 'spentFull'; }
         }
         u.ratio = r;
-        if (lack) u.status = r <= 0 ? 'noInput' : 'lowInput';
       }
       for (const u of group) for (const [p, q] of Object.entries(u.def.needs)) if (p !== 'energy') { S[p] -= q * m * u.ratio; consumed[p] += q * m * u.ratio; }
     };
@@ -438,20 +482,17 @@ export class Simulation {
       emission += u.emission * m;
     }
     this.state.co2 += emission;
-    if (!this.overSent && this.gameOver) {
-      this.overSent = true;
-      this.paused = true;
+    if (!this.ended && this.gameOver) {
+      this.ended = true;
       this.emit('gameover', { day: this.day, co2: this.co2Percent });
     }
     this.state.fogAcc += emission;
     this.state.elapsed += dt;
     const bucket = Math.floor(this.state.elapsed / BALANCE.fogBucketSeconds);
     if (bucket !== this.lastBucket) {
-      if (this.lastBucket !== undefined) {
-        this.state.fogIndex = (this.state.fogIndex + 1) % BALANCE.fogWindowBuckets;
-        this.state.fogBuckets[this.state.fogIndex] = this.state.fogAcc;
-        this.state.fogAcc = 0;
-      }
+      this.state.fogIndex = (this.state.fogIndex + 1) % BALANCE.fogWindowBuckets;
+      this.state.fogBuckets[this.state.fogIndex] = this.state.fogAcc;
+      this.state.fogAcc = 0;
       this.lastBucket = bucket;
     }
 

@@ -1,14 +1,14 @@
-# Lake study
+# Tó study
 
-Interactive viewer for `assets/models/lake/lake.glb`: a tileable 10 x 10 m lake tile on the ground grid (0.74 m high, z 0..0.743 in Blender, nothing below z = 0): lake bed at z = 0.05, semi-transparent water surface at z = 0.22 (alpha 0.72, blended), shore at about z = 0.32, flat tile edges and a closed bottom, surrounded by 54 stones (5 larger, ~30 small along the shore, pebbles and a few stones in the shallows). Static, no animation.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/lake/lake.glb` modellhez: egy illeszthető 10 x 10 m-es tó csempe a talajrácson (0,74 m magas, Blenderben z 0..0,743, z = 0 alatt semmi): tómeder z = 0,05-ön, félig átlátszó vízfelszín z = 0,22-n (alfa 0,72, keverve), part kb. z = 0,32-n, egyenes csempeszélek és zárt alj, körülötte 54 kő (5 nagyobb, kb. 30 kisebb a part mentén, kavicsok és néhány kő a sekély vízben). Statikus, animáció nélkül.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/lake/scripts/lake.py` builds `lake.blend` and `.glb` in Blender.
+Eredet: az `assets/models/lake/scripts/lake.py` készíti el Blenderben a `lake.blend` és a `.glb` fájlt.

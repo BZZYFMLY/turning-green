@@ -32,7 +32,7 @@ export function buildStatistics(ui, R, ctx) {
   const capText = ui.text(R.x, pcy + radius + 22, '', { size: 14 });
   refreshers.push(() => {
     pie.clear();
-    const values = SELLABLE.map((p) => ({ p, v: sim.state.stock[p.key] * p.price }));
+    const values = SELLABLE.map((p) => ({ p, v: sim.stock(p.key) * p.price }));
     const total = values.reduce((s, x) => s + x.v, 0);
     if (total <= 0) {
       pie.lineStyle(14, T.line, 1); pie.strokeCircle(pcx, pcy, radius - 7);
@@ -55,7 +55,7 @@ export function buildStatistics(ui, R, ctx) {
   ui.text(R.x, nsY, L.notForSale, { size: 12, bold: true, color: T.c.dim });
   const nsTexts = NON_SELLABLE.map((p, k) => ui.text(R.x, nsY + 20 + k * 22, '', { size: 14 }));
   refreshers.push(() => NON_SELLABLE.forEach((p, k) => {
-    const v = Math.floor(sim.state.stock[p.key]);
+    const v = Math.floor(sim.stock(p.key));
     nsTexts[k].setText(p.key === 'spentFuel' ? `${productName(p.key)}: ${v} / ${BALANCE.spentFuelCapacity}` : `${productName(p.key)}: ${v}`);
   }));
 
@@ -72,9 +72,9 @@ export function buildStatistics(ui, R, ctx) {
   const rx = sellX + sellW + gapSell;
   SELLABLE.forEach((p, k) => {
     const y = rowsTop + 18 + k * rowH;
-    const has = () => Math.floor(sim.state.stock[p.key]) > 0;   // nothing to sell: the row is locked
+    const has = () => Math.floor(sim.stock(p.key)) > 0;   // nothing to sell: the row is locked
     const frac = () => (has() ? memory.sell[p.key] ?? 0 : 0);
-    const amount = () => Math.min(Math.round(frac() * sim.state.stock[p.key]), sim.sellable(p.key));
+    const amount = () => Math.min(Math.round(frac() * sim.stock(p.key)), sim.sellable(p.key));
     const dot = ui.graphics(); dot.fillStyle(p.color, 1); dot.fillCircle(x0 + 7, y + 22, 7);
     ui.image(x0 + 26, y + 22, `icon-${p.icon}`, 20);
     ui.text(x0 + 40, y + 13, productName(p.key).toUpperCase(), { size: 14, bold: true });
@@ -94,11 +94,11 @@ export function buildStatistics(ui, R, ctx) {
       refresh();
     }, { style: 'filled', size: 14, fit: false });
     const resText = ui.text(rx + 22, y + 6, '', { size: 12, color: T.c.dim });
-    ui.button(rx, y + 22, 20, 20, '‹', () => { sim.setReserve(p.key, (sim.state.reserves[p.key] ?? 0) - 1); refresh(); }, { style: 'plain', size: 14, fit: false });
-    ui.button(rx + resW - 24, y + 22, 20, 20, '›', () => { sim.setReserve(p.key, (sim.state.reserves[p.key] ?? 0) + 1); refresh(); }, { style: 'plain', size: 14, fit: false });
+    ui.button(rx, y + 22, 20, 20, '‹', () => { sim.setReserve(p.key, sim.reserve(p.key) - 1); refresh(); }, { style: 'plain', size: 14, fit: false });
+    ui.button(rx + resW - 24, y + 22, 20, 20, '›', () => { sim.setReserve(p.key, sim.reserve(p.key) + 1); refresh(); }, { style: 'plain', size: 14, fit: false });
     const resAmt = ui.text(rx + 22, y + 24, '', { size: 12 });
     refreshers.push(() => {
-      const stock = Math.floor(sim.state.stock[p.key]);
+      const stock = Math.floor(sim.stock(p.key));
       const on = stock > 0;
       if (!on) memory.sell[p.key] = 0;
       const n = amount();
@@ -113,13 +113,13 @@ export function buildStatistics(ui, R, ctx) {
       }
       const reserve = sim.reserveAmount(p.key);
       if (reserve > 0 && on) {
-        const rxp = barX + barW * Math.min(1, reserve / Math.max(1, sim.state.stock[p.key]));
+        const rxp = barX + barW * Math.min(1, reserve / Math.max(1, sim.stock(p.key)));
         bar.lineStyle(2, 0xffffff, 0.8); bar.lineBetween(rxp, y + 19, rxp, y + 41);
       }
       minus.setEnabled(on);
       plus.setEnabled(on);
       sellBtn.setEnabled(n > 0);
-      resText.setText(L.reserve(sim.state.reserves[p.key] ?? 0));
+      resText.setText(L.reserve(sim.reserve(p.key)));
       resAmt.setText(L.keeps(Math.ceil(reserve)));
     });
   });

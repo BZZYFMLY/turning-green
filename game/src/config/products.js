@@ -1,3 +1,4 @@
+// @ts-check
 // Products of the central stock. Source: spec/buildings-and-tech-tree.md (Alapárak; raised ~50% on 2026-12-05),
 // spec/dashboard.md (Kördiagram colours), spec/economy.md (Termékek).
 

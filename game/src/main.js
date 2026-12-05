@@ -30,17 +30,17 @@ const game = new Phaser.Game({
   scene: [BootScene, MainMenuScene, WikiScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
 });
 
-// Resizing is handled in one place for the Three.js canvases; Phaser resizes its own.
-game.scale.on('resize', (size) => {
-  services.world?.resize(size.width, size.height);
-  services.cards?.resize(size.width, size.height);
-});
+// Every canvas follows Phaser's resize event: Phaser resizes its own, GameScene the world canvas it owns,
+// and the page-lifetime card canvas is resized here.
+game.scale.on('resize', (size) => services.cards?.resize(size.width, size.height));
 
 document.getElementById('loading')?.remove();
 
 // Debug tools exist only on the local dev server (npm run dev): import.meta.env.DEV is false in the production
 // build, so this branch and the panel module are removed from it.
 if (import.meta.env.DEV) {
-  window.__tg = { game, services, settings };
-  import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel());
+  /** The running play session, or null outside a game. */
+  const session = () => game.scene.getScene('Game')?.session ?? null;
+  window.__tg = { game, services, settings, get session() { return session(); } };
+  import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel(session));
 }

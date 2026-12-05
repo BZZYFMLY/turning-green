@@ -20,10 +20,10 @@ const empty = (extra = {}) => {
   return new Simulation(s);
 };
 const place = (sim, slug, i, j, host) => {
-  if (!sim.isUnlocked(slug)) sim.state.unlocked.push(slug);
-  sim.state.money += 1e6;
+  if (!sim.isUnlocked(slug)) sim.debugSet({ unlocked: [...sim.state.unlocked, slug] });
+  sim.debugSet({ money: sim.money + 1e6 });
   const r = sim.build(slug, i, j, { host: host?.id });
-  sim.state.money -= 1e6;
+  sim.debugSet({ money: sim.money - 1e6 });
   if (!r.ok) throw new Error(`${slug} at ${i},${j}: ${r.reason}`);
   return r.unit;
 };
@@ -85,7 +85,7 @@ const place = (sim, slug, i, j, host) => {
   const sim = empty({ stock: { ...newGameState().stock, energy: 400 } });
   place(sim, 'warehouse', 40, 40);
   const pp = place(sim, 'powerplant', 0, 0);           // 3x3 at 0..2
-  sim.state.stock.coal = 400;
+  sim.debugSet({ stock: { coal: 400 } });
   place(sim, 'scrubbers', 3, 0);                        // wet, right side
   run(sim, 1);
   check('one wet scrubber -> 80%', near(pp.scrub, 0.8, 0.001), pp.scrub.toFixed(3));
@@ -114,7 +114,7 @@ const place = (sim, slug, i, j, host) => {
   run(sim, 6);
   check('uranium mine with an excavator +50%', near(sim.rates.produced.uraniumOre, 12, 0.01), sim.rates.produced.uraniumOre.toFixed(2));
   const wh = place(sim, 'warehouse', 0, 20);
-  sim.state.unlocked.push('truck', 'tanker-truck', 'semi-truck');
+  sim.debugSet({ unlocked: [...sim.state.unlocked, 'truck', 'tanker-truck', 'semi-truck'] });
   place(sim, 'truck', 0, 0, wh);
   check('a warehouse takes 1 vehicle', sim.canAttach('tanker-truck', wh.id).reason === 'slotTaken');
   check('no semi truck at a small warehouse', sim.canAttach('semi-truck', wh.id).reason === 'needsHost');
@@ -138,7 +138,7 @@ const place = (sim, slug, i, j, host) => {
 // 7. Fog level examples (spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat).
 {
   const sim = new Simulation(newGameState(1));
-  sim.state.stock.energy = 400; sim.state.unlocked.push('transformer-station'); place(sim, 'solar-farm', 20, 20);
+  sim.debugSet({ stock: { energy: 400 }, unlocked: [...sim.state.unlocked, 'transformer-station'] }); place(sim, 'solar-farm', 20, 20);
   place(sim, 'transformer-station', 30, 20);
   run(sim, 600);
   check('start (1 pumpjack, 3/min) -> f ~ 0.06', near(sim.fogLevel(), 0.06, 0.05), sim.fogLevel().toFixed(3));
@@ -161,7 +161,7 @@ const place = (sim, slug, i, j, host) => {
   const n = place(sim, 'nuclear-plant', 0, 0);
   run(sim, 60 * 101);
   check('reactor stops at 100 spent fuel without money', n.ratio === 0 && near(sim.state.stock.spentFuel, 100, 0.001), `${sim.state.stock.spentFuel.toFixed(1)}`);
-  sim.state.money = 100;
+  sim.debugSet({ money: 100 });
   run(sim, 1);
   check('fee removes 4 units for $100', near(sim.state.stock.spentFuel, 96, 0.01) && sim.state.money < 1, sim.state.stock.spentFuel.toFixed(2));
 }

@@ -1,16 +1,16 @@
-# Nuclear plant study
+# Atomerőmű study
 
-Interactive viewer for `assets/models/nuclear-plant/nuclear-plant.glb`: a nuclear power plant on a 20 x 20 m plot (front -Y), 16.6 m high to the top of the cooling towers: two domed reactor containment buildings (~10.4 m), a turbine hall (6.7 m) with steam pipes, two hyperboloid cooling towers, a control building with a radiation sign, a switchyard (2 transformers and a portal), a red/white 15 m vent stack, a fence and lamps. Two steam emitters (`Smoke_CoolingTower_A/B`, white steam at the tower rims) are in the GLB. Static, no animation.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/nuclear-plant/nuclear-plant.glb` modellhez: egy atomerőmű 20 x 20 m-es telken (eleje −Y), a hűtőtornyok tetejéig 16,6 m magas: két kupolás reaktor-védőépület (kb. 10,4 m), turbinacsarnok (6,7 m) gőzvezetékekkel, két hiperboloid hűtőtorony, vezérlőépület sugárveszély-táblával, kapcsolóudvar (2 transzformátor és egy portál), piros-fehér 15 m-es szellőzőkémény, kerítés és lámpák. A GLB-ben két gőzkibocsátó van (`Smoke_CoolingTower_A/B`, fehér gőz a toronyperemeken). Statikus, animáció nélkül.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Smoke: every `Smoke_*` marker in the GLB emits particles (`src/smoke.js`, parameters from the marker's glTF extras, see `spec/environment.md`). "Pause rotation" does not pause the smoke; there is no quality slider in the study.
+Füst: a GLB minden `Smoke_*` jelölője részecskéket bocsát ki (`src/smoke.js`, a paraméterek a jelölő glTF extras mezőjéből jönnek, lásd `spec/environment.md`). A „Pause rotation” a füstöt nem állítja meg; a studyban nincs minőségcsúszka.
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/nuclear-plant/scripts/nuclear-plant.py` builds the `.blend` and `.glb` in Blender.
+Eredet: az `assets/models/nuclear-plant/scripts/nuclear-plant.py` készíti el Blenderben a `.blend` és a `.glb` fájlt.

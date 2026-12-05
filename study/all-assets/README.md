@@ -1,11 +1,11 @@
-# All assets - scale check
+# Minden asset – méretellenőrzés
 
-Vite + Three.js page that renders every `assets/models/<slug>/<slug>.glb` side by side on a 1 m grid next to a 1.8 m human, with bounding-box sizes. Nothing is selected by default: click a model (or its row in the list) to outline it in yellow and show its name label; the other models show no label. `new-asset.json` is still written by the script but the page no longer highlights it.
+Vite + Three.js oldal, amely minden `assets/models/<slug>/<slug>.glb` modellt egymás mellett jelenít meg egy 1 m-es rácson, egy 1,8 m magas ember mellett, a befoglaló dobozok méreteivel. Alapból semmi sincs kijelölve: egy modellre (vagy a listában a sorára) kattintva sárga körvonalat és névcímkét kap; a többi modell nem mutat címkét. A szkript továbbra is megírja a `new-asset.json`-t, de az oldal már nem emeli ki azt a modellt.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Verify a new asset and register it: `python study/all-assets/scripts/set_new_asset.py --new <model-slug>` (writes `new-asset.json`).
+Új asset ellenőrzése és felvétele: `python study/all-assets/scripts/set_new_asset.py --new <model-slug>` (megírja a `new-asset.json`-t).

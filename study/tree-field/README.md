@@ -1,14 +1,14 @@
-# Tree field study
+# Fás mező study
 
-Interactive viewer for `assets/models/tree-field/tree-field.glb`: a tileable 10 x 10 m meadow tile (4.5 m high, gently undulating ground with flat edges) with sparsely scattered vegetation: 7 trees (4 deciduous, 3 conifers, Poisson-distributed, min 3.2 m apart and 1.6 m from the edge), 5 bushes, 5 rocks and 7 flower patches, low-poly flat shading. Static, no animation.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/tree-field/tree-field.glb` modellhez: egy illeszthető 10 x 10 m-es rét csempe (4,5 m magas, enyhén hullámos talaj egyenes szélekkel) ritkán elszórt növényzettel: 7 fa (4 lombhullató, 3 tűlevelű, Poisson-eloszlással, egymástól legalább 3,2 m-re és a széltől 1,6 m-re), 5 bokor, 5 kő és 7 virágfolt, low-poly lapos árnyalással. Statikus, animáció nélkül.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/tree-field/scripts/tree-field.py` builds `tree-field.blend` and `.glb` in Blender.
+Eredet: az `assets/models/tree-field/scripts/tree-field.py` készíti el Blenderben a `tree-field.blend` és a `.glb` fájlt.

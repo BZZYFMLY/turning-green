@@ -1,14 +1,14 @@
-# Bush field study
+# Bokros mező study
 
-Interactive viewer for `assets/models/bush-field/bush-field.glb`: a 5 x 5 m meadow tile (0.82 m high, grass top at 0.10 m) with 7 sparsely scattered bushes (two green shades, some with red berries, at least 1.1 m apart and kept inside the edge) plus grass tufts and pebbles. Seeded scatter, static, no animation.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/bush-field/bush-field.glb` modellhez: egy 5 x 5 m-es rét csempe (0,82 m magas, a fű teteje 0,10 m-en) 7 ritkán elszórt bokorral (két zöld árnyalat, némelyiken piros bogyók, egymástól legalább 1,1 m-re, a széltől beljebb), valamint fűcsomókkal és kavicsokkal. Seedelt szórás, statikus, animáció nélkül.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/bush-field/scripts/bush-field.py` builds `bush-field.blend` and `.glb` in Blender.
+Eredet: az `assets/models/bush-field/scripts/bush-field.py` készíti el Blenderben a `bush-field.blend` és a `.glb` fájlt.

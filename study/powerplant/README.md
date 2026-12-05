@@ -1,17 +1,17 @@
-# Power plant study
+# Erőmű study
 
-Interactive viewer for `assets/models/powerplant/powerplant.glb`: an 11 x 11 m power plant with a machine hall, boiler house, stack (~18 m), hyperboloid cooling tower and pipework, plus parapet, HVAC units, skylights, bushings, ribs, windows, railings, ladders and flanges.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/powerplant/powerplant.glb` modellhez: egy 11 x 11 m-es erőmű gépcsarnokkal, kazánházzal, kéménnyel (kb. 18 m), hiperboloid hűtőtoronnyal és csővezetékekkel, valamint mellvéddel, klímaegységekkel, tetőablakokkal, átvezetőkkel, bordákkal, ablakokkal, korlátokkal, létrákkal és karimákkal.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Smoke: every `Smoke_*` marker in the GLB emits particles (`src/smoke.js`, parameters from the marker's glTF extras, see `spec/environment.md`). "Pause rotation" does not pause the smoke; there is no quality slider in the study.
+Füst: a GLB minden `Smoke_*` jelölője részecskéket bocsát ki (`src/smoke.js`, a paraméterek a jelölő glTF extras mezőjéből jönnek, lásd `spec/environment.md`). A „Pause rotation” a füstöt nem állítja meg; a studyban nincs minőségcsúszka.
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/powerplant/scripts/powerplant.py` (Blender 5.2, headless) takes the original v1 model `scripts/powerplant_base.blend`, bakes its object scale and adds the extra detail; it writes `powerplant.blend` and `powerplant.glb`. Re-run:
+Eredet: az `assets/models/powerplant/scripts/powerplant.py` (Blender 5.2, headless) az eredeti v1-es `scripts/powerplant_base.blend` modellből indul, beégeti az objektum skáláját, és hozzáadja a további részleteket; a kimenete a `powerplant.blend` és a `powerplant.glb`. Újrafuttatás:
 `python .github/skills/blender-core/scripts/run_in_blender.py assets/models/powerplant/scripts/powerplant.py`

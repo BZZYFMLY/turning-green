@@ -20,6 +20,9 @@ const memory = { page: 'statistics', sell: {}, scroll: {}, techSelected: null, b
 export class DashboardScene extends Phaser.Scene {
   constructor() { super('Dashboard'); }
 
+  /** @param {{ session: import('../session/GameSession.js').GameSession }} data */
+  init(data) { this.session = data.session; }
+
   create() {
     this.ui = new Ui(this);
     this.pageUi = new Ui(this, 10);
@@ -27,7 +30,7 @@ export class DashboardScene extends Phaser.Scene {
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
-    this.offSim = services.sim.on((e) => { if (['build', 'destroy', 'unlock', 'sell', 'debug'].includes(e.type)) this.pageDirty = true; });
+    this.offSim = this.session.sim.on((e) => { if (['build', 'destroy', 'unlock', 'sell', 'debug'].includes(e.type)) this.pageDirty = true; });
     this.input.on('wheel', (p, _over, dx, dy) => this.page?.wheel?.(dy, p, dx));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.page?.destroy?.();
@@ -56,9 +59,9 @@ export class DashboardScene extends Phaser.Scene {
         { style: 'outline', size: 15, selected: memory.page === p.key });
     });
     ui.text(r.x + 16, r.y + r.h - 84, S.dash.keepsRunning, { size: 12, color: T.c.dim });
-    const sim = services.sim;
-    this.pauseBtn = ui.iconButton(r.x + 14, r.y + r.h - 44, 34, sim.paused ? 'play' : 'pause', () => this.scene.get('Game').togglePause());
-    ui.button(r.x + r.w - 48, r.y + 10, 36, 36, 'X', () => this.scene.get('Game').toggleDashboard(false), { style: 'plain', size: 20 });
+    const session = this.session;
+    this.pauseBtn = ui.iconButton(r.x + 14, r.y + r.h - 44, 34, session.sim.paused ? 'play' : 'pause', () => session.togglePause());
+    ui.button(r.x + r.w - 48, r.y + 10, 36, 36, 'X', () => session.toggleDashboard(false), { style: 'plain', size: 20 });
     this.pageRect = { x: r.x + navW + 20, y: r.y + 16, w: r.w - navW - 76, h: r.h - 32 };
     this.buildPage();
   }
@@ -71,17 +74,17 @@ export class DashboardScene extends Phaser.Scene {
     const def = PAGES.find((p) => p.key === memory.page) ?? PAGES[0];
     this.page = def.build(this.pageUi, this.pageRect, {
       scene: this,
-      sim: services.sim,
+      sim: this.session.sim,
       memory,
       rebuild: () => { this.pageDirty = true; },
-      place: (slug) => this.scene.get('Game').startPlacing(slug),
+      place: (slug) => this.session.startPlacing(slug),
     });
   }
 
   update(_t, delta) {
     if (this.needsBuild) { this.needsBuild = false; this.build(); }
     if (this.pageDirty) this.buildPage();
-    this.pauseBtn?.setKind(services.sim.paused ? 'play' : 'pause');
+    this.pauseBtn?.setKind(this.session.sim.paused ? 'play' : 'pause');
     this.page?.refresh?.(delta);
     services.cards.render(delta);
   }

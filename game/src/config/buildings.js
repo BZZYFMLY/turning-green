@@ -1,3 +1,4 @@
+// @ts-check
 // Every model of the game as data. Source of truth: spec/buildings-and-tech-tree.md
 // (Épületek, Technológiafeloldási és építési költségek, Ágak közötti szakosodás).
 // Rates are units per (real, running) minute; pollution is points per minute.
