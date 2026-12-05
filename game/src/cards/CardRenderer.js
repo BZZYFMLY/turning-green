@@ -1,3 +1,4 @@
+// @ts-check
 // Live 3D models on the BUILD cards and in the asset wiki (top canvas, spec/dashboard.md#élő-3d-modell-a-kártyán).
 // One shared renderer and WebGL context for every card; each visible card is drawn into its own
 // viewport/scissor rectangle. The canvas lets the pointer through, so clicks reach the Phaser card.

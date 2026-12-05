@@ -1,4 +1,6 @@
-// The Three.js world (bottom canvas). Owns its renderer, scene, camera, ground, smoke and particle extras,
+// @ts-check
+// The Three.js world (bottom canvas). Draws with the page-lifetime world renderer (createWorldRenderer, kept in
+// services) and owns one play session's scene, camera, ground, smoke and particle extras,
 // the placement ghost and picking, and puts together three parts it owns:
 //   UnitViews  - the placed buildings (instanced or animated), their smoke outlets and blob shadows
 //   DecorLayer - decorations around the camera, full models near and stand-ins far
@@ -19,22 +21,35 @@ import { settings, PARTICLE_CAP, RENDER_METRES } from '../state/settingsStore.js
 /** Settings the world follows; the others (volumes, language) do not touch it. */
 const WORLD_SETTINGS = new Set(['renderDistance', 'fov', 'sensitivity', 'particles', 'shadows']);
 
+/**
+ * The world canvas and its WebGL context, created once for the page (BootScene) and reused by every play session:
+ * a new context per session would pile up until the browser drops the oldest ones, the Phaser UI's included.
+ * Hidden while no game runs. @param {HTMLElement} host
+ */
+export function createWorldRenderer(host) {
+  // No MSAA on the world canvas: on an integrated GPU at 1080p it costs more than the 30 fps budget allows
+  // (measured; spec/lighting-shadows-particles.md: antialias is decided by measurement). ?aa=1 turns it on for comparison.
+  const renderer = new THREE.WebGLRenderer({ antialias: /[?&]aa=1/.test(location.search), powerPreference: 'high-performance' });
+  renderer.setPixelRatio(1);   // pixel ratio is capped at 1 (spec/tech-stack.md#teljesítmény)
+  renderer.domElement.className = 'layer world-layer';
+  renderer.domElement.style.display = 'none';
+  host.appendChild(renderer.domElement);
+  renderer.setSize(innerWidth, innerHeight);
+  return renderer;
+}
+
 export class World {
   /**
-   * @param {HTMLElement} host
+   * @param {THREE.WebGLRenderer} renderer the page-lifetime world renderer (createWorldRenderer); not disposed here
    * @param {import('../assets/ModelLibrary.js').ModelLibrary} lib
    * @param {import('../sim/simulation.js').Simulation} sim
    */
-  constructor(host, lib, sim) {
+  constructor(renderer, lib, sim) {
     this.lib = lib;
     this.sim = sim;
-    // No MSAA on the world canvas: on an integrated GPU at 1080p it costs more than the 30 fps budget allows
-    // (measured; spec/lighting-shadows-particles.md: antialias is decided by measurement). ?aa=1 turns it on for comparison.
-    this.renderer = new THREE.WebGLRenderer({ antialias: /[?&]aa=1/.test(location.search), powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(1);   // pixel ratio is capped at 1 (spec/tech-stack.md#teljesítmény)
-    this.canvas = this.renderer.domElement;
-    this.canvas.className = 'layer world-layer';
-    host.appendChild(this.canvas);
+    this.renderer = renderer;
+    this.canvas = renderer.domElement;
+    renderer.info.reset();
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(settings.get('fov'), 1, 1, 1000);
@@ -55,6 +70,7 @@ export class World {
     this.decor = new DecorLayer({ lib, sim, root: this.root, fx: this.fx });
 
     this.raycaster = new THREE.Raycaster();
+    this.ndc = new THREE.Vector2();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this.frustum = new THREE.Frustum();
     this.projScreen = new THREE.Matrix4();
@@ -63,24 +79,24 @@ export class World {
     this.ghostSlug = null;
 
     for (const u of sim.units) this.units.add(u);
-    this.offSim = sim.on((e) => {
-      if (e.type === 'build') {
-        this.units.add(e.unit);
-        for (const o of e.removedDecorations) this.decor.remove(o);
-        this.fx.burst(e.unit.def, this.units.center(e.unit.id) ?? new THREE.Vector3());
-      }
-      if (e.type === 'destroy') {
-        const c = this.units.center(e.unit.id);
-        this.units.remove(e.unit);
-        if (c) this.fx.burst(e.unit.def, c);
-      }
+    const offBuild = sim.on('build', (e) => {
+      this.units.add(e.unit);
+      for (const o of e.removedDecorations) this.decor.remove(o);
+      this.fx.burst(e.unit.def, this.units.center(e.unit.id) ?? new THREE.Vector3());
     });
+    const offDestroy = sim.on('destroy', (e) => {
+      const c = this.units.center(e.unit.id);
+      this.units.remove(e.unit);
+      if (c) this.fx.burst(e.unit.def, c);
+    });
+    this.offSim = () => { offBuild(); offDestroy(); };
 
     this.applySettings();
     this.offSettings = settings.on((k) => { if (WORLD_SETTINGS.has(k)) this.applySettings(); });
     this.resize(innerWidth, innerHeight);
     this.decor.sync(this.rig.target, this.renderDistance, true);
     this.smoke.prewarm(6, {});
+    this.canvas.style.display = 'block';
   }
 
   // ---------- setup ----------
@@ -120,11 +136,9 @@ export class World {
     this.decor.sync(this.rig.target, R);   // reloads only if the render distance changed
   }
 
+  /** The camera follows the window; the renderer itself is resized by main.js, like every canvas. */
   resize(w, h) {
     this.width = w; this.height = h;
-    this.renderer.setSize(w, h, false);
-    this.canvas.style.width = `${w}px`;
-    this.canvas.style.height = `${h}px`;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -161,6 +175,9 @@ export class World {
     this.scene.add(g);
   }
 
+  get hasGhost() { return this.ghost !== null; }
+  hideGhost() { if (this.ghost) this.ghost.visible = false; }
+
   /** Ghost of an attachment at a pose (its place on a host, or under the pointer). @param {'ok'|'bad'} state */
   placeGhostPose(pose, state) {
     if (!this.ghost) return;
@@ -184,7 +201,7 @@ export class World {
   // ---------- picking ----------
   /** Ground point under normalised device coordinates, or null. */
   groundAt(ndcX, ndcY) {
-    this.raycaster.setFromCamera({ x: ndcX, y: ndcY }, this.camera);
+    this.raycaster.setFromCamera(this.ndc.set(ndcX, ndcY), this.camera);
     const p = new THREE.Vector3();
     return this.raycaster.ray.intersectPlane(this.groundPlane, p) ? p : null;
   }
@@ -199,10 +216,10 @@ export class World {
 
   /** Unit id under the pointer: meshes first, then the ground cell. */
   unitAt(ndcX, ndcY) {
-    this.raycaster.setFromCamera({ x: ndcX, y: ndcY }, this.camera);
+    this.raycaster.setFromCamera(this.ndc.set(ndcX, ndcY), this.camera);
     const hit = this.raycaster.intersectObjects(this.units.pickTargets(), true)[0];
     if (hit) {
-      if (hit.object.isInstancedMesh && hit.instanceId !== undefined) return hit.object.userData.batch.keyOf(hit.instanceId);
+      if (hit.object instanceof THREE.InstancedMesh && hit.instanceId !== undefined) return hit.object.userData.batch.keyOf(hit.instanceId);
       for (let o = hit.object; o; o = o.parent) if (o.userData.unitId) return o.userData.unitId;
     }
     const p = this.groundAt(ndcX, ndcY);
@@ -273,10 +290,13 @@ export class World {
     this.setGhost(null);
     this.smoke.dispose();
     this.fx.dispose();
+    this.atmosphere.dispose();
     this.ground.geometry.dispose();
     this.ground.material.dispose();
     this.groundTex.dispose();
-    this.renderer.dispose();
-    this.canvas.remove();
+    // The renderer (and its WebGL context) stays for the next session; only this session's cached lists go.
+    this.renderer.renderLists.dispose();
+    this.canvas.style.display = 'none';
+    this.scene.clear();
   }
 }

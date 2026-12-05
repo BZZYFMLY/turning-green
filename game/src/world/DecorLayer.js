@@ -1,3 +1,4 @@
+// @ts-check
 // Decorations (forests, bushes, lakes) around the camera target: full models in the 3×3 chunks nearest to it,
 // cheap low-poly stand-ins further out, nothing beyond the render distance. Owned by World; reads the
 // Simulation's per-save decoration map and the list of decorations built over.

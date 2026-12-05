@@ -1,11 +1,13 @@
 // Desktop entry point (loaded by index.html after the mobile check).
-// Canvas layers in #root, each with one owner: world (Three.js, bottom, GameScene), UI (Phaser, middle,
-// transparent), cards (Three.js, top, CardRenderer; pointer events pass through to Phaser).
+// Canvas layers in #root, each with one owner and one WebGL context for the whole page: world (Three.js, bottom,
+// services.worldRenderer, drawn by the running GameScene's World), UI (Phaser, middle, transparent),
+// cards (Three.js, top, CardRenderer; pointer events pass through to Phaser).
 // One game loop: Phaser steps the scenes; the scenes run the logic and call the Three.js renders.
 import Phaser from 'phaser';
 import { services } from './services.js';
 import { settings } from './state/settingsStore.js';
 import { detectWeakMachine } from './boot/weakMachine.js';
+import { S } from './strings.js';
 import { BootScene } from './scenes/BootScene.js';
 import { MainMenuScene } from './scenes/MainMenuScene.js';
 import { WikiScene } from './scenes/WikiScene.js';
@@ -30,9 +32,20 @@ const game = new Phaser.Game({
   scene: [BootScene, MainMenuScene, WikiScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
 });
 
-// Every canvas follows Phaser's resize event: Phaser resizes its own, GameScene the world canvas it owns,
-// and the page-lifetime card canvas is resized here.
-game.scale.on('resize', (size) => services.cards?.resize(size.width, size.height));
+// Every canvas follows Phaser's resize event: Phaser resizes its own, the two Three.js canvases are resized here.
+game.scale.on('resize', (size) => {
+  services.worldRenderer?.setSize(size.width, size.height);
+  services.cards?.resize(size.width, size.height);
+});
+
+// A lost WebGL context (driver reset, GPU memory pressure) leaves a canvas blank: say so instead of a silent black page.
+// Three.js and Phaser stop drawing on their own; a reload brings everything back (the saves are in localStorage).
+document.getElementById('root').addEventListener('webglcontextlost', () => {
+  const el = document.getElementById('error');
+  if (!el || el.style.display === 'block') return;
+  el.textContent = S.contextLost;
+  el.style.display = 'block';
+}, true);
 
 document.getElementById('loading')?.remove();
 

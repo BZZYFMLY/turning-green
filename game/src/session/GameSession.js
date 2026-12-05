@@ -5,8 +5,10 @@
 //   'select' (id, x, y)   a building was clicked: the HUD shows its info popup
 //   'deselect'            the info popup closes
 //   'toast' (text, kind)  a short message on the HUD
+//   'menu' (open)         a menu that stops the game (pause, game over) opened or closed (GameScene ducks the music)
+//   'placed' (slug)       a building or attachment was placed (GameScene plays the sound)
+// The session knows nothing about audio or rendering; the GameScene turns these events into sounds.
 import Phaser from 'phaser';
-import { services } from '../services.js';
 import { PlacementController } from './PlacementController.js';
 
 /** Screens launched on top of the game, stopped when the session ends. */
@@ -29,18 +31,26 @@ export class GameSession extends Phaser.Events.EventEmitter {
     this.menuPaused = false;
     /** @type {{ id: number, x: number, y: number } | null} building whose info popup is open */
     this.selection = null;
+    /** Dashboard page state that survives closing and reopening it; a new session starts fresh. */
+    this.dashboardMemory = { page: 'statistics', sell: {}, scroll: {}, techSelected: null, buildSelected: null };
 
-    this.offSim = sim.on((e) => {
-      if (e.type === 'destroy' && e.unit.id === this.selection?.id) this.deselect();
-      // Lethal CO2 ends the game (spec/game-dilemma.md): everything stops and the GAME OVER window opens.
-      if (e.type === 'gameover') {
-        this.placement.stop();
-        this.toggleDashboard(false);
-        this.scenes.stop('Pause');
-        this.menuPaused = true;
-        this.scenes.launch('GameOver', { session: this });
-      }
+    const offDestroy = sim.on('destroy', (e) => { if (e.unit.id === this.selection?.id) this.deselect(); });
+    // Lethal CO2 ends the game (spec/game-dilemma.md): everything stops and the GAME OVER window opens.
+    const offGameOver = sim.on('gameover', () => {
+      this.placement.stop();
+      this.toggleDashboard(false);
+      this.scenes.stop('Pause');
+      this.setMenuPaused(true);
+      this.scenes.launch('GameOver', { session: this });
     });
+    this.offSim = () => { offDestroy(); offGameOver(); };
+  }
+
+  /** @param {boolean} v */
+  setMenuPaused(v) {
+    if (this.menuPaused === v) return;
+    this.menuPaused = v;
+    this.emit('menu', v);
   }
 
   /** The game advances (no menu open, not paused by the player, not over). */
@@ -68,15 +78,13 @@ export class GameSession extends Phaser.Events.EventEmitter {
   openPause() {
     this.placement.stop();
     this.toggleDashboard(false);
-    this.menuPaused = true;
-    services.audio.setMusicDuck(0.5);
+    this.setMenuPaused(true);
     this.scenes.launch('Pause', { session: this });
   }
 
   closePause() {
     this.scenes.stop('Pause');
-    this.menuPaused = false;
-    services.audio.setMusicDuck(1);
+    this.setMenuPaused(false);
   }
 
   /** Esc: cancel placement, then close the dashboard or the info popup, then open/close the pause menu. */

@@ -1,3 +1,4 @@
+// @ts-check
 // Pooled particles (one THREE.Points, custom shader), adapted from study/all-assets.
 // Spec: spec/environment.md, spec/lighting-shadows-particles.md#részecskék-kötelező, spec/pause-menu.md#füst-és-részecskék.
 // Used for the mandatory smoke and steam and, from the HIGH level, for the extras (dust, flame, sparks,
@@ -84,7 +85,10 @@ export class SmokeSystem {
     this.sphere = new THREE.Sphere();
   }
 
-  /** @param {Omit<Emitter, 'acc'>} e @returns {Emitter} */
+  /**
+   * scale, rateMul, alphaMul and whiten default to 1, 1, 1 and 0.
+   * @param {Omit<Emitter, 'acc' | 'scale' | 'rateMul' | 'alphaMul' | 'whiten'> & Partial<Emitter>} e @returns {Emitter}
+   */
   add(e) {
     const em = { scale: 1, rateMul: 1, alphaMul: 1, whiten: 0, ...e, acc: Math.random() * (e.pulse ? e.pulse.every : 1) };
     this.emitters.add(em);
@@ -93,7 +97,7 @@ export class SmokeSystem {
   remove(e) { this.emitters.delete(e); }
   clearEmitters() { this.emitters.clear(); }
 
-  /** @param {keyof QUALITY} level @param {number} cap */
+  /** @param {string} level a PARTICLE QUALITY level (unknown levels use MEDIUM) @param {number} cap */
   setQuality(level, cap) {
     this.quality = QUALITY[level] ?? QUALITY.MEDIUM;
     this.cap = Math.min(cap, this.max);

@@ -28,12 +28,12 @@ export class HudScene extends Phaser.Scene {
     this.scale.on('resize', this.onResize);
     this.input.keyboard.on('keydown-F3', () => { this.debug = !this.debug; this.needsBuild = true; });
     const s = this.session;
-    const onSelect = (id, x, y) => { this.info = { id, x, y }; this.drawInfo(); };
-    const onDeselect = () => { this.info = null; this.infoUi.clear(); };
+    const onSelect = (id, x, y) => { this.info = { id, x, y }; this.infoLayout = null; this.refreshInfo(); };
+    const onDeselect = () => { this.info = null; this.infoLayout = null; this.infoUi.clear(); };
     const onToast = (text, kind) => this.toast(text, kind);
     s.on('select', onSelect).on('deselect', onDeselect).on('toast', onToast);
     // A new language redraws everything.
-    this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; if (this.info) this.drawInfo(); } });
+    this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; this.infoLayout = null; if (this.info) this.refreshInfo(); } });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off('resize', this.onResize);
       s.off('select', onSelect).off('deselect', onDeselect).off('toast', onToast);
@@ -98,7 +98,7 @@ export class HudScene extends Phaser.Scene {
     }
     this.updateHint();
     this.infoTimer = (this.infoTimer ?? 0) + delta;
-    if (this.info && this.infoTimer > 400) { this.infoTimer = 0; this.drawInfo(); }
+    if (this.info && this.infoTimer > 400) { this.infoTimer = 0; this.refreshInfo(); }
   }
 
   // ---------- placement hint ----------
@@ -125,14 +125,9 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ---------- building info popup (opened and closed through the session: 'select' / 'deselect') ----------
-  drawInfo() {
-    const sim = this.sim;
-    const u = this.info && sim.unit(this.info.id);
-    this.infoUi.clear();
-    if (!u) { this.info = null; this.session.deselect(); return; }
-    const d = u.def;
-    const ui = this.infoUi;
-    const lines = [], I = S.info;
+  /** [label, value, colour?] rows of the info popup for a unit. */
+  infoLines(u) {
+    const d = u.def, I = S.info, lines = [];
     const pct = u.ratio > 0 && u.ratio < 1 ? ` (${Math.round(u.ratio * 100)}%)` : '';
     lines.push([I.status, S.status[u.status] + pct, u.status === 'ok' ? T.c.good : u.ratio > 0 ? T.c.warn : T.c.bad]);
     const boost = u.excavator ? 1 + BALANCE.excavatorBoost : 1;
@@ -140,9 +135,43 @@ export class HudScene extends Phaser.Scene {
     if (Object.keys(d.needs).length) lines.push([I.uses, `${perMin(d.needs, u.ratio)} ${I.needs(listRates(d.needs))}`]);
     if (effectOf(d.slug)) lines.push([I.effect, effectOf(d.slug)]);
     if (u.excavator) lines.push([I.excavator, I.excavatorBoost]);
-    if (u.host) lines.push([I.on, `${nameOf(u.host.p.slug)} #${u.host.id}`]);
-    if (u.attachments?.length) lines.push([I.carries, u.attachments.map((a) => nameOf(a.p.slug)).join(', ')]);
+    if (u.host) lines.push([I.on, `${nameOf(u.host.slug)} #${u.host.id}`]);
+    if (u.attachments?.length) lines.push([I.carries, u.attachments.map((a) => nameOf(a.slug)).join(', ')]);
     if (d.pollution) lines.push([I.emission, `${fmtAmount(u.emission)} ${S.perMin}${u.scrub ? ` ${I.scrubbed(Math.round(u.scrub * 100))}` : ''}`]);
+    return lines;
+  }
+
+  /**
+   * Refreshes the open popup: only the values change while the rows stay the same (no objects are created);
+   * a new row set (an attachment added, the language changed) or another building builds it again.
+   */
+  refreshInfo() {
+    const u = this.info && this.sim.unit(this.info.id);
+    if (!u) { this.closeInfo(); return; }
+    const lines = this.infoLines(u);
+    const layout = this.infoLayout;
+    const rows = lines.map(([k]) => k).join('|');
+    if (!layout || layout.id !== u.id || layout.rows !== rows) { this.drawInfo(u, lines, rows); return; }
+    lines.forEach(([, v, c], n) => {
+      const t = layout.values[n];
+      if (t.text !== v) t.setText(v);
+      if (t.style.color !== (c ?? T.c.text)) t.setColor(c ?? T.c.text);
+    });
+  }
+
+  closeInfo() {
+    this.info = null;
+    this.infoLayout = null;
+    this.infoUi.clear();
+    this.session.deselect();
+  }
+
+  drawInfo(u, lines, rows) {
+    const sim = this.sim;
+    const d = u.def;
+    const ui = this.infoUi;
+    ui.clear();
+    const I = S.info;
     const w = 380, lineH = 24;
     const h = 64 + lines.length * lineH + 56;
     const x = Phaser.Math.Clamp(this.info.x + 18, 8, this.scale.width - w - 8);
@@ -152,14 +181,15 @@ export class HudScene extends Phaser.Scene {
     ui.text(x + 16, y + 12, nameOf(d.slug).toUpperCase(), { size: 18, bold: true, color: T.c.accent });
     ui.text(x + 16, y + 36, `${categoryName(d.category)}${u.p.starter ? ` · ${I.starting}` : ''}`, { size: 12, color: T.c.dim });
     ui.button(x + w - 40, y + 10, 28, 28, 'X', () => this.time.delayedCall(0, () => this.session.deselect()), { style: 'plain', size: 15 });
-    lines.forEach(([k, v, c], n) => {
+    const values = lines.map(([k, v, c], n) => {
       ui.text(x + 16, y + 62 + n * lineH, k.toUpperCase(), { size: 11, bold: true, color: T.c.dim });
-      ui.text(x + 118, y + 59 + n * lineH, v, { size: 14, color: c ?? T.c.text, wrap: w - 134 });
+      return ui.text(x + 118, y + 59 + n * lineH, v, { size: 14, color: c ?? T.c.text, wrap: w - 134 });
     });
     const refund = Math.floor(u.p.paid * BALANCE.destroyRefund);
     ui.button(x + 16, y + h - 48, w - 32, 36, `${S.destroy}  (+${money(refund)})`, () => {
       this.time.delayedCall(0, () => { sim.destroy(u.id); this.session.deselect(); });
     }, { style: 'danger', size: 15 });
+    this.infoLayout = { id: u.id, rows, values };
   }
 
   // ---------- toasts ----------

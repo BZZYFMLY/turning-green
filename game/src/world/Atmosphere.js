@@ -1,3 +1,4 @@
+// @ts-check
 // Light, sky, emission fog and the sun's shadow map of the world (spec/lighting-shadows-particles.md).
 // Owned by World; it only changes the scene's lights, background and fog.
 import * as THREE from 'three';
@@ -18,8 +19,11 @@ export class Atmosphere {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
-    scene.background = SKY.clone();
-    scene.fog = new THREE.FogExp2(SKY.getHex(), 0.001);
+    /** The sky colour (also the scene background). */
+    this.background = SKY.clone();
+    scene.background = this.background;
+    this.fog = new THREE.FogExp2(SKY.getHex(), 0.001);
+    scene.fog = this.fog;
 
     this.hemi = new THREE.HemisphereLight(0xdff1ff, 0x59606b, HEMI_INTENSITY);
     this.sun = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
@@ -39,6 +43,13 @@ export class Atmosphere {
   setShadows(level) {
     this.sun.castShadow = level === 'MEDIUM';
     this.invalidateShadow();
+  }
+
+  /** Frees the shadow map; the renderer is shared with the next session. */
+  dispose() {
+    this.scene.remove(this.hemi, this.sun, this.sun.target);
+    this.hemi.dispose();
+    this.sun.dispose();
   }
 
   /** Something changed on the ground: redraw the shadow map on the next update. */
@@ -69,12 +80,12 @@ export class Atmosphere {
     const base = 0.3 / R;
     // At full fog the render-distance edge is at most 85% covered and the camera target at least 70% visible.
     const max = Math.min(1.377 / R, 0.597 / Math.max(D, 1));
-    const fog = this.scene.fog;
+    const fog = this.fog;
     fog.density = base + f * Math.max(0, max - base);
     fog.color.copy(SKY).lerp(SMOG, f * 0.85);
-    this.scene.background.copy(this.tmpSky.copy(SKY).lerp(HAZE, f * 0.5)).lerp(fog.color, 0.35);
+    this.background.copy(this.tmpSky.copy(SKY).lerp(HAZE, f * 0.5)).lerp(fog.color, 0.35);
     // Rain or snow (extras) darkens the light a little on top of the emission fog.
-    if (wd) this.scene.background.lerp(WEATHER_SKY, wd * 2);
+    if (wd) this.background.lerp(WEATHER_SKY, wd * 2);
     this.sun.intensity = SUN_INTENSITY * (1 - 0.3 * f) * (1 - wd);
     this.hemi.intensity = HEMI_INTENSITY * (1 - 0.15 * f) * (1 - wd * 0.5);
   }

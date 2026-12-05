@@ -1,3 +1,4 @@
+// @ts-check
 // Free camera around a ground target point (spec/dashboard.md#kamera-és-irányítás).
 // WASD / drag move, wheel zooms, Q/E rotate, right drag tilts. The camera never goes below the ground
 // and never into a building or vehicle: it is lifted above the roof of whatever stands under it.

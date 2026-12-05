@@ -11,11 +11,12 @@ npm run dev          # fejlesztői szerver (a közös ../assets mappát olvassa)
 npm run build        # éles build a dist/ mappába (base './')
 npm run preview      # a dist/ kiszolgálása
 npm run simulate     # a játéklogika szabály- és balanszellenőrzése Node-ban (böngésző nélkül)
-npm run typecheck    # JSDoc típusellenőrzés a // @ts-check jelölésű fájlokra (logika, session, config, state)
+npm run typecheck    # JSDoc típusellenőrzés a // @ts-check jelölésű fájlokra (logika, session, config, state, world, fx, kártyák, hang)
 npm run footprints   # a src/config/footprints.js újragenerálása, ha egy modell mérete változik
 ```
 
-A GitHub Pages a `npm run build -- --base=/<repo>/` paranccsal buildel (lásd `.github/workflows/deploy-pages.yml`).
+A GitHub Pages a `npm run build -- --base=/<repo>/` paranccsal buildel (lásd `.github/workflows/deploy-pages.yml`); előtte a workflow
+lefuttatja a `simulate` és a `typecheck` parancsot, és hiba esetén nem deployol.
 Az alútvonalas build helyi ellenőrzése: `npx vite build --base=/turning-green/`, majd `npx vite preview --base=/turning-green/`
 (Git Bash-ben mindkettő elé `MSYS_NO_PATHCONV=1` kell, különben az alútvonalból Windows-útvonal lesz).
 
@@ -34,25 +35,28 @@ Játék közben az `F3` megmutatja az fps-t, a draw callokat és a háromszögek
 | Mappa | Feladata |
 |---|---|
 | `src/config/` | a spec táblázatainak adatai: épületek, termékek, balansz, generált alapterületek |
-| `src/sim/` | renderelőtől független logika (`Simulation`, dekorációk); Node-ban is fut. A `state`-et csak a `Simulation` metódusai írják (a debug panelnek és a szabályellenőrzésnek a `debugSet`) |
-| `src/session/` | `GameSession`: egy játékmenet (sim, world, a HUD/dashboard/pause/game over közti váltások, kijelölés, események); `PlacementController`: ghost és építés |
-| `src/state/` | mentési helyek és eszközszintű beállítások (`localStorage`, `turning-green:` előtag) |
+| `src/sim/` | renderelőtől független logika (`Simulation`, dekorációk, függőség nélküli `Emitter`); Node-ban is fut. A `state`-et csak a `Simulation` metódusai írják (a debug panelnek és a szabályellenőrzésnek a `debugSet`). Eseményei név szerint: `sim.on('build', fn)`, a nevek a `SIM_EVENTS`-ben; ismeretlen névre hibát dob. A `Unit` objektumok a logikán kívül csak olvashatók |
+| `src/session/` | `GameSession`: egy játékmenet (sim, world, a HUD/dashboard/pause/game over közti váltások, kijelölés, a dashboard oldalállapota, események); `PlacementController`: ghost és építés. Hangot nem ad ki: a `menu` és `placed` eseményeiből a `GameScene` csinál hangot |
+| `src/state/` | mentési helyek és eszközszintű beállítások (`localStorage`, `turning-green:` előtag); betöltéskor a `migrateState` másolaton dolgozik, a sérült elemeket eldobja, a használhatatlan mentést elutasítja |
 | `src/assets/` | `ModelLibrary`: minden GLB-t egyszer tölt be, a statikus modelleket anyagosztályonként összevonja, beolvassa a `Smoke_*` jelölőket |
-| `src/world/` | Three.js világ. A `World`-é a renderer, a kamera, a talaj, a ghost és a kijelölés, és ő fogja össze a `UnitViews`-t (épületek: instanced vagy animált, füstkivezetések, folt-árnyékok), a `DecorLayer`-t (dekorációk, közeli/távoli LOD) és az `Atmosphere`-t (fények, ég, kibocsátási köd, a nap árnyéktérképe) |
+| `src/world/` | Three.js világ. A `World` a közös világ-rendererrel rajzol (`createWorldRenderer`, a `services.worldRenderer`), és övé a kamera, a talaj, a ghost és a kijelölés, és ő fogja össze a `UnitViews`-t (épületek: instanced vagy animált, füstkivezetések, folt-árnyékok), a `DecorLayer`-t (dekorációk, közeli/távoli LOD) és az `Atmosphere`-t (fények, ég, kibocsátási köd, a nap árnyéktérképe) |
 | `src/fx/` | készletből (pool) dolgozó füstrészecskék |
 | `src/cards/` | egyetlen közös renderer az építési (BUILD) kártyák és a wiki élő modelljeihez |
 | `src/audio/` | zene, lerakási hangok, távolságfüggő gépzaj |
 | `src/scenes/` | Phaser scene-ek: Boot, MainMenu, Wiki, Game, Hud, Dashboard (+ `dashboard/` oldalak), Pause, GameOver. A session a Game-é; a Hud, a Dashboard, a Pause és a GameOver `{ session }` formában kapja meg az indítási adatokban |
 | `src/ui/` | kis UI-eszközkészlet, beállításpanel, mentési ablakok |
-| `src/i18n/texts.js` | **minden, a játékos által látott szöveg**, angolul és magyarul, egyetlen JavaScript objektumban |
+| `src/i18n/texts.js` | **minden, a játékos által látott szöveg**, angolul és magyarul, egyetlen JavaScript objektumban (az épület- és terméknevek is; a `config/` nem tartalmaz szöveget) |
 | `src/strings.js` | szövegkeresés az aktuális nyelven (`S.key`, `nameOf`, `productName`, ...) |
 | `src/debug/` | helyi debug panel (csak a fejlesztői szerveren) |
-| `src/services.js` | csak az oldal teljes élettartamára szóló objektumok (modellkönyvtár, kártya-renderer, hang, DOM-gyökér); játékmenetenkénti állapot nincs benne |
+| `src/services.js` | csak az oldal teljes élettartamára szóló objektumok (modellkönyvtár, világ-renderer, kártya-renderer, hang, DOM-gyökér); játékmenetenkénti állapot nincs benne |
 | `scripts/` | szabályellenőrzés (`simulate.js`), alapterület-generátor, build-idejű GLB-tömörítés (`compressGlb.js`) |
 
-Canvas-rétegek (mind a `#root`-ban): világ (Three.js, gazdája a `GameScene`), felület (Phaser, átlátszó), kártyák (Three.js, gazdája a
-`CardRenderer`, átengedi az egeret). Egy hurok van: a Phaser lépteti a scene-eket, a scene-ek futtatják a logikát és hívják a Three.js rendereléseket.
-Minden canvas a Phaser átméretezési eseményét követi: a világ canvasát a gazdája, a GameScene méretezi, a kártyák canvasát a `main.js`.
+Canvas-rétegek (mind a `#root`-ban, mindegyik egy WebGL-kontextussal az oldal teljes élettartamára): világ (Three.js, `services.worldRenderer`,
+a futó `GameScene` `World`-je rajzol vele; játékon kívül rejtett), felület (Phaser, átlátszó), kártyák (Three.js, gazdája a `CardRenderer`,
+átengedi az egeret). A világ renderer-e azért közös, mert játékmenetenként új kontextus nyitásakor kb. 16 menet után a böngésző a
+legrégebbieket, köztük a Phaser felületét, eldobta. Egy hurok van: a Phaser lépteti a scene-eket, a scene-ek futtatják a logikát és hívják
+a Three.js rendereléseket. Minden canvas a Phaser átméretezési eseményét követi: a Phaser a sajátját, a két Three.js canvast a `main.js` méretezi.
+Ha egy kontextus mégis elveszik (driver-újraindítás), a `main.js` egy „töltsd újra az oldalt” üzenetet mutat.
 
 ## A spec által nem rögzített megvalósítási döntések
 
@@ -81,7 +85,10 @@ Minden canvas a Phaser átméretezési eseményét követi: a világ canvasát a
   pedig a csontjaikon keresztül süti be. A Phaser és a Three.js külön chunk. A zene (3,0 MB) a betöltőképernyő után töltődik le, és a dekódolás után indul.
 - Az építési kártyák minden megjelenített modellből egy klónt és egy 300 részecskés füstkészletet tartanak meg az oldal teljes élettartamára
   (a wiki minden modellt megjeleníthet); ezt bele kell számolni a memóriakeretbe.
-- Típusellenőrzés: JSDoc + `// @ts-check` a renderelőtől független modulokban, `npm run typecheck` (a TypeScript csak ellenőrzőként szerepel; a játék sima JavaScript marad).
+- Típusellenőrzés: JSDoc + `// @ts-check` a logikában, a session-ben, a `world/`, `fx/`, `cards/`, `assets/` és `audio/` modulokban, `npm run typecheck`
+  (a TypeScript és a `@types/three` csak fejlesztői függőség, ellenőrzőként; a játék sima JavaScript marad). A scene-ek és a `ui/` még nincsenek bevonva.
+- A felület a `Ui` mintával épül (törlés + újraépítés), de csak átméretezéskor, nyelvváltáskor és szerkezeti változáskor; a gyakran frissülő
+  értékek (HUD, infó ablak, dashboard oldalak) a meglévő szövegobjektumokat írják át (`setText`/`setColor`).
 - Hangfájlok (2026-12-05): MP3, joint stereo (a mono mono marad), eredeti mintavételi frekvencia, borítókép nélkül; zene 128 kbps,
   effektek 96 kbps CBR (7,8 MB → 4,2 MB, a hosszuk mintára pontos, így a loopok időzítése nem változik). Készült:
   `ffmpeg -i <be> -map 0:a -c:a libmp3lame -b:a <128k|96k> -joint_stereo 1 -compression_level 0 <ki>`; a korábbi,

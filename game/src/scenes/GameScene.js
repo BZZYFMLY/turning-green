@@ -20,7 +20,7 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     const sim = new Simulation(this.initState ?? newGameState());
-    const world = new World(services.root, services.lib, sim);
+    const world = new World(services.worldRenderer, services.lib, sim);
     world.resize(this.scale.width, this.scale.height);
     this.sim = sim;
     this.world = world;
@@ -29,7 +29,7 @@ export class GameScene extends Phaser.Scene {
     this.frame = 0;
 
     this.zone = this.add.zone(0, 0, this.scale.width, this.scale.height).setOrigin(0).setInteractive();
-    // The world canvas is resized here, by its owner; main.js resizes the page-lifetime card canvas.
+    // main.js resizes the canvases; the scene follows with its input zone and the world camera.
     this.onResize = (size) => {
       this.zone.setSize(size.width, size.height).input.hitArea.setSize(size.width, size.height);
       this.world.resize(size.width, size.height);
@@ -38,6 +38,9 @@ export class GameScene extends Phaser.Scene {
     this.setupPointer();
     this.setupKeys();
 
+    // The session knows nothing about audio: its events become sounds here.
+    this.session.on('menu', (open) => services.audio.setMusicDuck(open ? 0.5 : 1));
+    this.session.on('placed', () => services.audio.playPlace());
     this.session.start();
     services.audio.startEngines();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());

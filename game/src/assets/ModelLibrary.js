@@ -1,3 +1,4 @@
+// @ts-check
 // Loads every GLB once and prepares it for the world, the build cards and the wiki.
 // Static models are merged per material class into a few geometries with the colour baked into
 // vertex colours, so a building costs a handful of draw calls and can be instanced.
@@ -11,10 +12,10 @@ import { DEF } from '../config/buildings.js';
 import { CELL } from '../world/grid.js';
 
 const urls = import.meta.glob('../../../assets/models/*/*.glb', { query: '?url', import: 'default', eager: true });
-/** slug -> URL of its GLB, picked up automatically from assets/models/<slug>/<slug>.glb */
+/** slug -> URL of its GLB, picked up automatically from assets/models/<slug>/<slug>.glb @type {Record<string, string>} */
 export const MODEL_URLS = Object.fromEntries(
   Object.entries(urls)
-    .map(([path, url]) => [path.split('/').slice(-2), url])
+    .map(([path, url]) => /** @type {[string[], string]} */ ([path.split('/').slice(-2), url]))
     .filter(([[folder, file]]) => file === `${folder}.glb`)
     .map(([[folder], url]) => [folder, url]),
 );
@@ -86,7 +87,7 @@ export class ModelLibrary {
     root.position.y -= Math.max(box.min.y, 0);
     wrap.add(root);
     wrap.updateMatrixWorld(true);
-    wrap.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+    wrap.traverse((o) => { if (/** @type {any} */ (o).isSkinnedMesh) o.frustumCulled = false; });
 
     const emitters = [];
     wrap.traverse((o) => {

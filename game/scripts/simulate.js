@@ -1,6 +1,6 @@
 // Balance and rule checks for the renderer-independent logic (no browser needed).
 // Run: npm run simulate. Prints each scenario and fails with exit code 1 if a spec example does not hold.
-import { Simulation, newGameState } from '../src/sim/simulation.js';
+import { Simulation, newGameState, migrateState } from '../src/sim/simulation.js';
 import { BALANCE } from '../src/config/balance.js';
 import { PRODUCT } from '../src/config/products.js';
 import { DEF } from '../src/config/buildings.js';
@@ -182,7 +182,7 @@ const place = (sim, slug, i, j, host) => {
   const minutes = BALANCE.co2Full * BALANCE.co2Lethal / 100 / 52;
   check('strong fossil base (52/min) reaches 20% in ~24 min', near(minutes, 24, 0.01), `${minutes.toFixed(1)} min`);
   const events = [];
-  sim.on((e) => events.push(e.type));
+  sim.on(['gameover', 'debug'], (e) => events.push(e.type));
   sim.setCo2Percent(BALANCE.co2Warn + 0.5);
   run(sim, 5);
   check('15% only warns', !sim.gameOver && !sim.paused);
@@ -203,6 +203,47 @@ const place = (sim, slug, i, j, host) => {
   console.log(`     payback (min): wind ${payback('wind-turbine').toFixed(0)}, solar park ${payback('solar-park').toFixed(0)}, solar farm ${payback('solar-farm').toFixed(0)}, power plant ${payback('powerplant').toFixed(0)}, coal mine ${payback('coal-mine').toFixed(0)}, pumpjack ${payback('oil-pumpjack').toFixed(0)}`);
   check('wind pays back faster than a coal power plant', payback('wind-turbine') < payback('powerplant'));
   check('the starting money buys a wind turbine', BALANCE.startMoney >= DEF['wind-turbine'].build);
+}
+
+// 13. Saves: a snapshot survives JSON and loading; old and broken saves are repaired or refused.
+{
+  const sim = new Simulation(newGameState(7));
+  const mine = place(sim, 'coal-mine', 6, 6);
+  place(sim, 'excavator', 0, 0, mine);
+  run(sim, 90);
+  const json = JSON.stringify(sim.snapshot());
+  const loaded = new Simulation(JSON.parse(json));
+  check('save -> JSON -> load keeps the state', JSON.stringify(loaded.snapshot()) === json);
+  check('a loaded save keeps the attachment on its host', loaded.units.find((u) => u.def.excavator)?.host?.slug === 'coal-mine');
+  run(loaded, 60); run(sim, 60);
+  check('a loaded save runs on like the original', near(loaded.money, sim.money, 1e-9) && near(loaded.stock('coal'), sim.stock('coal'), 1e-9));
+
+  const old = JSON.parse(json);
+  const ex = old.buildings.find((b) => b.slug === 'excavator');
+  delete ex.host; delete ex.slot;
+  const before = old.money;
+  const fixed = migrateState(old);
+  check('a free-standing excavator of an old save is refunded', !fixed.buildings.some((b) => b.slug === 'excavator') && fixed.money === before + ex.paid);
+  check('migrateState does not change its input', old.buildings.some((b) => b.slug === 'excavator'));
+
+  const broken = JSON.parse(json);
+  broken.buildings.push({ id: 'x', slug: 'coal-mine', i: 0, j: 0 }, { id: 99, slug: 'no-such-thing', i: 0, j: 0 }, null);
+  broken.unlocked.push('no-such-tech');
+  broken.stock.coal = 'lots';
+  const repaired = migrateState(broken);
+  check('broken entries of a save are dropped', repaired.buildings.length === JSON.parse(json).buildings.length &&
+    !repaired.unlocked.includes('no-such-tech') && repaired.stock.coal === 0);
+  const refuses = (s) => { try { migrateState(s); return false; } catch { return true; } };
+  check('an unusable save is refused', refuses(null) && refuses([]) && refuses({ ...JSON.parse(json), money: 'a lot' }) &&
+    refuses({ ...JSON.parse(json), version: 99 }));
+
+  const events = [];
+  let threw = false;
+  try { sim.on(/** @type {any} */ ('biuld'), () => {}); } catch { threw = true; }
+  sim.on('unlock', (e) => events.push(e.type));
+  sim.debugSet({ money: 1e6 });
+  sim.unlock('powerplant');
+  check('events are subscribed by name; an unknown name fails', threw && events.join() === 'unlock');
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

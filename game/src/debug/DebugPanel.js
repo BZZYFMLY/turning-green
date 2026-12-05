@@ -1,6 +1,7 @@
 // Local debug panel (npm run dev only; main.js loads it behind import.meta.env.DEV, so it is not in the
 // production build). A small red window: set money, stored energy, CO2 % and which technologies are unlocked.
 import { TECHS } from '../config/buildings.js';
+import { nameOf } from '../strings.js';
 
 const CSS = `
 #tg-debug { position: fixed; left: 12px; bottom: 12px; z-index: 50; width: 270px; background: #b3261e; color: #fff;
@@ -36,7 +37,7 @@ export function mountDebugPanel(getSession) {
       <div class="btns"><button data-act="all">UNLOCK ALL</button><button data-act="none">LOCK ALL</button></div>
       <div class="btns"><button data-act="rain">RAIN</button><button data-act="snow">SNOW</button><button data-act="clear">CLEAR</button></div>
       <div class="note">Extras (flame, dust, weather) show from PARTICLE QUALITY = HIGH.</div>
-      <div class="techs">${TECHS.map((t) => `<label><input type="checkbox" data-tech="${t.slug}" /> T${t.tier} ${t.name}</label>`).join('')}</div>
+      <div class="techs">${TECHS.map((t) => `<label><input type="checkbox" data-tech="${t.slug}" /> T${t.tier} ${nameOf(t.slug)}</label>`).join('')}</div>
     </div>`;
   document.body.appendChild(el);
 
@@ -75,7 +76,7 @@ export function mountDebugPanel(getSession) {
   el.querySelectorAll('input[data-tech]').forEach((c) => c.addEventListener('change', () => {
     const sim = simOf();
     if (!sim) return;
-    const set = new Set(sim.state.unlocked);
+    const set = new Set(sim.unlockedList());
     if (c.checked) set.add(c.dataset.tech); else set.delete(c.dataset.tech);
     setUnlocked([...set]);
   }));
@@ -87,6 +88,6 @@ export function mountDebugPanel(getSession) {
     if (!sim) return;
     const now = { money: Math.floor(sim.money), energy: Math.floor(sim.stock('energy')), co2: +sim.co2Percent.toFixed(2) };
     for (const [k, v] of Object.entries(now)) if (document.activeElement !== input(k)) input(k).value = v;
-    el.querySelectorAll('input[data-tech]').forEach((c) => { c.checked = sim.state.unlocked.includes(c.dataset.tech); });
+    el.querySelectorAll('input[data-tech]').forEach((c) => { c.checked = sim.isUnlocked(c.dataset.tech); });
   }, 400);
 }

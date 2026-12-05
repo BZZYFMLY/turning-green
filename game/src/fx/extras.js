@@ -1,3 +1,4 @@
+// @ts-check
 // Particle extras beyond the mandatory smoke and steam (spec/lighting-shadows-particles.md#részecskék-kötelező):
 // flame, sparks, dust, steam on the wet scrubber, leaves, pollen, mist, construction dust and weather.
 // They are pure visuals and appear only from the HIGH particle level (approved for dust; the same rule is used

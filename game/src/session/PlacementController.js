@@ -2,7 +2,6 @@
 // Placement of a building or an attachment (excavator, vehicles): the ghost preview under the pointer,
 // the price/reason shown by the HUD hint, and the build itself. Pointer positions come in as
 // normalised device coordinates (ndc), so this class knows nothing about Phaser input.
-import { services } from '../services.js';
 import { reasonText } from '../strings.js';
 import { isAttachment } from '../config/attachments.js';
 
@@ -39,7 +38,7 @@ export class PlacementController {
     this.world.setGhost(null);
   }
 
-  hidePreview() { if (this.world.ghost) this.world.ghost.visible = false; }
+  hidePreview() { this.world.hideGhost(); }
 
   /** Building under the pointer that could take an attachment (pointing at a vehicle means its host). */
   hostUnder(ndc) {
@@ -50,7 +49,7 @@ export class PlacementController {
 
   /** Moves the ghost to the pointer and refreshes the hint. */
   update(ndc) {
-    if (!this.slug || !this.world.ghost) return;
+    if (!this.slug || !this.world.hasGhost) return;
     if (isAttachment(this.slug)) { this.updateAttach(ndc); return; }
     const a = this.world.anchorUnder(ndc.x, ndc.y, this.slug);
     if (!a) { this.hidePreview(); return; }
@@ -85,7 +84,7 @@ export class PlacementController {
       res = this.sim.build(slug, a.i, a.j);
     }
     if (!res.ok) { this.session.toast(reasonText(res.reason), 'bad'); return; }
-    services.audio.playPlace();
+    this.session.emit('placed', slug);
     if (keepPlacing) this.update(ndc); else this.stop();
   }
 }

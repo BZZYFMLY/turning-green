@@ -14,8 +14,6 @@ const PAGES = [
   { key: 'techtree', label: () => S.techTree, build: buildTechTree },
   { key: 'build', label: () => S.build, build: buildBuildPage },
 ];
-/** Page state that survives closing and reopening the dashboard within a session. */
-const memory = { page: 'statistics', sell: {}, scroll: {}, techSelected: null, buildSelected: null };
 
 export class DashboardScene extends Phaser.Scene {
   constructor() { super('Dashboard'); }
@@ -30,7 +28,8 @@ export class DashboardScene extends Phaser.Scene {
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
-    this.offSim = this.session.sim.on((e) => { if (['build', 'destroy', 'unlock', 'sell', 'debug'].includes(e.type)) this.pageDirty = true; });
+    // What a page shows depends on these; selling only changes values, which the pages refresh themselves.
+    this.offSim = this.session.sim.on(['build', 'destroy', 'unlock', 'debug'], () => { this.pageDirty = true; });
     this.input.on('wheel', (p, _over, dx, dy) => this.page?.wheel?.(dy, p, dx));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.page?.destroy?.();
@@ -41,6 +40,9 @@ export class DashboardScene extends Phaser.Scene {
       services.cards.hide();
     });
   }
+
+  /** Page state that survives closing and reopening the dashboard; it belongs to the session. */
+  get memory() { return this.session.dashboardMemory; }
 
   get rect() {
     const W = this.scale.width, H = this.scale.height;
@@ -55,8 +57,8 @@ export class DashboardScene extends Phaser.Scene {
     ui.rect(r.x, r.y, r.w, r.h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 10 });
     ui.rect(r.x, r.y, navW, r.h, T.navy, 0.9, { radius: 10 });
     PAGES.forEach((p, k) => {
-      ui.button(r.x + 14, r.y + 18 + k * 56, navW - 28, 44, p.label(), () => { memory.page = p.key; this.needsBuild = true; },
-        { style: 'outline', size: 15, selected: memory.page === p.key });
+      ui.button(r.x + 14, r.y + 18 + k * 56, navW - 28, 44, p.label(), () => { this.memory.page = p.key; this.needsBuild = true; },
+        { style: 'outline', size: 15, selected: this.memory.page === p.key });
     });
     ui.text(r.x + 16, r.y + r.h - 84, S.dash.keepsRunning, { size: 12, color: T.c.dim });
     const session = this.session;
@@ -71,6 +73,7 @@ export class DashboardScene extends Phaser.Scene {
     this.page?.destroy?.();
     this.pageUi.clear();
     services.cards.hide();
+    const memory = this.memory;
     const def = PAGES.find((p) => p.key === memory.page) ?? PAGES[0];
     this.page = def.build(this.pageUi, this.pageRect, {
       scene: this,

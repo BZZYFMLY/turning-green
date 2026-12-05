@@ -126,7 +126,7 @@ export function buildStatistics(ui, R, ctx) {
 
   // ---- building type cards ----
   const cardsTop = Math.max(rowsTop + 18 + SELLABLE.length * rowH + 16, nsY + 20 + NON_SELLABLE.length * 22 + 16);
-  const types = [...new Set(sim.units.map((u) => u.p.slug))].sort((a, b) => DEF[a].tier - DEF[b].tier || a.localeCompare(b));
+  const types = [...new Set(sim.units.map((u) => u.slug))].sort((a, b) => DEF[a].tier - DEF[b].tier || a.localeCompare(b));
   const cardH = 66, gap = 8;
   const visible = Math.max(1, Math.floor((R.y + R.h - cardsTop - 20) / (cardH + gap)));
   const maxScroll = Math.max(0, types.length - visible);
@@ -142,7 +142,7 @@ export function buildStatistics(ui, R, ctx) {
     const prod = ui.text(R.x + 300, y + 10, '', { size: 13, wrap: R.w - 320 });
     const use = ui.text(R.x + 300, y + 34, '', { size: 13, color: T.c.dim, wrap: R.w - 320 });
     refreshers.push(() => {
-      const us = sim.units.filter((u) => u.p.slug === slug);
+      const us = sim.unitsOf(slug);
       const avg = us.reduce((s, u) => s + u.ratio, 0) / Math.max(1, us.length);
       count.setText(`${us.length} × · ${categoryName(d.category)}${Object.keys(d.needs).length ? ` · ${L.running(Math.round(avg * 100))}` : ''}`);
       const produced = {}, inputs = {}, energy = {};

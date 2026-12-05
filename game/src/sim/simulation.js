@@ -6,8 +6,21 @@ import { PRODUCTS, PRODUCT } from '../config/products.js';
 import { BALANCE } from '../config/balance.js';
 import { DecorMap } from './decor.js';
 import { HOST_SLOTS, ATTACH_KIND, isAttachment } from '../config/attachments.js';
+import { Emitter } from './events.js';
 
 export const SAVE_VERSION = 1;
+
+/**
+ * Events of the Simulation (subscribe with `sim.on(name, fn)`):
+ *   build    { unit, removedDecorations }   a building or attachment was placed
+ *   destroy  { unit, refund }               a unit was removed
+ *   unlock   { slug }                       a technology was unlocked
+ *   sell     { product, sold, income }
+ *   debug    {}                             values were set directly (debug panel, rule checks)
+ *   gameover { day, co2 }                   lethal CO2 was reached (once)
+ */
+export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'debug', 'gameover']);
+/** @typedef {(typeof SIM_EVENTS)[number]} SimEvent */
 
 /**
  * @typedef {{ id: number, slug: string, i: number, j: number, paid: number, starter?: boolean, host?: number, slot?: string }} PlacedBuilding
@@ -56,20 +69,48 @@ export function newGameState(seed = (Math.random() * 2 ** 31) | 0) {
   };
 }
 
-/** Upgrades an older save in place; throws on an unknown future version. */
-export function migrateState(s) {
-  if (!s || typeof s !== 'object') throw new Error('invalid save');
-  if (s.version > SAVE_VERSION) throw new Error(`save version ${s.version} is newer than the game`);
-  const fresh = newGameState(s.seed);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isInt = (v) => Number.isInteger(v);
+
+/**
+ * Checks and upgrades a save (from localStorage or an older version). Works on a copy; the input is not changed.
+ * Throws on a save that cannot be used (not an object, newer version, broken core fields); drops broken entries.
+ * @returns {GameState}
+ */
+export function migrateState(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('invalid save');
+  if (isNum(input.version) && input.version > SAVE_VERSION) throw new Error(`save version ${input.version} is newer than the game`);
+  const s = structuredClone(input);
+  const fresh = newGameState(isInt(s.seed) ? s.seed : undefined);
   for (const k of Object.keys(fresh)) if (s[k] === undefined) s[k] = fresh[k];
-  for (const p of PRODUCTS) if (typeof s.stock[p.key] !== 'number') s.stock[p.key] = 0;
-  s.buildings = s.buildings.filter((b) => DEF[b.slug]);
+  for (const k of ['money', 'co2', 'elapsed', 'fogAcc']) if (!isNum(s[k]) || s[k] < 0) throw new Error(`invalid save: ${k}`);
+  if (!Array.isArray(s.buildings)) throw new Error('invalid save: buildings');
+
+  if (!s.stock || typeof s.stock !== 'object') s.stock = fresh.stock;
+  for (const p of PRODUCTS) if (!isNum(s.stock[p.key]) || s.stock[p.key] < 0) s.stock[p.key] = 0;
+  if (!s.reserves || typeof s.reserves !== 'object') s.reserves = fresh.reserves;
+  for (const [k, v] of Object.entries(fresh.reserves)) if (!isNum(s.reserves[k])) s.reserves[k] = v;
+  s.unlocked = Array.isArray(s.unlocked) ? [...new Set(s.unlocked.filter((x) => typeof x === 'string' && DEF[x]))] : fresh.unlocked;
+  s.cleared = Array.isArray(s.cleared) ? s.cleared.filter((x) => typeof x === 'string') : [];
+  if (!Array.isArray(s.fogBuckets) || s.fogBuckets.length !== BALANCE.fogWindowBuckets || !s.fogBuckets.every(isNum)) {
+    s.fogBuckets = fresh.fogBuckets;
+  }
+  if (!isInt(s.fogIndex) || s.fogIndex < 0 || s.fogIndex >= BALANCE.fogWindowBuckets) s.fogIndex = 0;
+
+  // Buildings: a known slug, whole-cell position, a unique id.
+  const seen = new Set();
+  s.buildings = s.buildings.filter((b) => b && typeof b === 'object' && DEF[b.slug] && isInt(b.id) && b.id > 0 && !seen.has(b.id) &&
+    isInt(b.i) && isInt(b.j) && (seen.add(b.id), true));
+  for (const b of s.buildings) if (!isNum(b.paid) || b.paid < 0) b.paid = 0;
   // Excavators and vehicles stand on a host now: older free-standing ones are removed with a full refund.
   const ids = new Set(s.buildings.map((b) => b.id));
-  for (const b of s.buildings) {
-    if (isAttachment(b.slug) && !(b.host && ids.has(b.host))) { s.money += b.paid; b.removed = true; }
-  }
-  s.buildings = s.buildings.filter((b) => !b.removed);
+  s.buildings = s.buildings.filter((b) => {
+    if (!isAttachment(b.slug) || (b.host && ids.has(b.host))) return true;
+    s.money += b.paid;
+    return false;
+  });
+  const maxId = s.buildings.reduce((m, b) => Math.max(m, b.id), 0);
+  if (!isInt(s.nextId) || s.nextId <= maxId) s.nextId = maxId + 1;
   s.version = SAVE_VERSION;
   return s;
 }
@@ -79,8 +120,8 @@ const rectsOverlap = (a, b) => a.i < b.i + b.w && b.i < a.i + a.w && a.j < b.j +
 const rectsAdjacent = (a, b) => !rectsOverlap(a, b) &&
   a.i - 1 < b.i + b.w && b.i < a.i + a.w + 1 && a.j - 1 < b.j + b.d && b.j < a.j + a.d + 1;
 
-/** Runtime view of a placed building (not saved). */
-class Unit {
+/** Runtime view of a placed building (not saved). Outside the Simulation it is read-only. */
+export class Unit {
   /** @param {PlacedBuilding} p */
   constructor(p) {
     this.p = p;
@@ -96,6 +137,7 @@ class Unit {
     this.emission = 0;       // pollution points per minute after reductions
   }
   get id() { return this.p.id; }
+  get slug() { return this.p.slug; }
   get attached() { return isAttachment(this.p.slug); }
   /** Grid cells taken; attachments take none. */
   get rect() { return { i: this.p.i, j: this.p.j, w: this.attached ? 0 : this.def.w, d: this.attached ? 0 : this.def.d }; }
@@ -125,7 +167,8 @@ export class Simulation {
     this.acc = 0;
     /** Fog bucket of the current game time; derived from the saved time, so it survives a load. */
     this.lastBucket = Math.floor(this.state.elapsed / BALANCE.fogBucketSeconds);
-    this.listeners = new Set();
+    /** @type {Emitter<SimEvent>} */
+    this.events = new Emitter(SIM_EVENTS);
     /** per-minute rates of the last step: { produced, consumed, demand } per product */
     this.rates = this.emptyRates();
     this.relink();
@@ -136,9 +179,13 @@ export class Simulation {
     return { produced: z(), consumed: z(), demand: z(), energyLoss: 0 };
   }
 
-  /** @param {(e: {type: string, [k: string]: any}) => void} fn */
-  on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  emit(type, data = {}) { for (const fn of this.listeners) fn({ type, ...data }); }
+  /**
+   * Subscribes to one or more events (see SIM_EVENTS). @returns {() => void} unsubscribe
+   * @param {SimEvent | SimEvent[]} types @param {(e: { type: SimEvent, [k: string]: any }) => void} fn
+   */
+  on(types, fn) { return this.events.on(types, fn); }
+  /** @param {SimEvent} type @param {object} [data] */
+  emit(type, data) { this.events.emit(type, data); }
 
   // ---------- pause ----------
   /** The logic stands still: paused by the player or the game is over. */
@@ -158,10 +205,14 @@ export class Simulation {
   setCo2Percent(pct) { this.state.co2 = Math.max(0, pct) / 100 * BALANCE.co2Full; }
   get gameOver() { return this.co2Percent >= BALANCE.co2Lethal; }
   unit(id) { return this.byId.get(id) ?? null; }
-  count(slug) { return this.units.filter((u) => u.p.slug === slug).length; }
-  hasTransformer() { return this.units.some((u) => u.def.transformer); }
+  /** Placed units of a type. */
+  unitsOf(slug) { return this.units.filter((u) => u.slug === slug); }
+  count(slug) { return this.unitsOf(slug).length; }
+  hasTransformer() { return this.links.transformer; }
+  /** Unlocked technologies (a copy). */
+  unlockedList() { return [...this.state.unlocked]; }
 
-  capacity() { return this.units.reduce((s, u) => s + (u.def.storage ?? 0), 0); }
+  capacity() { return this.links.capacity; }
   used() { return PRODUCTS.filter((p) => p.storage === 'shared').reduce((s, p) => s + this.state.stock[p.key], 0); }
 
   vehicleBonus() {
@@ -198,9 +249,7 @@ export class Simulation {
   }
 
   /** Full demand per minute of a product (all buildings at 100%). */
-  demandPerMinute(product) {
-    return this.units.reduce((s, u) => s + (u.def.needs[product] ?? 0), 0);
-  }
+  demandPerMinute(product) { return this.links.demand[product] ?? 0; }
   reserveAmount(product) { return (this.state.reserves[product] ?? 0) * this.demandPerMinute(product); }
   sellable(product) { return Math.max(0, Math.floor(this.state.stock[product] - this.reserveAmount(product))); }
 
@@ -351,12 +400,28 @@ export class Simulation {
     if (v.money !== undefined) this.state.money = Math.max(0, v.money);
     for (const [k, n] of Object.entries(v.stock ?? {})) if (PRODUCT[k]) this.state.stock[k] = Math.max(0, n);
     if (v.co2Percent !== undefined) this.setCo2Percent(v.co2Percent);
-    if (v.unlocked) this.state.unlocked = [...new Set(v.unlocked)];
+    if (v.unlocked) this.state.unlocked = [...new Set(v.unlocked.filter((s) => DEF[s]))];
     this.emit('debug');
   }
 
-  /** Recomputes links: attachments and their hosts, excavator–mine pairs, neighbouring scrubbers. */
+  /**
+   * Recomputes links: attachments and their hosts, excavator–mine pairs, neighbouring scrubbers, and the
+   * per-step groups and totals that only change when a unit is added or removed.
+   */
   relink() {
+    const demand = Object.fromEntries(PRODUCTS.map((p) => [p.key, 0]));
+    for (const u of this.units) for (const [p, q] of Object.entries(u.def.needs)) demand[p] += q;
+    const producers = this.units.filter((u) => u.def.produces.energy);
+    const others = this.units.filter((u) => !u.def.produces.energy);
+    this.links = {
+      producers,
+      others,
+      allocated: others.filter((u) => !u.def.excavator),
+      excavators: this.units.filter((u) => u.def.excavator),
+      demand,
+      capacity: this.units.reduce((s, u) => s + (u.def.storage ?? 0), 0),
+      transformer: this.units.some((u) => u.def.transformer),
+    };
     for (const u of this.units) { u.scrubbers = []; u.mine = null; u.excavator = null; u.host = null; u.attachments = []; }
     for (const u of this.units) {
       if (!u.p.host) continue;
@@ -416,7 +481,7 @@ export class Simulation {
     for (const u of this.units) u.status = 'ok';
 
     // 1. Energy producers (they need fuel, never energy).
-    const producers = this.units.filter((u) => u.def.produces.energy);
+    const { producers, others, allocated, excavators } = this.links;
     allocate(producers, () => 1);
     let energy = 0;
     for (const u of producers) energy += u.def.produces.energy * m * u.ratio;
@@ -425,17 +490,16 @@ export class Simulation {
     rates.energyLoss = loss / m;
 
     // 2. Energy shared proportionally; the stored energy counts too.
-    const others = this.units.filter((u) => !u.def.produces.energy);
     const energyDemand = others.reduce((s, u) => s + (u.def.needs.energy ?? 0) * m, 0);
     const available = S.energy + energy;
     const eRatio = energyDemand > 0 ? Math.min(1, available / energyDemand) : 1;
 
     // 3. Other inputs, then production.
-    allocate(others.filter((u) => !u.def.excavator), (u) => (u.def.needs.energy ? eRatio : 1));
+    allocate(allocated, (u) => (u.def.needs.energy ? eRatio : 1));
     for (const u of others) {
       if (u.def.needs.energy && eRatio < 1 && (u.status === 'ok')) u.status = eRatio <= 0 ? 'noEnergy' : 'lowEnergy';
     }
-    for (const u of this.units.filter((x) => x.def.excavator)) {
+    for (const u of excavators) {
       u.ratio = u.mine ? u.mine.ratio : 0;
       if (!u.mine) u.status = 'noMine';
     }
@@ -497,7 +561,7 @@ export class Simulation {
     }
 
     for (const p of PRODUCTS) { rates.produced[p.key] = produced[p.key] / m; rates.consumed[p.key] = consumed[p.key] / m; }
-    for (const p of PRODUCTS) rates.demand[p.key] = this.demandPerMinute(p.key);
+    Object.assign(rates.demand, this.links.demand);
     rates.produced.energy = energy / m;
     rates.emission = emission / m;
     this.rates = rates;

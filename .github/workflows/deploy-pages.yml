@@ -40,6 +40,15 @@ jobs:
             npm install
           fi
 
+      # Fast, browser-free checks: a rule or type error stops the deploy.
+      - name: Check game rules
+        working-directory: game
+        run: npm run simulate
+
+      - name: Type check
+        working-directory: game
+        run: npm run typecheck
+
       - name: Build game for GitHub Pages
         working-directory: game
         env:

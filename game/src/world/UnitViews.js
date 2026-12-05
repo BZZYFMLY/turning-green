@@ -1,3 +1,4 @@
+// @ts-check
 // How the placed buildings look in the world: instanced static models, animated clones with their own
 // mixer, smoke outlets, flame markers and the soft blob shadows. Owned by World; follows the Simulation's
 // units (add/remove on its build/destroy events) and never changes them.
@@ -52,7 +53,7 @@ export class UnitViews {
   setShadows(level) {
     this.castShadow = level === 'MEDIUM';
     for (const b of this.batches.values()) b.setCastShadow(this.castShadow);
-    for (const v of this.views.values()) v.obj?.traverse((o) => { if (o.isMesh) o.castShadow = this.castShadow; });
+    for (const v of this.views.values()) v.obj?.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = this.castShadow; });
     for (const m of this.blobs.meshes) m.visible = level === 'LOW';
   }
 
@@ -81,22 +82,22 @@ export class UnitViews {
   get hasAnimated() { for (const v of this.views.values()) if (v.obj) return true; return false; }
 
   add(u) {
-    const proto = this.lib.get(u.p.slug);
+    const proto = this.lib.get(u.slug);
     if (!proto) return;
     const { smoke, fx } = this.ctx;
     const c = footprintCenter(u.p.i, u.p.j, u.def.w, u.def.d);
     /** @type {UnitView} */
     const view = { unit: u, center: new THREE.Vector3(c.x, 0, c.z), rot: 0, emitters: [], flares: [], obj: null, mixer: null, acc: 0 };
     // An excavator or vehicle stands on its place on the host building.
-    const slot = u.host && (HOST_SLOTS[u.host.p.slug] ?? []).find((s) => s.id === u.p.slot);
-    if (slot) { const pose = this.slotPose(u.host, slot, u.p.slug); view.center.copy(pose.pos); view.rot = pose.rot; }
+    const slot = u.host && (HOST_SLOTS[u.host.slug] ?? []).find((s) => s.id === u.p.slot);
+    if (slot) { const pose = this.slotPose(u.host, slot, u.slug); view.center.copy(pose.pos); view.rot = pose.rot; }
     if (proto.clips.length) {
       // Animated in its study -> animated here (spec/animations.md): its own clone and mixer, first clip looping.
-      const obj = this.lib.cloneScene(u.p.slug);
+      const obj = this.lib.cloneScene(u.slug);
       obj.position.copy(view.center);
       obj.rotation.y = view.rot;
       obj.userData.unitId = u.id;
-      obj.traverse((o) => { if (o.isMesh) o.castShadow = this.castShadow; });
+      obj.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = this.castShadow; });
       this.ctx.root.add(obj);
       view.obj = obj;
       view.mixer = new THREE.AnimationMixer(obj);
@@ -110,7 +111,7 @@ export class UnitViews {
     } else {
       const q = new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, view.rot);
       const m = new THREE.Matrix4().compose(new THREE.Vector3(view.center.x, 0, view.center.z), q, new THREE.Vector3(1, 1, 1));
-      this.batchFor(u.p.slug).add(u.id, m);
+      this.batchFor(u.slug).add(u.id, m);
       for (const e of proto.emitters) {
         const p = e.local.clone().applyQuaternion(q).add(view.center);
         view.emitters.push(smoke.add({ getPos: (out) => out.copy(p), params: e.params }));
@@ -133,10 +134,9 @@ export class UnitViews {
     for (const e of view.emitters) this.ctx.smoke.remove(e);   // a destroyed instance's outlets stop
     this.ctx.fx.removeUnit(u);
     if (view.obj) {
-      view.mixer.stopAllAction();
-      this.ctx.root.remove(view.obj);
+      this.dropAnimated(view);
     } else {
-      this.batches.get(u.p.slug)?.remove(u.id);
+      this.batches.get(u.slug)?.remove(u.id);
     }
     this.blobs.remove(u.id);
     this.views.delete(u.id);
@@ -183,16 +183,26 @@ export class UnitViews {
   nearestWorking(slugs, from, test = (u) => u.ratio > 0) {
     let best = Infinity, ratio = 0;
     for (const v of this.views.values()) {
-      if (!slugs.includes(v.unit.p.slug) || !test(v.unit)) continue;
+      if (!slugs.includes(v.unit.slug) || !test(v.unit)) continue;
       const d = v.center.distanceTo(from);
       if (d < best) { best = d; ratio = v.unit.ratio; }
     }
     return { distance: best, ratio };
   }
 
+  /** Stops and removes an animated clone; its geometry and materials are shared with the ModelLibrary. */
+  dropAnimated(view) {
+    view.mixer.stopAllAction();
+    view.mixer.uncacheRoot(view.obj);
+    this.ctx.root.remove(view.obj);
+    view.obj = null;
+    view.mixer = null;
+  }
+
   dispose() {
     for (const b of this.batches.values()) b.dispose();
-    for (const v of this.views.values()) v.mixer?.stopAllAction();
+    for (const v of this.views.values()) if (v.obj) this.dropAnimated(v);
+    this.views.clear();
     this.blobs.dispose();
     this.blobGeo.dispose();
     this.blobMat.map.dispose();

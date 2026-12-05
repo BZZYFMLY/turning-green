@@ -1,3 +1,4 @@
+// @ts-check
 // Grid conversions shared by the world, the ghost and the camera. Cells are 5 m (scripts/footprints.js).
 import footprints from '../config/footprints.js';
 

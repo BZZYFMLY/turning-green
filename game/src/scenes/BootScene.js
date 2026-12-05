@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { services } from '../services.js';
 import { ModelLibrary } from '../assets/ModelLibrary.js';
 import { CardRenderer } from '../cards/CardRenderer.js';
+import { createWorldRenderer } from '../world/World.js';
 import { AudioController, AUDIO_FILES, MUSIC_URL } from '../audio/AudioController.js';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
@@ -42,6 +43,7 @@ export class BootScene extends Phaser.Scene {
       console.error(e);
       return;
     }
+    services.worldRenderer = createWorldRenderer(services.root);
     services.cards = new CardRenderer(services.root, services.lib);
     services.audio = new AudioController(this.sound);
     services.audio.startMusic();   // fetched in the background; plays in the main menu and in the game (spec/sfx.md)

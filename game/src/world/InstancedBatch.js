@@ -1,3 +1,4 @@
+// @ts-check
 // One InstancedMesh per merged material group of a model; instances are added and removed by key.
 import * as THREE from 'three';
 

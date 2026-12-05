@@ -41,6 +41,7 @@ const en = {
   },
   levels: { OFF: 'OFF', ON: 'ON', LOW: 'LOW', MEDIUM: 'MEDIUM', HIGH: 'HIGH', ULTRA: 'ULTRA', NEAR: 'NEAR', FAR: 'FAR' },
   weakNote: 'No graphics acceleration detected: graphics started on low settings.',
+  contextLost: 'The browser stopped the game\'s graphics (WebGL context lost).\nReload the page to continue; your saves are kept.',
   status: {
     ok: 'Running', lowEnergy: 'Energy shortage', noEnergy: 'Stopped: no energy', noInput: 'Stopped: missing input',
     lowInput: 'Input running low', noMine: 'NO MINE', spentFull: 'Stopped: spent fuel storage full',
@@ -104,8 +105,36 @@ const en = {
     Extraction: 'Extraction', Energy: 'Energy', Processing: 'Processing', Storage: 'Storage', Environment: 'Environment',
     Infrastructure: 'Infrastructure', Vehicle: 'Vehicle', Decoration: 'Decoration',
   },
-  // Building names and effects: English values come from src/config/buildings.js.
-  buildings: {},
+  // Building names and effects (the only place for them: src/config/buildings.js holds no text).
+  buildings: {
+    'coal-mine': { name: 'Coal Mine' },
+    'oil-pumpjack': { name: 'Oil Pumpjack' },
+    warehouse: { name: 'Warehouse', effect: '+500 storage' },
+    'wind-turbine': { name: 'Wind Turbine' },
+    'solar-park': { name: 'Solar Park' },
+    powerplant: { name: 'Power Plant' },
+    'transformer-station': { name: 'Transformer', effect: 'Removes the 10% energy loss' },
+    'gas-drilling-rig': { name: 'Gas Drilling Rig' },
+    'loading-warehouse': { name: 'Loading Warehouse', effect: '+1000 storage' },
+    'solar-farm': { name: 'Solar Farm' },
+    'power-station': { name: 'Thermal Power Station' },
+    'oil-drilling-rig': { name: 'Oil Drilling Rig' },
+    'oil-refinery': { name: 'Oil Refinery' },
+    excavator: { name: 'Excavator', effect: 'Stands on a coal or uranium mine: +50% output (1 per mine)' },
+    scrubbers: { name: 'Wet Scrubber', effect: '-80% pollution of neighbours' },
+    'scrubber-dry': { name: 'Dry Scrubber', effect: '-50% pollution of neighbours' },
+    'uranium-mine': { name: 'Uranium Mine' },
+    truck: { name: 'Truck', effect: 'Stands at a warehouse: +1% sell price (max +10% for all vehicles)' },
+    'tanker-truck': { name: 'Tanker Truck', effect: 'Stands at a warehouse: +1% sell price (max +10% for all vehicles)' },
+    'semi-truck': { name: 'Semi Truck', effect: 'Backs into the open bay of a loading warehouse: +1% sell price (max +10%)' },
+    factory: { name: 'Factory' },
+    'uranium-enrichment-plant': { name: 'Uranium Enrichment Plant' },
+    'nuclear-plant': { name: 'Nuclear Power Plant' },
+    forest: { name: 'Forest' },
+    lake: { name: 'Lake' },
+    'tree-field': { name: 'Tree Field' },
+    'bush-field': { name: 'Bush Field' },
+  },
 };
 
 const hu = {
@@ -148,6 +177,7 @@ const hu = {
   },
   levels: { OFF: 'KI', ON: 'BE', LOW: 'ALACSONY', MEDIUM: 'KÖZEPES', HIGH: 'MAGAS', ULTRA: 'ULTRA', NEAR: 'KÖZELI', FAR: 'TÁVOLI' },
   weakNote: 'Nincs grafikus gyorsítás: a játék alacsony grafikai beállítással indult.',
+  contextLost: 'A böngésző leállította a játék grafikáját (elveszett a WebGL-kontextus).\nTöltsd újra az oldalt a folytatáshoz; a mentések megmaradnak.',
   status: {
     ok: 'Működik', lowEnergy: 'Energiahiány', noEnergy: 'Leállt: nincs energia', noInput: 'Leállt: hiányzik az alapanyag',
     lowInput: 'Fogy az alapanyag', noMine: 'NINCS BÁNYA', spentFull: 'Leállt: megtelt a kiégett fűtőelem tárolója',

@@ -1,3 +1,4 @@
+// @ts-check
 // The particle extras of the world (fx/extras.js): flame, sparks, dust, scrubber steam, leaves, pollen, mist,
 // construction dust and the rare weather. Owned by World; everything here is visual only and is switched off
 // below the HIGH particle level (the systems get a cap of 0 and do no work).
