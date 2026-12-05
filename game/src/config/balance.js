@@ -1,0 +1,23 @@
+// Balance constants. Source: spec/buildings-and-tech-tree.md, spec/game-dilemma.md,
+// spec/dashboard.md, spec/lighting-shadows-particles.md. (javaslat) = proposal not yet approved.
+
+export const BALANCE = {
+  startMoney: 1000,                 // (javaslat)
+  startStock: { energy: 150 },      // approved; 0 coal is a proposal
+  energyLoss: 0.1,                  // lost without a transformer
+  spentFuelCapacity: 100,
+  spentFuelRemovalFee: 25,          // $ per unit, automatic
+  decorationFine: 20,               // $ per decorated cell built over
+  specializationDiscount: 0.1,
+  vehicleBonusEach: 0.01,
+  vehicleBonusMax: 0.1,
+  excavatorBoost: 0.5,
+  scrubCap: 0.9,                    // (javaslat) multiplicative stacking, at most 90%
+  reserveMinutesDefault: 5,         // operating reserve kept back from selling
+  destroyRefund: 0.5,
+  secondsPerDay: 120,               // 1 game day = 2 real minutes
+  fogWindowBuckets: 120,            // (javaslat) 120 buckets of 5 s = last 5 game days
+  fogBucketSeconds: 5,
+  fogReference: 500,                // (javaslat) E_ref: emission of the last 5 days that means full fog
+  simStep: 0.1,                     // seconds per logic step
+};

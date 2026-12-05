@@ -1,0 +1,67 @@
+// Device-level settings in localStorage (not per save). Spec: spec/pause-menu.md#settings.
+const KEY = 'turning-green:settings';
+
+export const PARTICLE_LEVELS = ['OFF', 'LOW', 'MEDIUM', 'HIGH', 'ULTRA'];
+export const PARTICLE_CAP = { OFF: 0, LOW: 500, MEDIUM: 1500, HIGH: 3000, ULTRA: 4000 };
+export const SHADOW_LEVELS = ['OFF', 'LOW', 'MEDIUM'];
+export const RENDER_DISTANCES = ['NEAR', 'MEDIUM', 'FAR'];
+/** Render distance in metres per level (javaslat; to be tuned by measurement). */
+export const RENDER_METRES = { NEAR: 260, MEDIUM: 420, FAR: 700 };
+
+const BASE = {
+  mainVolume: 0.8,
+  musicVolume: 0.5,
+  sfxVolume: 0.8,
+  music: true,
+  sensitivity: 1,
+  fov: 55,
+  renderDistance: 'MEDIUM',
+  particles: 'MEDIUM',
+  shadows: 'LOW',
+};
+
+/** Starting values on a machine without graphics acceleration (spec/pause-menu.md#gyenge-gépek). */
+const WEAK = { particles: 'LOW', shadows: 'OFF', renderDistance: 'NEAR' };
+
+const VALID = {
+  mainVolume: (v) => typeof v === 'number' && v >= 0 && v <= 1,
+  musicVolume: (v) => typeof v === 'number' && v >= 0 && v <= 1,
+  sfxVolume: (v) => typeof v === 'number' && v >= 0 && v <= 1,
+  music: (v) => typeof v === 'boolean',
+  sensitivity: (v) => typeof v === 'number' && v >= 0.25 && v <= 2,
+  fov: (v) => typeof v === 'number' && v >= 40 && v <= 80,
+  renderDistance: (v) => RENDER_DISTANCES.includes(v),
+  particles: (v) => PARTICLE_LEVELS.includes(v),
+  shadows: (v) => SHADOW_LEVELS.includes(v),
+};
+
+class SettingsStore {
+  constructor() {
+    this.listeners = new Set();
+    this.weak = false;
+    this.values = { ...BASE };
+  }
+
+  /** Loads saved values; missing or invalid ones fall back to the (weak-machine aware) defaults. */
+  init(weakMachine) {
+    this.weak = weakMachine;
+    const defaults = { ...BASE, ...(weakMachine ? WEAK : {}) };
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { saved = {}; }
+    this.values = Object.fromEntries(Object.keys(BASE).map((k) => [k, VALID[k](saved[k]) ? saved[k] : defaults[k]]));
+  }
+
+  get(k) { return this.values[k]; }
+
+  set(k, v) {
+    if (!VALID[k](v) || this.values[k] === v) return;
+    this.values[k] = v;
+    try { localStorage.setItem(KEY, JSON.stringify(this.values)); } catch { /* storage full or blocked: keep in memory */ }
+    for (const fn of this.listeners) fn(k, v);
+  }
+
+  /** @param {(key: string, value: any) => void} fn @returns {() => void} unsubscribe */
+  on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+}
+
+export const settings = new SettingsStore();

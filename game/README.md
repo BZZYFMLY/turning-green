@@ -1,0 +1,51 @@
+# Turnin' Green – production game
+
+Browser game built with Phaser 4 (UI, game loop), Three.js (3D world, build cards, wiki) and Vite. Plain JavaScript.
+The specification in [`../spec/`](../spec/) is the source of truth; the implementation plan is in [`../plans/implementation-plan.md`](../plans/implementation-plan.md).
+
+## Commands
+
+```bash
+npm install
+npm run dev          # dev server (reads the shared ../assets folder)
+npm run build        # production build into dist/ (base './')
+npm run preview      # serve dist/
+npm run simulate     # rule and balance checks of the game logic in Node (no browser)
+npm run footprints   # regenerate src/config/footprints.js after a model changes size
+```
+
+GitHub Pages builds with `npm run build -- --base=/<repo>/` (see `.github/workflows/deploy-pages.yml`).
+To check the subpath build locally: `npx vite build --base=/turning-green/` then `npx vite preview --base=/turning-green/`
+(in Git Bash prefix both with `MSYS_NO_PATHCONV=1`, otherwise the base path is turned into a Windows path).
+
+`?debug` in the URL exposes `window.__tg` (game, services, settings) for automated checks; `F3` in game shows fps, draw calls and triangles.
+
+## Structure
+
+| Folder | Owns |
+|---|---|
+| `src/config/` | data from the spec tables: buildings, products, balance, generated footprints |
+| `src/sim/` | renderer-independent logic (`Simulation`, decorations); runs in Node |
+| `src/state/` | save slots and device settings (`localStorage`, `turning-green:` prefix) |
+| `src/assets/` | `ModelLibrary`: loads every GLB once, merges static models per material class, reads `Smoke_*` markers |
+| `src/world/` | Three.js world: instanced buildings and decorations, animated instances, camera, ghost, shadows, fog |
+| `src/fx/` | pooled smoke particles |
+| `src/cards/` | one shared renderer for the live models on the BUILD cards and in the wiki |
+| `src/audio/` | music, placement sounds, distance-based engine sounds |
+| `src/scenes/` | Phaser scenes: Boot, MainMenu, Wiki, Game, Hud, Dashboard (+ `dashboard/` pages), Pause |
+| `src/ui/` | small UI toolkit, settings panel, save dialogs, shared texts |
+
+Canvas layers (all in `#root`): world (Three.js, owned by `GameScene`), UI (Phaser, transparent), cards (Three.js, owned by
+`CardRenderer`, lets the pointer through). One loop: Phaser steps the scenes, the scenes run the logic and call the Three.js renders.
+
+## Implementation decisions not fixed by the spec
+
+- Grid cell 5 m; footprints from the GLB bounding boxes (`npm run footprints`); buildings are not rotated.
+- Technologies with no unlock price and no prerequisite (coal mine, pumpjack, warehouse, wind turbine, solar park) are unlocked at the start.
+- `DESTROY` refunds half of everything paid for the building, decoration fine included; the starting buildings refund $0.
+- Decorations come from a per-save seed; near the camera (3×3 chunks) the full model, further out a low-poly stand-in.
+- Render distances NEAR / MEDIUM / FAR = 260 / 420 / 700 m (to be tuned by measurement).
+- World materials are Lambert and the world canvas has no MSAA: measured on an Intel UHD (integrated) at 1080p with 50 buildings
+  this went from 17–29 fps to 31–39 fps. `?aa=1` turns MSAA on for comparison. Cards and the wiki keep the original PBR materials.
+- The dashboard opens with `Tab` or the HUD button; `Esc` cancels placement, then closes the dashboard or info popup, then opens the pause menu.
+- Card and wiki smoke has its own small pool (300 per model), outside the world's PARTICLE QUALITY budget.

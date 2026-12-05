@@ -1,0 +1,55 @@
+// Pause menu (spec/pause-menu.md): opened with Esc, the game stands still meanwhile.
+// Settings on top, CREATE SAVE and QUIT TO MAIN MENU below.
+import Phaser from 'phaser';
+import { Ui, T } from '../ui/Ui.js';
+import { buildSettings, settingsHeight } from '../ui/SettingsPanel.js';
+import { saveDialog } from '../ui/dialogs.js';
+import { S } from '../strings.js';
+
+export class PauseScene extends Phaser.Scene {
+  constructor() { super('Pause'); }
+
+  create() {
+    this.ui = new Ui(this);
+    this.needsBuild = true;
+    this.onResize = () => { this.needsBuild = true; };
+    this.scale.on('resize', this.onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', this.onResize));
+  }
+
+  get game3() { return this.scene.get('Game'); }
+
+  update() {
+    if (this.needsBuild) { this.needsBuild = false; this.build(); }
+  }
+
+  build() {
+    const ui = this.ui;
+    ui.clear();
+    const m = ui.modal(640, settingsHeight() + 210, { title: 'PAUSED', dim: 0.45 });
+    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => this.game3.closePause(), { style: 'plain', size: 18 });
+    ui.text(m.x + 28, m.y + 50, 'The game stands still while this menu is open. Esc resumes.', { size: 13, color: T.c.dim });
+    ui.text(m.x + 28, m.y + 78, S.settings, { size: 13, bold: true, color: T.c.accent });
+    const h = buildSettings(ui, m.x + 28, m.y + 100, m.w - 56);
+    const by = m.y + 100 + h + 22;
+    const bw = (m.w - 56 - 24) / 3;
+    ui.button(m.x + 28, by, bw, 46, S.resume, () => this.game3.closePause(), { style: 'outline', size: 15 });
+    ui.button(m.x + 40 + bw, by, bw, 46, S.createSave, () => saveDialog(this, () => this.game3.snapshot()), { style: 'filled', size: 15 });
+    ui.button(m.x + 52 + bw * 2, by, bw, 46, S.quitToMenu, () => this.askQuit(), { style: 'outline', size: 14 });
+  }
+
+  /** SAVE BEFORE QUITTING? THANKS, NAH (left) / YES, SURE (right). */
+  askQuit() {
+    const ui = new Ui(this, 1200);
+    const m = ui.modal(460, 190);
+    ui.text(m.x + m.w / 2, m.y + 58, S.saveBeforeQuit, { size: 20, bold: true, origin: [0.5, 0.5] });
+    const close = () => this.time.delayedCall(0, () => ui.clear());
+    const bw = (m.w - 64) / 2;
+    ui.button(m.x + 24, m.y + m.h - 66, bw, 44, S.thanksNah, () => { close(); this.game3.quitToMenu(); });
+    ui.button(m.x + 40 + bw, m.y + m.h - 66, bw, 44, S.yesSure, () => {
+      close();
+      // After a successful save the game returns to the main menu; closing the window goes back to the pause menu.
+      saveDialog(this, () => this.game3.snapshot(), { onSaved: () => this.time.delayedCall(600, () => this.game3.quitToMenu()) });
+    }, { style: 'filled' });
+  }
+}

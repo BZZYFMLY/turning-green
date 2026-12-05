@@ -1,0 +1,73 @@
+// Deterministic decorations of the infinite map (spec/buildings-and-tech-tree.md#pálya).
+// The map is split into chunks; each chunk's forests, lakes and fields come from the save's seed,
+// so a save only stores the seed and the ids of the decorations built over.
+import { DECORATIONS } from '../config/buildings.js';
+
+export const CHUNK = 16;               // cells per chunk side
+const CLEAR_RADIUS = 12;               // no decoration this close to the origin (start area)
+const WEIGHTS = { forest: 3, 'tree-field': 3, 'bush-field': 3, lake: 1.5 };
+
+/** Small seeded PRNG (mulberry32). */
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const hash = (seed, x, z) => (Math.imul(seed ^ 0x9e3779b9, 73856093) ^ Math.imul(x, 19349663) ^ Math.imul(z, 83492791)) >>> 0;
+
+/**
+ * @typedef {{ id: string, slug: string, i: number, j: number, w: number, d: number }} Decoration
+ */
+
+export class DecorMap {
+  /** @param {number} seed */
+  constructor(seed) {
+    this.seed = seed;
+    /** @type {Map<string, Decoration[]>} */
+    this.chunks = new Map();
+  }
+
+  /** @returns {Decoration[]} */
+  chunk(cx, cz) {
+    const key = `${cx},${cz}`;
+    let list = this.chunks.get(key);
+    if (list) return list;
+    list = [];
+    const r = rng(hash(this.seed, cx, cz));
+    const total = Object.values(WEIGHTS).reduce((a, b) => a + b, 0);
+    const tries = 2 + Math.floor(r() * 4);
+    for (let k = 0; k < tries; k++) {
+      let pick = r() * total, slug = 'forest';
+      for (const [s, w] of Object.entries(WEIGHTS)) { pick -= w; if (pick <= 0) { slug = s; break; } }
+      const def = DECORATIONS.find((d) => d.slug === slug);
+      const i = cx * CHUNK + Math.floor(r() * (CHUNK - def.w + 1));
+      const j = cz * CHUNK + Math.floor(r() * (CHUNK - def.d + 1));
+      if (Math.abs(i + def.w / 2) < CLEAR_RADIUS && Math.abs(j + def.d / 2) < CLEAR_RADIUS) continue;
+      if (list.some((o) => i < o.i + o.w && o.i < i + def.w && j < o.j + o.d && o.j < j + def.d)) continue;
+      list.push({ id: `${cx},${cz},${k}`, slug, i, j, w: def.w, d: def.d });
+    }
+    this.chunks.set(key, list);
+    return list;
+  }
+
+  /** Decorations overlapping a cell rectangle (they never cross chunk borders). */
+  inRect(i, j, w, d) {
+    const out = [];
+    const c0x = Math.floor(i / CHUNK), c1x = Math.floor((i + w - 1) / CHUNK);
+    const c0z = Math.floor(j / CHUNK), c1z = Math.floor((j + d - 1) / CHUNK);
+    for (let cx = c0x; cx <= c1x; cx++) {
+      for (let cz = c0z; cz <= c1z; cz++) {
+        for (const o of this.chunk(cx, cz)) {
+          if (i < o.i + o.w && o.i < i + w && j < o.j + o.d && o.j < j + d) out.push(o);
+        }
+      }
+    }
+    return out;
+  }
+}

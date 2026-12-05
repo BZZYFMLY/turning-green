@@ -1,0 +1,41 @@
+// Desktop entry point (loaded by index.html after the mobile check).
+// Canvas layers in #root, each with one owner: world (Three.js, bottom, GameScene), UI (Phaser, middle,
+// transparent), cards (Three.js, top, CardRenderer; pointer events pass through to Phaser).
+// One game loop: Phaser steps the scenes; the scenes run the logic and call the Three.js renders.
+import Phaser from 'phaser';
+import { services } from './services.js';
+import { settings } from './state/settingsStore.js';
+import { detectWeakMachine } from './boot/weakMachine.js';
+import { BootScene } from './scenes/BootScene.js';
+import { MainMenuScene } from './scenes/MainMenuScene.js';
+import { WikiScene } from './scenes/WikiScene.js';
+import { GameScene } from './scenes/GameScene.js';
+import { HudScene } from './scenes/HudScene.js';
+import { DashboardScene } from './scenes/DashboardScene.js';
+import { PauseScene } from './scenes/PauseScene.js';
+
+services.root = document.getElementById('root');
+services.weak = detectWeakMachine();
+settings.init(services.weak.weak);
+
+const game = new Phaser.Game({
+  type: Phaser.WEBGL,
+  parent: 'ui-layer',
+  transparent: true,
+  banner: false,
+  scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
+  input: { mouse: { preventDefaultWheel: true } },
+  disableContextMenu: true,
+  scene: [BootScene, MainMenuScene, WikiScene, GameScene, HudScene, DashboardScene, PauseScene],
+});
+
+// Resizing is handled in one place for the Three.js canvases; Phaser resizes its own.
+game.scale.on('resize', (size) => {
+  services.world?.resize(size.width, size.height);
+  services.cards?.resize(size.width, size.height);
+});
+
+document.getElementById('loading')?.remove();
+
+// ?debug exposes the running objects for automated checks and the browser console.
+if (new URLSearchParams(location.search).has('debug')) window.__tg = { game, services, settings };

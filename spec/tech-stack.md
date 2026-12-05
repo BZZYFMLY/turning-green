@@ -28,8 +28,8 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu
 
 ## Jelenlegi állapot
 
-- A `game/` mappa **még nem létezik**.
-- A `.github/workflows/deploy-pages.yml` a `game/` projektet építi és `game/dist`-et teszi ki. **Amíg a `game/` (saját `package.json`-nal és `build` szkripttel) nem készül el, a `main` ágra küldött commitok telepítése hibára fut.**
+- A `game/` első játszható verziója elkészült (2026-12-05): `phaser ^4.2.1`, `three ^0.187.0`, `vite ^8.4.1`; leírás és a megvalósítási döntések: [`game/README.md`](../game/README.md), állapot: [implementációs terv](../plans/implementation-plan.md#10-megvalósítás-állapota-2026-12-05).
+- A `.github/workflows/deploy-pages.yml` a `game/` projektet építi és `game/dist`-et teszi ki.
 - A `study/` projektek a `three ^0.187.0`, `vite ^8.4.0` és (ahol van Phaser) `phaser ^3.90.0` verziókat adják meg.
 - Elkészült eszközök: GLB modellek (`assets/models/`, 46 MB a forrásfájlokkal együtt), zene és hangeffektek (`assets/music/`, `assets/sfx/`), ikonok (`assets/icons/`).
 

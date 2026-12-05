@@ -1,0 +1,20 @@
+{
+  "name": "turning-green",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "simulate": "node scripts/simulate.js",
+    "footprints": "node scripts/footprints.js"
+  },
+  "dependencies": {
+    "phaser": "^4.2.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

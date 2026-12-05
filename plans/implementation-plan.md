@@ -314,3 +314,25 @@ M2 (logika) és M3 (pálya) párhuzamosan haladhat; az M4 mindkettőt igényli. 
 7. A Base44 látványterv bejelentkezést igényelhet; a UI-t a spec szöveges leírása alapján építjük.
 8. A referencia-laptop kiválasztása a mérésekhez.
 9. A hangfájlok licence.
+
+## 10. Megvalósítás állapota (2026-12-05)
+
+Az első játszható verzió elkészült a `game/` mappában; felépítés és döntések: [`game/README.md`](../game/README.md).
+
+| Mérföldkő | Állapot |
+|---|---|
+| M0 study | **kihagyva**: a rétegezés közvetlenül a `game/`-ben készült, és ott mértük egy integrált GPU-n (Intel UHD, D3D11) |
+| M1 váz, mobil, alútvonal | kész; mobilon csak a tájékoztató, nehéz fájl nem töltődik le (ellenőrizve) |
+| M2 logika, mentés, beállítások | kész; `npm run simulate`: 22 spec-példa ellenőrizve |
+| M3 pálya, kamera, fény, folt-árnyék | kész; díszítő-LOD a háromszögszám miatt |
+| M4 építés, rombolás, kijelölés | kész (forgatás nincs) |
+| M5 HUD, irányítópult, pause, főmenü | kész |
+| M6 kártya-renderer, wiki | kész |
+| M7 füst | kész, csúszkával, a kártyákon és a wikiben is |
+| M8 köd, árnyékbeállítás, gyenge gép | kész; SwiftShader alatt `LOW` / `OFF` / `NEAR` indulás ellenőrizve |
+| M9 hang, animáció | kész; a hang hallhatóságát nem ellenőriztük (headless böngésző) |
+| M10 optimalizálás, kiadás | részben: GLB-tömörítés nincs; QA-kör csak Chrome-ban |
+
+**Mérés** (Chrome, Intel UHD integrált GPU, 1920×1080, 50 épület, `LOW` árnyék, `MEDIUM` részecske): 31–39 kép/mp, kb. 205–220 draw call, kb. 600–630 ezer háromszög. A háromszögszám a keret (500 ezer) felett van, főleg a `coal-mine` (58 ezer) és az `uranium-mine` (45 ezer) miatt; a 30 kép/mp ettől még teljesült, de kis tartalékkal. A mérés zajos volt (ugyanaz a nézet 17–39 kép/mp között szórt a módosítások előtt és után).
+
+**Nem ellenőrzött:** Edge és Firefox; valódi (nem headless) böngészőablak; a hangok hallhatósága és a térbeli gépzaj; GitHub Pages-telepítés (csak helyi alútvonalas `vite preview`); hosszú játékmenet és balansz.

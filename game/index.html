@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Turnin' Green</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1d33'/%3E%3Cpath d='M16 5c6 4 9 9 7 15-2 5-7 7-7 7s-5-2-7-7C7 14 10 9 16 5z' fill='%238fd3ff'/%3E%3C/svg%3E" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1d33; font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+    #root { position: fixed; inset: 0; }
+    .layer { position: absolute; left: 0; top: 0; }
+    .world-layer { z-index: 0; }
+    #ui-layer { position: absolute; inset: 0; z-index: 1; }
+    .card-layer { z-index: 2; pointer-events: none; }
+    #mobile { display: none; position: fixed; inset: 0; color: #e8f1fb; text-align: center;
+      background-color: #0b1d33;
+      background-image: linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px);
+      background-size: 32px 32px; flex-direction: column; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+    #mobile h1 { color: #8fd3ff; font-size: clamp(36px, 10vw, 72px); line-height: 1; margin: 0 0 32px; }
+    #mobile p { font-size: clamp(16px, 4.5vw, 24px); font-weight: bold; max-width: 28em; margin: 0; }
+    #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #8fa9c7; font-size: 18px; }
+    #error { display: none; position: fixed; inset: 0; color: #ff6b6b; padding: 32px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div id="root"><div id="ui-layer"></div></div>
+  <div id="loading">Loading…</div>
+  <div id="mobile"><h1>TURNIN'<br />GREEN</h1><p>THIS GAME ONLY WORKS ON A DESKTOP COMPUTER.</p></div>
+  <div id="error"></div>
+  <script type="module">
+    // Mobile gate (spec/main-menu.md#mobil-eszközök): phones and tablets only get this screen;
+    // the game code, models and sounds are loaded with a dynamic import on desktops only.
+    const ua = navigator.userAgent || '';
+    const mobile = navigator.userAgentData?.mobile === true
+      || /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|PlayBook|BB10|Opera Mini|IEMobile/i.test(ua)
+      || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)   // iPadOS reports itself as a Mac
+      || matchMedia('(hover: none) and (pointer: coarse)').matches;
+    if (mobile) {
+      document.getElementById('loading').remove();
+      document.getElementById('root').remove();
+      document.getElementById('mobile').style.display = 'flex';
+    } else {
+      import('./src/main.js').catch((e) => {
+        const el = document.getElementById('error');
+        el.style.display = 'block';
+        el.textContent = 'The game failed to start:\n' + (e?.stack || e);
+      });
+    }
+  </script>
+</body>
+</html>
