@@ -1,16 +1,16 @@
-# Tanker truck study
+# Tartálykocsi study
 
-Interactive viewer for `assets/models/tanker-truck/tanker-truck.glb`: a long-nose (conventional cab) tanker truck, ~10.6 m long, ~2.5 m wide (3.1 m with mirrors), ~3.9 m high, with a tandem rear axle and a 6 m tank.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/tanker-truck/tanker-truck.glb` modellhez: egy hosszú orrú (hagyományos fülkés) tartálykocsi, kb. 10,6 m hosszú, kb. 2,5 m széles (tükrökkel 3,1 m), kb. 3,9 m magas, tandem hátsó tengellyel és 6 m-es tartállyal.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
-Smoke rises from every marked `Smoke_*` node (`src/smoke.js`, parameters from the node's glTF extras; see `spec/environment.md`).
+Minden `Smoke_*` jelölésű node-ból füst száll fel (`src/smoke.js`, a paraméterek a node glTF extras mezőjéből jönnek; lásd `spec/environment.md`).
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation, spin the wheels (`Wheel_*` nodes, origin at the wheel centre) or reset the camera.
+Irányítás: húzással forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, megforgathatók a kerekek (`Wheel_*` node-ok, origójuk a kerék közepén), vagy visszaállítható a kamera.
 
-Provenance: built by `assets/models/tanker-truck/scripts/tanker-truck.py` (Blender 5.2, headless); source `.blend` next to the GLB. Re-run the script and refresh the page to regenerate.
+Eredet: az `assets/models/tanker-truck/scripts/tanker-truck.py` készíti (Blender 5.2, headless); a forrás `.blend` a GLB mellett van. Az újrageneráláshoz futtasd újra a szkriptet, és frissítsd az oldalt.

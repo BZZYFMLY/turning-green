@@ -1,21 +1,21 @@
-# Uranium Mine study
+# Uránbánya study
 
-Interactive viewer for `assets/models/uranium-mine/uranium-mine.glb`: a 35 x 21 m stylised low-poly uranium mine (~19.7 m high, skirt bottom on `z = 0`):
+Interaktív nézegető az `assets/models/uranium-mine/uranium-mine.glb` modellhez: egy 35 x 21 m-es stilizált, low-poly uránbánya (kb. 19,7 m magas, a szoknya alja `z = 0`-n):
 
-- **Open-pit terraced quarry & underground adit** (`-X/+Y`): 3-bench rocky mesa with glowing uranium ore seams and crystal clusters, concrete blast portal, narrow-gauge rails, two glowing ore carts, ventilation ducting, and rim guardrails.
-- **Assay lab, decon booth & generator yard** (`-X/-Y`): modular lab building with radiation signage, attached decon shower, diesel generator with `Smoke_Generator` emitter, fuel tank, and floodlight tower.
-- **Radiation portal monitor & gate** (front haul road): twin scanner pillars with overhead gantry straddling the compacted gravel haul road.
-- **Ore processing & tailings** (center-right): primary jaw crusher tower with grizzly bars, stairs, red/white striped exhaust stack (`Smoke_Vent` emitter), covered truss conveyor, ore stockpile with uranium nuggets, twin chemical leach tanks with catwalk & piping, and a bermed teal tailings pond.
-- **Headframe & yellowcake yard** (`+X`): 16.5 m steel lattice headframe with skip, sheave wheel, aviation beacon, hoist house, haul truck, palletized yellowcake drums, and a forklift carrying a drum.
+- **Teraszos külszíni fejtés és földalatti táró** (`-X/+Y`): háromlépcsős sziklás fennsík világító uránérc-erekkel és kristálycsoportokkal, beton robbantott bejárat, keskeny nyomtávú sínek, két világító érccsille, szellőzőcsövek és peremkorlátok.
+- **Labor, mentesítő fülke és aggregátorudvar** (`-X/-Y`): moduláris laborépület sugárveszély-jelzéssel, hozzá csatolt mentesítő zuhany, dízelaggregátor `Smoke_Generator` kibocsátóval, üzemanyagtartály és reflektortorony.
+- **Sugárzásmérő kapu és sorompó** (az elülső szállítóúton): két szkenneroszlop felső kerettel a tömörített kavicsos szállítóút fölött.
+- **Ércfeldolgozás és meddő** (középen jobbra): pofástörő torony rostélyrudakkal, lépcsőkkel, piros-fehér csíkos elszívókéménnyel (`Smoke_Vent` kibocsátó), fedett rácsos szállítószalag, érckupac urántömbökkel, két vegyi lúgozótartály járdával és csövezéssel, valamint egy töltéssel körülvett, kékeszöld meddőtó.
+- **Aknatorony és yellowcake-udvar** (`+X`): 16,5 m-es acél rácsos aknatorony szkippel, kötélkerékkel és légi jelzőfénnyel, felvonógépház, szállító teherautó, raklapokon álló yellowcake-hordók és egy hordót vivő targonca.
 
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB and smoke emitters on the single visible canvas.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t és a füstkibocsátókat az egyetlen látható canvasra.
 
 ```sh
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/uranium-mine/scripts/uranium-mine.py` builds `uranium-mine.blend` and `.glb` in Blender (headless).
+Eredet: az `assets/models/uranium-mine/scripts/uranium-mine.py` készíti el Blenderben a `uranium-mine.blend` és a `.glb` fájlt (headless módban).

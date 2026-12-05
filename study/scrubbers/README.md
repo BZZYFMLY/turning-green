@@ -1,14 +1,14 @@
-# Scrubbers study
+# Gáztisztítók study
 
-Interactive viewer for `assets/models/scrubbers/scrubbers.glb`: two vertical gas scrubber towers (radius 1.6 m) on a 5 x 10 m foundation, 13.65 m high, connected by a gas header pipe on the +X side, with two pumps, a ladder, a railed service platform and a stack. Front faces -Y; no skeleton or animation.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/scrubbers/scrubbers.glb` modellhez: két függőleges gáztisztító torony (1,6 m sugarú) 5 x 10 m-es alapon, 13,65 m magas, a +X oldalon gázgyűjtő csővel összekötve, két szivattyúval, létrával, korlátos szervizplatformmal és kéménnyel. Az eleje −Y felé néz; csontváz és animáció nincs.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/scrubbers/scripts/scrubbers.py` builds `scrubbers.blend` and `.glb` in Blender.
+Eredet: az `assets/models/scrubbers/scripts/scrubbers.py` készíti el Blenderben a `scrubbers.blend` és a `.glb` fájlt.

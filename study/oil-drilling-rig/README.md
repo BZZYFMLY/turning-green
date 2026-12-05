@@ -1,16 +1,16 @@
-# Oil drilling rig study
+# Olajfúró torony study
 
-Interactive viewer for `assets/models/oil-drilling-rig/oil-drilling-rig.glb`: an oil drilling rig on a 10 x 15 m concrete pad, 34.05 m high (front -Y), larger than `gas-drilling-rig` and painted red/white/dark blue: 28 m red lattice derrick (with crown block, sheave and beacon), drill floor with railing, V-door ramp, dog house, rotary table with BOP, engine house with two exhausts (`Smoke_Exhaust_A/B` emitters), mud pump house, pipe stack, 3 mud tanks, fuel tank and a crane. Static, no animation.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/oil-drilling-rig/oil-drilling-rig.glb` modellhez: egy olajfúró torony 10 x 15 m-es betonalapon, 34,05 m magas (eleje −Y), nagyobb a `gas-drilling-rig`-nél, piros-fehér-sötétkék festéssel: 28 m-es piros rácsos fúrótorony (koronablokkal, csigával és jelzőfénnyel), korlátos fúrópadló, V-ajtós rámpa, fúrómesteri kabin, forgóasztal kitörésgátlóval (BOP), gépház két kipufogóval (`Smoke_Exhaust_A/B` kibocsátók), iszapszivattyú-ház, csőköteg, 3 iszaptartály, üzemanyagtartály és egy daru. Statikus, animáció nélkül.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
-Smoke rises from every marked `Smoke_*` node (`src/smoke.js`, parameters from the node's glTF extras; see `spec/environment.md`).
+Minden `Smoke_*` jelölésű node-ból füst száll fel (`src/smoke.js`, a paraméterek a node glTF extras mezőjéből jönnek; lásd `spec/environment.md`).
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/oil-drilling-rig/scripts/oil-drilling-rig.py` builds `oil-drilling-rig.blend` and `.glb` in Blender.
+Eredet: az `assets/models/oil-drilling-rig/scripts/oil-drilling-rig.py` készíti el Blenderben a `oil-drilling-rig.blend` és a `.glb` fájlt.

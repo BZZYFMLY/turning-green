@@ -1,16 +1,16 @@
-# Oil refinery study
+# Olajfinomító study
 
-Interactive viewer for `assets/models/oil-refinery/oil-refinery.glb`: a 20 x 20 m oil refinery, 18.9 m high to the flare tip, with two distillation columns (16 m and 11.5 m) with ladders and platforms, fired heater with stack, two storage tanks in a bund, a spherical tank, air cooler, pipe rack, control room, flare tower, fence and lamps. Two smoke emitters (`Smoke_Stack`, `Smoke_Flare`) are in the GLB; no animation.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/oil-refinery/oil-refinery.glb` modellhez: egy 20 x 20 m-es olajfinomító, a fáklya csúcsáig 18,9 m magas, két desztillációs oszloppal (16 m és 11,5 m) létrákkal és platformokkal, csőkemencével és kéménnyel, két tárolótartállyal védőgátban, gömbtartállyal, léghűtővel, csőhíddal, vezérlőteremmel, fáklyatoronnyal, kerítéssel és lámpákkal. A GLB-ben két füstkibocsátó van (`Smoke_Stack`, `Smoke_Flare`); animáció nincs.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
-Smoke rises from every marked `Smoke_*` node (`src/smoke.js`, parameters from the node's glTF extras; see `spec/environment.md`).
+Minden `Smoke_*` jelölésű node-ból füst száll fel (`src/smoke.js`, a paraméterek a node glTF extras mezőjéből jönnek; lásd `spec/environment.md`).
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/oil-refinery/scripts/oil-refinery.py` builds `oil-refinery.blend` and `.glb` in Blender.
+Eredet: az `assets/models/oil-refinery/scripts/oil-refinery.py` készíti el Blenderben a `oil-refinery.blend` és a `.glb` fájlt.

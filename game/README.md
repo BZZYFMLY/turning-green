@@ -1,88 +1,88 @@
-# Turnin' Green – production game
+# Turnin' Green – az éles játék
 
-Browser game built with Phaser 4 (UI, game loop), Three.js (3D world, build cards, wiki) and Vite. Plain JavaScript.
-The specification in [`../spec/`](../spec/) is the source of truth; the implementation plan is in [`../plans/implementation-plan.md`](../plans/implementation-plan.md).
+Böngészős játék Phaser 4-gyel (felület, játékhurok), Three.js-szel (3D világ, építési kártyák, wiki) és Vite-tal. Sima JavaScript.
+A [`../spec/`](../spec/) mappában lévő specifikáció a mérvadó; a megvalósítási terv: [`../plans/implementation-plan.md`](../plans/implementation-plan.md).
 
-## Commands
+## Parancsok
 
 ```bash
 npm install
-npm run dev          # dev server (reads the shared ../assets folder)
-npm run build        # production build into dist/ (base './')
-npm run preview      # serve dist/
-npm run simulate     # rule and balance checks of the game logic in Node (no browser)
-npm run typecheck    # JSDoc type check of the files marked // @ts-check (logic, session, config, state)
-npm run footprints   # regenerate src/config/footprints.js after a model changes size
+npm run dev          # fejlesztői szerver (a közös ../assets mappát olvassa)
+npm run build        # éles build a dist/ mappába (base './')
+npm run preview      # a dist/ kiszolgálása
+npm run simulate     # a játéklogika szabály- és balanszellenőrzése Node-ban (böngésző nélkül)
+npm run typecheck    # JSDoc típusellenőrzés a // @ts-check jelölésű fájlokra (logika, session, config, state)
+npm run footprints   # a src/config/footprints.js újragenerálása, ha egy modell mérete változik
 ```
 
-GitHub Pages builds with `npm run build -- --base=/<repo>/` (see `.github/workflows/deploy-pages.yml`).
-To check the subpath build locally: `npx vite build --base=/turning-green/` then `npx vite preview --base=/turning-green/`
-(in Git Bash prefix both with `MSYS_NO_PATHCONV=1`, otherwise the base path is turned into a Windows path).
+A GitHub Pages a `npm run build -- --base=/<repo>/` paranccsal buildel (lásd `.github/workflows/deploy-pages.yml`).
+Az alútvonalas build helyi ellenőrzése: `npx vite build --base=/turning-green/`, majd `npx vite preview --base=/turning-green/`
+(Git Bash-ben mindkettő elé `MSYS_NO_PATHCONV=1` kell, különben az alútvonalból Windows-útvonal lesz).
 
-## Debug tools (local only)
+## Hibakereső eszközök (csak helyben)
 
-Only on the dev server (`npm run dev`): `import.meta.env.DEV` is false in `npm run build`, so none of this is in the production build.
+Csak a fejlesztői szerveren (`npm run dev`): az `npm run build`-ben az `import.meta.env.DEV` hamis, így ezek egyike sem kerül az éles buildbe.
 
-- A small red **DEBUG** window bottom left (click its header to open): set money, stored energy and CO₂ %, and tick which technologies are unlocked (UNLOCK ALL / LOCK ALL).
-- `window.__tg` (game, services, settings, session) for the browser console and automated checks; `session` is the running
-  `GameSession` or `null` outside a game.
+- Egy kis piros **DEBUG** ablak bal lent (a fejlécére kattintva nyílik): beállítható a pénz, a tárolt energia és a CO₂ %, és bejelölhető, mely technológiák legyenek feloldva (UNLOCK ALL / LOCK ALL).
+- `window.__tg` (game, services, settings, session) a böngészőkonzolhoz és az automatikus ellenőrzésekhez; a `session` a futó
+  `GameSession`, játékon kívül `null`.
 
-`F3` in game shows fps, draw calls and triangles (all builds).
+Játék közben az `F3` megmutatja az fps-t, a draw callokat és a háromszögek számát (minden buildben).
 
-## Structure
+## Felépítés
 
-| Folder | Owns |
+| Mappa | Feladata |
 |---|---|
-| `src/config/` | data from the spec tables: buildings, products, balance, generated footprints |
-| `src/sim/` | renderer-independent logic (`Simulation`, decorations); runs in Node. `state` is changed only by `Simulation` methods (`debugSet` for the debug panel and the rule checks) |
-| `src/session/` | `GameSession`: one play session (sim, world, the flow between HUD/dashboard/pause/game over, selection, events); `PlacementController`: ghost and building |
-| `src/state/` | save slots and device settings (`localStorage`, `turning-green:` prefix) |
-| `src/assets/` | `ModelLibrary`: loads every GLB once, merges static models per material class, reads `Smoke_*` markers |
-| `src/world/` | Three.js world. `World` owns renderer, camera, ground, ghost and picking and puts together `UnitViews` (buildings: instanced or animated, smoke outlets, blob shadows), `DecorLayer` (decorations, near/far LOD) and `Atmosphere` (lights, sky, emission fog, sun shadow map) |
-| `src/fx/` | pooled smoke particles |
-| `src/cards/` | one shared renderer for the live models on the BUILD cards and in the wiki |
-| `src/audio/` | music, placement sounds, distance-based engine sounds |
-| `src/scenes/` | Phaser scenes: Boot, MainMenu, Wiki, Game, Hud, Dashboard (+ `dashboard/` pages), Pause, GameOver. Game owns the session; Hud, Dashboard, Pause and GameOver get it as `{ session }` in their launch data |
-| `src/ui/` | small UI toolkit, settings panel, save dialogs |
-| `src/i18n/texts.js` | **every user-facing text**, English and Hungarian, in one JavaScript object |
-| `src/strings.js` | text lookup for the current language (`S.key`, `nameOf`, `productName`, ...) |
-| `src/debug/` | local debug panel (dev server only) |
-| `src/services.js` | page-lifetime objects only (model library, card renderer, audio, DOM root); no per-game state |
-| `scripts/` | rule checks (`simulate.js`), footprint generator, build-time GLB compression (`compressGlb.js`) |
+| `src/config/` | a spec táblázatainak adatai: épületek, termékek, balansz, generált alapterületek |
+| `src/sim/` | renderelőtől független logika (`Simulation`, dekorációk); Node-ban is fut. A `state`-et csak a `Simulation` metódusai írják (a debug panelnek és a szabályellenőrzésnek a `debugSet`) |
+| `src/session/` | `GameSession`: egy játékmenet (sim, world, a HUD/dashboard/pause/game over közti váltások, kijelölés, események); `PlacementController`: ghost és építés |
+| `src/state/` | mentési helyek és eszközszintű beállítások (`localStorage`, `turning-green:` előtag) |
+| `src/assets/` | `ModelLibrary`: minden GLB-t egyszer tölt be, a statikus modelleket anyagosztályonként összevonja, beolvassa a `Smoke_*` jelölőket |
+| `src/world/` | Three.js világ. A `World`-é a renderer, a kamera, a talaj, a ghost és a kijelölés, és ő fogja össze a `UnitViews`-t (épületek: instanced vagy animált, füstkivezetések, folt-árnyékok), a `DecorLayer`-t (dekorációk, közeli/távoli LOD) és az `Atmosphere`-t (fények, ég, kibocsátási köd, a nap árnyéktérképe) |
+| `src/fx/` | készletből (pool) dolgozó füstrészecskék |
+| `src/cards/` | egyetlen közös renderer az építési (BUILD) kártyák és a wiki élő modelljeihez |
+| `src/audio/` | zene, lerakási hangok, távolságfüggő gépzaj |
+| `src/scenes/` | Phaser scene-ek: Boot, MainMenu, Wiki, Game, Hud, Dashboard (+ `dashboard/` oldalak), Pause, GameOver. A session a Game-é; a Hud, a Dashboard, a Pause és a GameOver `{ session }` formában kapja meg az indítási adatokban |
+| `src/ui/` | kis UI-eszközkészlet, beállításpanel, mentési ablakok |
+| `src/i18n/texts.js` | **minden, a játékos által látott szöveg**, angolul és magyarul, egyetlen JavaScript objektumban |
+| `src/strings.js` | szövegkeresés az aktuális nyelven (`S.key`, `nameOf`, `productName`, ...) |
+| `src/debug/` | helyi debug panel (csak a fejlesztői szerveren) |
+| `src/services.js` | csak az oldal teljes élettartamára szóló objektumok (modellkönyvtár, kártya-renderer, hang, DOM-gyökér); játékmenetenkénti állapot nincs benne |
+| `scripts/` | szabályellenőrzés (`simulate.js`), alapterület-generátor, build-idejű GLB-tömörítés (`compressGlb.js`) |
 
-Canvas layers (all in `#root`): world (Three.js, owned by `GameScene`), UI (Phaser, transparent), cards (Three.js, owned by
-`CardRenderer`, lets the pointer through). One loop: Phaser steps the scenes, the scenes run the logic and call the Three.js renders.
-Each canvas follows Phaser's resize event: GameScene resizes the world canvas it owns, `main.js` the card canvas.
+Canvas-rétegek (mind a `#root`-ban): világ (Three.js, gazdája a `GameScene`), felület (Phaser, átlátszó), kártyák (Three.js, gazdája a
+`CardRenderer`, átengedi az egeret). Egy hurok van: a Phaser lépteti a scene-eket, a scene-ek futtatják a logikát és hívják a Three.js rendereléseket.
+Minden canvas a Phaser átméretezési eseményét követi: a világ canvasát a gazdája, a GameScene méretezi, a kártyák canvasát a `main.js`.
 
-## Implementation decisions not fixed by the spec
+## A spec által nem rögzített megvalósítási döntések
 
-- Grid cell 5 m; footprints from the GLB bounding boxes (`npm run footprints`); buildings are not rotated.
-- Technologies with no unlock price and no prerequisite (coal mine, pumpjack, warehouse, wind turbine, solar park) are unlocked at the start.
-- `DESTROY` refunds half of everything paid for the building, decoration fine included; the starting buildings refund $0.
-- Decorations come from a per-save seed; near the camera (3×3 chunks) the full model, further out a low-poly stand-in.
-- Render distances NEAR / MEDIUM / FAR = 260 / 420 / 700 m (to be tuned by measurement).
-- World materials are Lambert and the world canvas has no MSAA: measured on an Intel UHD (integrated) at 1080p with 50 buildings
-  this went from 17–29 fps to 31–39 fps. `?aa=1` turns MSAA on for comparison. Cards and the wiki keep the original PBR materials.
-- The dashboard opens with `Tab` or the HUD button; `Esc` cancels placement, then closes the dashboard or info popup, then opens the pause menu.
-- Card and wiki smoke has its own small pool (300 per model), outside the world's PARTICLE QUALITY budget.
-- Language: English or Hungarian, chosen in the settings; default is the browser's language. The choice is stored only once the player picks one.
-  The logic returns reason codes (e.g. `noMoney`), the UI translates them. Adding a language = adding a block to `texts.js`.
-- CO₂ is shown in percent: 100% = 6 240 points (`BALANCE.co2Full`); from 15% (`co2Warn`) the HUD value flashes red, at 20%
-  (`co2Lethal`) the game is over: no saving, only MAIN MENU or CONTINUE with another save.
-- The tech tree is drawn at full size in its own Phaser camera that clips it to the page; drag to move, wheel to zoom.
-- Attachments: excavators stand on coal/uranium mines, vehicles at warehouses (`config/attachments.js` holds the places, measured
-  from the model scripts). They take no cells; destroying the host removes them. Old free-standing ones are refunded on load.
-- Particle extras (flame, sparks, dust, scrubber steam, leaves, pollen, mist, construction dust, rain, snow) run in `fx/WorldEffects.js`
-  with the presets in `fx/extras.js`, only from PARTICLE QUALITY = HIGH. Flames follow any `Smoke_Flare*` marker. The debug panel has
-  RAIN / SNOW / CLEAR buttons.
-- Production build: the GLBs in `dist/` are meshopt-compressed copies (quantized attributes + `EXT_meshopt_compression`,
-  `scripts/compressGlb.js`, 16.3 MB -> 5.1 MB); the sources in `assets/models/` and the dev server stay uncompressed.
-  `ModelLibrary` decodes them and turns quantized attributes back into floats before merging. Phaser and Three.js are
-  separate chunks. The music (4.5 MB) is fetched after the boot screen and starts when it is decoded.
-- The build cards keep one clone and a 300-particle smoke pool per model they have shown, for the whole page (the wiki can
-  show every model); count this into the memory budget.
-- Type checks: JSDoc + `// @ts-check` in the renderer-free modules, `npm run typecheck` (TypeScript only as a checker; the game stays plain JavaScript).
-- Audio files (2026-12-05): MP3, joint stereo (mono stays mono), original sample rate, cover art removed; music 128 kbps,
-  effects 96 kbps CBR (7.8 MB -> 4.2 MB, sample-exact lengths, so the loops keep their timing). Made with
-  `ffmpeg -i <in> -map 0:a -c:a libmp3lame -b:a <128k|96k> -joint_stereo 1 -compression_level 0 <out>`; the earlier
-  higher-bitrate files are in the git history.
+- A rácscella 5 m; az alapterületek a GLB befoglaló dobozaiból jönnek (`npm run footprints`); az épületek nem forgathatók.
+- A feloldási ár és előfeltétel nélküli technológiák (szénbánya, olajkút, raktár, szélturbina, napelempark) a kezdéstől fel vannak oldva.
+- A `DESTROY` (bontás) az épületért fizetett összeg felét adja vissza, a dekorációs bírsággal együtt; a kezdő épületek $0-t adnak vissza.
+- A dekorációk mentésenkénti seedből jönnek; a kamera közelében (3×3 chunk) a teljes modell, távolabb egy low-poly helyettesítő látszik.
+- Látótávolság: NEAR / MEDIUM / FAR = 260 / 420 / 700 m (méréssel hangolandó).
+- A világ anyagai Lambert anyagok, és a világ canvasán nincs MSAA: Intel UHD (integrált) grafikán, 1080p-n, 50 épülettel mérve
+  ettől 17–29 fps-ről 31–39 fps-re javult. A `?aa=1` összehasonlításhoz bekapcsolja az MSAA-t. A kártyák és a wiki megtartják az eredeti PBR anyagokat.
+- A dashboard a `Tab`-bal vagy a HUD gombjával nyílik; az `Esc` először a lerakást szakítja meg, aztán bezárja a dashboardot vagy az infó ablakot, végül megnyitja a pause menüt.
+- A kártyák és a wiki füstjének saját kis készlete van (modellenként 300 részecske), a világ PARTICLE QUALITY keretén kívül.
+- Nyelv: angol vagy magyar, a beállításokban választható; alapból a böngésző nyelve. A választás csak akkor tárolódik, ha a játékos kiválaszt egyet.
+  A logika okkódokat ad vissza (pl. `noMoney`), ezeket a felület fordítja le. Új nyelv = egy új blokk a `texts.js`-ben.
+- A CO₂ százalékban látszik: 100% = 6 240 pont (`BALANCE.co2Full`); 15%-tól (`co2Warn`) a HUD-érték pirosan villog, 20%-nál
+  (`co2Lethal`) vége a játéknak: mentés nincs, csak MAIN MENU vagy CONTINUE egy másik mentéssel.
+- A tech tree teljes méretben, saját Phaser kamerában rajzolódik, amely az oldalra vágja; húzással mozgatható, görgővel nagyítható.
+- Rátét-egységek: a kotrók szén- vagy uránbányán állnak, a járművek raktáraknál (a helyeket a `config/attachments.js` tartalmazza, a modellszkriptekből
+  mérve). Nem foglalnak cellát; a gazdaépület lebontása őket is eltávolítja. A régi, szabadon álló példányok árát betöltéskor visszakapja a játékos.
+- A részecske-extrák (láng, szikra, por, gáztisztító-gőz, levelek, pollen, pára, építési por, eső, hó) az `fx/WorldEffects.js`-ben futnak
+  az `fx/extras.js` beállításaival, csak PARTICLE QUALITY = HIGH-tól. A láng minden `Smoke_Flare*` jelölőt követ. A debug panelen
+  RAIN / SNOW / CLEAR gombok vannak.
+- Éles build: a `dist/` GLB-i meshopt-tal tömörített másolatok (kvantált attribútumok + `EXT_meshopt_compression`,
+  `scripts/compressGlb.js`, 16,3 MB → 5,1 MB); az `assets/models/` forrásai és a fejlesztői szerver tömörítetlenek maradnak.
+  A `ModelLibrary` dekódolja őket, az összevonás előtt a kvantált attribútumokat visszaalakítja lebegőpontosra, a skinnelt mesh-eket
+  pedig a csontjaikon keresztül süti be. A Phaser és a Three.js külön chunk. A zene (3,0 MB) a betöltőképernyő után töltődik le, és a dekódolás után indul.
+- Az építési kártyák minden megjelenített modellből egy klónt és egy 300 részecskés füstkészletet tartanak meg az oldal teljes élettartamára
+  (a wiki minden modellt megjeleníthet); ezt bele kell számolni a memóriakeretbe.
+- Típusellenőrzés: JSDoc + `// @ts-check` a renderelőtől független modulokban, `npm run typecheck` (a TypeScript csak ellenőrzőként szerepel; a játék sima JavaScript marad).
+- Hangfájlok (2026-12-05): MP3, joint stereo (a mono mono marad), eredeti mintavételi frekvencia, borítókép nélkül; zene 128 kbps,
+  effektek 96 kbps CBR (7,8 MB → 4,2 MB, a hosszuk mintára pontos, így a loopok időzítése nem változik). Készült:
+  `ffmpeg -i <be> -map 0:a -c:a libmp3lame -b:a <128k|96k> -joint_stereo 1 -compression_level 0 <ki>`; a korábbi,
+  nagyobb bitrátájú fájlok a git előzményekben vannak.

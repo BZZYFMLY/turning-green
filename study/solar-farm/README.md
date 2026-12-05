@@ -1,14 +1,14 @@
-# Solar farm study
+# Naperőmű study
 
-Interactive viewer for `assets/models/solar-farm/solar-farm.glb`: a 10 x 15 m solar farm (~3.3 m high) with 2 x 14 rows of 5 panels tilted 30 degrees, a walkway through the field, cable trench, 2 inverters and a transformer on a concrete slab, 2 lamp posts at the entrance and a fence with a gate on the south (-Y) side. Built in the style of `solar-park`.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/solar-farm/solar-farm.glb` modellhez: egy 10 x 15 m-es naperőmű (kb. 3,3 m magas) 2 x 14 sor, soronként 5, 30 fokban döntött panellel, a mezőn átvezető gyalogúttal, kábelárokkal, 2 inverterrel és egy transzformátorral betonlapon, a bejáratnál 2 lámpaoszloppal, a déli (−Y) oldalon kapus kerítéssel. A `solar-park` stílusában készült.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/solar-farm/scripts/solar-farm.py` builds `solar-farm.blend` and `.glb` in Blender.
+Eredet: az `assets/models/solar-farm/scripts/solar-farm.py` készíti el Blenderben a `solar-farm.blend` és a `.glb` fájlt.

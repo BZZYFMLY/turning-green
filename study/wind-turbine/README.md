@@ -1,15 +1,15 @@
-# Wind turbine study
+# Szélturbina study
 
-Interactive viewer for `assets/models/wind-turbine/wind-turbine.glb`: a ~40 m, 3-blade wind turbine on a 5 x 5 m foundation with a skeleton (`Root > Tower > Nacelle > Rotor`) and the looping glTF clip `Rotor_Spin` (4 s per revolution, linear).
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB and plays the clip with an `AnimationMixer`.
+Interaktív nézegető az `assets/models/wind-turbine/wind-turbine.glb` modellhez: egy kb. 40 m-es, háromlapátos szélturbina 5 x 5 m-es alapon, csontvázzal (`Root > Tower > Nacelle > Rotor`) és az ismétlődő `Rotor_Spin` glTF animációval (fordulatonként 4 s, egyenletes).
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t, és `AnimationMixer`-rel játssza le az animációt.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, pause/play the blades, speed slider (mixer timeScale), pause camera auto-rotation, reset camera.
-Game use: play `Rotor_Spin` and scale `timeScale` with wind speed; rotate the `Nacelle` bone around its local Y axis (= world up) to yaw into the wind.
+Irányítás: húzással forgatható a kamera, görgővel nagyítható; a lapátok szüneteltethetők és indíthatók, a sebesség csúszkával állítható (a mixer timeScale értéke), az automatikus kameraforgatás szüneteltethető, a kamera visszaállítható.
+Játékbeli használat: a `Rotor_Spin` lejátszása, a `timeScale` a szélsebességgel arányos; a `Nacelle` csontot a saját Y tengelye (= függőleges) körül forgatva a gondola a szél felé fordítható.
 
-Provenance: built by `assets/models/wind-turbine/scripts/wind-turbine.py` (Blender 5.2, headless); source `.blend` next to the GLB.
+Eredet: az `assets/models/wind-turbine/scripts/wind-turbine.py` készíti (Blender 5.2, headless); a forrás `.blend` a GLB mellett van.

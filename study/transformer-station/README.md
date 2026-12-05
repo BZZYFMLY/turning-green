@@ -1,14 +1,14 @@
-# Transformer station study
+# Transzformátorállomás study
 
-Interactive viewer for `assets/models/transformer-station/transformer-station.glb`: a 10 x 10 m transformer station with two buildings (transformer hall, control house) and one large lattice pylon (~18.4 m).
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/transformer-station/transformer-station.glb` modellhez: egy 10 x 10 m-es transzformátorállomás két épülettel (transzformátorcsarnok, vezérlőház) és egy nagy rácsos oszloppal (kb. 18,4 m).
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: built by `assets/models/transformer-station/scripts/transformer-station.py` (Blender 5.2, headless); source `.blend` next to the GLB. Re-run the script and refresh the page to regenerate.
+Eredet: az `assets/models/transformer-station/scripts/transformer-station.py` készíti (Blender 5.2, headless); a forrás `.blend` a GLB mellett van. Az újrageneráláshoz futtasd újra a szkriptet, és frissítsd az oldalt.

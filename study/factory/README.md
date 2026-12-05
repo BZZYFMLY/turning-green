@@ -1,17 +1,17 @@
-# Factory study
+# Gyár study
 
-Interactive viewer for `assets/models/factory/factory.glb`: an 11 x 11 m brick factory with a sawtooth roof, two chimneys (one with a ladder), a dock door with awning and a side door, plus wall pilasters, plinth, window frames and downpipes.
-A Phaser 3 scene owns the lifecycle/update loop; Three.js renders the GLB on the single visible canvas.
+Interaktív nézegető az `assets/models/factory/factory.glb` modellhez: egy 11 x 11 m-es téglagyár fűrészfogas tetővel, két kéménnyel (az egyiken létra), előtetős rakodóajtóval és oldalajtóval, falpillérekkel, lábazattal, ablakkeretekkel és ereszcsatornákkal.
+Egy Phaser 3 scene kezeli az életciklust és a frissítési hurkot; a Three.js rajzolja a GLB-t az egyetlen látható canvasra.
 
 ```
 npm install
-npm run dev     # then open the printed URL
+npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
-Smoke: every `Smoke_*` marker in the GLB emits particles (`src/smoke.js`, parameters from the marker's glTF extras, see `spec/environment.md`). "Pause rotation" does not pause the smoke; there is no quality slider in the study.
+Füst: a GLB minden `Smoke_*` jelölője részecskéket bocsát ki (`src/smoke.js`, a paraméterek a jelölő glTF extras mezőjéből jönnek, lásd `spec/environment.md`). A „Pause rotation” a füstöt nem állítja meg; a studyban nincs minőségcsúszka.
 
-Controls: drag to orbit, wheel to zoom, buttons to pause auto-rotation or reset the camera.
+Irányítás: húzással a modell körül forgatható a kamera, görgővel nagyítható; gombokkal szüneteltethető az automatikus forgatás, vagy visszaállítható a kamera.
 
-Provenance: `assets/models/factory/scripts/factory.py` (Blender 5.2, headless) takes the original v1 model `scripts/factory_base.blend`, bakes its object scale and adds the extra detail; it writes `factory.blend` and `factory.glb`. Re-run:
+Eredet: az `assets/models/factory/scripts/factory.py` (Blender 5.2, headless) az eredeti v1-es `scripts/factory_base.blend` modellből indul, beégeti az objektum skáláját, és hozzáadja a további részleteket; a kimenete a `factory.blend` és a `factory.glb`. Újrafuttatás:
 `python .github/skills/blender-core/scripts/run_in_blender.py assets/models/factory/scripts/factory.py`
