@@ -2,7 +2,9 @@
 
 ## Project overview
 
-This repository will contain a browser game implemented with Phaser, Three.js, and Vite, then deployed to GitHub Pages. The game specification belongs in the root `spec/` directory and is the source of truth for gameplay, story, content, controls, and acceptance criteria. Read the relevant specification before implementing or changing game behavior. If a needed decision is not covered, make a small, reversible choice consistent with the existing project and document it; ask the user when it would materially change the intended game.
+Turnin' Green is an **industrial tycoon game built around environmental protection**: the player builds and upgrades industrial production chains and balances economic growth against CO₂ emissions and damage to nature (see [`spec/game-dilemma.md`](./spec/game-dilemma.md)).
+
+This repository will contain this browser game, implemented with Phaser, Three.js, and Vite, then deployed to GitHub Pages. The game specification belongs in the root `spec/` directory and is the source of truth for gameplay, story, content, controls, and acceptance criteria. Read the relevant specification before implementing or changing game behavior. If a needed decision is not covered, make a small, reversible choice consistent with the existing project and document it; ask the user when it would materially change the intended game.
 
 - Treat `study/` as the home for experiments, prototypes, and technical investigations. **Every study lives in its own `study/<slug>/` folder and is a small standalone Vite project** (own `package.json`, `vite.config.js`, `index.html`, `src/`, `README.md`); no loose files directly in `study/`. Read relevant studies for useful prior work, but do not assume they are the production game or overwrite them as part of game implementation.
 - When a request creates or modifies a 3D model, follow `.github/skills/model-phaser-study/SKILL.md` and create or update a matching interactive Phaser study under `study/<model-slug>/`, unless the user explicitly opts out.
@@ -26,7 +28,7 @@ The planned experience includes a menu scene, game scene, pause menu, and settin
 
 - Use Vite as the build and local development bundler, Phaser for the game framework, and Three.js for 3D rendering as required by the project. Check the actual installed versions and APIs before relying on them.
 - Keep Phaser scenes responsible for their own lifecycle. The intended scene flow includes menu, gameplay, pause, and settings; use scene keys and transitions consistently once established.
-- Integrate Three.js deliberately with Phaser: define clear ownership of renderer, canvas/DOM elements, resize handling, animation loops, and cleanup. Avoid creating competing render loops or duplicate canvases. Follow the current implementation if an integration pattern is already established.
+- Integrate Three.js deliberately with Phaser: define clear ownership of renderer, canvas/DOM elements, resize handling, animation loops, and cleanup. Multiple canvases are allowed when each is intentional and has a clear owner (for example the Three.js world, the Phaser UI, and the live 3D models on the build cards, which must also render to canvas). Do not create one WebGL context per card; share a renderer and draw only visible cards. Avoid competing render loops and accidental duplicate canvases. Follow the current implementation if an integration pattern is already established.
 - Design for a static GitHub Pages deployment. Avoid server-only features. Account for a repository subpath when configuring Vite's `base` and asset URLs; do not assume the site is hosted at the domain root.
 - Keep user-facing strings and controls easy to revise as the specification evolves.
 

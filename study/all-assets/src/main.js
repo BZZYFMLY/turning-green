@@ -90,12 +90,15 @@ const smoke = (() => {
     add(node) {
       const u = node.userData;
       const p = new THREE.Vector3(); node.getWorldPosition(p);
-      emitters.push({ pos: p, rate: u.rate ?? 6, radius: u.radius ?? 0.4, speed: u.speed ?? 1.2,
+      emitters.push({ node, pos: p, rate: u.rate ?? 6, radius: u.radius ?? 0.4, speed: u.speed ?? 1.2,
         life: u.life ?? 6, grow: u.grow ?? 3, color: tmp.set(u.color ?? '#555555').clone(), acc: 0 });
     },
     get count() { return emitters.length; },
     update(dt) {
-      for (const e of emitters) { e.acc += e.rate * dt; while (e.acc >= 1) { e.acc -= 1; spawn(e); } }
+      for (const e of emitters) {
+        e.node.getWorldPosition(e.pos);   // the outlet may ride on an animated bone (excavator Swing)
+        e.acc += e.rate * dt; while (e.acc >= 1) { e.acc -= 1; spawn(e); }
+      }
       for (let i = 0; i < MAX_PARTICLES; i++) {
         if (age[i] >= life[i]) { alpha[i] = 0; size[i] = 0; continue; }
         age[i] += dt;
