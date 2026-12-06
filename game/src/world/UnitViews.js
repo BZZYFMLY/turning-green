@@ -165,9 +165,10 @@ export class UnitViews {
       }
       const stopped = u.ratio <= 0;
       for (const e of v.emitters) {
-        e.rateMul = (stopped ? 0.5 : 1) * (1 - 0.5 * u.scrub);
+        // A stopped building smokes faintly (it is still warm); one switched off by the player not at all.
+        e.rateMul = u.off ? 0 : (stopped ? 0.5 : 1) * (1 - 0.5 * u.smogScrub);
         e.alphaMul = stopped ? 0.5 : 1;
-        e.whiten = 0.5 * u.scrub;
+        e.whiten = 0.5 * u.smogScrub;
       }
     }
   }

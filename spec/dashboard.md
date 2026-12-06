@@ -30,7 +30,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - **Jóváhagyva:** a játék az irányítópult mögött is fut. Szünet / lejátszás gomb van az irányítópulton és a HUD-on is; **jóváhagyva:** felirat helyett ikon (❚❚ szünet, ▶ lejátszás).
 - **Jóváhagyva:** 1 játéknap 2 valós perc; bezárt játéknál az idő nem telik.
 - **Jóváhagyva (2026-12-06):** játéksebesség **1× / 2× / 5×** (HUD-gombok a szünet mellett, billentyű: `1` / `2` / `3`). A szimuláció, a napok és az időjárás gyorsul; a sebesség nem mentődik, új vagy betöltött játék 1×-en indul.
-- A termelést a játékos építéssel és rombolással szabályozza; az épületeknek nincs ki/be kapcsolója.
+- A termelést a játékos építéssel, rombolással és **(jóváhagyva, 2026-12-06)** az épületenkénti ki/be kapcsolással szabályozza: az épületre kattintva az infóablakban `TERMELÉS KIKAPCSOLÁSA` / `BEKAPCSOLÁSA` gomb van. A kikapcsolt épület nem fogyaszt, nem termel, nem szennyez; állapota „Kikapcsolva”.
 
 ## HUD (állandó kijelző)
 
@@ -38,7 +38,8 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 
 - a pénz;
 - az energiamérleg;
-- az egyetlen, összesített [CO₂-pontszám](./game-dilemma.md#co₂-szám-a-hud-on), százalékban (20% = game over; 15%-tól pirosan villog);
+- az egyetlen, összesített [CO₂-pontszám](./game-dilemma.md#co₂-szám-a-hud-on), százalékban (20% = game over; 15%-tól pirosan villog), mellette **(jóváhagyva, 2026-12-06)** hány nap van hátra a 20%-ig a mostani kibocsátással (`∞`, ha nincs kibocsátás);
+- **(jóváhagyva, 2026-12-06)** az időjárás: mi esik most és mi áll miatta (szél esőben, napelem hó alatt), a címkében a következő változás („eső 2 nap múlva”);
 - a játékban eltelt napok száma;
 - a raktár foglaltsága, mellette **(jóváhagyva, 2026-12-06)** a kamera koordinátája: a kamera célpontja alatti mező `X, Z` cellakoordinátája (ugyanaz a rendszer, mint a [BUILDINGS](#buildings) kártyáin);
 - a játéksebesség gombjai (1× / 2× / 5×, jóváhagyva 2026-12-06);
@@ -93,12 +94,13 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 - **Jóváhagyva:** termékenként működési tartalék állítható, alapból 5 percnyi fogyasztás; a `SELL` a tartalék alá nem enged. Így a játékos nem akaszthatja el véletlenül a saját termelését.
 - **(javaslat)** Egy gombnyomás a készlet 10%-át adja hozzá vagy veszi el.
 - **Jóváhagyva (2026-12-06):** az eladási sorok felett `SELL ALL` (`MINDENT ELAD`) gomb: minden termékből eladja, ami a beállított működési tartalék felett van; a kiégett fűtőelemet nem szállítja el. Ha nincs eladható mennyiség, a gomb tiltott. A gomb felső éle egy vonalban van a kördiagram tetejével, az eladási sorok alatta kezdődnek.
+- **Jóváhagyva (2026-12-06):** minden sor mutatja a termék pillanatnyi árát; ha a piac telített, azt is, hány százalékkal olcsóbb (`ár $9,24 (−23%, telített piac)`). Az eladási előnézet a csökkenő árral számol. A kördiagram alatt a megmaradt szén-keret és a pillanatnyi szén-díj látszik.
 - **Jóváhagyva (2026-12-06):** az uránérc és a reaktorfűtőanyag is eladható, saját sorral és tartalékkal (árak: [Alapárak](./buildings-and-tech-tree.md#alapárak)).
 - **Jóváhagyva (2026-12-06):** minden sorban a termék ikonja látszik a színe mellett. Az uránérc (kőzetdarab sugárzásjellel), a reaktorfűtőanyag (fűtőelem-köteg) és a kiégett fűtőelem (hulladékhordó sugárzásjellel) ikonja a projekt saját rajza, a többi ikonnal azonos stílusban: 32×32 px, átlátszó háttér, egyszínű, a termék színével (`assets/icons/`, források: `assets/icons/src/*.svg`, licenc: `assets/icons/LICENSES.md`).
 
 ### Kiégett fűtőelem: elszállítás
 
-**Jóváhagyva (2026-12-06):** a kiégett fűtőelem az utolsó sor. Ugyanúgy csúszkával állítható, de `SELL` helyett `REMOVE` (`ELSZÁLLÍTÁS`) gomb van: az elszállítás **10 $/darab**, a játékos fizeti, és csak annyit szállít el, amennyire a pénz elég. Automatikus elszállítás nincs, a `SELL ALL` sem viszi el. Amíg el nem szállítják, egységenként 10 raktárhelyet foglal. Tartalék nincs; a sor végén a díj és a helyfoglalás látszik.
+**Jóváhagyva (2026-12-06):** a kiégett fűtőelem az utolsó sor. Ugyanúgy csúszkával állítható, de `SELL` helyett `REMOVE` (`ELSZÁLLÍTÁS`) gomb van: az elszállítás **50 $/darab** (2026-12-06 óta; előtte 10 $), a játékos fizeti, és csak annyit szállít el, amennyire a pénz elég. Automatikus elszállítás nincs, a `SELL ALL` sem viszi el. Amíg el nem szállítják, egységenként 10 raktárhelyet foglal. Tartalék nincs; a sor végén a díj és a helyfoglalás látszik.
 
 ## Buildings
 
@@ -168,6 +170,7 @@ Az élő, canvasra rajzolt 3D modell jóváhagyott követelmény. Az alábbi meg
 2. Második kattintás: az irányítópult bezárul, és megjelenik az épület átlátszó előnézete (ghost), amely követi az egeret.
 3. Kattintás a pályán: az épület véglegesen lekerül.
 4. `SHIFT` nyomva tartásával további kattintásokkal több ugyanilyen épület helyezhető le.
+   **Jóváhagyva (2026-12-06):** a lerakási sáv a szennyező épületnél és a gáztisztítónál CO₂-előrejelzést is mutat: „CO₂ +6 / perc → a 20% 104 nap helyett 61 nap múlva”.
 5. **Forgatás (jóváhagyva, 2026-12-06):** elhelyezés közben az `R` 90°-kal az óramutató irányába, a `Shift+R` visszafelé forgatja az épületet; ugyanezt teszi a lerakási sáv melletti ⟳ gomb. Páratlan negyedfordulatnál az épület szélessége és mélysége felcserélődik; a ghost, a hely ellenőrzése (foglalt, túl közel) és a bírság azonnal követi. A választott irány a munkamenet következő lerakásainál is megmarad. Lerakott épület nem forgatható (le kell bontani és újra lerakni).
 6. **Kotró és járművek:** nem a pályára, hanem egy gazdaépület szabad helyére kerülnek (bánya, illetve raktár); a ghost a kurzor alatti épület helyére ugrik, lásd [Rátétek](./buildings-and-tech-tree.md#rátétek).
 

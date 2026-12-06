@@ -50,7 +50,7 @@ Terhelés a GLB-k alapján: a legtöbb modell 1–16 ezer háromszög, de a `coa
 | Napszakok | 4 kulcsállapot (hajnal, dél, alkony, éjszaka) interpolációja: napirány, fényszín, erősség, égszín, köd |
 | Éjszaka | emisszív anyagok és olcsó fényfoltok; épületenként **nincs** külön dinamikus fényforrás |
 
-- A napszak **csak látvány**. A napelemek és a szélerőmű termelése az első verzióban állandó (jóváhagyva).
+- A napszak **csak látvány**. **2026-12-06 óta** a szélerőmű esőben, a napelem hótakaró alatt nem termel (lásd [Részecske-extrák](#részecske-extrák-megvalósítva)); napszakfüggő termelés nincs.
 - A ciklus hossza a játéknaphoz kötődjön (jóváhagyva: 1 játéknap = 2 valós perc, lásd [irányítópult](./dashboard.md#elrendezés)). Legyen „mindig nappal” beállítás.
 - Az éjszaka se rontsa az építést: a ghost és a terep maradjon jól olvasható.
 
@@ -96,7 +96,7 @@ Első körben a meglévő saját pontfelhő-rendszer bővítése; instanced spri
 
 **Jóváhagyva:** minden porhatás (kitermelés, menet közbeni, építési és gáztisztító-por) csak `HIGH` részecske-fokozattól jelenik meg.
 
-Új kibocsátási pont ugyanazzal a `Smoke_*` konvencióval kerüljön a modellbe, vagy konfigurációból, a modell módosítása nélkül. Az időjárás is csak látvány.
+Új kibocsátási pont ugyanazzal a `Smoke_*` konvencióval kerüljön a modellbe, vagy konfigurációból, a modell módosítása nélkül. Az időjárás látványa a szimuláció időjárását követi, amely 2026-12-06 óta a szél- és napenergia termelését is befolyásolja.
 
 ### Részecske-extrák (megvalósítva)
 
@@ -115,8 +115,9 @@ Első körben a meglévő saját pontfelhő-rendszer bővítése; instanced spri
 
 - **Keret (javaslat):** `HIGH` és `ULTRA` fokozaton a csúszka kerete megoszlik: füst 55% (legalább 1500), por és természet 20%, láng és szikra 10%, időjárás 15%. `HIGH` = 1650 / 600 / 300 / 450, `ULTRA` = 2200 / 800 / 400 / 600 részecske.
 - A `prefers-reduced-motion` beállításnál az időjárás nem jelenik meg.
-- **Időjárás-naptár (jóváhagyva, 2026-12-06):** eső nagyjából **5 játéknaponta** (fél–1,2 nap hosszan), hó nagyjából **30 játéknaponta** (0,6–1,2 nap). A mentés seedjéből és a játékidőből számolódik (`game/src/fx/weather.js`): a gyorsítással együtt gyorsul, betöltés után ugyanúgy folytatódik, mentést nem igényel. Eső és hó sosem fedi egymást: a havazás vagy olvadás idejére eső eső kimarad, így az egyik nem vált át a másikba. 15 s alatt erősödik és gyengül.
-- **Hótakaró (jóváhagyva, 2026-12-06):** havazás alatt a talaj és minden felfelé néző felület (fák, bokrok, tetők, a tó jege) fokozatosan kifehéredik (a havazás 40%-ánál teljes), utána 1,5 játéknap alatt elolvad. Új modell nélkül, shaderrel (`game/src/world/snow.js`); a részecskeszinttől független. A debugpanel `RAIN` / `SNOW` / `CLEAR` gombja 2 percre felülírja a naptárt.
+- **Az időjárás játékszabály is (jóváhagyva, 2026-12-06):** esőben a szélerőmű, hótakaró alatt a napelem nem termel. A naptár ezért a szimulációban van (`game/src/sim/weather.js`, `Simulation.weatherNow`), a látvány ebből olvas; a hótakaró és a termelés minden részecskeszinten érvényes, csak a hulló eső és hó látszik `HIGH`-tól.
+- **Időjárás-naptár (jóváhagyva, 2026-12-06):** eső nagyjából **5 játéknaponta** (fél–1,2 nap hosszan), hó nagyjából **30 játéknaponta** (0,6–1,2 nap). A mentés seedjéből és a játékidőből számolódik (`game/src/sim/weather.js`): a gyorsítással együtt gyorsul, betöltés után ugyanúgy folytatódik, mentést nem igényel. Eső és hó sosem fedi egymást: a havazás vagy olvadás idejére eső eső kimarad, így az egyik nem vált át a másikba. 15 s alatt erősödik és gyengül.
+- **Hótakaró (jóváhagyva, 2026-12-06):** havazás alatt a talaj és minden felfelé néző felület (fák, bokrok, tetők, a tó jege) fokozatosan kifehéredik (a havazás 40%-ánál teljes), utána 1,5 játéknap alatt elolvad. Új modell nélkül, shaderrel (`game/src/world/snow.js`); a részecskeszinttől független. A debugpanel `RAIN` / `SNOW` / `CLEAR` gombja 2 játékpercre felülírja a naptárt (a termelést is).
 - **Mérés** (Intel UHD integrált GPU, 1080p, 50 épület): `MEDIUM` 45–47, `HIGH` 44–47, `HIGH` + eső 46, `ULTRA` + eső 45 kép/mp, vagyis az extrák költsége a mérés zaján belül van.
 
 ## Kapcsolat a szennyezéssel

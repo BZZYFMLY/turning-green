@@ -7,7 +7,8 @@ import { reasonText } from '../strings.js';
 import { isAttachment } from '../config/attachments.js';
 
 /**
- * @typedef {{ ok: boolean, reason?: string, warning?: string, price: number, fine: number, total: number, host?: number, i?: number, j?: number }} GhostInfo
+ * @typedef {{ ok: boolean, reason?: string, warning?: string, price: number, fine: number, total: number, host?: number, i?: number, j?: number, co2?: number }} GhostInfo
+ *   co2: change of the CO2 emission per minute if built here (placement forecast)
  */
 
 export class PlacementController {
@@ -67,7 +68,8 @@ export class PlacementController {
     if (!a) { this.hidePreview(); return; }
     const chk = this.sim.canPlace(this.slug, a.i, a.j, this.rot);
     this.world.placeGhost(a.i, a.j, !chk.ok ? 'bad' : chk.warning ? 'warn' : 'ok', this.rot);
-    this.info = { ...chk, i: a.i, j: a.j };
+    // CO2 forecast of this place (J1): what the building adds, or what a scrubber here takes away.
+    this.info = { ...chk, i: a.i, j: a.j, co2: this.sim.emissionDelta(this.slug, a.i, a.j, this.rot) };
   }
 
   /** Excavator / vehicles: the ghost jumps onto a free place of the building under the pointer. */

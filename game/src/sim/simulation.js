@@ -7,6 +7,7 @@ import { BALANCE } from '../config/balance.js';
 import { DecorMap } from './decor.js';
 import { HOST_SLOTS, ATTACH_KIND, isAttachment } from '../config/attachments.js';
 import { Emitter } from './events.js';
+import { weatherAt } from './weather.js';
 
 export const SAVE_VERSION = 1;
 
@@ -17,14 +18,18 @@ export const SAVE_VERSION = 1;
  *   unlock   { slug }                       a technology was unlocked
  *   sell     { product, sold, income }      (sellAll sends one per product sold)
  *   dispose  { product, removed, cost }     spent fuel taken away for a fee
+ *   toggle   { unit }                       a building's production was switched off or on
  *   debug    {}                             values were set directly (debug panel, rule checks)
  *   gameover { day, co2 }                   lethal CO2 was reached (once)
  */
-export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'dispose', 'debug', 'gameover']);
+export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'dispose', 'toggle', 'debug', 'gameover']);
+/** CO2 points that end the game (the carbon budget). */
+export const CO2_BUDGET = BALANCE.co2Full * BALANCE.co2Lethal / 100;
 /** @typedef {(typeof SIM_EVENTS)[number]} SimEvent */
 
 /**
- * @typedef {{ id: number, slug: string, i: number, j: number, r?: number, paid: number, starter?: boolean, host?: number, slot?: string }} PlacedBuilding
+ * @typedef {{ id: number, slug: string, i: number, j: number, r?: number, off?: boolean, paid: number, starter?: boolean, host?: number, slot?: string }} PlacedBuilding
+ *   off: production switched off by the player (no input, output, energy use or emission); missing = on
  *   host/slot: attachments (excavator, vehicles) stand on a place of their host building and take no cells
  *   r: quarter turns 1..3 (missing = 0, not turned); an odd r swaps the footprint's width and depth
  * @typedef {object} GameState
@@ -42,6 +47,9 @@ export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', '
  * @property {number} fogIndex
  * @property {number} fogAcc
  * @property {number} nextId
+ * @property {Record<string, number>} market   recently sold amount per product (saturation, decays over time)
+ * @property {number} cleanBuilt         clean buildings ever built (their price falls with it)
+ * @property {number} carbonFees         $ paid in carbon fees so far
  */
 
 /** @returns {GameState} */
@@ -68,6 +76,9 @@ export function newGameState(seed = (Math.random() * 2 ** 31) | 0) {
     fogIndex: 0,
     fogAcc: 0,
     nextId: 3,
+    market: Object.fromEntries(PRODUCTS.map((p) => [p.key, 0])),
+    cleanBuilt: 0,
+    carbonFees: 0,
   };
 }
 
@@ -90,6 +101,10 @@ export function migrateState(input) {
 
   if (!s.stock || typeof s.stock !== 'object') s.stock = fresh.stock;
   for (const p of PRODUCTS) if (!isNum(s.stock[p.key]) || s.stock[p.key] < 0) s.stock[p.key] = 0;
+  if (!s.market || typeof s.market !== 'object') s.market = fresh.market;
+  for (const p of PRODUCTS) if (!isNum(s.market[p.key]) || s.market[p.key] < 0) s.market[p.key] = 0;
+  if (!isNum(s.cleanBuilt) || s.cleanBuilt < 0) s.cleanBuilt = 0;
+  if (!isNum(s.carbonFees) || s.carbonFees < 0) s.carbonFees = 0;
   if (!s.reserves || typeof s.reserves !== 'object') s.reserves = fresh.reserves;
   for (const [k, v] of Object.entries(fresh.reserves)) if (!isNum(s.reserves[k])) s.reserves[k] = v;
   s.unlocked = Array.isArray(s.unlocked) ? [...new Set(s.unlocked.filter((x) => typeof x === 'string' && DEF[x]))] : fresh.unlocked;
@@ -107,6 +122,7 @@ export function migrateState(input) {
     if (!isNum(b.paid) || b.paid < 0) b.paid = 0;
     // Rotation: 1..3 quarter turns on buildings only; anything else is not turned (and not stored).
     if (!([1, 2, 3].includes(b.r)) || isAttachment(b.slug)) delete b.r;
+    if (b.off !== true) delete b.off;
   }
   // Excavators and vehicles stand on a host now: older free-standing ones are removed with a full refund.
   const ids = new Set(s.buildings.map((b) => b.id));
@@ -132,8 +148,9 @@ export class Unit {
     this.p = p;
     this.def = DEF[p.slug];
     this.ratio = 1;          // 0..1 share of full production this step
-    this.status = 'ok';      // ok | lowEnergy | noEnergy | noInput | lowInput | noMine | spentFull
-    this.scrub = 0;          // pollution reduction from neighbouring scrubbers (0..cap)
+    this.status = 'ok';      // ok | lowEnergy | noEnergy | noInput | lowInput | noMine | spentFull | off | rain | snow
+    this.scrub = 0;          // CO2 reduction from neighbouring scrubbers (0..cap)
+    this.smogScrub = 0;      // smog (fog, smoke) reduction from neighbouring scrubbers (0..cap)
     this.scrubbers = [];     // neighbouring scrubber units
     this.mine = null;        // excavator: the mine it stands on
     this.excavator = null;   // mine: the excavator standing on it
@@ -144,6 +161,10 @@ export class Unit {
   get id() { return this.p.id; }
   get slug() { return this.p.slug; }
   get attached() { return isAttachment(this.p.slug); }
+  /** Production switched off by the player. */
+  get off() { return this.p.off === true; }
+  /** Can the player switch it off? Everything but vehicles (they produce nothing). */
+  get switchable() { return this.def.kind === 'building'; }
   /** Quarter turns (0..3); attachments follow their host's place. */
   get rot() { return this.p.r ?? 0; }
   /** Footprint size in cells after the rotation (attachments: the model's own size, for effects). */
@@ -188,12 +209,16 @@ export class Simulation {
     this.events = new Emitter(SIM_EVENTS);
     /** per-minute rates of the last step: { produced, consumed, demand } per product */
     this.rates = this.emptyRates();
+    /** Debug panel only: rain, snow or a clear sky (kind null) until the game time `until` (runtime only). */
+    this.weatherOverride = null;
+    /** Weather of the current step (calendar or override): what falls, its strength, the snow cover. */
+    this.weatherNow = this.weatherAt(this.state.elapsed);
     this.relink();
   }
 
   emptyRates() {
     const z = () => Object.fromEntries(PRODUCTS.map((p) => [p.key, 0]));
-    return { produced: z(), consumed: z(), demand: z(), energyLoss: 0 };
+    return { produced: z(), consumed: z(), demand: z(), energyLoss: 0, emission: 0, carbonFee: 0 };
   }
 
   /**
@@ -237,7 +262,33 @@ export class Simulation {
     const n = this.units.filter((u) => u.def.kind === 'vehicle').length;
     return Math.min(BALANCE.vehicleBonusMax, n * BALANCE.vehicleBonusEach);
   }
-  sellPrice(product) { return PRODUCT[product].price * (1 + this.vehicleBonus()); }
+  /** Units of a product whose sale within the recovery time halves its price (J2). */
+  marketDepth(product) { return BALANCE.marketDepth / Math.max(1, PRODUCT[product].price); }
+  /** How much of the full price a product sells for now (1 = full, 0.5 = half), after recent sales (J2). */
+  priceFactor(product) { return 1 / (1 + (this.state.market[product] ?? 0) / this.marketDepth(product)); }
+  /** Price of the next unit now (vehicle bonus and market saturation included). */
+  sellPrice(product) { return PRODUCT[product].price * (1 + this.vehicleBonus()) * this.priceFactor(product); }
+  /**
+   * Income of selling n units now: every unit sold pushes the price down a little, so it is the integral of the
+   * price over the sale (selling in several small parts gives the same as at once).
+   */
+  saleIncome(product, n) {
+    const K = this.marketDepth(product), m = this.state.market[product] ?? 0;
+    return PRODUCT[product].price * (1 + this.vehicleBonus()) * K * Math.log((K + m + n) / (K + m));
+  }
+  /** Carbon fee per CO2 point now ($), growing every game day (J6). */
+  get carbonFee() { return Math.min(BALANCE.carbonFeeMax, BALANCE.carbonFeePerDay * this.state.elapsed / BALANCE.secondsPerDay); }
+  /** Price factor of clean buildings: cheaper with every game day and every clean building built (J4). */
+  get greenFactor() {
+    const days = this.state.elapsed / BALANCE.secondsPerDay;
+    return Math.max(BALANCE.greenFloor, BALANCE.greenPerDay ** days * BALANCE.greenPerBuild ** this.state.cleanBuilt);
+  }
+  /** CO2 points left before the game ends. */
+  get co2Left() { return Math.max(0, CO2_BUDGET - this.state.co2); }
+  /** Game days until the CO2 reaches the lethal level at the current emission (Infinity without emission) (J1). */
+  daysToLethal(emissionPerMin = this.rates.emission) {
+    return emissionPerMin > 1e-9 ? this.co2Left / emissionPerMin / (BALANCE.secondsPerDay / 60) : Infinity;
+  }
 
   /** The branch with strictly the most branch buildings (the starting buildings excluded), or null on a tie. */
   specialization() {
@@ -249,7 +300,8 @@ export class Simulation {
   buildPrice(slug) {
     const def = DEF[slug];
     const discount = def.branch && def.branch === this.specialization() ? BALANCE.specializationDiscount : 0;
-    return Math.round(def.build * (1 - discount));
+    const green = def.branch === 'clean' ? this.greenFactor : 1;
+    return Math.round(def.build * (1 - discount) * green);
   }
 
   isUnlocked(slug) { return this.state.unlocked.includes(slug); }
@@ -356,6 +408,7 @@ export class Simulation {
       return { ok: true, unit: u };
     }
     const r = [1, 2, 3].includes(opts.r) ? opts.r : 0;
+    const def = DEF[slug];
     const chk = this.canPlace(slug, i, j, r);
     if (!chk.ok) return { ok: false, reason: chk.reason };
     const size = footprintOf(slug, r);
@@ -365,6 +418,7 @@ export class Simulation {
     /** @type {PlacedBuilding} */
     const p = { id: this.state.nextId++, slug, i, j, paid: chk.total };
     if (r) p.r = r;   // not turned: no field, so older saves and new ones look the same
+    if (def.branch === 'clean') this.state.cleanBuilt++;
     const u = this.addUnit(p);
     this.emit('build', { unit: u, removedDecorations: removed });
     return { ok: true, unit: u };
@@ -408,8 +462,9 @@ export class Simulation {
   sell(product, amount) {
     const n = Math.min(Math.floor(amount), this.sellable(product));
     if (n <= 0) return { ok: false, sold: 0, income: 0 };
-    const income = n * this.sellPrice(product);
+    const income = this.saleIncome(product, n);
     this.state.stock[product] -= n;
+    this.state.market[product] = (this.state.market[product] ?? 0) + n;
     this.state.money += income;
     this.emit('sell', { product, sold: n, income });
     return { ok: true, sold: n, income };
@@ -446,6 +501,78 @@ export class Simulation {
     this.state.reserves[product] = Math.max(0, Math.min(60, Math.round(minutes)));
   }
 
+  /** Switches a building's production off or on (info popup); an off building takes no input and emits nothing. */
+  setOff(id, off) {
+    const u = this.unit(id);
+    if (!u || !u.switchable || u.off === !!off) return { ok: false };
+    if (off) u.p.off = true; else delete u.p.off;
+    this.relink();
+    this.emit('toggle', { unit: u });
+    return { ok: true };
+  }
+
+  // ---------- weather (J10) ----------
+  /** Weather at a game time: the calendar (sim/weather.js) unless the debug panel forces it. */
+  weatherAt(t) {
+    const cal = weatherAt(this.state.seed, t);
+    const o = this.weatherOverride;
+    if (!o || t >= o.until) return cal;
+    return { kind: o.kind, strength: o.kind ? 1 : 0, snowCover: o.kind === 'snow' ? 1 : o.kind === 'rain' ? 0 : cal.snowCover };
+  }
+  /** Debug panel: rain, snow or a clear sky (null) for some seconds of game time. */
+  forceWeather(kind, seconds = 120) { this.weatherOverride = { kind, until: this.state.elapsed + seconds }; this.weatherNow = this.weatherAt(this.state.elapsed); }
+  /** Share of its output a weather-dependent producer gives now (1 = all). */
+  weatherFactor(def) {
+    const w = this.weatherNow;
+    if (def.stopsIn === 'rain') return 1 - (w.kind === 'rain' ? w.strength : 0);
+    if (def.stopsIn === 'snow') return 1 - w.snowCover;
+    return 1;
+  }
+  /**
+   * The next change of the weather within `maxDays`: { kind, inDays } (kind null = it clears up).
+   * Scans the calendar in quarter days, so it can be called once a second.
+   */
+  forecast(maxDays = 40) {
+    const day = BALANCE.secondsPerDay, t0 = this.state.elapsed;
+    const now = this.weatherAt(t0).kind;
+    for (let t = t0 + day / 4; t < t0 + maxDays * day; t += day / 4) {
+      const k = this.weatherAt(t).kind;
+      if (k !== now) return { kind: k, inDays: (t - t0) / day };
+    }
+    return { kind: now, inDays: Infinity };
+  }
+
+  // ---------- emission forecast (J1) ----------
+  /** CO2 reduction (0..cap) that a set of scrubbers gives a polluter's rectangle; `key` picks CO2 ('scrub') or 'smog'. */
+  scrubOf(rect, scrubbers, key = 'scrub') {
+    let remain = 1;
+    for (const s of scrubbers) {
+      if (!rectsOverlap(s.rect, rect) && rectsGap(s.rect, rect) <= BALANCE.scrubRange) remain *= 1 - s.def[key] * (s.ratio ?? 1);
+    }
+    return Math.min(BALANCE.scrubCap, 1 - remain);
+  }
+  /**
+   * Change of the CO2 emission per minute if a building were placed here (placement hint): a polluter adds its
+   * emission (after the scrubbers around it), a scrubber removes part of its neighbours' emission.
+   */
+  emissionDelta(slug, i, j, r = 0) {
+    const def = DEF[slug];
+    const size = footprintOf(slug, r);
+    const rect = { i, j, w: size.w, d: size.d };
+    const scrubbers = this.units.filter((u) => u.def.scrub && !u.off);
+    let delta = 0;
+    if (def.pollution > 0) delta += def.pollution * (1 - this.scrubOf(rect, scrubbers));
+    if (def.scrub) {
+      const extra = [...scrubbers, { rect, def, ratio: 1 }];
+      for (const u of this.units) {
+        if (u.def.pollution <= 0 || u.off) continue;
+        const ur = (u.host ?? u).rect;
+        delta -= u.def.pollution * u.ratio * (this.scrubOf(ur, extra) - this.scrubOf(ur, scrubbers));
+      }
+    }
+    return delta;
+  }
+
   /**
    * Local debug panel and the rule checks (scripts/simulate.js) only: sets values directly and tells the screens.
    * @param {{ money?: number, stock?: Record<string, number>, co2Percent?: number, unlocked?: string[] }} v
@@ -463,18 +590,21 @@ export class Simulation {
    * per-step groups and totals that only change when a unit is added or removed.
    */
   relink() {
+    // Switched-off buildings take part in nothing (no demand, output, storage, transformer or scrubbing).
+    const active = this.units.filter((u) => !u.off);
     const demand = Object.fromEntries(PRODUCTS.map((p) => [p.key, 0]));
-    for (const u of this.units) for (const [p, q] of Object.entries(u.def.needs)) demand[p] += q;
-    const producers = this.units.filter((u) => u.def.produces.energy);
-    const others = this.units.filter((u) => !u.def.produces.energy);
+    for (const u of active) for (const [p, q] of Object.entries(u.def.needs)) demand[p] += q;
+    const producers = active.filter((u) => u.def.produces.energy);
+    const others = active.filter((u) => !u.def.produces.energy);
     this.links = {
       producers,
       others,
       allocated: others.filter((u) => !u.def.excavator),
-      excavators: this.units.filter((u) => u.def.excavator),
+      excavators: active.filter((u) => u.def.excavator),
+      off: this.units.filter((u) => u.off),
       demand,
-      capacity: this.units.reduce((s, u) => s + (u.def.storage ?? 0), 0),
-      transformer: this.units.some((u) => u.def.transformer),
+      capacity: active.reduce((s, u) => s + (u.def.storage ?? 0), 0),
+      transformer: active.some((u) => u.def.transformer),
     };
     for (const u of this.units) { u.scrubbers = []; u.mine = null; u.excavator = null; u.host = null; u.attachments = []; }
     for (const u of this.units) {
@@ -487,8 +617,8 @@ export class Simulation {
       if (u.def.excavator) { u.mine = h; h.excavator = u; }
     }
     // A scrubber cleans every polluter at most BALANCE.scrubRange free cells away (touching ones of old saves too).
-    const scrubbers = this.units.filter((u) => u.def.scrub);
-    for (const u of this.units) {
+    const scrubbers = active.filter((u) => u.def.scrub);
+    for (const u of active) {
       if (u.def.pollution <= 0) continue;
       const r = (u.host ?? u).rect;   // an attachment is scrubbed like its host
       u.scrubbers = scrubbers.filter((s) => !rectsOverlap(s.rect, r) && rectsGap(s.rect, r) <= BALANCE.scrubRange);
@@ -537,10 +667,15 @@ export class Simulation {
     };
 
     for (const u of this.units) u.status = 'ok';
+    for (const u of this.links.off) { u.status = 'off'; u.ratio = 0; }
+    this.weatherNow = this.weatherAt(this.state.elapsed);
 
-    // 1. Energy producers (they need fuel, never energy).
+    // 1. Energy producers (they need fuel, never energy); wind stands in the rain, solar under snow (J10).
     const { producers, others, allocated, excavators } = this.links;
-    allocate(producers, () => 1);
+    allocate(producers, (u) => this.weatherFactor(u.def));
+    for (const u of producers) {
+      if (u.def.stopsIn && u.status === 'ok' && this.weatherFactor(u.def) < 1) u.status = u.def.stopsIn;
+    }
     let energy = 0;
     for (const u of producers) energy += u.def.produces.energy * m * u.ratio;
     const loss = this.hasTransformer() ? 0 : energy * BALANCE.energyLoss;
@@ -589,21 +724,32 @@ export class Simulation {
 
     // 5. Spent fuel stays until the player has it taken away (MARKET page, Simulation.dispose).
 
-    // 6. Emission: scrubbers multiply, capped; energy-starved scrubbers clean less.
-    let emission = 0;
+    // 6. Emission: scrubbers multiply, capped; energy-starved scrubbers clean less. They cut the CO2 a little
+    //    and the smog (fog, smoke) a lot (J5); the fog follows the smog, the CO2 score the CO2.
+    let emission = 0, smog = 0;
     for (const u of this.units) {
-      let remain = 1;
-      for (const s of u.scrubbers) remain *= 1 - s.def.scrub * s.ratio;
+      let remain = 1, remainSmog = 1;
+      for (const s of u.scrubbers) { remain *= 1 - s.def.scrub * s.ratio; remainSmog *= 1 - (s.def.smog ?? s.def.scrub) * s.ratio; }
       u.scrub = Math.min(BALANCE.scrubCap, 1 - remain);
+      u.smogScrub = Math.min(BALANCE.scrubCap, 1 - remainSmog);
       u.emission = u.def.pollution * u.ratio * (1 - u.scrub);
       emission += u.emission * m;
+      smog += u.def.pollution * u.ratio * (1 - u.smogScrub) * m;
     }
     this.state.co2 += emission;
+    // Carbon fee for every point emitted, as far as the money goes (J6).
+    const fee = Math.min(this.state.money, emission * this.carbonFee);
+    this.state.money -= fee;
+    this.state.carbonFees += fee;
+    rates.carbonFee = fee / m;
+    // Saturated markets recover: half of the recent sales are forgotten every BALANCE.marketHalfLife seconds (J2).
+    const decay = 0.5 ** (dt / BALANCE.marketHalfLife);
+    for (const p of PRODUCTS) this.state.market[p.key] *= decay;
     if (!this.ended && this.gameOver) {
       this.ended = true;
       this.emit('gameover', { day: this.day, co2: this.co2Percent });
     }
-    this.state.fogAcc += emission;
+    this.state.fogAcc += smog;
     this.state.elapsed += dt;
     const bucket = Math.floor(this.state.elapsed / BALANCE.fogBucketSeconds);
     if (bucket !== this.lastBucket) {

@@ -37,7 +37,7 @@ export class DashboardScene extends Phaser.Scene {
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
     // What a page shows depends on these; selling only changes values, which the pages refresh themselves.
-    this.offSim = this.session.sim.on(['build', 'destroy', 'unlock', 'debug'], () => { this.pageDirty = true; });
+    this.offSim = this.session.sim.on(['build', 'destroy', 'unlock', 'toggle', 'debug'], () => { this.pageDirty = true; });
     this.input.on('wheel', (p, _over, dx, dy) => this.page?.wheel?.(dy, p, dx));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.page?.destroy?.();

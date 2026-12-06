@@ -67,7 +67,7 @@ export const DECOR_EXTRAS = {
   lake: { fx: 'mist', y: () => 0.35, area: 0.3 },
 };
 
-/** Look of the weather; its timing is the calendar in fx/weather.js. Never falls while the player asked for reduced motion. */
+/** Look of the weather; its timing is the calendar in sim/weather.js. Never falls while the player asked for reduced motion. */
 export const WEATHER = {
   box: { x: 55, y: 20, z: 55 },
   height: 24,                // centre of the spawn box above the ground

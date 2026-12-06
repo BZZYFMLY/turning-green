@@ -5,7 +5,6 @@
 import * as THREE from 'three';
 import { SmokeSystem } from './SmokeSystem.js';
 import { FX, BUILDING_EXTRAS, DECOR_EXTRAS, WEATHER, EXTRAS_LEVELS, CAP_SHARES } from './extras.js';
-import { weatherAt } from './weather.js';
 import { CELL } from '../world/grid.js';
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,12 +14,13 @@ export class WorldEffects {
    * @param {THREE.Scene} scene
    * @param {() => THREE.Vector3} target camera target
    * @param {() => THREE.Vector3} camPos camera position (the weather box sits between the two)
-   * @param {() => { seed: number, time: number }} clock the save's seed and running game time (weather calendar)
+   * @param {() => { kind: 'rain'|'snow'|null, strength: number, snowCover: number }} weatherNow the simulation's weather
+   *   (calendar or debug override): the same weather stops wind and solar production, so it has one source
    */
-  constructor(scene, target, camPos, clock) {
+  constructor(scene, target, camPos, weatherNow) {
     this.target = target;
     this.camPos = camPos;
-    this.clock = clock;
+    this.weatherNow = weatherNow;
     this.dust = new SmokeSystem(1000);                       // dust, steam, leaves, pollen, mist, construction
     this.glow = new SmokeSystem(500, { additive: true });    // flame and sparks
     this.weather = new SmokeSystem(700, { shape: 'streak' }); // rain or snow around the camera
@@ -31,11 +31,11 @@ export class WorldEffects {
     /** decoration id -> emitter */
     this.decor = new Map();
     /**
-     * kind: what falls now; shown: the last kind (kept while it fades out); forced: debug panel override
-     * until `clock` reaches `until` (kind null = clear sky); snowCover 0..1 of the white ground.
-     * @type {{ kind: 'rain'|'snow'|null, shown: 'rain'|'snow', forced: { kind: 'rain'|'snow'|null, until: number } | null, clock: number, strength: number, snowCover: number }}
+     * kind: what falls now; shown: the last kind (kept while it fades out); strength: eased look of the falling
+     * rain/snow; snowCover 0..1 of the white ground (eased).
+     * @type {{ kind: 'rain'|'snow'|null, shown: 'rain'|'snow', strength: number, snowCover: number }}
      */
-    this.weatherState = { kind: null, shown: 'rain', forced: null, clock: 0, strength: 0, snowCover: this.calendar().snowCover };
+    this.weatherState = { kind: null, shown: 'rain', strength: 0, snowCover: weatherNow().snowCover };
     this.weatherEmitter = this.weather.add({
       getPos: (out) => {
         const t = this.target(), c = this.camPos(), k = WEATHER.towardCamera;
@@ -125,7 +125,7 @@ export class WorldEffects {
     for (const { unit, list } of this.units.values()) {
       for (const it of list) {
         it.e.rateMul = it.whenWorking ? unit.ratio : 1;   // extraction dust, flame and steam only while working
-        it.e.alphaMul = 1 - 0.4 * (unit.scrub ?? 0);
+        it.e.alphaMul = 1 - 0.4 * (unit.smogScrub ?? 0);   // scrubbers clear the smoke (smog) more than the CO2
       }
     }
     this.updateWeather(dt);
@@ -135,23 +135,17 @@ export class WorldEffects {
     this.weather.update(dt, {});
   }
 
-  /** Weather of the calendar at the current game time. */
-  calendar() { const c = this.clock(); return weatherAt(c.seed, c.time); }
-
-  /** Rain and snow follow the calendar (fx/weather.js); the debug panel can force or clear it for a while. */
+  /** Rain and snow follow the simulation's weather (sim/weather.js calendar, or the debug panel's override). */
   updateWeather(dt) {
     const w = this.weatherState;
-    w.clock += dt;
-    if (w.forced && w.clock >= w.forced.until) w.forced = null;
-    const cal = this.calendar();
-    w.kind = w.forced ? w.forced.kind : cal.kind;
+    const now = this.weatherNow();
+    w.kind = now.kind;
     if (w.kind) w.shown = w.kind;
     const allowed = this.on && this.weather.cap > 0;
-    const want = allowed ? (w.forced ? (w.kind ? 1 : 0) : cal.strength) : 0;
+    const want = allowed ? now.strength : 0;
     w.strength += (want - w.strength) * Math.min(1, dt / 2);
     // The snow cover does not depend on the particle level: it is not a particle effect.
-    const cover = w.forced ? (w.kind === 'snow' ? 1 : w.kind === 'rain' ? 0 : w.snowCover) : cal.snowCover;
-    w.snowCover += (cover - w.snowCover) * Math.min(1, dt / (w.forced ? 8 : 1));
+    w.snowCover += (now.snowCover - w.snowCover) * Math.min(1, dt / 4);
     const e = this.weatherEmitter;
     e.params = { ...(w.shown === 'snow' ? FX.snow : FX.rain), area: WEATHER.box };
     // Enough particles per second to keep the weather share of the cap filled.
@@ -164,11 +158,6 @@ export class WorldEffects {
   /** Snow cover 0..1 (World passes it to the snow shader, world/snow.js). */
   get snowCover() { return this.weatherState.snowCover; }
 
-  /** Debug panel: rain, snow or a clear sky (kind null) for some seconds, whatever the calendar says. */
-  forceWeather(kind, seconds = 120) {
-    const w = this.weatherState;
-    w.forced = { kind, until: w.clock + seconds };
-  }
 
   setScale(heightPx, fov) { for (const s of [this.dust, this.glow, this.weather]) s.setScale(heightPx, fov); }
 

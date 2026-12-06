@@ -1,6 +1,8 @@
 // HUD (spec/dashboard.md#hud-állandó-kijelző): money, energy balance, the single CO2 score, days,
 // game speed (1x / 2x / 5x), pause/play emblem and a dashboard button; also the placement hint, the building
-// info popup, toasts and the one-off scrubber tip. Also the camera's cell next to the storage, and a marker at the
+// info popup (with the production switch), toasts and the one-off scrubber tip. The CO2 value shows the days left
+// until 20% at the current emission, the weather field the weather and the next change (wind and solar depend on it).
+// Also the camera's cell next to the storage, and a marker at the
 // screen edge for every building whose eye is on (BUILDINGS page) while it is off the screen.
 import Phaser from 'phaser';
 import * as THREE from 'three';
@@ -62,17 +64,27 @@ export class HudScene extends Phaser.Scene {
     ui.rect(0, 0, W, BAR_H, T.navy, 0.88);
     ui.blocker(0, 0, W, BAR_H);
     const H = S.hud;
-    const cells = [[H.money, 'money'], [H.energy, 'energy'], [H.co2(BALANCE.co2Lethal), 'co2'], [H.day, 'day'], [H.storage, 'storage'], [H.camera, 'camera']];
+    const cells = [[H.money, 'money'], [H.energy, 'energy'], [H.co2(BALANCE.co2Lethal), 'co2'], [H.day, 'day'], [H.weather, 'weather'],
+      [H.storage, 'storage'], [H.camera, 'camera']];
     const speeds = BALANCE.speeds, sw = 42;
     const speedX = W - 244 - speeds.length * (sw + 4);
-    const cw = Math.min(190, (speedX - 24) / cells.length);
+    // The weather field gets more room: its label carries the forecast ("WEATHER · rain in 2 d").
+    const weight = (key) => (key === 'weather' ? 1.8 : key === 'co2' ? 1.2 : 1);
+    const units = cells.reduce((a, [, key]) => a + weight(key), 0);
+    const cw = Math.min(180, (speedX - 24) / units);
     this.fields = {};
-    cells.forEach(([label, key], k) => {
-      const x = 16 + k * cw;
+    this.labels = {};
+    let x = 16;
+    cells.forEach(([label, key]) => {
+      const cellW = cw * weight(key);
+      const cx = x;
+      x += cellW;
       // Red flash behind the CO2 value from the warning level (spec/game-dilemma.md).
-      if (key === 'co2') { this.co2Flash = ui.rect(x - 8, 4, cw - 10, BAR_H - 8, 0xff3030, 1, { radius: 6 }); this.co2Flash.setAlpha(0); }
-      ui.text(x, 6, label, { size: 11, bold: true, color: T.c.dim });
-      this.fields[key] = ui.text(x, 22, '', { size: 18, bold: true });
+      if (key === 'co2') { this.co2Flash = ui.rect(cx - 8, 4, cellW - 10, BAR_H - 8, 0xff3030, 1, { radius: 6 }); this.co2Flash.setAlpha(0); }
+      this.labels[key] = ui.text(cx, 6, label, { size: 11, bold: true, color: T.c.dim });
+      // Seven fields: the font follows the field width so the values never run into each other.
+      const fs = cw >= 150 ? 18 : cw >= 125 ? 15 : 13;
+      this.fields[key] = ui.text(cx, 22, '', { size: key === 'weather' ? Math.min(15, fs) : fs, bold: true });
     });
     // Game speed: 1x / 2x / 5x (keys 1 / 2 / 3).
     speeds.forEach((v, k) => ui.button(speedX + k * (sw + 4), 9, sw, 34, `${v}×`, () => this.sim.setSpeed(v),
@@ -102,7 +114,10 @@ export class HudScene extends Phaser.Scene {
     // Normal below 10%, yellow from 10%, flashing red from the warning level (15%); 20% is game over.
     const warn = pct >= BALANCE.co2Warn;
     const blink = warn && Math.floor(time / 350) % 2 === 0;
-    this.set('co2', `${pct.toFixed(2)}%`, warn ? (blink ? '#ffffff' : T.c.bad) : pct >= BALANCE.co2Warn - 5 ? T.c.warn : T.c.text);
+    // J1: the days left at the current emission (∞ when nothing pollutes).
+    const days = sim.daysToLethal();
+    this.set('co2', `${pct.toFixed(2)}% · ${Number.isFinite(days) ? S.hud.days(days) : '∞'}`, warn ? (blink ? '#ffffff' : T.c.bad) : pct >= BALANCE.co2Warn - 5 ? T.c.warn : T.c.text);
+    this.updateWeather(time);
     this.co2Flash?.setAlpha(blink ? 0.55 : 0);
     this.set('day', String(sim.day));
     const used = sim.used(), cap = sim.capacity();
@@ -187,6 +202,20 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  /** Weather field: what falls now (and what stands because of it) and the next change of the calendar (J10). */
+  updateWeather(time) {
+    if (time - (this.weatherChecked ?? -1e9) < 1000) return;
+    this.weatherChecked = time;
+    const sim = this.sim, H = S.hud;
+    const w = sim.weatherNow;
+    const now = w.kind === 'rain' ? H.rain : w.kind === 'snow' ? H.snowing : w.snowCover > 0.05 ? H.snowCover : H.clear;
+    this.set('weather', now, w.kind || w.snowCover > 0.05 ? T.c.warn : T.c.text);
+    const f = sim.forecast();
+    const next = Number.isFinite(f.inDays) ? H.next(f.kind === 'rain' ? H.rainWord : f.kind === 'snow' ? H.snowWord : H.clearWord, f.inDays) : '';
+    const label = `${H.weather}${next ? ` · ${next}` : ''}`;
+    if (this.labels.weather.text !== label) this.labels.weather.setText(label);
+  }
+
   /** A tip when CO2 grows and no scrubber stands yet (spec/buildings-and-tech-tree.md#légszűrők). */
   scrubTip(time) {
     if (time - (this.tipChecked ?? 0) < 1000) return;   // real time: delta is smoothed on slow frames
@@ -205,7 +234,7 @@ export class HudScene extends Phaser.Scene {
   updateHint() {
     const pl = this.session.placement;
     const info = pl.info;
-    const key = pl.slug ? `${pl.slug}|${pl.rot}|${info?.total}|${info?.ok}|${info?.reason}|${info?.warning}|${this.scale.width}` : '';
+    const key = pl.slug ? `${pl.slug}|${pl.rot}|${info?.total}|${info?.ok}|${info?.reason}|${info?.warning}|${info?.co2?.toFixed(2)}|${this.scale.width}` : '';
     if (key === this.lastHint) return;
     this.lastHint = key;
     this.hintUi.clear();
@@ -218,9 +247,18 @@ export class HudScene extends Phaser.Scene {
       if (!info.ok) text += ` · ${reasonText(info.reason)}`;
       else if (info.warning) text += ` · ${reasonText(info.warning)}`;
     }
+    // CO2 forecast (J1): how the days left until 20% change if it is built here.
+    let co2Line = '';
+    if (info?.co2 && Math.abs(info.co2) > 1e-6) {
+      const sim = this.sim, e = sim.rates.emission;
+      const fmtDays = (d) => (Number.isFinite(d) ? S.hud.days(d) : '∞');
+      co2Line = S.hud.co2Forecast(`${info.co2 > 0 ? '+' : '−'}${fmtAmount(Math.abs(info.co2))}`, fmtDays(sim.daysToLethal(e)), fmtDays(sim.daysToLethal(Math.max(0, e + info.co2))));
+    }
     const w = Math.min(W - (pl.canRotate ? 120 : 40), 860);   // room for the turn button
-    this.hintUi.rect((W - w) / 2, H - 86, w, 66, T.navy, 0.9, { radius: 8 });
-    this.hintUi.text(W / 2, H - 72, text, { size: 16, bold: true, color: info && !info.ok ? T.c.bad : info?.warning ? T.c.warn : T.c.text, origin: [0.5, 0] });
+    const extra = co2Line ? 22 : 0;
+    this.hintUi.rect((W - w) / 2, H - 86 - extra, w, 66 + extra, T.navy, 0.9, { radius: 8 });
+    this.hintUi.text(W / 2, H - 72 - extra, text, { size: 16, bold: true, color: info && !info.ok ? T.c.bad : info?.warning ? T.c.warn : T.c.text, origin: [0.5, 0] });
+    if (co2Line) this.hintUi.text(W / 2, H - 70, co2Line, { size: 14, bold: true, color: info.co2 > 0 ? T.c.warn : T.c.good, origin: [0.5, 0] });
     this.hintUi.text(W / 2, H - 46, pl.canRotate ? `${S.hud.placeHelp} · ${S.hud.rotateHelp}` : S.hud.placeHelp, { size: 13, color: T.c.dim, origin: [0.5, 0] });
     // Turn button for pointer users (buildings only), right of the hint.
     if (pl.canRotate) {
@@ -241,7 +279,11 @@ export class HudScene extends Phaser.Scene {
     if (u.excavator) lines.push([I.excavator, I.excavatorBoost]);
     if (u.host) lines.push([I.on, `${nameOf(u.host.slug)} #${u.host.id}`]);
     if (u.attachments?.length) lines.push([I.carries, u.attachments.map((a) => nameOf(a.slug)).join(', ')]);
-    if (d.pollution) lines.push([I.emission, `${fmtAmount(u.emission)} ${S.perMin}${u.scrub ? ` ${I.scrubbed(Math.round(u.scrub * 100))}` : ''}`]);
+    if (d.pollution) {
+      lines.push([I.emission, `${fmtAmount(u.emission)} ${S.perMin}${u.scrub ? ` ${I.scrubbed(Math.round(u.scrub * 100))}` : ''}`]);
+      // J6: what this building pays in carbon fees now.
+      lines.push([I.carbonFee, `${money(u.emission * this.sim.carbonFee)} ${S.perMin}`]);
+    }
     return lines;
   }
 
@@ -254,7 +296,7 @@ export class HudScene extends Phaser.Scene {
     if (!u) { this.closeInfo(); return; }
     const lines = this.infoLines(u);
     const layout = this.infoLayout;
-    const rows = lines.map(([k]) => k).join('|');
+    const rows = `${lines.map(([k]) => k).join('|')}|${u.off}`;   // the switch label follows the state
     if (!layout || layout.id !== u.id || layout.rows !== rows) { this.drawInfo(u, lines, rows); return; }
     lines.forEach(([, v, c], n) => {
       const t = layout.values[n];
@@ -277,7 +319,8 @@ export class HudScene extends Phaser.Scene {
     ui.clear();
     const I = S.info;
     const w = 380, lineH = 24;
-    const h = 64 + lines.length * lineH + 56;
+    const sw = u.switchable;   // production switch above DESTROY (not for vehicles)
+    const h = 64 + lines.length * lineH + 56 + (sw ? 44 : 0);
     const x = Phaser.Math.Clamp(this.info.x + 18, 8, this.scale.width - w - 8);
     const y = Phaser.Math.Clamp(this.info.y - 20, BAR_H + 8, this.scale.height - h - 8);
     ui.rect(x, y, w, h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 8 });
@@ -289,6 +332,11 @@ export class HudScene extends Phaser.Scene {
       ui.text(x + 16, y + 62 + n * lineH, k.toUpperCase(), { size: 11, bold: true, color: T.c.dim });
       return ui.text(x + 118, y + 59 + n * lineH, v, { size: 14, color: c ?? T.c.text, wrap: w - 134 });
     });
+    if (sw) {
+      ui.button(x + 16, y + h - 92, w - 32, 36, u.off ? S.info.switchOn : S.info.switchOff, () => {
+        this.time.delayedCall(0, () => { sim.setOff(u.id, !u.off); this.infoLayout = null; this.refreshInfo(); });
+      }, { style: u.off ? 'filled' : 'outline', size: 15 });
+    }
     const refund = Math.floor(u.p.paid * BALANCE.destroyRefund);
     ui.button(x + 16, y + h - 48, w - 32, 36, `${S.destroy}  (+${money(refund)})`, () => {
       this.time.delayedCall(0, () => { sim.destroy(u.id); this.session.deselect(); });

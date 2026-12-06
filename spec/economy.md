@@ -23,7 +23,15 @@
 | Energia (`energy`) | igen | 3 $ | erőmű, hőerőmű, szél, nap, atomerőmű | szinte minden épület |
 | Uránérc (`uraniumOre`) | igen (2026-12-06) | 10 $ (javaslat) | uránbánya (+ kotró) | urándúsító |
 | Reaktorfűtőanyag (`reactorFuel`) | igen (2026-12-06) | 220 $ (javaslat) | urándúsító | atomerőmű |
-| Kiégett fűtőelem (`spentFuel`) | nem; kézi elszállítás 10 $/db, 10 raktárhelyet foglal | – | atomerőmű | – |
+| Kiégett fűtőelem (`spentFuel`) | nem; kézi elszállítás 50 $/db, 10 raktárhelyet foglal | – | atomerőmű | – |
+
+## Piac, szén-díj, zöld árak (jóváhagyva, 2026-12-06)
+
+A [gazdasági vizsgálat](../plans/economy-review.md) alapján. Részletek: [Játékmeneti dilemma](./game-dilemma.md#gazdasági-szabályok-2026-12-06).
+
+- **Piaci telítődés:** egy termék ára az elmúlt napokban eladott mennyiséggel csökken, és idővel visszaáll. Egy eladás bevétele az ár integrálja (a darabolt eladás nem ad többet). Állandók: `BALANCE.marketDepth`, `marketHalfLife`.
+- **Szén-díj:** minden kibocsátott CO₂-pontért fizetni kell; a díj naponta 0,5 $/ponttal nő, legfeljebb 40 $/pontig (`carbonFeePerDay`, `carbonFeeMax`). Csak a meglévő pénzből vonódik le, adósság nincs.
+- **Zöld árcsökkenés:** a szél- és napenergia építése idővel és tapasztalattal olcsóbb (lásd [Épületek](./buildings-and-tech-tree.md#technológiafeloldási-és-építési-költségek-javaslat)).
 
 ## Járművek
 

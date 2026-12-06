@@ -40,7 +40,7 @@ A következmények legyenek láthatók a termelési adatokban, a pénzügyi hely
 - **Jóváhagyva:** eladásnál termékenként állítható működési tartalék véd, alapból 5 percnyi fogyasztás, lásd [irányítópult: Eladás](./dashboard.md#eladás).
 - **Jóváhagyott energiahiány-szabály:** ha az összes elérhető energia (**jóváhagyva:** a központi készletben tárolt energia és a friss termelés együtt) kevesebb, mint az aktív épületek igénye, az energiát arányosan kell elosztani a fogyasztók között. Az épületek termelése az általuk megkapott energia arányában csökken: például egy 20 energiát igénylő gyár 10 energia mellett 50%-os teljesítménnyel termel. Teljes energiahiánynál a termelés leáll. A csökkentett termelést az épület adatain és az irányítópulton is jelezni kell. Az energiahiány miatt csökkent termelés kibocsátása is arányosan csökken.
 - Ha egy épület szükséges, nem energia jellegű alapanyaga elfogy a központi készletből, az adott épület termelése leáll, és az alapanyag pótlásakor újraindul. Automatikus vásárlás nincs.
-- A központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyisége az irányítópulton látható. A kiégett fűtőelem a központi készlet véges kapacitását fogyasztja. Ha a raktár betelik, az atomerőmű leáll; amikor a játékos elszállíttatja (MARKET oldal, 10 $/db), és ismét van hely, újraindulhat. Külön hulladékkezelő technológia vagy modell nincs.
+- A központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyisége az irányítópulton látható. A kiégett fűtőelem a központi készlet véges kapacitását fogyasztja. Ha a raktár betelik, az atomerőmű leáll; amikor a játékos elszállíttatja (MARKET oldal, 50 $/db), és ismét van hely, újraindulhat. Külön hulladékkezelő technológia vagy modell nincs.
 - Az új kapacitás önmagában nem jelent nyereséget: figyelembe kell venni az energia-, alapanyag-, logisztikai/építési és környezeti költségeket is.
 
 Ez a rész összehangolandó az [épületek és tech tree](./buildings-and-tech-tree.md) és az [irányítópult](./dashboard.md) szabályaival.
@@ -51,10 +51,24 @@ Ez a rész összehangolandó az [épületek és tech tree](./buildings-and-tech-
 - **Jóváhagyva:** a pontszám **százalékban** látszik. 100% = 6 240 pont, így a szám nagyon lassan nő: egy erős fosszilis bázis (kb. 52 pont/perc) kb. 24 valós perc (12 játéknap) alatt éri el a halálos 20%-ot, a kezdő pumpjack (3 pont/perc) egyedül kb. 7 óra alatt.
 - A számláló a működő létesítmények tényleges kibocsátási értékéből és működési idejéből számítódik, ezért a kibocsátó épületek működése közben fokozatosan nő. Az energiahiány miatt arányosan csökkent termelés a számláló növekedését is arányosan csökkenti.
 - **Jóváhagyva:** a gáztisztítók csökkentik a legfeljebb 1 mezőnyire álló épületek kibocsátását, így a számláló lassabban nő. Több tisztító halmozódása: [javaslat](./buildings-and-tech-tree.md#épületek).
-- **Jóváhagyva:** a pályán a kibocsátás mértékétől függő köd jelenik meg: az **utolsó 5 játéknap** kibocsátását követi, ezért tisztítással és tisztább energiával ritkul. A HUD száma közben összesített marad. A köd csak látvány. A kibocsátás és a köd kapcsolatára vonatkozó javaslat: [Fény, árnyék és részecskék – Kibocsátás és köd](./lighting-shadows-particles.md#kibocsátás-és-köd-javaslat).
+- **Jóváhagyva:** a pályán a kibocsátás mértékétől függő köd jelenik meg: az **utolsó 5 játéknap** kibocsátását követi, ezért tisztítással és tisztább energiával ritkul; **2026-12-06 óta** a gáztisztítók által csökkentett szmogot követi (a tisztító a ködöt erősebben csökkenti, mint a CO₂-t). A HUD száma közben összesített marad. A köd csak látvány. A kibocsátás és a köd kapcsolatára vonatkozó javaslat: [Fény, árnyék és részecskék – Kibocsátás és köd](./lighting-shadows-particles.md#kibocsátás-és-köd-javaslat).
 - **Jóváhagyva (2026-12-05): 20% a halálos szint, 15%-tól figyelmeztetés.** 15%-tól a HUD CO₂-kijelzője pirosan villog (10%-tól sárga, **javaslat**). 20%-nál a játék megáll, és `GAME OVER` ablak jelenik meg a túlélt napok számával. Ezután a játék **nem menthető**; két gomb van: `FŐMENÜ` (vissza a főmenübe) és `FOLYTATÁS`, amely a mentési kártyák közül egy **másik mentést** tölt be.
-- Ezen kívül a kibocsátás nem okoz természeti károkat, nem rontja a termelést, és nem indít el külön büntető hatást.
+- Ezen kívül a kibocsátás nem okoz természeti károkat és nem rontja a termelést; egyetlen gazdasági következménye a [szén-díj](#gazdasági-szabályok-2026-12-06) (2026-12-06 óta).
 - A játék nem modellez természetkárosodást, annak visszafordítását vagy tartós következményeit. Az erdő, a tó és a mezők csak díszítő elemek.
+
+## Gazdasági szabályok (2026-12-06)
+
+**Jóváhagyva (2026-12-06)**, a [gazdasági vizsgálat](../plans/economy-review.md) javaslatai alapján (J1, J2, J4–J8, J10; a győzelmi feltétel és a „biztonságos kezdés” nem lett elfogadva). Az értékek javaslatok, játékteszttel hangolandók; helyük `game/src/config/balance.js`.
+
+- **Látható szén-keret (J1):** a 20% = 1248 CO₂-pont az egész játékra (a valós „szén-költségvetés” mintájára). A HUD a CO₂ mellett mutatja, hány nap van hátra a 20%-ig a mostani kibocsátással; a lerakási sáv előre jelzi, mennyivel kerül közelebb (vagy egy gáztisztítónál: távolabb); a MARKET oldal a megmaradt pontokat.
+- **Piaci telítődés (J2):** minél többet ad el a játékos egy termékből, annál alacsonyabb az ára; néhány nap alatt visszaáll. A diverzifikáció számít, a korlátlan exponenciális növekedés megszűnik.
+- **Zöld árcsökkenés (J4):** a tiszta energia drágán indul, és idővel, illetve minden megépített tiszta erőművel olcsóbb lesz.
+- **Gáztisztító (J5):** CO₂-csökkentő marad, de gyengébben; a szmogot erősen csökkenti.
+- **Emelkedő szén-díj (J6):** a szennyezés pénzbe kerül, és a díj naponta nő: fokozatos nyomás a 20%-os „szakadék” előtt.
+- **Szénerőmű (J7) és atomenergia (J8):** a szénerőmű olcsó, piszkos kísértés; az atomlánc olcsóbb, de a kiégett fűtőelem elszállítása 50 $/db.
+- **Időjárásfüggő zöld energia (J10):** esőben a szélerőmű, hótakaró alatt a napelem nem termel; a HUD előre jelzi a következő változást. A zöld energia valós hátránya így a megbízhatóság, nem csak az ár.
+- **Termelés ki/be:** egy épületre kattintva a termelése kikapcsolható (nem fogyaszt, nem termel, nem szennyez, nem fizet szén-díjat), és visszakapcsolható. Ez felülírja a korábbi „az épületeknek nincs ki/be kapcsolója” szabályt.
+- **Nincs győzelmi feltétel** (döntés, 2026-12-06): a játék a 20%-os game overig vagy a játékos döntéséig tart.
 
 ## Tech tree: nehéz, érdekes és tartós döntések
 
@@ -100,7 +114,7 @@ Egy működő, de szennyező épület lecserélése átmeneti termeléskiesést 
 ## Elkerülendő megoldások
 
 - Ne legyen minden tiszta technológia minden szempontból jobb; különben nincs valódi választás.
-- A CO₂-szám a game overen kívül nem okoz természeti kárt vagy játékmeneti büntetést.
+- A CO₂-szám a game overen és a szén-díjon kívül nem okoz természeti kárt vagy játékmeneti büntetést.
 - Ne váljon minden erőforrás automatikusan pénzzé. Az energia és a termelési láncok alapanyagai a saját gazdaság működéséhez kellenek.
 - Ne épüljön a dilemma lakossági elégedettségre, munkahelyekre vagy társadalmi konfliktusra; a fókusz a gazdaság és a természet.
 

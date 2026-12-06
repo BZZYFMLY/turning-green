@@ -74,10 +74,11 @@ const place = (sim, slug, i, j, host) => {
 // 4. Selling keeps the operating reserve (5 minutes of consumption).
 {
   const sim = empty({ stock: { ...newGameState().stock, energy: 100, coal: 100 } });
-  place(sim, 'warehouse', 0, 0); place(sim, 'powerplant', 10, 0); // coal 10/min -> reserve 50
+  place(sim, 'warehouse', 0, 0); place(sim, 'powerplant', 10, 0); // coal 6/min -> reserve 30
+  const K = sim.marketDepth('coal');
   const r = sim.sell('coal', 1000);
-  check('cannot sell below the reserve', r.sold === 50 && sim.state.stock.coal === 50, `sold ${r.sold}`);
-  check('income = amount x price', r.income === 50 * PRODUCT.coal.price, `${r.income}`);
+  check('cannot sell below the reserve', r.sold === 70 && sim.state.stock.coal === 30, `sold ${r.sold}`);
+  check('income = price integrated over the falling price', near(r.income, PRODUCT.coal.price * K * Math.log((K + 70) / K), 1e-9) && r.income < 70 * PRODUCT.coal.price, `${r.income.toFixed(2)}`);
 }
 
 // 5. Scrubbers: multiplicative stacking, capped at 90%; they reach buildings 1 free cell away.
@@ -91,13 +92,13 @@ const place = (sim, slug, i, j, host) => {
     sim.canPlace('scrubbers', 3, 3).reason === 'tooClose');
   place(sim, 'scrubbers', 4, 0);                        // wet, right side, 1 cell gap
   run(sim, 1);
-  check('one wet scrubber 1 cell away -> 80%', near(pp.scrub, 0.8, 0.001), pp.scrub.toFixed(3));
+  check('one wet scrubber 1 cell away -> CO2 -40%, smog -80%', near(pp.scrub, 0.4, 0.001) && near(pp.smogScrub, 0.8, 0.001), `${pp.scrub.toFixed(3)} / ${pp.smogScrub.toFixed(3)}`);
   place(sim, 'scrubber-dry', -3, 0);                    // dry, left side
   run(sim, 1);
-  check('wet + dry -> 90%', near(pp.scrub, 0.9, 0.001), pp.scrub.toFixed(3));
+  check('wet + dry multiply: CO2 -52%, smog -90% (cap)', near(pp.scrub, 0.52, 0.001) && near(pp.smogScrub, 0.9, 0.001), `${pp.scrub.toFixed(3)} / ${pp.smogScrub.toFixed(3)}`);
   place(sim, 'scrubbers', 0, 4);                        // second wet, below
   run(sim, 1);
-  check('capped at 90%', near(pp.scrub, 0.9, 0.001), pp.scrub.toFixed(3));
+  check('a second wet scrubber: CO2 -71%', near(pp.scrub, 0.712, 0.001), pp.scrub.toFixed(3));
   const far = place(sim, 'powerplant', 20, 0);
   place(sim, 'scrubbers', 25, 0);                       // 2 free cells away: out of range
   run(sim, 1);
@@ -109,7 +110,7 @@ const place = (sim, slug, i, j, host) => {
   const old = new Simulation(st);
   old.debugSet({ stock: { energy: 100, coal: 100 } });
   run(old, 1);
-  check('touching buildings of an old save are kept and scrubbed', near(old.unit(10).scrub, 0.8, 0.001));
+  check('touching buildings of an old save are kept and scrubbed', near(old.unit(10).scrub, 0.4, 0.001));
 }
 
 // 6. Attachments: the excavator stands on a mine (+50%), vehicles stand at warehouses; places are limited.
@@ -164,7 +165,7 @@ const place = (sim, slug, i, j, host) => {
   const sim = new Simulation(newGameState(1));
   check('starting pumpjack does not specialize', sim.specialization() === null);
   place(sim, 'wind-turbine', 20, 20);
-  check('clean leads -> 10% off wind', sim.buildPrice('wind-turbine') === Math.round(DEF['wind-turbine'].build * 0.9) && sim.buildPrice('coal-mine') === DEF['coal-mine'].build);
+  check('clean leads -> 10% off wind (on top of the falling green price)', sim.buildPrice('wind-turbine') === Math.round(DEF['wind-turbine'].build * 0.9 * sim.greenFactor) && sim.buildPrice('coal-mine') === DEF['coal-mine'].build);
   place(sim, 'oil-pumpjack', 30, 30);
   check('tie -> no discount', sim.specialization() === null);
 }
@@ -184,13 +185,13 @@ const place = (sim, slug, i, j, host) => {
   const spent = sim.stock('spentFuel');
   sim.debugSet({ money: 5000 });
   run(sim, 1);
-  check('spent fuel is never taken away automatically', near(sim.stock('spentFuel'), spent, 0.5) && sim.money === 5000, sim.stock('spentFuel').toFixed(2));
+  check('spent fuel is never taken away automatically', sim.stock('spentFuel') >= spent - 1e-9, sim.stock('spentFuel').toFixed(2));
   sim.sellAll();
   check('SELL ALL leaves the spent fuel', sim.stock('spentFuel') >= spent - 0.5);
-  sim.debugSet({ money: 100 });
+  sim.debugSet({ money: 10 * BALANCE.spentFuelRemovalFee });
   const before = sim.stock('spentFuel');
   const d = sim.dispose('spentFuel', 1000);
-  check(`taking it away costs $${BALANCE.spentFuelRemovalFee} each, as far as the money goes`, d.removed === 10 && d.cost === 100 && sim.money === 0 &&
+  check(`taking it away costs $${BALANCE.spentFuelRemovalFee} each, as far as the money goes`, d.removed === 10 && d.cost === 10 * BALANCE.spentFuelRemovalFee && sim.money === 0 &&
     near(sim.stock('spentFuel'), before - 10, 1e-9), `${d.removed} removed`);
   check('other products cannot be disposed of', sim.dispose('coal', 5).removed === 0);
 }
@@ -212,13 +213,83 @@ const place = (sim, slug, i, j, host) => {
   sim.debugSet({ money: 1e6, unlocked: [...sim.state.unlocked, 'scrubber-dry'] });
   const dry = sim.build('scrubber-dry', 44, 40, { r: 1 }).unit;     // 2x3 turned -> 3x2, 1 cell right of the plant
   run(sim, 1);
-  check('a turned scrubber cleans from its turned footprint', dry.rect.w === 3 && near(pp.scrub, 0.5, 0.001), pp.scrub.toFixed(3));
+  check('a turned scrubber cleans from its turned footprint', dry.rect.w === 3 && near(pp.scrub, 0.2, 0.001), pp.scrub.toFixed(3));
   const loaded = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())));
   check('a turned building keeps its turn after save and load', loaded.unit(wt2.id).rect.d === 6 && loaded.unit(wt2.id).rot === 1);
   const st = sim.snapshot();
   st.buildings[0].r = 7; st.buildings[1].r = 'x';
   const fixed = migrateState(st);
   check('an invalid turn of a save is dropped', !('r' in fixed.buildings[0]) && !('r' in fixed.buildings[1]));
+}
+
+// 9c. Economy review (plans/economy-review.md): saturation, green prices, carbon fee, weather, switching off, forecast.
+{
+  // J2: the price falls with what was sold lately and recovers; selling in parts gives the same as at once.
+  const a = new Simulation(newGameState(1)), b = new Simulation(newGameState(1));
+  a.debugSet({ stock: { oil: 600 } }); b.debugSet({ stock: { oil: 600 } });
+  const one = a.sell('oil', 500).income;
+  let parts = 0; for (let k = 0; k < 5; k++) parts += b.sell('oil', 100).income;
+  check('selling in parts = selling at once (no splitting trick)', near(one, parts, 1e-9), `${one.toFixed(1)} vs ${parts.toFixed(1)}`);
+  const f0 = a.priceFactor('oil');
+  run(a, BALANCE.marketHalfLife);
+  const f1 = a.priceFactor('oil');
+  check('a flooded market recovers: half of the recent sales forgotten per half-life', f0 < 1 && near(1 / f1 - 1, (1 / f0 - 1) / 2, 0.01), `${f0.toFixed(3)} -> ${f1.toFixed(3)}`);
+  check('other products are not affected', a.priceFactor('coal') === 1);
+
+  // J4: clean buildings get cheaper with time and with every clean building built, down to the floor.
+  const g = new Simulation(newGameState(1));
+  const p0 = g.buildPrice('solar-park');
+  run(g, BALANCE.secondsPerDay * 10);
+  const p10 = g.buildPrice('solar-park');
+  place(g, 'solar-park', 30, 30);
+  check('green price: -1%/day and -3%/clean building', p0 === DEF['solar-park'].build && near(p10, 1000 * 0.99 ** 10, 0.002) &&
+    near(g.greenFactor, 0.99 ** 10 * 0.97, 0.002) && g.buildPrice('coal-mine') === DEF['coal-mine'].build, `${p0} -> ${p10} -> ${g.buildPrice('solar-park')}`);
+  g.state.elapsed = BALANCE.secondsPerDay * 400;
+  check('green price never below 40%', g.greenFactor === BALANCE.greenFloor);
+
+  // J6: the carbon fee grows by $0.5 per point every game day and is paid from the money.
+  const c = new Simulation(newGameState(1));
+  c.state.elapsed = BALANCE.secondsPerDay * 10;
+  c.debugSet({ stock: { energy: 500 } });
+  const m0 = c.money;
+  run(c, 60);   // the pumpjack: 3 points/min at $5 a point
+  // 60 s = half a day: the fee grows from $5 to $5.25 meanwhile; 3 points at $5.125 on average
+  check('carbon fee: $0.5 per point per day, paid while polluting', near(c.carbonFee, 5.25, 0.001) && near(c.state.carbonFees, 15.375, 0.002) && near(m0 - c.money, 15.375, 0.002),
+    `fee $${c.carbonFee.toFixed(2)}/pt, paid $${c.state.carbonFees.toFixed(2)}`);
+
+  // J10: wind stands in the rain, solar under the snow (debug override of the weather calendar).
+  const w = empty({ stock: { ...newGameState().stock, energy: 0 } });
+  const wind = place(w, 'wind-turbine', 0, 0), sun = place(w, 'solar-park', 10, 0);
+  w.forceWeather('rain', 60); run(w, 1);
+  check('rain: wind turbines stop, solar works', wind.ratio === 0 && wind.status === 'rain' && sun.ratio === 1, `${wind.ratio} ${sun.ratio}`);
+  w.forceWeather('snow', 60); run(w, 1);
+  check('snow cover: solar stops, wind works', sun.ratio === 0 && sun.status === 'snow' && wind.ratio === 1, `${wind.ratio} ${sun.ratio}`);
+  w.forceWeather(null, 60); run(w, 1);
+  check('clear sky: both work', sun.ratio === 1 && wind.ratio === 1);
+  const fc = new Simulation(newGameState(1)).forecast();
+  check('the forecast finds the first shower of the calendar', fc.kind === 'rain' && fc.inDays > 0 && fc.inDays < 5, JSON.stringify(fc));
+
+  // Switching off: no input, output, energy use or emission; switching on restores it.
+  const o = new Simulation(newGameState(1));
+  o.debugSet({ stock: { energy: 500 } });
+  const pj = o.units[0];
+  o.setOff(pj.id, true); run(o, 6);
+  check('a switched-off pumpjack: no oil, no energy demand, no emission', pj.status === 'off' && pj.ratio === 0 && o.demandPerMinute('energy') === 2 &&
+    o.rates.emission === 0 && o.rates.produced.oil === 0);
+  o.setOff(pj.id, false); run(o, 6);
+  check('switched on again it works', pj.status === 'ok' && pj.ratio === 1 && o.rates.produced.oil > 0);
+  check('the switch survives a save', (() => { o.setOff(pj.id, true); return new Simulation(JSON.parse(JSON.stringify(o.snapshot()))).unit(pj.id).off; })());
+
+  // J1: the forecast of a placement and the days left.
+  const e = empty({ stock: { ...newGameState().stock, energy: 400, coal: 400 } });
+  const plant = place(e, 'powerplant', 0, 0);
+  run(e, 1);
+  check('days to 20% from the current emission', near(e.daysToLethal(), e.co2Left / 6 / 2, 0.001), e.daysToLethal().toFixed(1));
+  e.debugSet({ unlocked: [...e.state.unlocked, 'scrubbers'] });
+  check('placement forecast: a polluter adds its emission, a scrubber next to a plant removes 40% of it',
+    near(e.emissionDelta('coal-mine', 20, 20), 3, 1e-9) && near(e.emissionDelta('scrubbers', 4, 0), -6 * 0.4, 1e-9) && e.emissionDelta('scrubbers', 30, 30) === 0,
+    `${e.emissionDelta('scrubbers', 4, 0)}`);
+  void plant;
 }
 
 // 9b. Game speed and SELL ALL.
@@ -270,7 +341,8 @@ const place = (sim, slug, i, j, host) => {
   };
   const payback = (slug) => (DEF[slug].build + DEF[slug].unlock) / perMin(slug);
   console.log(`     payback (min): wind ${payback('wind-turbine').toFixed(0)}, solar park ${payback('solar-park').toFixed(0)}, solar farm ${payback('solar-farm').toFixed(0)}, power plant ${payback('powerplant').toFixed(0)}, coal mine ${payback('coal-mine').toFixed(0)}, pumpjack ${payback('oil-pumpjack').toFixed(0)}`);
-  check('wind pays back faster than a coal power plant', payback('wind-turbine') < payback('powerplant'));
+  // Since the economy review (J7) cheap dirty power is a real temptation: coal power pays back about as fast as wind.
+  check('coal power is a temptation: pays back within 10% of wind', payback('powerplant') <= payback('wind-turbine') * 1.1);
   check('the starting money buys a wind turbine', BALANCE.startMoney >= DEF['wind-turbine'].build);
 }
 
