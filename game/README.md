@@ -40,11 +40,11 @@ Játék közben az `F3` megmutatja az fps-t, a draw callokat és a háromszögek
 | `src/state/` | mentési helyek és eszközszintű beállítások (`localStorage`, `turning-green:` előtag); betöltéskor a `migrateState` másolaton dolgozik, a sérült elemeket eldobja, a használhatatlan mentést elutasítja |
 | `src/assets/` | `ModelLibrary`: minden GLB-t egyszer tölt be, a statikus modelleket anyagosztályonként összevonja, beolvassa a `Smoke_*` jelölőket |
 | `src/world/` | Three.js világ. A `World` a közös világ-rendererrel rajzol (`createWorldRenderer`, a `services.worldRenderer`), és övé a kamera, a talaj, a ghost és a kijelölés, és ő fogja össze a `UnitViews`-t (épületek: instanced vagy animált, füstkivezetések, folt-árnyékok), a `DecorLayer`-t (dekorációk, közeli/távoli LOD) és az `Atmosphere`-t (fények, ég, kibocsátási köd, a nap árnyéktérképe) |
-| `src/fx/` | készletből (pool) dolgozó füstrészecskék |
+| `src/fx/` | készletből (pool) dolgozó füstrészecskék és részecske-extrák; `weather.js`: az időjárás-naptár (a mentés seedjéből és a játékidőből, renderelőtől független) |
 | `src/cards/` | egyetlen közös renderer az építési (BUILD) kártyák és a wiki élő modelljeihez |
 | `src/audio/` | zene, lerakási hangok, távolságfüggő gépzaj |
-| `src/scenes/` | Phaser scene-ek: Boot, MainMenu, Wiki, Game, Hud, Dashboard (+ `dashboard/` oldalak), Pause, GameOver. A session a Game-é; a Hud, a Dashboard, a Pause és a GameOver `{ session }` formában kapja meg az indítási adatokban |
-| `src/ui/` | kis UI-eszközkészlet, beállításpanel, mentési ablakok |
+| `src/scenes/` | Phaser scene-ek: Boot, MainMenu, Wiki, Tutorial, Game, Hud, Dashboard (+ `dashboard/` oldalak: market, buildings, techTree, build, tutorial, wiki, settings), Pause, GameOver. A session a Game-é; a Hud, a Dashboard, a Pause és a GameOver `{ session }` formában kapja meg az indítási adatokban |
+| `src/ui/` | kis UI-eszközkészlet, beállításpanel, mentési ablakok; a főmenü és a dashboard közös nézetei: `wikiView.js`, `tutorialView.js` |
 | `src/i18n/texts.js` | **minden, a játékos által látott szöveg**, angolul és magyarul, egyetlen JavaScript objektumban (az épület- és terméknevek is; a `config/` nem tartalmaz szöveget) |
 | `src/strings.js` | szövegkeresés az aktuális nyelven (`S.key`, `nameOf`, `productName`, ...) |
 | `src/debug/` | helyi debug panel (csak a fejlesztői szerveren) |
@@ -60,7 +60,9 @@ Ha egy kontextus mégis elveszik (driver-újraindítás), a `main.js` egy „tö
 
 ## A spec által nem rögzített megvalósítási döntések
 
-- A rácscella 5 m; az alapterületek a GLB befoglaló dobozaiból jönnek (`npm run footprints`); az épületek nem forgathatók.
+- A rácscella 5 m; az alapterületek a GLB befoglaló dobozaiból jönnek (`npm run footprints`). Az épületek 90°-onként forgathatók; a mentésben az `r` mező a negyedfordulatok száma, a méretet a `footprintOf(slug, r)` adja.
+- A hótakaró egy közös shader-uniform (`world/snow.js`), amelyet a talaj és minden instanced épület/díszítés anyaga kap; a blob-árnyékok nem.
+- A fejlesztői szerver a közös `../assets` mappát is figyeli (`vite.config.js`), így új ikon vagy modell újraindítás nélkül bekerül a glob-importokba.
 - A feloldási ár és előfeltétel nélküli technológiák (szénbánya, olajkút, raktár, szélturbina, napelempark) a kezdéstől fel vannak oldva.
 - A `DESTROY` (bontás) az épületért fizetett összeg felét adja vissza, a dekorációs bírsággal együtt; a kezdő épületek $0-t adnak vissza.
 - A dekorációk mentésenkénti seedből jönnek; a kamera közelében (3×3 chunk) a teljes modell, távolabb egy low-poly helyettesítő látszik.

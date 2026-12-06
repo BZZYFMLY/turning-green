@@ -6,10 +6,13 @@ A játék Phaserrel, Three.js-szel és Vite-tal készült, és GitHub Pagesen fu
 
 ## A játék röviden
 
-- **Gazdaság:** bányák, kutak, erőművek, finomítók és gyárak termelnek a közös raktárba; a termékek a dashboardon eladhatók.
+- **Gazdaság:** bányák, kutak, erőművek, finomítók és gyárak termelnek a közös raktárba; a termékek a dashboard MARKET lapján eladhatók (egyenként vagy a tartalékok felett mindent egyszerre).
+- **Atomenergia:** uránbánya → dúsító → atomerőmű; a kiégett fűtőelem 10 raktárhelyet foglal, elszállítása kézi és pénzbe kerül.
 - **Energia:** minden épület energiát kér; transzformátor nélkül a termelt energia 10%-a elvész.
 - **Tech tree:** fosszilis, tiszta és nukleáris ág; amelyikből több épület áll, az olcsóbb.
-- **Környezet:** a szennyező épületek mellé gáztisztító tehető, a kibocsátás pedig ködként is megjelenik a pályán.
+- **Környezet:** a gáztisztító a legfeljebb 1 mezőnyire álló szennyező épületeket tisztítja (az épületek között kötelező 1 mező térköz); a kibocsátás ködként is megjelenik a pályán. A CO₂ 20%-nál vége a játéknak.
+- **Világ:** naptár szerinti eső és havazás (hóval kifehéredő táj), sűrű természeti díszítés.
+- **Segítség:** szöveges útmutató (TUTORIAL) a főmenüben és a dashboardon, asset-wiki, épületlista koordinátákkal és a képernyő szélén megjelenő jelölőkkel.
 - **Mentés:** három mentési hely a böngészőben; magyar és angol nyelv.
 
 A pontos szabályok és elfogadási feltételek a [`spec/`](./spec/) mappában vannak, ez a játék viselkedésének forrása.
@@ -22,8 +25,10 @@ A pontos szabályok és elfogadási feltételek a [`spec/`](./spec/) mappában v
 | Forgatás | `Q` / `E`, jobb gombos húzás |
 | Döntés | jobb gombos húzás fel-le |
 | Nagyítás | egérgörgő |
-| Dashboard (statisztika, tech tree, építés) | `Tab` vagy a HUD gombja |
+| Dashboard (piac, épületek, tech tree, építés, útmutató, wiki, beállítások) | `Tab` vagy a HUD gombja |
 | Építés | kártya kiválasztása, majd kattintás a pályán; `Shift`-tel több is lerakható |
+| Forgatás lerakás közben | `R` / `Shift+R` vagy a ⟳ gomb |
+| Játéksebesség 1× / 2× / 5× | `1` / `2` / `3` vagy a HUD gombjai |
 | Lerakás megszakítása | jobb klikk vagy `Esc` |
 | Épület adatai, bontás | kattintás az épületre |
 | Pause menü, beállítások, mentés | `Esc` |
