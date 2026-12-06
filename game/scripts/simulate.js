@@ -343,6 +343,21 @@ const place = (sim, slug, i, j, host) => {
   check('destroy refunds half', d.refund === Math.floor(paid / 2), `paid ${paid}, refund ${d.refund}`);
 }
 
+// 10b. Destroying a warehouse: what no longer fits is lost, every product by the same share.
+{
+  const sim = empty({ money: 1e6, stock: { ...newGameState().stock, energy: 0 } });
+  place(sim, "warehouse", 0, 0); const b = place(sim, "warehouse", 10, 0);
+  sim.debugSet({ stock: { energy: 500, coal: 300 } });   // 800 of 1000 places
+  sim.destroy(b.id);
+  check('destroyed warehouse: stock cut to the capacity, proportionally',
+    near(sim.used(), 500, 0.001) && near(sim.stock('energy'), 312.5, 0.001) && near(sim.stock('coal'), 187.5, 0.001),
+    `${sim.stock('energy')} / ${sim.stock('coal')}`);
+  const c = empty({ money: 1e6, stock: { ...newGameState().stock, energy: 0 } });
+  const w = place(c, "warehouse", 0, 0);
+  c.debugSet({ stock: { energy: 100 } }); c.destroy(w.id);
+  check('without any warehouse the stock is lost', c.used() === 0, `${c.used()}`);
+}
+
 // 11. CO2 in percent (100% = 6240 points): 15% warns, 20% ends the game.
 {
   const sim = new Simulation(newGameState(1));

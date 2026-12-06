@@ -437,6 +437,14 @@ export class Simulation {
     return u;
   }
 
+  /** Stock above the capacity is lost: every product loses the same share (e.g. a warehouse was destroyed). */
+  trimStock() {
+    const used = this.used(), cap = this.capacity();
+    if (used <= cap) return;
+    const k = cap / used;
+    for (const p of PRODUCTS) this.state.stock[p.key] *= k;
+  }
+
   destroy(id) {
     const u = this.unit(id);
     if (!u) return { ok: false };
@@ -449,6 +457,7 @@ export class Simulation {
     this.byId.delete(u.id);
     this.state.buildings = this.state.buildings.filter((p) => p !== u.p);
     this.relink();
+    this.trimStock();
     this.emit('destroy', { unit: u, refund });
     return { ok: true, refund, refundAttached: extra };
   }
