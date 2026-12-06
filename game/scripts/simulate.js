@@ -273,14 +273,15 @@ const place = (sim, slug, i, j, host) => {
   g.state.elapsed = BALANCE.secondsPerDay * 400;
   check('green price never below 40%', g.greenFactor === BALANCE.greenFloor);
 
-  // J6: the carbon fee grows by $0.5 per point every game day and is paid from the money.
+  // J6: the carbon fee grows by BALANCE.carbonFeePerDay per point every game day and is paid from the money.
   const c = new Simulation(newGameState(1));
   c.state.elapsed = BALANCE.secondsPerDay * 10;
   c.debugSet({ stock: { energy: 500 } });
   const m0 = c.money;
-  run(c, 60);   // the pumpjack: 3 points/min at $5 a point
-  // 60 s = half a day: the fee grows from $5 to $5.25 meanwhile; 3 points at $5.125 on average
-  check('carbon fee: $0.5 per point per day, paid while polluting', near(c.carbonFee, 5.25, 0.001) && near(c.state.carbonFees, 15.375, 0.002) && near(m0 - c.money, 15.375, 0.002),
+  const f = BALANCE.carbonFeePerDay;
+  run(c, 60);   // the pumpjack: 3 points/min at 10 days' worth of fee per point
+  // 60 s = half a day: the fee grows from 10 f to 10.5 f meanwhile; 3 points at 10.25 f on average
+  check('carbon fee: grows per day, paid while polluting', near(c.carbonFee, 10.5 * f, 0.001) && near(c.state.carbonFees, 30.75 * f, 0.002) && near(m0 - c.money, 30.75 * f, 0.002),
     `fee $${c.carbonFee.toFixed(2)}/pt, paid $${c.state.carbonFees.toFixed(2)}`);
 
   // J10: wind stands in the rain, solar under the snow (debug override of the weather calendar).
