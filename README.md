@@ -25,7 +25,7 @@ A pontos szabályok és elfogadási feltételek a [`spec/`](./spec/) mappában v
 | Forgatás | `Q` / `E`, jobb gombos húzás |
 | Döntés | jobb gombos húzás fel-le |
 | Nagyítás | egérgörgő |
-| Dashboard (piac, épületek, tech tree, építés, útmutató, wiki, beállítások) | `Tab` vagy a HUD gombja |
+| Dashboard (piac, építés, tech tree, épületek, útmutató, wiki, beállítások) | `Tab` vagy a HUD gombja |
 | Építés | kártya kiválasztása, majd kattintás a pályán; `Shift`-tel több is lerakható |
 | Forgatás lerakás közben | `R` / `Shift+R` vagy a ⟳ gomb |
 | Játéksebesség 1× / 2× / 5× | `1` / `2` / `3` vagy a HUD gombjai |

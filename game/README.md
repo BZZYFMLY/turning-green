@@ -43,7 +43,7 @@ Játék közben az `F3` megmutatja az fps-t, a draw callokat és a háromszögek
 | `src/fx/` | készletből (pool) dolgozó füstrészecskék és részecske-extrák; `weather.js`: az időjárás-naptár (a mentés seedjéből és a játékidőből, renderelőtől független) |
 | `src/cards/` | egyetlen közös renderer az építési (BUILD) kártyák és a wiki élő modelljeihez |
 | `src/audio/` | zene, lerakási hangok, távolságfüggő gépzaj |
-| `src/scenes/` | Phaser scene-ek: Boot, MainMenu, Wiki, Tutorial, Game, Hud, Dashboard (+ `dashboard/` oldalak: market, buildings, techTree, build, tutorial, wiki, settings), Pause, GameOver. A session a Game-é; a Hud, a Dashboard, a Pause és a GameOver `{ session }` formában kapja meg az indítási adatokban |
+| `src/scenes/` | Phaser scene-ek: Boot, MainMenu, Wiki, Tutorial, Game, Hud, Dashboard (+ `dashboard/` oldalak: market, build, techTree, buildings, tutorial, wiki, settings), Pause, GameOver. A session a Game-é; a Hud, a Dashboard, a Pause és a GameOver `{ session }` formában kapja meg az indítási adatokban |
 | `src/ui/` | kis UI-eszközkészlet, beállításpanel, mentési ablakok; a főmenü és a dashboard közös nézetei: `wikiView.js`, `tutorialView.js` |
 | `src/i18n/texts.js` | **minden, a játékos által látott szöveg**, angolul és magyarul, egyetlen JavaScript objektumban (az épület- és terméknevek is; a `config/` nem tartalmaz szöveget) |
 | `src/strings.js` | szövegkeresés az aktuális nyelven (`S.key`, `nameOf`, `productName`, ...) |

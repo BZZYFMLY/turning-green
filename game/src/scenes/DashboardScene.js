@@ -1,4 +1,4 @@
-// In-game dashboard (spec/dashboard.md): navigation on the left (MARKET, BUILDINGS, TECH TREE, BUILD, TUTORIAL, WIKI, SETTINGS),
+// In-game dashboard (spec/dashboard.md): navigation on the left (MARKET, BUILD, TECH TREE, BUILDINGS, TUTORIAL, WIKI, SETTINGS),
 // the selected page on the right, X to close. The game keeps running behind it.
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
@@ -15,9 +15,9 @@ import { buildTutorialPage } from './dashboard/tutorialPage.js';
 
 const PAGES = [
   { key: 'market', label: () => S.market, build: buildMarket },
-  { key: 'buildings', label: () => S.buildingsNav, build: buildBuildingsPage },
-  { key: 'techtree', label: () => S.techTree, build: buildTechTree },
   { key: 'build', label: () => S.build, build: buildBuildPage },
+  { key: 'techtree', label: () => S.techTree, build: buildTechTree },
+  { key: 'buildings', label: () => S.buildingsNav, build: buildBuildingsPage },
   { key: 'tutorial', label: () => S.tutorialNav, build: buildTutorialPage },
   { key: 'wiki', label: () => S.wiki, build: buildWikiPage },
   { key: 'settings', label: () => S.settings, build: buildSettingsPage },

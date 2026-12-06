@@ -25,7 +25,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - Jobb felül `X` gomb zárja be az irányítópultot.
 - **Jóváhagyva (2026-12-06):** a navigáció negyedik lapja a `WIKI`: ugyanaz a nézet, mint a főmenü [Wikije](./Wiki_page.md) (lista, élő 3D modell, adatok); a kiválasztás a munkamenet alatt megmarad.
 - **Jóváhagyva:** a mentés és a kilépés nem itt, hanem a külön [pause menüben](./pause-menu.md) van, amelyet az `Esc` nyit. **Jóváhagyva (2026-12-06):** a navigáció utolsó lapja a `SETTINGS`: ugyanazok a beállítások, mint a főmenü `SETTINGS` ablakában ([Settings](./pause-menu.md#settings)).
-- **Jóváhagyva (2026-12-06):** a lapok sorrendje: `MARKET` (korábban `STATISTICS`), `BUILDINGS`, `TECH TREE`, `BUILD`, `TUTORIAL`, `WIKI`, `SETTINGS`. Magyarul: PIAC, ÉPÜLETEK, TECH TREE, ÉPÍTÉS, ÚTMUTATÓ, WIKI, BEÁLLÍTÁSOK. A `TUTORIAL` lap ugyanaz a [szöveges útmutató](./tutorial.md), mint a főmenüben. Alacsony ablaknál a navigációs gombok sűrűbben állnak, hogy elférjenek.
+- **Jóváhagyva (2026-12-06):** a lapok sorrendje: `MARKET` (korábban `STATISTICS`), `BUILD`, `TECH TREE`, `BUILDINGS`, `TUTORIAL`, `WIKI`, `SETTINGS`. Magyarul: PIAC, ÉPÍTÉS, TECH TREE, ÉPÜLETEK, ÚTMUTATÓ, WIKI, BEÁLLÍTÁSOK. (Az `ÉPÍTÉS` és az `ÉPÜLETEK` lap helye utólag felcserélődött: az építés előrébb került.) A `TUTORIAL` lap ugyanaz a [szöveges útmutató](./tutorial.md), mint a főmenüben. Alacsony ablaknál a navigációs gombok sűrűbben állnak, hogy elférjenek.
 - **(javaslat)** Az irányítópultot a `Tab` billentyű és egy HUD-gomb nyitja és zárja; nyitott irányítópultnál az `Esc` bezárja.
 - **Jóváhagyva:** a játék az irányítópult mögött is fut. Szünet / lejátszás gomb van az irányítópulton és a HUD-on is; **jóváhagyva:** felirat helyett ikon (❚❚ szünet, ▶ lejátszás).
 - **Jóváhagyva:** 1 játéknap 2 valós perc; bezárt játéknál az idő nem telik.
@@ -192,7 +192,7 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 
 ## Elfogadási feltételek
 
-1. A hét navigációs pont (`MARKET`, `BUILDINGS`, `TECH TREE`, `BUILD`, `TUTORIAL`, `WIKI`, `SETTINGS`) a jobb oldali tartalmat váltja.
+1. A hét navigációs pont (`MARKET`, `BUILD`, `TECH TREE`, `BUILDINGS`, `TUTORIAL`, `WIKI`, `SETTINGS`) a jobb oldali tartalmat váltja.
 2. `SELL` után a készlet csökken, a pénz az eladás közben csökkenő ár szerint nő (az előnézet ugyanezt mutatja), a diagram frissül; a működési tartalék alá nem lehet eladni. Darabolt eladás nem hoz többet, mint az egyszerre eladás; a telített ár néhány nap alatt visszaáll.
 3. A Tech Tree-ben megvett technológia megjelenik a `BUILD` oldalon, de másik mentésben nem.
 4. A kártyára kétszer kattintva ghost jelenik meg; kattintásra az épület lekerül, `SHIFT`-tel több is.
