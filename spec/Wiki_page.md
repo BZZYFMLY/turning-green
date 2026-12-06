@@ -17,6 +17,8 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu
 
 A díszítő elemeknél (erdő, tó, famező, bokormező) a termelési és ársorok helyén a `DECORATION` felirat látszik; a járműveknél a +1% eladási bónusz.
 
+**Jóváhagyva (2026-12-06):** a lista minden sorában az asset ikonja látszik, a díszítő elemeknek is saját ikonjuk van (erdő: három fenyő, famező: két lombos fa, bokormező: bokrok, tó: víztükör hullámokkal). Az ikonok 32×32 px-es, egyszínű, átlátszó hátterű PNG-k az `assets/icons/` mappában, a többi ikon stílusában; forrásuk és licencük: `assets/icons/LICENSES.md`.
+
 ## Elrendezés (javaslat)
 
 ```

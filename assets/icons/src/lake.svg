@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<defs>
+<mask id="b"><rect width="32" height="32" fill="white"/><g fill="black" stroke="black" stroke-width="3.2" stroke-linejoin="round"><ellipse cx="16" cy="17" rx="14.5" ry="10"/></g></mask>
+<mask id="f"><rect width="32" height="32" fill="white"/><g fill="black"><path d="M 6 14.5 q 2.5 -2.2 5 0 t 5 0 t 5 0 t 5 0" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round"/><path d="M 9 20.5 q 2.5 -2.2 5 0 t 5 0 t 5 0" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round"/></g></mask>
+</defs>
+<g fill="#3f8fd0" mask="url(#b)"></g>
+<g fill="#3f8fd0" mask="url(#f)"><ellipse cx="16" cy="17" rx="14.5" ry="10"/></g>
+</svg>
