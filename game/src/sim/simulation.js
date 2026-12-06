@@ -437,12 +437,17 @@ export class Simulation {
     return u;
   }
 
-  /** Stock above the capacity is lost: every product loses the same share (e.g. a warehouse was destroyed). */
+  /**
+   * Stock above the capacity is lost (e.g. a warehouse was destroyed): every product loses the same share.
+   * The spent fuel is the exception: it stays as it is (it is only taken away by hand), the rest gives way to it.
+   */
   trimStock() {
     const used = this.used(), cap = this.capacity();
     if (used <= cap) return;
-    const k = cap / used;
-    for (const p of PRODUCTS) this.state.stock[p.key] *= k;
+    const spent = this.state.stock.spentFuel * spaceOf('spentFuel');
+    const others = used - spent;
+    const k = others > 0 ? Math.max(0, cap - spent) / others : 1;
+    for (const p of PRODUCTS) if (p.key !== 'spentFuel') this.state.stock[p.key] *= k;
   }
 
   destroy(id) {

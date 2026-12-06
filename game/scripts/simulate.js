@@ -355,6 +355,14 @@ const place = (sim, slug, i, j, host) => {
   const c = empty({ money: 1e6, stock: { ...newGameState().stock, energy: 0 } });
   const w = place(c, "warehouse", 0, 0);
   c.debugSet({ stock: { energy: 100 } }); c.destroy(w.id);
+  // spent fuel stays: 2 units = 20 places; 1000 -> 500 capacity, 300 energy + 100 coal -> (500-20)/400 of them
+  const e = empty({ money: 1e6, stock: { ...newGameState().stock, energy: 0 } });
+  place(e, 'warehouse', 0, 0); const eb = place(e, 'warehouse', 10, 0);
+  e.debugSet({ stock: { energy: 600, coal: 200, spentFuel: 2 } });   // 600 + 200 + 20 = 820 of 1000
+  e.destroy(eb.id);
+  check('destroyed warehouse: spent fuel is not cut, the rest is, proportionally',
+    near(e.stock('spentFuel'), 2, 0.0001) && near(e.used(), 500, 0.001) && near(e.stock('energy'), 360, 0.001) && near(e.stock('coal'), 120, 0.001),
+    `${e.stock('spentFuel')} / ${e.stock('energy')} / ${e.stock('coal')}`);
   check('without any warehouse the stock is lost', c.used() === 0, `${c.used()}`);
 }
 
