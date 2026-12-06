@@ -36,6 +36,17 @@
       background-size: 32px 32px; flex-direction: column; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
     #mobile h1 { color: #8fd3ff; font-size: clamp(36px, 10vw, 72px); line-height: 1; margin: 0 0 32px; }
     #mobile p { font-size: clamp(16px, 4.5vw, 24px); font-weight: bold; max-width: 28em; margin: 0; }
+    #small { display: none; position: fixed; inset: 0; z-index: 20; color: #e8f1fb; text-align: center;
+      background-color: #0b1d33;
+      background-image: linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px);
+      background-size: 32px 32px; flex-direction: column; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+    #small h1 { color: #8fd3ff; font-size: clamp(36px, 8vw, 72px); line-height: 1; margin: 0 0 32px; }
+    #small p { font-size: clamp(16px, 2.4vw, 24px); font-weight: bold; max-width: 30em; margin: 0 0 16px; }
+    #small .now { font-size: 16px; font-weight: normal; color: #8fa9c7; }
+    #small .hint { font-size: 18px; font-weight: normal; margin: 16px 0 24px; }
+    #small button { font: bold 18px "Segoe UI", Roboto, Arial, sans-serif; color: #0b1d33; background: #8fd3ff; border: 0;
+      border-radius: 6px; padding: 14px 32px; cursor: pointer; }
+    #small button:hover { background: #b5e2ff; }
     #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #8fa9c7; font-size: 18px; }
     #error { display: none; position: fixed; inset: 0; z-index: 10; background: rgba(11, 29, 51, 0.92); color: #ff6b6b; padding: 32px; white-space: pre-wrap; }
   </style>
@@ -44,23 +55,62 @@
   <div id="root"><div id="ui-layer"></div></div>
   <div id="loading">Loading…</div>
   <div id="mobile"><h1>TURNIN'<br />GREEN</h1><p>THIS GAME ONLY WORKS ON A DESKTOP COMPUTER.</p></div>
+  <div id="small"><h1>TURNIN'<br />GREEN</h1><p class="msg"></p><p class="now"></p><p class="hint"></p><button type="button" class="fs"></button></div>
   <div id="error"></div>
   <script type="module">
     // Mobile gate (spec/main-menu.md#mobil-eszközök): phones and tablets only get this screen;
     // the game code, models and sounds are loaded with a dynamic import on desktops only.
+    // Same language rule as the game: the language picked in the settings, else the browser's if supported, else English.
+    const browserHu = (navigator.languages || [navigator.language]).some((l) => /^hu/i.test(l || '')) && !/^en/i.test(navigator.language || '');
+    const isHu = () => {
+      try { const l = JSON.parse(localStorage.getItem('turning-green:settings') || '{}')?.language; if (l) return l === 'hu'; } catch { /* no saved settings */ }
+      return browserHu;
+    };
     const ua = navigator.userAgent || '';
     const mobile = navigator.userAgentData?.mobile === true
       || /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|PlayBook|BB10|Opera Mini|IEMobile/i.test(ua)
       || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)   // iPadOS reports itself as a Mac
       || matchMedia('(hover: none) and (pointer: coarse)').matches;
     if (mobile) {
-      // Same language rule as the game: the browser's language if supported, English otherwise.
-      const hu = (navigator.languages || [navigator.language]).some((l) => /^hu/i.test(l || '')) && !/^en/i.test(navigator.language || '');
-      if (hu) document.querySelector('#mobile p').textContent = 'EZ A JÁTÉK CSAK ASZTALI SZÁMÍTÓGÉPEN MŰKÖDIK.';
+      if (browserHu) document.querySelector('#mobile p').textContent = 'EZ A JÁTÉK CSAK ASZTALI SZÁMÍTÓGÉPEN MŰKÖDIK.';
       document.getElementById('loading').remove();
       document.getElementById('root').remove();
       document.getElementById('mobile').style.display = 'flex';
     } else {
+      // Window size gate (spec/main-menu.md#minimális-ablakméret): below MIN_W × MIN_H CSS pixels a notice covers the
+      // game, which stops (main.js listens to 'tg:screensize') until the window is large enough again.
+      const MIN_W = 1300, MIN_H = 620;
+      const small = document.getElementById('small');
+      let wasSmall = null;
+      const checkSize = () => {
+        const w = innerWidth, h = innerHeight, tooSmall = w < MIN_W || h < MIN_H;
+        if (tooSmall) {
+          const hu = isHu();
+          small.querySelector('.msg').textContent = hu
+            ? `A JÁTÉKHOZ LEGALÁBB ${MIN_W} PX SZÉLES ÉS ${MIN_H} PX MAGAS ABLAK KELL.`
+            : `THIS GAME NEEDS A WINDOW AT LEAST ${MIN_W} PX WIDE AND ${MIN_H} PX HIGH.`;
+          small.querySelector('.now').textContent = (hu ? 'Jelenleg: ' : 'Now: ') + `${w} × ${h} px`;
+          // Full screen often gains the missing height (no tabs, address bar or taskbar).
+          const canFs = !!document.documentElement.requestFullscreen && !document.fullscreenElement;
+          small.querySelector('.hint').textContent = canFs
+            ? (hu ? 'Próbáld ki teljes képernyős nézetben (F11), vagy nagyítsd ki az ablakot.' : 'Try full screen view (F11), or maximize the window.')
+            : (hu ? 'Nagyítsd ki az ablakot, vagy kisebbítsd a böngésző nagyítását (Ctrl −).' : 'Maximize the window, or zoom the browser out (Ctrl −).');
+          const fs = small.querySelector('.fs');
+          fs.textContent = hu ? 'TELJES KÉPERNYŐ' : 'FULL SCREEN';
+          fs.style.display = canFs ? '' : 'none';
+        }
+        if (tooSmall === wasSmall) return;
+        wasSmall = tooSmall;
+        small.style.display = tooSmall ? 'flex' : 'none';
+        window.__tgSmallScreen = tooSmall;
+        dispatchEvent(new CustomEvent('tg:screensize', { detail: { small: tooSmall } }));
+      };
+      small.querySelector('.fs').addEventListener('click', () => {
+        document.documentElement.requestFullscreen?.().catch(() => { /* refused: the hint still says F11 */ });
+      });
+      addEventListener('resize', checkSize);
+      document.addEventListener('fullscreenchange', () => { wasSmall = null; checkSize(); });
+      checkSize();
       import('./src/main.js').catch((e) => {
         const el = document.getElementById('error');
         el.style.display = 'block';

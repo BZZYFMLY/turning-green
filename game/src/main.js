@@ -38,6 +38,11 @@ const game = new Phaser.Game({
 // Sharp UI on high-DPI screens: the Phaser canvas renders at CSS size × devicePixelRatio (see ui/hidpi.js).
 if (game.isRunning) installHiDpi(game); else game.events.once(Phaser.Core.Events.READY, () => installHiDpi(game));
 
+// Window size gate (index.html, spec/main-menu.md#minimális-ablakméret): the game stops while the window is too small.
+const onScreenSize = (small) => { if (small) game.pause(); else game.resume(); };
+addEventListener('tg:screensize', (e) => onScreenSize(e.detail.small));
+if (window.__tgSmallScreen) onScreenSize(true);
+
 // Every canvas follows Phaser's resize event: Phaser resizes its own, the two Three.js canvases are resized here.
 game.scale.on('resize', (size) => {
   services.worldRenderer?.setSize(size.width, size.height);
