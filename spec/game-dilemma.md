@@ -87,7 +87,7 @@ A technológiai fa ne pusztán egyre erősebb épületek listája legyen. A felo
 | Döntés | Gazdasági előny | Kibocsátási vagy ellátási ár |
 |---|---|---|
 | Nagyobb szénerőmű | Sok energia, gyorsan növelhető kapacitás | Magas kibocsátás és folyamatos szénigény |
-| Szél- vagy napenergia | Alacsonyabb kibocsátás, nincs tüzelőanyag-igény | Kisebb termelés, nagyobb kezdeti beruházás |
+| Szél- vagy napenergia | Alacsonyabb kibocsátás, nincs tüzelőanyag-igény; idővel olcsóbb (2026-12-06) | Kisebb termelés, nagyobb kezdeti beruházás; esőben a szél, hó alatt a nap áll (2026-12-06) |
 | Tisztító technológia | Csökkenti a kijelzett kibocsátási szám növekedését | Energiát és pénzt használ, amit más fejlesztésre is lehetne költeni |
 | Transzformátor | Megszünteti az energiaveszteséget | Késleltetheti új termelőépület megépítését |
 

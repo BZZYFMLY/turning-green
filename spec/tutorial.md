@@ -31,16 +31,16 @@ Kapcsolódó specek: [Főmenü](./main-menu.md#gombok) · [Irányítópult](./da
 
 | # | Cím | Tartalom |
 |---|---|---|
-| 1 | A cél | a dilemma; a CO₂ nem csökken, 15% figyelmeztet, 20% = vége; nincs győzelmi képernyő |
+| 1 | A cél | a dilemma; a CO₂ nem csökken, szén-keret (1248 pont), 15% figyelmeztet, 20% = vége; a zöld drágán indul, idővel olcsóbb; nincs győzelmi képernyő |
 | 2 | Kamera és irányítás | WASD / nyilak / bal egérgombos húzás, görgő, Q/E, jobb egérgombos húzás, Tab, Esc, 1/2/3, kattintás egy épületre, lebontás |
 | 3 | A felső sáv (HUD) | pénz, energia, CO₂ és a 20%-ig hátralévő napok, nap, időjárás és előrejelzés, raktár, kamera, sebesség, szünet; a játék az irányítópult mögött fut |
-| 4 | A kezdés | 1000 $, pumpjack, kis raktár, 150 energia (kb. 30 perc); első feladat egy energiaforrás |
+| 4 | A kezdés | 1000 $, pumpjack, kis raktár, 150 energia (kb. 30 perc); első feladat egy energiaforrás, az időjárásra figyelve |
 | 5 | Feloldás és építés | TECH TREE → BUILD → lerakás; SHIFT, R / Shift+R / ⟳, CO₂-előrejelzés, 1 mező térköz, díszítési bírság, olcsóbbodó zöld, rátétek, szakosodás |
 | 6 | Energia, alapanyag, raktár | arányos energiaelosztás, transzformátor, időjárásfüggő szél és nap, termelés ki/be, alapanyagok, közös raktár; a BUILDINGS oldal |
 | 7 | Eladás (MARKET) | csúszka, tartalék, SELL ALL, piaci telítődés, kördiagram |
-| 8 | Szennyezés és gáztisztítók | összegződő CO₂, szmog; 1 mezős hatókör, CO₂ −20% / −40%, szmog −50% / −80%; emelkedő szén-díj |
+| 8 | Szennyezés és gáztisztítók | összegződő CO₂, szmog; 1 mezős hatókör, CO₂ −20% / −40%, szmog −50% / −80%; emelkedő szén-díj; a felesleges szennyező kikapcsolása |
 | 9 | Atomenergia | a lánc; kiégett fűtőelem: 10 raktárhely, kézi elszállítás 50 $/db; urántermékek eladása |
-| 10 | Mentés, időjárás, tippek | pause menü és 3 mentés; eső és hó naptár szerint (a szél és a nap termelését is megállítja); tippek |
+| 10 | Mentés, időjárás, tippek | pause menü és 3 mentés; eső és hó naptár szerint (a szél és a nap termelését is megállítja); tippek (energia, gáztisztító elhelyezése, sebesség, piac, szén-díj) |
 
 - A szövegek angolul és magyarul a `game/src/i18n/texts.js` `tutorial` csoportjában vannak. **Ha egy szabály vagy szám változik (árak, billentyűk, határértékek), az útmutatót is frissíteni kell.**
 

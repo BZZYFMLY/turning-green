@@ -10,7 +10,7 @@ A verziók, könyvtárak és licencek a [tech-stack.md](./tech-stack.md)-ben van
 
 ## Első verzió (jóváhagyva)
 
-Az első verzió látványa: füst, kibocsátásfüggő köd, alapfény és folt-árnyék. Napszakok és időjárás nincsenek benne (mindig nappal).
+Az első verzió látványa: füst, kibocsátásfüggő köd, alapfény és folt-árnyék. Napszakok nincsenek benne (mindig nappal). Az időjárás (eső, hó, hótakaró) 2026-12-06 óta része a játéknak, lásd [Részecske-extrák](#részecske-extrák-megvalósítva).
 
 **Későbbre halasztva (jóváhagyva):** a füstön és gőzön kívüli részecskehatások (láng, szikra, levél, pára, por, időjárás) nem részei a kötelező alapnak; későbbi extraként vesszük elő őket. **Megvalósítva (2026-12-05):** `HIGH` részecske-fokozattól, lásd [Részecske-extrák](#részecske-extrák-megvalósítva).
 
@@ -127,7 +127,7 @@ A [dilemma spec](./game-dilemma.md) szerint a hatás legyen fokozatos és előre
 | Játékállapot | Látvány |
 |---|---|
 | Épület teljesítménye (energiahiány) | az [animáció](./animations.md) lassul, leállt épületé megáll; a füst megmarad (jóváhagyva), **(javaslat)** halványabban |
-| Gáztisztító hatókörében (nedves -80%, száraz -50%) | kevesebb és világosabb füst a szomszédos épületen |
+| Gáztisztító hatókörében (a szmogcsökkentés szerint: nedves -80%, száraz -50%; 2026-12-06 óta a CO₂-csökkentés ennél kisebb) | kevesebb és világosabb füst a szomszédos épületen |
 | Az utolsó 5 játéknap [kibocsátása](./game-dilemma.md#co₂-szám-a-hud-on) (0–1-re normálva) **(jóváhagyva)** | fokozatosan barnás-szürke köd, fakóbb ég, gyengébb nap; kisebb kibocsátásnál tisztul |
 
 A köd erősségének felső korlátja van, hogy a pálya mindig látható maradjon.

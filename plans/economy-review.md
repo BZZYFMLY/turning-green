@@ -127,12 +127,38 @@ Rangsor: hatás / ráfordítás. A számok **javaslatok**, játékteszttel hango
 
 **Javasolt első csomag:** J1 + J4 + J5 + J9 (kicsi ráfordítás, a dilemma látható és tudományosan pontosabb lesz), utána J2 + J3 (a játék íve és a késő játék).
 
-## Nyitott döntések a projekt gazdájának
+## Döntések (2026-12-06) és megvalósítás
 
-1. Legyen-e győzelmi feltétel (J3)? A mostani spec csak game overt ismer.
-2. Maradjon-e a gáztisztító CO₂-csökkentő (J5)? A spec jóváhagyott mechanikája, de félrevezető.
-3. A premissza („a zöld drágább”) maradjon statikus, vagy változzon a játék során (J4)?
-4. Kell-e piaci telítődés (J2)? Ez megváltoztatja a „korlátlan eladás” jóváhagyott szabályát.
+A projekt gazdája **J3 és J9 kivételével minden javaslatot elfogadott**, a következő pontosításokkal:
+
+| Kérdés | Döntés | Megvalósítás |
+|---|---|---|
+| Győzelmi feltétel (J3) | **nincs** | – |
+| Biztonságos kezdés (J9) | nem kell | – |
+| Gáztisztító (J5) | **CO₂-csökkentő marad** | gyengébben: nedves −40%, száraz −20% CO₂; a szmog (köd, füst) −80% / −50%. A külön CO₂-leválasztó épület nem készült (modell kellene hozzá). |
+| Zöld árcsökkenés (J4) | **„idővel”** olcsóbb | idővel (−1%/játéknap, a világ tanul) **és** tapasztalattal (−3%/megépített tiszta erőmű), legfeljebb a listaár 40%-áig |
+| Piaci telítődés (J2) | **kell** | ár = alapár / (1 + eladott / K), K = 12 000 $ / alapár; az eladás bevétele az ár integrálja; 4 perces (2 napos) felezési idővel áll vissza |
+| J1 | elfogadva | HUD: „N nap a 20%-ig”; lerakási sáv: CO₂-előrejelzés; MARKET: megmaradt szén-keret |
+| J6 | elfogadva | szén-díj 0,5 $/pont/nap, legfeljebb 40 $/pont; csak a meglévő pénzből |
+| J7 | elfogadva | a szénerőmű 6 szenet kér (10 helyett) |
+| J8 | elfogadva | dúsító 6 000 $, atomerőmű 12 000 $; a kiégett fűtőelem elszállítása **50 $/db** (felülírja a korábbi 10 $-t) |
+| J10 | **módosítva** | esőben a szélerőmű, hótakaró alatt a napelem nem termel (akkumulátor nincs); HUD-on időjárás és előrejelzés |
+| Új | elfogadva | épületre kattintva a termelés ki- és bekapcsolható |
+
+Az állandók a `game/src/config/balance.js`-ben vannak (`carbonFee*`, `market*`, `green*`), a szabályok a `game/src/sim/simulation.js`-ben, a szabályellenőrzések a `game/scripts/simulate.js` 9c. szakaszában.
+
+### Utómérés az elfogadott változások után (`npm run economy`, 2026-12-06)
+
+| Mérőszám | Előtte | Utána | Jelentés |
+|---|---:|---:|---|
+| Szénerőmű megtérülése / hozama | 26 perc, 2,7%/perc | 21 perc, **4,8%/perc** | a napelemparkkal (4,5%/perc) egyenrangú kísértés (J7) |
+| Szénerőmű $ / CO₂-pont | 6,7 | 12 | már nem a legrosszabb üzlet |
+| Olajfúrótorony + nedves tisztító, $ / CO₂-pont | 399 | **133** | a „fosszilis + szűrő” már nem írja felül a dilemmát (J5) |
+| Atomlánc ára, $ / (energia/perc) | 204,7 | 134,1 | elérhetőbb, de továbbra is a legdrágább (J8) |
+| Csak tiszta bot, eladás 240 percig | 1,08 millió $ | **0,28 millió $** | a telítődő piac megfékezi a korlátlan növekedést (J2) |
+| Csak tiszta bot, épületek 240 percnél | 1 198 | 758 | |
+
+**Korlát:** a fosszilis botok az új szabályokkal a nyitásnál ragadnak (a pénzüket azonnal szélerőműre költik, a szénlánc ára sosem gyűlik össze), ezért a stratégiák összehasonlítását az utómérés nem adja vissza. Ehhez okosabb botok kellenének (pl. célzott megtakarítás, a telített piac kerülése). Az analitikus táblák (1–2. rész) érvényesek, de a piaci telítődést és a szén-díjat nem tartalmazzák, mert ezek a játék menetétől függenek.
 
 ## Reprodukálás
 

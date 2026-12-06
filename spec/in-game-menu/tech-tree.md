@@ -5,6 +5,7 @@
 - Itt látható az összes megépíthető épület és a köztük lévő függőségek.
 - A technológiák pénzért vásárolhatók meg (feloldás); **(javaslat)** csak akkor, ha az előfeltételei már fel vannak oldva. Vásárlás előtt látszik a fő hatás és az ár.
 - A fa jobbra görgethető: bal egérgombbal húzva mozgatható, görgővel nagyítható.
+- A kijelölt technológia közvetlen előfeltételei lilával, a rá közvetlenül épülők naranccsal kiemelődnek; ismételt kattintás megszünteti a kijelölést.
 - A megvett technológia bekerül a [`BUILD`](./build-menu.md) oldalra.
 - A feloldások mentésenként külön tárolódnak.
 - A díszítő pályaelemek (erdő, tó, famező, bokormező) nem technológiák, itt nem jelennek meg.

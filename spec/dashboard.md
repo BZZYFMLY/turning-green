@@ -192,8 +192,8 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 
 ## Elfogadási feltételek
 
-1. A három navigációs pont a jobb oldali tartalmat váltja.
-2. `SELL` után a készlet csökken, a pénz az eladott mennyiség árával nő, a diagram frissül; a működési tartalék alá nem lehet eladni.
+1. A hét navigációs pont (`MARKET`, `BUILDINGS`, `TECH TREE`, `BUILD`, `TUTORIAL`, `WIKI`, `SETTINGS`) a jobb oldali tartalmat váltja.
+2. `SELL` után a készlet csökken, a pénz az eladás közben csökkenő ár szerint nő (az előnézet ugyanezt mutatja), a diagram frissül; a működési tartalék alá nem lehet eladni. Darabolt eladás nem hoz többet, mint az egyszerre eladás; a telített ár néhány nap alatt visszaáll.
 3. A Tech Tree-ben megvett technológia megjelenik a `BUILD` oldalon, de másik mentésben nem.
 4. A kártyára kétszer kattintva ghost jelenik meg; kattintásra az épület lekerül, `SHIFT`-tel több is.
 5. `DESTROY` a kifizetett összeg felét visszaadja.
@@ -201,7 +201,7 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 7. GPU nélküli gépen az alapbeállítás legalább 30 kép/mp-et ad (a mérési körülmények: [tech stack](./tech-stack.md#teljesítmény)).
 8. A `BUILD` oldal minden látható kártyáján élő, canvasra rajzolt 3D modell látszik.
 9. **(javaslat)** GPU nélküli gépen a `BUILD` oldal görgetés közben is tartja a legalább 30 kép/mp-et; a kártyák száma nem növeli a WebGL-kontextusok számát, és a nem látható kártyák nem rajzolódnak.
-10. A HUD mindig mutatja a pénzt, az energiamérleget, az összesített CO₂-számot és a napok számát.
+10. A HUD mindig mutatja a pénzt, az energiamérleget, az összesített CO₂-számot a 20%-ig hátralévő napokkal, a napok számát, az időjárást és a következő változását, a raktár foglaltságát és a kamera koordinátáját.
 11. Megtelt raktáraknál a készlet nem nő tovább.
 12. A látótávolság állítása a pályán azonnal látszik, és a játékmeneti értékeket nem változtatja.
 13. A kamera nem kerül a föld alá, és nem hatol be épületbe vagy járműbe.
@@ -209,7 +209,12 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 15. A `BUILD` kártyák füstjelölős modelljei füstölnek.
 16. A HUD a CO₂-t százalékban mutatja; 15%-tól a kijelző pirosan villog; 20%-nál `GAME OVER` ablak jelenik meg, a játék megáll és nem menthető, csak a főmenü vagy egy másik mentés betöltése (`FOLYTATÁS`) érhető el.
 17. Az eladási csúszka a `-`/`+` gombon kívül húzással és a sávra kattintással is állítható.
-18. A tech tree húzással mozgatható, görgővel nagyítható, és jobbra görgetve minden szint elérhető.
+18. A tech tree húzással mozgatható, görgővel nagyítható, és jobbra görgetve minden szint elérhető; a kijelölt technológia előfeltételei lilával, a ráépülők naranccsal kiemelődnek.
+19. Egy épületre kattintva az infóablakban a termelés kikapcsolható és visszakapcsolható; kikapcsolva az épület nem fogyaszt, nem termel, nem szennyez és nem fizet szén-díjat.
+20. Szennyező épület vagy gáztisztító lerakásakor a sáv megmutatja, hogyan változik a 20%-ig hátralévő napok száma.
+21. A `BUILDINGS` oldal nyila a kamerát az épületre viszi; a bekapcsolt szem jelölőt tesz a képernyő szélére, az épület irányában.
+22. Esőben a szélerőmű, hótakaró alatt a napelem állapota „Áll”, és nem termel; derült időben újra termel.
+23. A tiszta épületek ára a `BUILD` kártyán a napokkal és a megépített tiszta erőművekkel csökken (legfeljebb a listaár 40%-áig), a kedvezmény százaléka látszik.
 
 A beállításokra, a mentésre és a kilépésre vonatkozó feltételek a [pause menüben](./pause-menu.md#elfogadási-feltételek) vannak.
 

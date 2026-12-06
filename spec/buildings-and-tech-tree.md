@@ -67,7 +67,7 @@ Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve tö
 | Atomerőmű (`nuclear-plant`) **(javaslat)** | 1 reaktorfűtőanyag | 200 energia, 1 kiégett fűtőelem | TBD | +0,2 |
 | Nyerges vontató (`semi-truck`) | – | dísz és kis bónusz | 0 | 0 |
 
-A szenes erőmű nyeresége szándékosan kicsi, mert a szenet ki kell termelni; szenet vásárolni nem lehet. A tiszta energiaág célja, hogy alternatívát adjon a fosszilis termelésre; a napelempark és a napelemfarm szennyezése 0 pont/perc. **Jóváhagyva (2026-12-06):** a szélerőmű esőben, a napelempark és a napelemfarm hótakaró alatt nem termel (az [időjárás-naptár](./lighting-shadows-particles.md#részecske-extrák-megvalósítva) szerint; a HUD előre jelzi). Napszak nincs. A szénerőmű 2026-12-06 óta 6 szenet kér, így a „gyors, olcsó, piszkos áram” valódi korai kísértés (megtérülése a szélerőműével azonos).
+A szenet ki kell termelni; szenet vásárolni nem lehet. A szénerőmű 2026-12-06 óta olcsó, gyors, piszkos áramforrás (6 szén → 40 energia), vagyis valódi korai kísértés. A tiszta energiaág célja, hogy alternatívát adjon a fosszilis termelésre; a napelempark és a napelemfarm szennyezése 0 pont/perc. **Jóváhagyva (2026-12-06):** a szélerőmű esőben, a napelempark és a napelemfarm hótakaró alatt nem termel (az [időjárás-naptár](./lighting-shadows-particles.md#részecske-extrák-megvalósítva) szerint; a HUD előre jelzi). Napszak nincs. A szénerőmű 2026-12-06 óta 6 szenet kér, így a „gyors, olcsó, piszkos áram” valódi korai kísértés (megtérülése a szélerőműével azonos).
 
 **Természet (jóváhagyva):** az erdő, a tó, a famező és a bokormező csak díszítő elem: nem termel (faanyag sincs a játékban), nem nyel el szennyezést, és nincs játékmeneti hatása.
 
