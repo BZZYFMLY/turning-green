@@ -139,7 +139,7 @@ A projekt gazdája **J3 és J9 kivételével minden javaslatot elfogadott**, a k
 | Zöld árcsökkenés (J4) | **„idővel”** olcsóbb | idővel (−1%/játéknap, a világ tanul) **és** tapasztalattal (−3%/megépített tiszta erőmű), legfeljebb a listaár 40%-áig |
 | Piaci telítődés (J2) | **kell** | ár = alapár / (1 + eladott / K), K = 12 000 $ / alapár; az eladás bevétele az ár integrálja; 4 perces (2 napos) felezési idővel áll vissza |
 | J1 | elfogadva | HUD: „N nap a 20%-ig”; lerakási sáv: CO₂-előrejelzés; MARKET: megmaradt szén-keret |
-| J6 | elfogadva (2026-12-06 után finomítva: 0,15 $/pont/nap, legfeljebb 12 $/pont; marketDepth 30000) | szén-díj 0,5 $/pont/nap, legfeljebb 40 $/pont; csak a meglévő pénzből |
+| J6 | elfogadva (2026-12-06 után finomítva: 0,25 $/pont/nap, legfeljebb 20 $/pont; marketDepth 30000; zöld árcsökkenés 0,5%/nap, 1,5%/épület, alsó korlát 50%) | szén-díj 0,5 $/pont/nap, legfeljebb 40 $/pont; csak a meglévő pénzből |
 | J7 | elfogadva | a szénerőmű 6 szenet kér (10 helyett) |
 | J8 | elfogadva | dúsító 6 000 $, atomerőmű 12 000 $; a kiégett fűtőelem elszállítása **50 $/db** (felülírja a korábbi 10 $-t) |
 | J10 | **módosítva** | esőben a szélerőmű, hótakaró alatt a napelem nem termel (akkumulátor nincs); HUD-on időjárás és előrejelzés |

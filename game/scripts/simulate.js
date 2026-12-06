@@ -272,10 +272,10 @@ const place = (sim, slug, i, j, host) => {
   run(g, BALANCE.secondsPerDay * 10);
   const p10 = g.buildPrice('solar-park');
   place(g, 'solar-park', 30, 30);
-  check('green price: -1%/day and -3%/clean building', p0 === DEF['solar-park'].build && near(p10, 1000 * 0.99 ** 10, 0.002) &&
-    near(g.greenFactor, 0.99 ** 10 * 0.97, 0.002) && g.buildPrice('coal-mine') === DEF['coal-mine'].build, `${p0} -> ${p10} -> ${g.buildPrice('solar-park')}`);
+  check('green price: per day and per clean building', p0 === DEF['solar-park'].build && near(p10, 1000 * BALANCE.greenPerDay ** 10, 0.002) &&
+    near(g.greenFactor, BALANCE.greenPerDay ** 10 * BALANCE.greenPerBuild, 0.002) && g.buildPrice('coal-mine') === DEF['coal-mine'].build, `${p0} -> ${p10} -> ${g.buildPrice('solar-park')}`);
   g.state.elapsed = BALANCE.secondsPerDay * 400;
-  check('green price never below 40%', g.greenFactor === BALANCE.greenFloor);
+  check('green price never below the floor', g.greenFactor === BALANCE.greenFloor);
 
   // J6: the carbon fee grows by BALANCE.carbonFeePerDay per point every game day and is paid from the money.
   const c = new Simulation(newGameState(1));

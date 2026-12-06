@@ -148,7 +148,7 @@ A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezd�
 | 1 | Napelempark (`solar-park`) | nincs; a tiszta energiaág közvetlenül elérhető | 0 | 1 000 |
 | 1 | Erőmű (`powerplant`) | Bánya | 300 | 1 200 |
 
-**Zöld árcsökkenés (jóváhagyva, 2026-12-06):** a tiszta ág (szélerőmű, napelempark, napelemfarm) építési ára minden játéknappal 1%-kal és minden megépített tiszta épülettel 3%-kal csökken, legfeljebb a listaár 40%-áig (`BALANCE.green*`). A szakosodási kedvezmény erre szorzódik. Valós háttér: a nagyerőművi napelemes áram ára 2010 és 2023 között kb. 90%-kal csökkent (IRENA); lásd [gazdasági vizsgálat](../plans/economy-review.md).
+**Zöld árcsökkenés (jóváhagyva, 2026-12-06):** a tiszta ág (szélerőmű, napelempark, napelemfarm) építési ára minden játéknappal 0,5%-kal és minden megépített tiszta épülettel 1,5%-kal csökken, legfeljebb a listaár 50%-áig (2026-12-06 után élesítve: korábban 1%, 3%, 40%) (`BALANCE.green*`). A szakosodási kedvezmény erre szorzódik. Valós háttér: a nagyerőművi napelemes áram ára 2010 és 2023 között kb. 90%-kal csökkent (IRENA); lásd [gazdasági vizsgálat](../plans/economy-review.md).
 | 1 | Transzformátor (`transformer-station`) | legalább egy energiatermelő technológia | 250 | 800 |
 | 1 | Gázfúrótorony (`gas-drilling-rig`) | Pumpjack és legalább egy energiatermelő technológia | 400 | 1 400 |
 | 1 | Rakodóraktár (`loading-warehouse`) | Raktár | 200 | 500 |

@@ -13,6 +13,7 @@ import { DEF, TECHS } from '../src/config/buildings.js';
 const part = process.argv[2] ?? 'all';
 // Optional what-if values for the strategies run: FEE=perDay,max DEPTH=marketDepth (e.g. FEE=0.5,40 DEPTH=12000 = the first reform values)
 if (process.env.FEE) [BALANCE.carbonFeePerDay, BALANCE.carbonFeeMax] = process.env.FEE.split(',').map(Number);
+if (process.env.GREEN) [BALANCE.greenPerDay, BALANCE.greenPerBuild, BALANCE.greenFloor] = process.env.GREEN.split(',').map(Number);
 if (process.env.DEPTH) BALANCE.marketDepth = Number(process.env.DEPTH);
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toFixed(d) : '∞');
 const pad = (s, n) => String(s).padEnd(n);

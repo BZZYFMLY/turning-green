@@ -27,13 +27,13 @@ export const BALANCE = {
   buildingGap: 1,                   // free cells required between two buildings (approved 2026-12-06)
   scrubRange: 3,                    // a scrubber cleans buildings at most this many free cells away
   // ---- economy review, approved 2026-12-06 (plans/economy-review.md); the numbers are proposals to be play-tested
-  carbonFeePerDay: 0.15,            // J6: polluters pay $ per CO2 point; the fee grows by this much every game day
-  carbonFeeMax: 12,                 //     ... up to this many $ per point
+  carbonFeePerDay: 0.25,            // J6: polluters pay $ per CO2 point; the fee grows by this much every game day
+  carbonFeeMax: 20,                 //     ... up to this many $ per point
   marketHalfLife: 240,              // J2: seconds until half of a flooded market recovers (2 game days)
   marketDepth: 30000,               //     $ of base value sold within the recovery time that halves a product's price
-  greenPerDay: 0.99,                // J4: clean build prices x this every game day (the world learns) ...
-  greenPerBuild: 0.97,              //     ... and x this for every clean building the player has built (own experience)
-  greenFloor: 0.4,                  //     never below 40% of the list price
+  greenPerDay: 0.995,               // J4: clean build prices x this every game day (the world learns) ...
+  greenPerBuild: 0.985,              //     ... and x this for every clean building the player has built (own experience)
+  greenFloor: 0.5,                  //     never below 40% of the list price
   switchOnMinutes: 5,               // energy rule: a building it switched off goes back on if the production surplus
                                     //     covers it, or the stored energy covers the deficit for this many minutes
 };

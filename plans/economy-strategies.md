@@ -41,10 +41,45 @@ Emberi játékosnak a sűrű telep + tisztító sokat segíthet (egy tisztító 
 1. **A panasz oka igazolódott.** A régi értékekkel még a túlélő botok pénze is nulla körül ragadt (pl. F: 614 ezer $ eladás, 1 808 $ a végén), mert a szén-díj (33 ezer $ az F-nél) és a telítődő piac elvitte a hasznot. Az új értékekkel ugyanez a bot 375 ezer $-t tart meg.
 2. **A díj már nem a fosszilis ág fő korlátja, a CO₂-keret az.** Az új értékekkel minden tisztán fosszilis bot 74–88 perc alatt eléri a 20%-ot, a díj ekkor csak 6–7 ezer $ a 100+ ezer $ bevételből. Ezért a díjra figyelő stratégiák (C, E) nem térnek el az egyszerű mohóságtól: a kilépési küszöb (25%) sosem teljesül.
 3. **A fosszilis nyitás + korai átállás ma a legjobb hozam/kockázat arány.** J (8%-nál vált) 1,39 millió $-t ad el és 9,1% CO₂-val ér célba, vagyis alig marad el a csak tiszta F-től (1,37 millió $, 17,3%), de feleannyi a CO₂-ja. Ez azt jelzi, hogy a fosszilis nyitásnak nincs valódi előnye a tiszta nyitással szemben.
-4. **A tiszta ág jelenleg túl erős a fosszilishoz képest.** F és L túlélnek, bőven nyernek, és közben a CO₂ egy része csak a kezdő pumpjackből jön (L-nél 0%). Ha a dilemmát erősebbnek szeretnéd, az `economy-review` J4 (olcsóbbodó zöld) és az új, alacsonyabb díj együtt túl nagy előnyt ad a tiszta ágnak.
+4. **A tiszta ág (a 0,15 $/pont/nap díjjal és 1%/3%/40% zöld árral) túl erős volt a fosszilishoz képest; ezt élesítettem, lásd lejjebb.** F és L túlélnek, bőven nyernek, és közben a CO₂ egy része csak a kezdő pumpjackből jön (L-nél 0%). Ha a dilemmát erősebbnek szeretnéd, az `economy-review` J4 (olcsóbbodó zöld) és az új, alacsonyabb díj együtt túl nagy előnyt ad a tiszta ágnak.
 5. **Az atomág gyengének bizonyul.** I a 88. percben véget ér, mert a bot túl későn jut el az atomerőműig (26 000 $ küszöb), és közben a fosszilis ág CO₂-ját halmozza. Ez botbeli korlát is, nem csak szabálybeli.
 6. **Az okos eladás (B) kevesebbet ad el, mint A** a fosszilisnál (106 ezer vs 122 ezer $), mert a vége korábban jön. Az új, mély piacon (30000) a telítődés alig számít, ezért az eladás időzítésének sincs sok jelentősége.
 7. **Időjárás-puffer (G) nem segít:** a raktárpuffer nem hoz többet (346 ezer vs 375 ezer $), a ritka eső/hó miatti kiesést a szél-nap keverés már kezeli.
+
+## Élesebb dilemma: az elfogadott értékek (2026-12-06)
+
+A tiszta ág túl erős volt (lásd a tanulságokat), ezért a dilemmát élesítettem: **szén-díj 0,25 $/pont/nap (max 20)**, a zöld árcsökkenés **0,5%/nap és 1,5%/tiszta épület, alsó korlát 50%** (`greenPerDay` 0,995, `greenPerBuild` 0,985, `greenFloor` 0,5). Három változatot mértem (360 perc, ugyanaz a seed):
+
+| Változat | Csak tiszta (F): pénz $ | Fosszilis→tiszta 8% (J): pénz $ | J: CO₂ % |
+|---|---:|---:|---:|
+| előző: díj 0,15/12, zöld 1% / 3% / 40% | 375 418 | 162 450 | 9,1 |
+| csak a díj emelve (0,25/20) | 335 588 | 189 782 | 8,9 |
+| csak a zöld ár mérsékelve | 169 971 | 17 202 | 9,0 |
+| **mindkettő (elfogadva)** | **156 159** | **25 131** | **8,7** |
+
+A zöld árcsökkenés mérséklése hatott: a csak tiszta stratégia pénze 375 ezerről 156 ezer $-ra esett, a fosszilis nyitás utáni átállásé pedig 162 ezerről 25 ezer $-ra, mert az átállás drágább lett. A díj emelése önmagában keveset változtat, csak a kezdő pumpjacket megtartó tiszta botot terheli (16 800 $ díj 360 perc alatt); aki lerombolja, a díjat megússza (L: 0 $).
+
+Eredmények az elfogadott értékekkel:
+
+| Stratégia | vége | pénz $ | eladva $ | díj $ | CO₂ % | eredmény |
+|---|---:|---:|---:|---:|---:|---|
+| A. fossil greed  sells everything at once | 105. perc | 538 | 147 501 | 13 650 | 20 2 | vége |
+| B. fossil greed  sells only on healthy markets | 96. perc | 778 | 113 764 | 12 438 | 20 3 | vége |
+| C. fossil  unprofitable polluters switched off | 96. perc | 778 | 113 764 | 12 438 | 20 3 | vége |
+| D. fossil + dry scrubbers | 97. perc | 843 | 118 277 | 12 480 | 20 0 | vége |
+| E. fossil  exit to clean when the fee eats 25% of income | 96. perc | 778 | 113 764 | 12 438 | 20 3 | vége |
+| F. clean only  wind + solar mixed | 360. perc | 156 159 | 1 283 231 | 16 800 | 17 3 | túlél |
+| G. clean + warehouse buffer | 360. perc | 153 806 | 1 263 322 | 16 798 | 17 3 | túlél |
+| M. fossil  buildings 12 cells apart  wet scrubbers (1 per polluter) | 97. perc | 205 | 114 225 | 12 482 | 20 0 | vége |
+| N. fossil  buildings 5 cells apart  wet scrubbers cover several | 97. perc | 1 552 | 118 197 | 12 299 | 20 1 | vége |
+| O. fossil  buildings 5 cells apart  no scrubbers | 95. perc | 2 333 | 115 150 | 12 110 | 20 0 | vége |
+| J. fossil  transition to clean at 8% CO2 | 360. perc | 25 131 | 1 354 939 | 4 394 | 8 7 | túlél |
+| K. fossil  transition to clean at 14% CO2 | 360. perc | 23 621 | 1 354 360 | 9 551 | 16 2 | túlél |
+| L. clean only  starter pumpjack destroyed | 360. perc | 157 119 | 1 120 056 | 0 | 0 0 | túlél |
+| H. hybrid (clean energy  oil/gas extraction)  fee-aware | 88. perc | 313 | 110 386 | 11 566 | 20 3 | vége |
+| I. nuclear | 102. perc | 16 049 | 142 779 | 12 762 | 20 1 | vége |
+
+Értékelés: a fosszilis nyitás megtérül (a fosszilis botok 96–105 percig bírják, korábban 82–85-ig), de a CO₂-keret továbbra is megöli őket. A tiszta ág viszont már lassabban gazdagodik, és az átállás drága, vagyis az „előbb fosszilis, aztán tiszta" választás valódi kompromisszum lett. A tiszta ág még így is túlél minden futásban, mert a botoknak nincs döntési nyomásuk. Emberi játékosnál az időjárás és a kisebb pénz ennél nagyobb kockázat.
 
 ## Javaslatok
 
