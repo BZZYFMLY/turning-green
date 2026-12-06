@@ -36,7 +36,7 @@ Kapcsolódó specek: [Főmenü](./main-menu.md#gombok) · [Irányítópult](./da
 | 3 | A felső sáv (HUD) | pénz, energia, CO₂ és a 20%-ig hátralévő napok, nap, időjárás és előrejelzés, raktár, kamera, sebesség, szünet; a játék az irányítópult mögött fut |
 | 4 | A kezdés | 1000 $, pumpjack, kis raktár, 150 energia (kb. 30 perc); első feladat egy energiaforrás, az időjárásra figyelve |
 | 5 | Feloldás és építés | TECH TREE → BUILD → lerakás; SHIFT, R / Shift+R / ⟳, CO₂-előrejelzés, 1 mező térköz, díszítési bírság, olcsóbbodó zöld, rátétek, szakosodás |
-| 6 | Energia, alapanyag, raktár | arányos energiaelosztás, transzformátor, időjárásfüggő szél és nap, termelés ki/be, alapanyagok, közös raktár; a BUILDINGS oldal |
+| 6 | Energia, alapanyag, raktár | energiaszabály (tárolt energiából teljes erő, kifogyáskor leállás és kézi visszakapcsolás), transzformátor, időjárásfüggő szél és nap, termelés ki/be, alapanyagok, közös raktár; a BUILDINGS oldal |
 | 7 | Eladás (MARKET) | csúszka, tartalék, SELL ALL, piaci telítődés, kördiagram |
 | 8 | Szennyezés és gáztisztítók | összegződő CO₂, szmog; 1 mezős hatókör, CO₂ −20% / −40%, szmog −50% / −80%; emelkedő szén-díj; a felesleges szennyező kikapcsolása |
 | 9 | Atomenergia | a lánc; kiégett fűtőelem: 10 raktárhely, kézi elszállítás 50 $/db; urántermékek eladása |

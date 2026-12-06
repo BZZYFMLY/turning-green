@@ -108,7 +108,7 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 
 - ikon, név és sorszám (`#id`); a rajta álló rátétek (kotró, járművek) a kártyán szerepelnek;
 - **koordináta:** az épület közepének `X, Z` cellakoordinátája (a HUD kamerakoordinátájával azonos rendszer);
-- állapot (működik, energiahiány …) és a működés aránya;
+- állapot (működik, leállt: kevés energia, kikapcsolva, esőben áll …) és a működés aránya;
 - mit és mennyit termel, mit használ fel, mennyi a kibocsátása;
 - **nyíl ikon:** bezárja az irányítópultot, és a kamerát az épületre állítja;
 - **szem ikon** a kártya jobb végén: alapból áthúzott (ki). **Jóváhagyva (2026-12-06):** az áthúzott szem és az áthúzás vonala ugyanolyan színű, mint a nyitott szem (a vonalnak sötét kontúrja van, hogy olvasható maradjon). Bekapcsolva a játéktéren jelölő jelenik meg az épület ikonjával. A jelölőre kattintva a kamera az épületre ugrik. A bekapcsolt jelölők a munkamenetig élnek, nem mentődnek; lebontott épület jelölője megszűnik.

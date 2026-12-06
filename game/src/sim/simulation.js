@@ -19,17 +19,19 @@ export const SAVE_VERSION = 1;
  *   sell     { product, sold, income }      (sellAll sends one per product sold)
  *   dispose  { product, removed, cost }     spent fuel taken away for a fee
  *   toggle   { unit }                       a building's production was switched off or on
+ *   shutdown { units }                      the stored energy ran out: these consumers were switched off (energy rule)
  *   debug    {}                             values were set directly (debug panel, rule checks)
  *   gameover { day, co2 }                   lethal CO2 was reached (once)
  */
-export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'dispose', 'toggle', 'debug', 'gameover']);
+export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'dispose', 'toggle', 'shutdown', 'debug', 'gameover']);
 /** CO2 points that end the game (the carbon budget). */
 export const CO2_BUDGET = BALANCE.co2Full * BALANCE.co2Lethal / 100;
 /** @typedef {(typeof SIM_EVENTS)[number]} SimEvent */
 
 /**
- * @typedef {{ id: number, slug: string, i: number, j: number, r?: number, off?: boolean, paid: number, starter?: boolean, host?: number, slot?: string }} PlacedBuilding
- *   off: production switched off by the player (no input, output, energy use or emission); missing = on
+ * @typedef {{ id: number, slug: string, i: number, j: number, r?: number, off?: boolean, offBy?: 'energy', paid: number, starter?: boolean, host?: number, slot?: string }} PlacedBuilding
+ *   off: production switched off (no input, output, energy use or emission); missing = on
+ *   offBy: 'energy' when the energy rule switched it off (the stored energy ran out), missing when the player did
  *   host/slot: attachments (excavator, vehicles) stand on a place of their host building and take no cells
  *   r: quarter turns 1..3 (missing = 0, not turned); an odd r swaps the footprint's width and depth
  * @typedef {object} GameState
@@ -123,6 +125,7 @@ export function migrateState(input) {
     // Rotation: 1..3 quarter turns on buildings only; anything else is not turned (and not stored).
     if (!([1, 2, 3].includes(b.r)) || isAttachment(b.slug)) delete b.r;
     if (b.off !== true) delete b.off;
+    if (!b.off || b.offBy !== 'energy') delete b.offBy;
   }
   // Excavators and vehicles stand on a host now: older free-standing ones are removed with a full refund.
   const ids = new Set(s.buildings.map((b) => b.id));
@@ -148,7 +151,7 @@ export class Unit {
     this.p = p;
     this.def = DEF[p.slug];
     this.ratio = 1;          // 0..1 share of full production this step
-    this.status = 'ok';      // ok | lowEnergy | noEnergy | noInput | lowInput | noMine | spentFull | off | rain | snow
+    this.status = 'ok';      // ok | noInput | lowInput | noMine | spentFull | off | energyOff | rain | snow
     this.scrub = 0;          // CO2 reduction from neighbouring scrubbers (0..cap)
     this.smogScrub = 0;      // smog (fog, smoke) reduction from neighbouring scrubbers (0..cap)
     this.scrubbers = [];     // neighbouring scrubber units
@@ -505,10 +508,53 @@ export class Simulation {
   setOff(id, off) {
     const u = this.unit(id);
     if (!u || !u.switchable || u.off === !!off) return { ok: false };
-    if (off) u.p.off = true; else delete u.p.off;
+    if (!off) {
+      const chk = this.canSwitchOn(id);
+      if (!chk.ok) return chk;
+    }
+    if (off) { u.p.off = true; delete u.p.offBy; } else { delete u.p.off; delete u.p.offBy; }
     this.relink();
     this.emit('toggle', { unit: u });
     return { ok: true };
+  }
+
+  /** Energy production per minute left over by the running consumers (after the loss, in the current weather). */
+  get energySurplus() { return this.rates.produced.energy - this.links.demand.energy; }
+
+  /**
+   * Can a switched-off building be switched on? One the energy rule switched off only if the production can sustain
+   * it (the surplus covers its need); otherwise it would soon run the storage dry and be switched off again.
+   * One the player switched off can always be switched on (the energy rule handles it if the storage runs dry).
+   * @returns {{ ok: boolean, reason?: string, need?: number, surplus?: number }}
+   */
+  canSwitchOn(id) {
+    const u = this.unit(id);
+    if (!u || !u.off) return { ok: false };
+    const need = u.def.needs.energy ?? 0;
+    const surplus = this.energySurplus;
+    if (u.p.offBy === 'energy' && need > 0 && surplus + 1e-9 < need) return { ok: false, reason: 'noEnergySurplus', need, surplus };
+    return { ok: true, need, surplus };
+  }
+
+  /**
+   * Energy rule (approved 2026-12-06): when the stored energy runs out and the production cannot run every consumer,
+   * as many consumers as possible stay on (the smallest needs first, older first on a tie) and the rest are switched
+   * off. They stay off until the player switches them on again (see canSwitchOn). No production: every consumer stops.
+   * @param {number} production energy per minute available (after the loss)
+   * @returns {Unit[]} the consumers switched off
+   */
+  shutDownForEnergy(production) {
+    const consumers = this.links.others.filter((u) => (u.def.needs.energy ?? 0) > 0)
+      .sort((a, b) => a.def.needs.energy - b.def.needs.energy || a.id - b.id);
+    let used = 0;
+    const off = [];
+    for (const u of consumers) {
+      if (used + u.def.needs.energy <= production + 1e-9) used += u.def.needs.energy;
+      else off.push(u);
+    }
+    for (const u of off) { u.p.off = true; u.p.offBy = 'energy'; }
+    if (off.length) { this.relink(); this.emit('shutdown', { units: off }); }
+    return off;
   }
 
   // ---------- weather (J10) ----------
@@ -667,11 +713,11 @@ export class Simulation {
     };
 
     for (const u of this.units) u.status = 'ok';
-    for (const u of this.links.off) { u.status = 'off'; u.ratio = 0; }
+    for (const u of this.links.off) { u.status = u.p.offBy === 'energy' ? 'energyOff' : 'off'; u.ratio = 0; }
     this.weatherNow = this.weatherAt(this.state.elapsed);
 
     // 1. Energy producers (they need fuel, never energy); wind stands in the rain, solar under snow (J10).
-    const { producers, others, allocated, excavators } = this.links;
+    const { producers } = this.links;
     allocate(producers, (u) => this.weatherFactor(u.def));
     for (const u of producers) {
       if (u.def.stopsIn && u.status === 'ok' && this.weatherFactor(u.def) < 1) u.status = u.def.stopsIn;
@@ -682,16 +728,21 @@ export class Simulation {
     energy -= loss;
     rates.energyLoss = loss / m;
 
-    // 2. Energy shared proportionally; the stored energy counts too.
-    const energyDemand = others.reduce((s, u) => s + (u.def.needs.energy ?? 0) * m, 0);
-    const available = S.energy + energy;
-    const eRatio = energyDemand > 0 ? Math.min(1, available / energyDemand) : 1;
+    // 2. Energy (rule of 2026-12-06): every running consumer gets its full need while the stored energy and the
+    //    fresh production cover it. When the storage runs dry, as many consumers as the production can run stay on
+    //    and the rest are switched off until the player switches them on again (shutDownForEnergy).
+    let energyDemand = this.links.others.reduce((s, u) => s + (u.def.needs.energy ?? 0) * m, 0);
+    if (S.energy + energy < energyDemand - 1e-9) {
+      const off = this.shutDownForEnergy(energy / m);
+      for (const u of off) { u.status = 'energyOff'; u.ratio = 0; }
+      energyDemand = this.links.others.reduce((s, u) => s + (u.def.needs.energy ?? 0) * m, 0);
+    }
+    const { others, allocated, excavators } = this.links;
+    // What is left may fall a hair short within one step (rounding); the storage never goes below zero.
+    const eRatio = energyDemand > 0 ? Math.min(1, (S.energy + energy) / energyDemand) : 1;
 
     // 3. Other inputs, then production.
     allocate(allocated, (u) => (u.def.needs.energy ? eRatio : 1));
-    for (const u of others) {
-      if (u.def.needs.energy && eRatio < 1 && (u.status === 'ok')) u.status = eRatio <= 0 ? 'noEnergy' : 'lowEnergy';
-    }
     for (const u of excavators) {
       u.ratio = u.mine ? u.mine.ratio : 0;
       if (!u.mine) u.status = 'noMine';

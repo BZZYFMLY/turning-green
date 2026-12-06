@@ -37,28 +37,46 @@ const place = (sim, slug, i, j, host) => {
   check('start energy lasts 30 min', near(t / 60, 30, 0.02), `${(t / 60).toFixed(2)} min`);
   check('240 oil pumped meanwhile', near(sim.state.stock.oil, 240, 0.03), sim.state.stock.oil.toFixed(1));
   run(sim, 60);
-  check('without energy the pumpjack stops', sim.units[0].status === 'noEnergy' && sim.units[0].ratio === 0);
+  check('without stored energy and production every consumer is switched off', sim.units.every((u) => u.off && u.p.offBy === 'energy' && u.status === 'energyOff' && u.ratio === 0));
+  check('they cannot be switched on again without an energy surplus', sim.setOff(1, false).reason === 'noEnergySurplus' && sim.units[0].off);
 }
 
-// 2. Energy shortage: a 20-energy factory on 10 energy works at 50%.
+// 2. Energy shortage (rule of 2026-12-06): with the storage empty, as many consumers as possible keep running at
+//    full power, the rest are switched off and must be switched on by hand once the production can sustain them.
 {
   const sim = empty({ stock: { ...newGameState().stock, energy: 0, coal: 1000 } });
-  place(sim, 'warehouse', 20, 0); place(sim, 'loading-warehouse', 30, 0);
+  const w1 = place(sim, 'warehouse', 20, 0), w2 = place(sim, 'loading-warehouse', 30, 0);
   const f = place(sim, 'factory', 0, 0);
   place(sim, 'transformer-station', 0, 10);
   place(sim, 'solar-park', 10, 10);
-  // 15 energy/min shared by factory (20) and two warehouses (2 + 2): everyone gets 15/24.
+  // 15 energy/min for factory (20) and two warehouses (2 + 2): the two warehouses stay on (most consumers), the factory goes off.
+  const events = [];
+  sim.on('shutdown', (e) => events.push(e.units.map((u) => u.slug).join()));
   run(sim, 6);
-  const expected = 15 / (20 + 2 + 2);
-  check('energy shared proportionally', near(f.ratio, expected, 0.01), `factory ${(f.ratio * 100).toFixed(1)}%, expected ${(expected * 100).toFixed(1)}%`);
+  check('storage empty: the most consumers stay on, at full power', w1.ratio === 1 && w2.ratio === 1 && f.off && f.p.offBy === 'energy' && f.status === 'energyOff',
+    `factory ${f.status}, warehouses ${w1.ratio} / ${w2.ratio}`);
+  check('the shutdown is announced once', events.length === 1 && events[0] === 'factory', JSON.stringify(events));
+  check('no surplus for the factory (15 - 4 = 11 < 20): it cannot be switched on', sim.canSwitchOn(f.id).reason === 'noEnergySurplus' && !sim.setOff(f.id, false).ok);
+  place(sim, 'solar-park', 40, 10);   // +15 -> surplus 26
+  run(sim, 1);
+  check('with enough surplus it can be switched on by hand, and runs', sim.setOff(f.id, false).ok && (run(sim, 1), f.ratio === 1 && !f.off));
 }
 {
   const sim = empty({ stock: { ...newGameState().stock, energy: 0, coal: 400 } });
   const f = place(sim, 'factory', 0, 0);
   place(sim, 'wind-turbine', 0, 10); // 12/min, -10% loss without transformer = 10.8
   run(sim, 6);
-  check('factory 20 energy on 10.8 energy -> 54%', near(f.ratio, 10.8 / 20, 0.01), `${(f.ratio * 100).toFixed(1)}%`);
+  check('factory 20 energy on 10.8 energy: switched off', f.off && f.ratio === 0, f.status);
   check('no storage: production is lost', sim.state.stock.goods === 0);
+}
+{
+  // While there is stored energy, every consumer runs at full power and the storage pays the deficit.
+  const sim = empty({ stock: { ...newGameState().stock, energy: 100, coal: 400 } });
+  const f = place(sim, 'factory', 0, 0);
+  place(sim, 'wind-turbine', 0, 10);
+  run(sim, 6);
+  check('stored energy covers the deficit at full power', f.ratio === 1 && !f.off && near(sim.stock('energy'), 100 - (20 - 10.8) * 0.1, 0.01), sim.stock('energy').toFixed(2));
+  check('a player-switched building is "off", not "energyOff"', (sim.setOff(f.id, true), run(sim, 1), f.status === 'off' && !f.p.offBy));
 }
 
 // 3. Full warehouses: stock does not grow.

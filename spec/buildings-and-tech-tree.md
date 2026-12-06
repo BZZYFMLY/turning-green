@@ -9,7 +9,7 @@
 - Szennyezés: pont/perc. A pozitív érték szennyez, a negatív tisztít vagy elnyel.
 - A gazdaság egyetlen központi készletet használ: minden épület ebből veszi fel a működéséhez szükséges erőforrásokat, és ide adja le a termelését. Az épületeknek nincs elkülönített készletük. A központi készlet mérete **véges**, a megépített raktáraktól függ, lásd [Tárolás](#tárolás).
 - Ha a központi készletből elfogy egy épület szükséges, nem energia jellegű alapanyaga, az adott épület termelése leáll, és csak az alapanyag pótlásakor indul újra. Automatikus vásárlás nincs.
-- **Jóváhagyott energiahiány-szabály:** ha kevés az energia, az épületek arányosan kevesebb energiát kapnak, ezért a termelésük arányosan csökken; teljes energiahiánynál leállnak. **Jóváhagyva:** az elérhető energiába a központi készletben tárolt energia is beleszámít (készlet + friss termelés). Részletek: [Játékmeneti dilemma](./game-dilemma.md#gazdaság-és-készletek).
+- **Energiaszabály (jóváhagyva, 2026-12-06; felülírja a korábbi arányos elosztást):** amíg van tárolt energia, minden bekapcsolt fogyasztó teljes erővel működik, a termelés és az igény különbségét a raktár fedezi. Ha a tárolt energia elfogy, és a termelés nem fedezi az összes fogyasztót, a játék **a lehető legtöbb fogyasztót tartja működésben**: a legkisebb igényűektől kezdve annyit hagy bekapcsolva, amennyit a termelés elbír (egyenlő igénynél a régebbit), a többit kikapcsolja (állapot: „Leállt: kevés energia”), és a HUD-on jelzi. Termelés nélkül minden fogyasztó leáll. Az így leállított épületek **csak kézzel** kapcsolhatók vissza (infóablak), és csak akkor, ha a termelés többlete fedezi az igényüket; különben a gomb tiltott, és kiírja, mennyi kellene. A játékos által kikapcsolt épület szabadon visszakapcsolható. Részleges (arányos) működés energiahiány miatt nincs; az alapanyaghiány továbbra is arányos. Részletek: [Játékmeneti dilemma](./game-dilemma.md#gazdaság-és-készletek).
 
 ## Tárolás
 
@@ -107,7 +107,7 @@ A nedves gáztisztító 12 energia/percet használ, a száraz 6-ot. **Jóváhagy
 | 1 nedves + 1 száraz | 1 − 0,6 × 0,8 | 52% |
 | 2 nedves | 1 − 0,6 × 0,6 | 64% |
 
-- A tisztító saját energiaigénye ugyanúgy terheli az energiamérleget; energiahiánynál a csökkentése a kapott energia arányában gyengül (pl. 50% energián a nedves tisztító 40%-ot csökkent).
+- A tisztító saját energiaigénye ugyanúgy terheli az energiamérleget; ha az [energiaszabály](#egységek) leállítja, nem tisztít, amíg vissza nem kapcsolják.
 - A gáztisztítók egymásra nem hatnak (nekik nincs kibocsátásuk).
 
 ## Pálya

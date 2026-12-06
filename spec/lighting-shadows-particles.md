@@ -126,7 +126,7 @@ A [dilemma spec](./game-dilemma.md) szerint a hatás legyen fokozatos és előre
 
 | Játékállapot | Látvány |
 |---|---|
-| Épület teljesítménye (energiahiány) | az [animáció](./animations.md) lassul, leállt épületé megáll; a füst megmarad (jóváhagyva), **(javaslat)** halványabban |
+| Épület teljesítménye (alapanyaghiány, leállás) | az [animáció](./animations.md) lassul, leállt épületé megáll; a füst megmarad (jóváhagyva), **(javaslat)** halványabban; a kikapcsolt (kézzel vagy kevés energia miatt) épület nem füstöl |
 | Gáztisztító hatókörében (a szmogcsökkentés szerint: nedves -80%, száraz -50%; 2026-12-06 óta a CO₂-csökkentés ennél kisebb) | kevesebb és világosabb füst a szomszédos épületen |
 | Az utolsó 5 játéknap [kibocsátása](./game-dilemma.md#co₂-szám-a-hud-on) (0–1-re normálva) **(jóváhagyva)** | fokozatosan barnás-szürke köd, fakóbb ég, gyengébb nap; kisebb kibocsátásnál tisztul |
 

@@ -43,7 +43,7 @@ export class HudScene extends Phaser.Scene {
     const s = this.session;
     const onSelect = (id, x, y) => { this.info = { id, x, y }; this.infoLayout = null; this.refreshInfo(); };
     const onDeselect = () => { this.info = null; this.infoLayout = null; this.infoUi.clear(); };
-    const onToast = (text, kind) => this.toast(text, kind);
+    const onToast = (text, kind, ms) => this.toast(text, kind, ms);
     const onTracked = () => { this.markerKey = null; };
     s.on('select', onSelect).on('deselect', onDeselect).on('toast', onToast).on('tracked', onTracked);
     // A new language redraws everything.
@@ -135,8 +135,8 @@ export class HudScene extends Phaser.Scene {
       this.debugText.setText(`${Math.round(this.game.loop.actualFps)} fps · ${st.calls} draw calls · ${Math.round(st.triangles / 1000)}k triangles · particle cap ${st.particles} · fog ${sim.fogLevel().toFixed(2)}`);
     }
     this.updateHint();
-    this.infoTimer = (this.infoTimer ?? 0) + delta;
-    if (this.info && this.infoTimer > 400) { this.infoTimer = 0; this.refreshInfo(); }
+    // Real time: Phaser smooths `delta` on slow frames, which would make the popup lag behind the game.
+    if (this.info && time - (this.infoRefreshed ?? 0) > 400) { this.infoRefreshed = time; this.refreshInfo(); }
   }
 
   // ---------- markers of tracked buildings ----------
@@ -296,7 +296,8 @@ export class HudScene extends Phaser.Scene {
     if (!u) { this.closeInfo(); return; }
     const lines = this.infoLines(u);
     const layout = this.infoLayout;
-    const rows = `${lines.map(([k]) => k).join('|')}|${u.off}`;   // the switch label follows the state
+    // The switch label follows the state, and whether an energy shutdown may be switched on again.
+    const rows = `${lines.map(([k]) => k).join('|')}|${u.off}|${u.off && this.sim.canSwitchOn(u.id).ok}`;
     if (!layout || layout.id !== u.id || layout.rows !== rows) { this.drawInfo(u, lines, rows); return; }
     lines.forEach(([, v, c], n) => {
       const t = layout.values[n];
@@ -333,9 +334,16 @@ export class HudScene extends Phaser.Scene {
       return ui.text(x + 118, y + 59 + n * lineH, v, { size: 14, color: c ?? T.c.text, wrap: w - 134 });
     });
     if (sw) {
-      ui.button(x + 16, y + h - 92, w - 32, 36, u.off ? S.info.switchOn : S.info.switchOff, () => {
-        this.time.delayedCall(0, () => { sim.setOff(u.id, !u.off); this.infoLayout = null; this.refreshInfo(); });
-      }, { style: u.off ? 'filled' : 'outline', size: 15 });
+      // A consumer the energy rule switched off goes back on only if the production can sustain it.
+      const chk = u.off ? sim.canSwitchOn(u.id) : { ok: true };
+      const label = u.off ? (chk.ok ? S.info.switchOn : S.info.switchOnNeed(fmtAmount(chk.need), fmtAmount(Math.max(0, chk.surplus)))) : S.info.switchOff;
+      ui.button(x + 16, y + h - 92, w - 32, 36, label, () => {
+        this.time.delayedCall(0, () => {
+          const r = sim.setOff(u.id, !u.off);
+          if (!r.ok && r.reason) this.toast(reasonText(r.reason), 'bad');
+          this.infoLayout = null; this.refreshInfo();
+        });
+      }, { style: u.off ? 'filled' : 'outline', size: u.off && !chk.ok ? 13 : 15, enabled: chk.ok, fit: false });
     }
     const refund = Math.floor(u.p.paid * BALANCE.destroyRefund);
     ui.button(x + 16, y + h - 48, w - 32, 36, `${S.destroy}  (+${money(refund)})`, () => {

@@ -49,12 +49,14 @@ const en = {
     ok: 'Running', lowEnergy: 'Energy shortage', noEnergy: 'Stopped: no energy', noInput: 'Stopped: missing input',
     lowInput: 'Input running low', noMine: 'NO MINE', spentFull: 'Slowed: storage full (spent fuel needs space)',
     off: 'Switched off', rain: 'Stopped: no wind power in the rain', snow: 'Stopped: covered with snow',
+    energyOff: 'Stopped: not enough energy',
   },
   reasons: {
     notUnlocked: 'Not unlocked', occupied: 'Occupied', noMoney: 'Not enough money', prereq: 'Prerequisites missing',
     alreadyUnlocked: 'Already unlocked', noFreeMine: 'No free coal mine next to it',
     needsHost: 'Put it on a building with a free place for it', slotTaken: 'No free place on this building',
     tooClose: 'Too close: leave 1 free cell between buildings',
+    noEnergySurplus: 'Not enough energy production to keep it running',
   },
   branch: { fossil: 'fossil', clean: 'clean', nuclear: 'nuclear' },
   boot: { sounds: 'Loading sounds and icons', models: (d, t, s) => `Loading models ${d} / ${t}  (${s})`, failed: (m) => `Loading failed: ${m}` },
@@ -62,6 +64,7 @@ const en = {
   hud: {
     money: 'MONEY', energy: 'ENERGY', co2: (p) => `CO₂ (${p}% = GAME OVER)`, day: 'DAY', storage: 'STORAGE', camera: 'CAMERA', paused: 'PAUSED',
     days: (d) => (d >= 999 ? '999+ days' : `${d < 10 ? d.toFixed(1) : Math.round(d)} days`),
+    shutdown: (n) => `The stored energy ran out: ${n} ${n === 1 ? 'building was' : 'buildings were'} switched off. Switch them on by hand once the production covers them.`,
     co2Forecast: (delta, now, after) => `CO₂ ${delta} / min → 20% in ${after} instead of ${now}`,
     weather: 'WEATHER', clear: 'Clear', rain: 'Rain: wind stops', snowing: 'Snow: solar stops', snowCover: 'Snow cover: solar stops',
     next: (what, d) => `${what} in ${d < 1 ? '<1' : Math.round(d)} d`, rainWord: 'rain', snowWord: 'snow', clearWord: 'clears',
@@ -75,6 +78,7 @@ const en = {
     excavatorBoost: '+50% output', mine: 'Mine', mineRef: (id) => `Coal mine #${id}`, emission: 'Emission',
     scrubbed: (p) => `(scrubbed -${p}%)`, starting: 'starting building', on: 'Stands on', carries: 'Standing here',
     carbonFee: 'Carbon fee', switchOff: 'SWITCH PRODUCTION OFF', switchOn: 'SWITCH PRODUCTION ON',
+    switchOnNeed: (need, have) => `NOT ENOUGH ENERGY: +${need} needed, surplus ${have}`,
   },
   dash: { keepsRunning: 'The game keeps running.\nTab or Esc closes.' },
   stats: {
@@ -173,7 +177,8 @@ const en = {
         '• The branch with the most buildings (fossil, clean or nuclear) builds 10% cheaper.',
       ].join('\n') },
       { title: 'Energy, inputs and storage', body: [
-        '• Almost every building needs energy. When there is too little, all of them run slower in proportion.',
+        '• Almost every building needs energy. While there is energy in stock, all of them run at full power and the stock covers the deficit.',
+        '• When the stock runs out, as many buildings as the production can run stay on and the rest switch off. Switch them on again by hand (click the building) once the production covers them.',
         '• Without a transformer 10% of the produced energy is lost.',
         '• Wind turbines produce nothing in the rain, solar panels nothing under snow: watch the weather forecast and keep some energy in stock or another source.',
         '• A building whose production you switch off uses no energy or input and emits nothing.',
@@ -305,12 +310,14 @@ const hu = {
     ok: 'Működik', lowEnergy: 'Energiahiány', noEnergy: 'Leállt: nincs energia', noInput: 'Leállt: hiányzik az alapanyag',
     lowInput: 'Fogy az alapanyag', noMine: 'NINCS BÁNYA', spentFull: 'Lassít: megtelt a raktár (a kiégett fűtőelemnek hely kell)',
     off: 'Kikapcsolva', rain: 'Áll: esőben nincs szélenergia', snow: 'Áll: hó borítja',
+    energyOff: 'Leállt: kevés energia',
   },
   reasons: {
     notUnlocked: 'Nincs feloldva', occupied: 'Foglalt hely', noMoney: 'Nincs elég pénz', prereq: 'Hiányzó előfeltétel',
     alreadyUnlocked: 'Már fel van oldva', noFreeMine: 'Nincs mellette szabad szénbánya',
     needsHost: 'Olyan épületre tedd, ahol van neki szabad hely', slotTaken: 'Ezen az épületen nincs szabad hely',
     tooClose: 'Túl közel: hagyj 1 szabad cellát az épületek között',
+    noEnergySurplus: 'Nincs elég energiatermelés a működtetéséhez',
   },
   branch: { fossil: 'fosszilis', clean: 'tiszta', nuclear: 'nukleáris' },
   boot: { sounds: 'Hangok és ikonok betöltése', models: (d, t, s) => `Modellek betöltése ${d} / ${t}  (${s})`, failed: (m) => `A betöltés nem sikerült: ${m}` },
@@ -318,6 +325,7 @@ const hu = {
   hud: {
     money: 'PÉNZ', energy: 'ENERGIA', co2: (p) => `CO₂ (${p}% = VÉGE)`, day: 'NAP', storage: 'RAKTÁR', camera: 'KAMERA', paused: 'SZÜNET',
     days: (d) => (d >= 999 ? '999+ nap' : `${d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)} nap`),
+    shutdown: (n) => `Elfogyott a tárolt energia: ${n} épület leállt. Kapcsold vissza őket kézzel, ha a termelés elég lesz hozzájuk.`,
     co2Forecast: (delta, now, after) => `CO₂ ${delta} / perc → a 20% ${now} helyett ${after} múlva`,
     weather: 'IDŐJÁRÁS', clear: 'Derült', rain: 'Eső: a szél áll', snowing: 'Hó: a napelem áll', snowCover: 'Hótakaró: a napelem áll',
     next: (what, d) => `${what} ${d < 1 ? '<1' : Math.round(d)} nap múlva`, rainWord: 'eső', snowWord: 'hó', clearWord: 'kiderül',
@@ -331,6 +339,7 @@ const hu = {
     excavatorBoost: '+50% kitermelés', mine: 'Bánya', mineRef: (id) => `Szénbánya #${id}`, emission: 'Kibocsátás',
     scrubbed: (p) => `(tisztítva: -${p}%)`, starting: 'kezdő épület', on: 'Helye', carries: 'Rajta áll',
     carbonFee: 'Szén-díj', switchOff: 'TERMELÉS KIKAPCSOLÁSA', switchOn: 'TERMELÉS BEKAPCSOLÁSA',
+    switchOnNeed: (need, have) => `KEVÉS ENERGIA: +${need} kell, többlet ${have}`,
   },
   dash: { keepsRunning: 'A játék közben fut.\nTab vagy Esc: bezárás.' },
   stats: {
@@ -428,7 +437,8 @@ const hu = {
         '• Amelyik ágból (fosszilis, tiszta, nukleáris) a legtöbb épületed van, abból 10%-kal olcsóbban építesz.',
       ].join('\n') },
       { title: 'Energia, alapanyag, raktár', body: [
-        '• Szinte minden épületnek energia kell. Ha kevés, mind arányosan lassabban dolgozik.',
+        '• Szinte minden épületnek energia kell. Amíg van tárolt energia, mind teljes erővel dolgozik, a hiányt a raktár fedezi.',
+        '• Ha a tárolt energia elfogy, annyi épület marad bekapcsolva, amennyit a termelés elbír, a többi leáll. Ezeket kézzel kell visszakapcsolni (kattints az épületre), ha a termelés elég lesz hozzájuk.',
         '• Transzformátor nélkül a megtermelt energia 10%-a elvész.',
         '• Esőben a szélerőmű, hó alatt a napelem nem termel: figyeld az időjárás-előrejelzést, és tarts energiát vagy más forrást tartalékban.',
         '• A kikapcsolt termelésű épület nem használ energiát és alapanyagot, és nem szennyez.',
