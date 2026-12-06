@@ -37,16 +37,11 @@ export function drawTutorial(ui, R, state, rebuild) {
   const ch = chapters[state.chapter];
   ui.text(dx + 24, R.y + 18, `${state.chapter + 1}. ${ch.title}`.toUpperCase(), { size: 24, bold: true, color: T.c.accent, wrap: dw - 48 });
   const top = R.y + 62, navH = 56, viewH = R.h - (top - R.y) - navH;
-  const body = ui.text(dx + 24, top, ch.body, { size: 16, wrap: Math.min(dw - 48, 860) });
-  body.setLineSpacing(4);
-  const maxScroll = Math.max(0, body.height - viewH);
-  state.scroll = Math.min(state.scroll, maxScroll);
-  body.setY(top - state.scroll);
-  body.setCrop(0, state.scroll, body.width, viewH);
-  if (maxScroll > 0) ui.text(dx + dw - 16, R.y + R.h - navH - 4, L.scroll, { size: 12, color: T.c.dim, origin: [1, 1] });
+  const maxScroll = drawBody(ui, ch.body, dx + 24, top, Math.min(dw - 48, 880), viewH, state);
 
-  // PREVIOUS / NEXT
+  // PREVIOUS / NEXT, the scroll hint between them (below the text, never over it)
   const by = R.y + R.h - navH + 8;
+  if (maxScroll > 0) ui.text(dx + dw / 2, by + 20, L.scroll, { size: 12, color: T.c.dim, origin: [0.5, 0.5] });
   if (state.chapter > 0) ui.button(dx + 24, by, 170, 40, `< ${L.prev}`, () => go(state.chapter - 1), { style: 'outline', size: 15 });
   if (state.chapter < chapters.length - 1) ui.button(dx + dw - 24 - 170, by, 170, 40, `${L.next} >`, () => go(state.chapter + 1), { style: 'filled', size: 15 });
 
@@ -57,4 +52,48 @@ export function drawTutorial(ui, R, state, rebuild) {
       if (next !== state.scroll) { state.scroll = next; rebuild(); }
     },
   };
+}
+
+const BODY_SIZE = 16;
+const LINE_GAP = 5;      // extra space between wrapped lines
+const ITEM_GAP = 8;      // space between two bullets or paragraphs
+const BLANK_GAP = 10;    // extra space for an empty line in the text
+const INDENT = 22;       // list item text indent: wrapped lines line up under the text, not the marker
+const MARKER = /^(•|\d+\.)\s+/;   // '• ' bullet or '1. ' numbered step
+
+/**
+ * Draws a chapter body: one text object per paragraph, bullets ('• ') with a hanging indent. Clipped to the
+ * viewH-high window from y and scrolled by state.scroll (clamped here). Returns the largest scroll.
+ */
+function drawBody(ui, body, x, y, w, viewH, state) {
+  const items = [];
+  let h = 0;
+  for (const line of body.split('\n')) {
+    if (!line.trim()) { h += BLANK_GAP; continue; }
+    const m = line.match(MARKER);
+    const indent = m ? INDENT : 0;
+    const t = ui.text(x + indent, 0, m ? line.slice(m[0].length) : line, { size: BODY_SIZE, wrap: w - indent });
+    t.setLineSpacing(LINE_GAP);
+    const dot = m ? ui.text(x + 2, 0, m[1], { size: BODY_SIZE, bold: true, color: T.c.accent }) : null;
+    if (h > 0) h += ITEM_GAP;
+    items.push({ t, dot, at: h });
+    h += t.height;
+  }
+  const maxScroll = Math.max(0, Math.ceil(h - viewH));
+  state.scroll = Math.max(0, Math.min(state.scroll, maxScroll));
+  for (const { t, dot, at } of items) {
+    for (const o of dot ? [t, dot] : [t]) clipY(o, y + at - state.scroll, y, y + viewH);
+  }
+  return maxScroll;
+}
+
+/** Places a text object at screen y and shows only its part between top and bottom (hidden if none). */
+function clipY(o, oy, top, bottom) {
+  o.setY(Math.round(oy));
+  const from = Math.max(0, top - oy), to = Math.min(o.height, bottom - oy);
+  if (to <= from) { o.setVisible(false); return; }
+  if (from === 0 && to === o.height) return;
+  // The crop is in texture pixels, and the text texture is drawn at its resolution (Ui.text): scale to it.
+  const res = o.style.resolution || 1;
+  o.setCrop(0, from * res, o.width * res, (to - from) * res);
 }

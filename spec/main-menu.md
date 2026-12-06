@@ -74,6 +74,14 @@ A játék **csak asztali számítógépen** működik, mobilra nincs optimalizá
 - **(javaslat)** Az ablak szélessége önmagában nem számít: a keskenyre húzott asztali böngészőablak és az érintőképernyős laptop (egér vagy touchpad az elsődleges) nem mobil.
 - **Jóváhagyva:** a táblagép is mobilnak számít.
 
+## Minimális ablakméret
+
+- **Jóváhagyva:** a játékhoz legalább **1300 × 620 CSS-pixeles** böngészőablak kell. Ennél keskenyebb vagy alacsonyabb ablakban a mobil képernyőhöz hasonló tájékoztató takarja a játékot: `TURNIN' GREEN` cím, alatta `THIS GAME NEEDS A WINDOW AT LEAST 1300 PX WIDE AND 620 PX HIGH.` (magyarul `A JÁTÉKHOZ LEGALÁBB 1300 PX SZÉLES ÉS 620 PX MAGAS ABLAK KELL.`), és a jelenlegi méret.
+- **Jóváhagyva:** a tájékoztató a teljes képernyős nézetet javasolja (F11), és `FULL SCREEN` (`TELJES KÉPERNYŐ`) gombbal teljes képernyőre vált. Ha a böngésző nem tud teljes képernyőre váltani, vagy már az, a gomb nem látszik, és a szöveg az ablak kinagyítását vagy a böngésző kicsinyítését (Ctrl −) javasolja.
+- **Jóváhagyva:** a feltétel folyamatosan érvényes: ha játék közben lesz túl kicsi az ablak, a tájékoztató megjelenik, és a játék megáll; ha újra elég nagy, eltűnik, és a játék onnan folytatódik.
+- A mobil képernyő elsőbbséget élvez: mobil eszközön csak az jelenik meg.
+- A szöveg nyelve a beállításokban választott nyelv, ha még nincs ilyen, a böngészőé.
+
 ## Elfogadási feltételek
 
 1. A főmenü a fenti elrendezést, színeket és három mentési kártyát mutatja.
@@ -81,6 +89,6 @@ A játék **csak asztali számítógépen** működik, mobilra nincs optimalizá
 3. Kitöltött kártya kiválasztása, majd `CONTINUE`: a hozzá tartozó mentés töltődik be.
 4. A mentések az oldal újratöltése után is megmaradnak, és mindegyik a saját napszámát mutatja.
 5. Mobil eszközön csak a tájékoztató képernyő jelenik meg angol szöveggel; a Phaser, a Three.js, a modellek és a hangok nem töltődnek le.
-6. Asztali gépen a főmenü jelenik meg, keskeny böngészőablakban is.
+6. Asztali gépen legalább 1300 × 620 pixeles ablakban a főmenü jelenik meg; kisebb ablakban a [minimális ablakméret](#minimális-ablakméret) tájékoztatója, teljes képernyő gombbal, és a játék áll, amíg az ablak kicsi.
 7. A `WIKI` gomb megnyitja az asset-wikit, onnan vissza lehet térni a főmenübe.
 8. A `TUTORIAL` gomb megnyitja az [útmutatót](./tutorial.md), onnan vissza lehet térni a főmenübe.
