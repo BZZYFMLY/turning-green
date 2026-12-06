@@ -336,7 +336,7 @@ export class HudScene extends Phaser.Scene {
     if (sw) {
       // A consumer the energy rule switched off goes back on only if the production can sustain it.
       const chk = u.off ? sim.canSwitchOn(u.id) : { ok: true };
-      const label = u.off ? (chk.ok ? S.info.switchOn : S.info.switchOnNeed(fmtAmount(chk.need), fmtAmount(Math.max(0, chk.surplus)))) : S.info.switchOff;
+      const label = u.off ? (chk.ok ? S.info.switchOn : S.info.switchOnNeed(fmtAmount(chk.deficit), Math.ceil(chk.storedNeeded))) : S.info.switchOff;
       ui.button(x + 16, y + h - 92, w - 32, 36, label, () => {
         this.time.delayedCall(0, () => {
           const r = sim.setOff(u.id, !u.off);

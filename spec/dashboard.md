@@ -210,7 +210,7 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 16. A HUD a CO₂-t százalékban mutatja; 15%-tól a kijelző pirosan villog; 20%-nál `GAME OVER` ablak jelenik meg, a játék megáll és nem menthető, csak a főmenü vagy egy másik mentés betöltése (`FOLYTATÁS`) érhető el.
 17. Az eladási csúszka a `-`/`+` gombon kívül húzással és a sávra kattintással is állítható.
 18. A tech tree húzással mozgatható, görgővel nagyítható, és jobbra görgetve minden szint elérhető; a kijelölt technológia előfeltételei lilával, a ráépülők naranccsal kiemelődnek.
-19. Egy épületre kattintva az infóablakban a termelés kikapcsolható és visszakapcsolható; kikapcsolva az épület nem fogyaszt, nem termel, nem szennyez és nem fizet szén-díjat.
+19. Egy épületre kattintva az infóablakban a termelés kikapcsolható és visszakapcsolható; kikapcsolva az épület nem fogyaszt, nem termel, nem szennyez és nem fizet szén-díjat. A kevés energia miatt leállt épület akkor kapcsolható vissza, ha a termelési többlet vagy 5 percnyi tárolt energia fedezi; addig a gomb tiltott, és mutatja a hiányt és a szükséges tárolt energiát.
 20. Szennyező épület vagy gáztisztító lerakásakor a sáv megmutatja, hogyan változik a 20%-ig hátralévő napok száma.
 21. A `BUILDINGS` oldal nyila a kamerát az épületre viszi; a bekapcsolt szem jelölőt tesz a képernyő szélére, az épület irányában.
 22. Esőben a szélerőmű, hótakaró alatt a napelem állapota „Áll”, és nem termel; derült időben újra termel.

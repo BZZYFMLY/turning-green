@@ -34,4 +34,6 @@ export const BALANCE = {
   greenPerDay: 0.99,                // J4: clean build prices x this every game day (the world learns) ...
   greenPerBuild: 0.97,              //     ... and x this for every clean building the player has built (own experience)
   greenFloor: 0.4,                  //     never below 40% of the list price
+  switchOnMinutes: 5,               // energy rule: a building it switched off goes back on if the production surplus
+                                    //     covers it, or the stored energy covers the deficit for this many minutes
 };

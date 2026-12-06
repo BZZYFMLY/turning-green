@@ -6,7 +6,7 @@
 
 - **Idő:** a termelés és a fogyasztás egység/perc, a futó játékidő valós percében; 1 játéknap = 2 valós perc ([Egységek](./buildings-and-tech-tree.md#egységek)).
 - **Központi készlet:** minden épület ebből vesz és ide termel; mérete a raktáraktól függ (kis raktár 500, nagy raktár 1 000 egység); megtelt raktárnál a többlet elvész ([Tárolás](./buildings-and-tech-tree.md#tárolás)).
-- **Energia:** tárolható és eladható; transzformátor nélkül 10% veszteség. Amíg van tárolt energia, minden fogyasztó teljes erővel megy; ha elfogy, a lehető legtöbb fogyasztó marad bekapcsolva, a többi leáll, és csak kézzel, elég termelési többletnél kapcsolható vissza ([energiaszabály](./game-dilemma.md#gazdaság-és-készletek), 2026-12-06).
+- **Energia:** tárolható és eladható; transzformátor nélkül 10% veszteség. Amíg van tárolt energia, minden fogyasztó teljes erővel megy; ha elfogy, a lehető legtöbb fogyasztó marad bekapcsolva, a többi leáll, és csak kézzel kapcsolható vissza, ha a termelési többlet vagy 5 percnyi tárolt energia fedezi ([energiaszabály](./game-dilemma.md#gazdaság-és-készletek), 2026-12-06).
 - **Bevétel:** kizárólag kézi eladásból, az [alapárakon](./buildings-and-tech-tree.md#alapárak), termékenkénti működési tartalékkal ([Eladás](./dashboard.md#eladás)).
 - **Kiadás:** technológiafeloldás, építés, a díszített mezőkre építés bírsága, a kiégett fűtőelem elszállítása ([Technológiafeloldási és építési költségek](./buildings-and-tech-tree.md#technológiafeloldási-és-építési-költségek-javaslat)).
 - **`DESTROY`:** a kifizetett építési ár felét visszaadja; ez nem bevétel.

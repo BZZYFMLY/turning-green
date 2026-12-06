@@ -522,18 +522,23 @@ export class Simulation {
   get energySurplus() { return this.rates.produced.energy - this.links.demand.energy; }
 
   /**
-   * Can a switched-off building be switched on? One the energy rule switched off only if the production can sustain
-   * it (the surplus covers its need); otherwise it would soon run the storage dry and be switched off again.
-   * One the player switched off can always be switched on (the energy rule handles it if the storage runs dry).
-   * @returns {{ ok: boolean, reason?: string, need?: number, surplus?: number }}
+   * Can a switched-off building be switched on? One the energy rule switched off only if it can be kept running:
+   * the production surplus covers its need, or the stored energy covers the deficit for BALANCE.switchOnMinutes
+   * (when the storage runs dry again, the energy rule switches it off again). One the player switched off can always
+   * be switched on.
+   * @returns {{ ok: boolean, reason?: string, need?: number, surplus?: number, deficit?: number, storedNeeded?: number }}
    */
   canSwitchOn(id) {
     const u = this.unit(id);
     if (!u || !u.off) return { ok: false };
     const need = u.def.needs.energy ?? 0;
     const surplus = this.energySurplus;
-    if (u.p.offBy === 'energy' && need > 0 && surplus + 1e-9 < need) return { ok: false, reason: 'noEnergySurplus', need, surplus };
-    return { ok: true, need, surplus };
+    const deficit = Math.max(0, need - Math.max(0, surplus));
+    const storedNeeded = deficit * BALANCE.switchOnMinutes;
+    if (u.p.offBy === 'energy' && deficit > 1e-9 && this.stock('energy') + 1e-9 < storedNeeded) {
+      return { ok: false, reason: 'noEnergySurplus', need, surplus, deficit, storedNeeded };
+    }
+    return { ok: true, need, surplus, deficit, storedNeeded };
   }
 
   /**
