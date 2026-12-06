@@ -4,7 +4,7 @@ export default {
   models: {
     'bush-field': { w: 1, d: 1, h: 0.8 },
     'coal-mine': { w: 7, d: 6, h: 21.4 },
-    'excavator': { w: 1, d: 2, h: 4 },
+    'excavator': { w: 1, d: 2, h: 4.4 },
     'factory': { w: 3, d: 3, h: 12 },
     'forest': { w: 3, d: 3, h: 6.9 },
     'gas-drilling-rig': { w: 1, d: 1, h: 16.1 },

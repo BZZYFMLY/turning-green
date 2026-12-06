@@ -16,8 +16,15 @@ Skeleton (the hydraulic cylinders are flat children of Root, the rest is one cha
          BoomCyl/BoomRod, StickCyl/StickRod, BucketCyl/BucketRod: hydraulic cylinders (barrel + piston rod).
                    Their pose is solved every frame from the pivot and the attachment point, so the rods
                    always stay connected while the arm moves.
+Layout of the front (revised 2026-12-06, backhoe arrangement):
+         - bucket: rounded back outwards, the mouth and the teeth face the machine; curling = teeth towards the cab
+         - stick cylinder on TOP of the boom (bracket above the knee) pushing the stick heel above the boom-tip pin
+         - bucket cylinder on the OUTER side of the stick (bracket near the boom tip) to the lugs on the bucket back
+         - boom cylinders (a pair) from the deck to the underside of the boom
+         - barrel and rod lengths come from the full stroke of both clips, so a rod never leaves its barrel
 Animation: both clips are 24 fps, 0..120 frames (5 s) and loop seamlessly (last frame == first frame).
          "Dig"   : reach out, lower the bucket, curl it to grab, lift, swing 90 degrees, dump, swing back.
+                   On the ground keys the boom angle is solved so the lowest point of the bucket just touches z = 0.
          "Swing" : arm held in carry position, upper structure turns one full 360 degree revolution.
 Smoke    : Smoke_Exhaust empty above the exhaust pipe (bone-parented to Swing, custom properties for the game).
 Run (headless, from the repo root):
@@ -48,8 +55,24 @@ F = Vector((0.40, -0.60, 1.65))        # boom foot hinge
 M = Vector((0.40, -2.10, 3.70))        # boom knee (gooseneck)
 E = Vector((0.40, -4.00, 3.50))        # boom tip = stick hinge
 K = Vector((0.40, -5.10, 1.50))        # stick tip = bucket hinge
-TIP_REL = Vector((0.0, -1.05, -0.50))  # bucket tooth tip relative to K (rest)
-BUCKET_LUG_REL = Vector((0.0, 0.18, 0.42))   # bucket back lug (cylinder attachment) relative to K
+STICK_DIR = (K - E).normalized()                       # along the stick, towards the bucket
+STICK_OUT = Vector((0.0, STICK_DIR.z, -STICK_DIR.y))   # normal on the OUTER side of the stick (away from the machine)
+if STICK_OUT.y > 0:
+    STICK_OUT = -STICK_OUT
+H = E - STICK_DIR * 0.75                               # stick heel above the boom-tip pin (stick cylinder rod eye)
+BUCKET_LUG_REL = STICK_OUT * 0.40 - STICK_DIR * 0.15   # bucket link lug (cylinder attachment) relative to K
+# The bucket body sits below and outside the pins, so both pins are on lugs on top of the bucket (backhoe).
+BUCKET_SHIFT = Vector((0.0, -0.30, -0.35))
+TIP_REL = Vector((0.0, 1.05, -0.50)) + BUCKET_SHIFT   # bucket tooth tip relative to K: teeth point towards the machine
+
+
+def my(y):
+    """Mirror a Y coordinate about the bucket pin (the scoop is drawn mouth-out, then turned round) and shift it."""
+    return 2.0 * K.y - y + BUCKET_SHIFT.y
+
+
+def mz(z):
+    return z + BUCKET_SHIFT.z
 
 BONES = ["Root", "Swing", "Boom", "Stick", "Bucket",
          "BoomCyl", "BoomRod", "StickCyl", "StickRod", "BucketCyl", "BucketRod"]
@@ -177,6 +200,20 @@ class Builder:
         self._tag(before, mat)
 
 
+def _bucket_profile():
+    cy0, cz0, rad = K.y - 0.40, K.z - 0.05, 0.50
+    arc = [(my(cy0 + rad * math.cos(math.radians(t))), mz(cz0 + rad * math.sin(math.radians(t))))
+           for t in (58, 40, 20, 0, -20, -40, -60, -75, -90)]            # back-top -> bottom
+    floor_end = (my(K.y - 0.92), mz(K.z - 0.51))
+    lip_top = (my(K.y - 0.80), mz(K.z + 0.30))
+    return arc, floor_end, lip_top, my(cy0), mz(cz0)
+
+
+BUCKET_PROFILE = _bucket_profile()
+# points of the bucket that can touch the ground (outer arc, floor, teeth), in the rest pose
+BUCKET_LOW_POINTS = [Vector((0.40, y, z)) for y, z in BUCKET_PROFILE[0] + [BUCKET_PROFILE[1]]] + [K + TIP_REL]
+
+
 # ---------------------------------------------------------------- kinematics
 def rot_about(point, ang):
     return Matrix.Translation(point) @ Matrix.Rotation(ang, 4, "X") @ Matrix.Translation(-point)
@@ -199,13 +236,15 @@ def tip_world(yaw, tb, ts, tk):
 def _cyl_points():
     dir_fm = (M - F).normalized()
     up_fm = Vector((0.0, dir_fm.z, -dir_fm.y))                     # normal on the top side of the boom
-    dir_ek = (K - E).normalized()
-    back_ek = Vector((0.0, -dir_ek.z, dir_ek.y))                    # normal on the back (+Y) side of the stick
+    if up_fm.z < 0:
+        up_fm = -up_fm
     return {
+        # pair under the boom: deck front -> boom underside
         "Boom": dict(P=Vector((0.40, -0.95, 1.30)), A=F + 0.55 * (M - F) - up_fm * 0.38, parent="Swing", child="Boom"),
-        "Stick": dict(P=F + 0.62 * (M - F) + up_fm * 0.30, A=E + 0.12 * (K - E) + back_ek * 0.22,
-                      parent="Boom", child="Stick"),
-        "Bucket": dict(P=E + 0.42 * (K - E) + back_ek * 0.22, A=K + BUCKET_LUG_REL, parent="Stick", child="Bucket"),
+        # on top of the boom: bracket above the knee -> stick heel above the boom-tip pin (extends = crowd in)
+        "Stick": dict(P=M + Vector((0.0, 0.35, 0.58)), A=H, parent="Boom", child="Stick"),
+        # outer side of the stick: bracket below the boom tip -> lugs on the bucket back (extends = curl)
+        "Bucket": dict(P=E + 0.20 * (K - E) + STICK_OUT * 0.34, A=K + BUCKET_LUG_REL, parent="Stick", child="Bucket"),
     }
 
 
@@ -269,51 +308,65 @@ def build_mesh(b):
     b.box(M, (0.46, 0.55, 0.55), "body")
     for sx in (-1, 1):                                                                  # hinge plates at the tip
         b.span(0.40 + sx * 0.26 - 0.04, 0.40 + sx * 0.26 + 0.04, E.y - 0.20, E.y + 0.20, E.z - 0.32, E.z + 0.22, "body")
+    sp = CYL["Stick"]["P"]                                                            # stick cylinder bracket
+    for sx in (-1, 1):
+        x = 0.40 + sx * 0.14
+        b.prism([(M.y + 0.20, M.z), (M.y - 0.20, M.z), (sp.y - 0.12, sp.z + 0.10), (sp.y + 0.14, sp.z + 0.10)],
+                x - 0.025, x + 0.025, "body")
+    b.cyl((0.40 - 0.17, sp.y, sp.z), (0.40 + 0.17, sp.y, sp.z), 0.07, "steel", 10)     # bracket pin
     b.cyl((0.40 - 0.34, F.y, F.z), (0.40 + 0.34, F.y, F.z), 0.08, "steel", 10)       # foot pin
     b.cyl((0.40 - 0.34, E.y, E.z), (0.40 + 0.34, E.y, E.z), 0.08, "steel", 10)       # tip pin
 
     # ---- Stick ---------------------------------------------------------------------------------
     b.bone = BONES.index("Stick")
-    b.beam(E + 0.0 * (K - E), K, 0.30, 0.34, "body", extend=0.12)
-    b.box(E + 0.5 * (K - E) + Vector((0, 0.0, 0.0)), (0.34, 0.42, 0.42), "body", None)
+    b.beam(H, K, 0.30, 0.34, "body", extend=0.10)                                    # stick with its heel
+    b.beam(E + 0.42 * (K - E), E + 0.58 * (K - E), 0.36, 0.44, "body")              # reinforcement, along the stick
+    bp = CYL["Bucket"]["P"]                                                           # bucket cylinder bracket
+    for sx in (-1, 1):                     # two plates from inside the stick out to the pin
+        off = Vector((sx * 0.12, 0.0, 0.0))
+        b.beam(bp - STICK_OUT * 0.36 + off, bp + STICK_OUT * 0.10 + off, 0.04, 0.26, "body")
+    b.cyl((0.40 - 0.15, bp.y, bp.z), (0.40 + 0.15, bp.y, bp.z), 0.06, "steel", 10)    # bracket pin
     b.cyl((0.40 - 0.26, K.y, K.z), (0.40 + 0.26, K.y, K.z), 0.075, "steel", 10)        # bucket pin
     b.cyl((0.40 - 0.21, E.y, E.z), (0.40 + 0.21, E.y, E.z), 0.12, "steel", 12)         # stick eye
 
     # ---- Bucket --------------------------------------------------------------------------------
     b.bone = BONES.index("Bucket")
-    # curved scoop: round back (arc) -> flat floor -> teeth; open towards -Y
-    cy_, cz_, rad = K.y - 0.40, K.z - 0.05, 0.50
-    arc = [(cy_ + rad * math.cos(math.radians(t)), cz_ + rad * math.sin(math.radians(t)))
-           for t in (58, 40, 20, 0, -20, -40, -60, -75, -90)]            # back-top -> bottom
-    floor_end = (K.y - 0.92, K.z - 0.51)
+    # curved scoop: round back (arc) -> flat floor -> teeth. Drawn with the mouth towards -Y, then mirrored
+    # about the pin (my()), so the round back faces outwards and the mouth and teeth face the machine (backhoe).
+    arc, floor_end, lip_top, cy_, cz_ = BUCKET_PROFILE
     prof = arc + [floor_end]
     b.shell(prof, 0.06, 0.40 - 0.50, 0.40 + 0.50, "bucket", (cy_, cz_))            # scoop shell (1.0 m wide)
-    lip_top = (K.y - 0.80, K.z + 0.30)
     for sx in (-1, 1):                                                              # side plates
         xa, xb = (0.40 + sx * 0.495, 0.40 + sx * 0.56)
         b.prism(prof[::-1] + [lip_top], min(xa, xb), max(xa, xb), "bucket")
     b.shell([lip_top, arc[0]], 0.045, 0.40 - 0.50, 0.40 + 0.50, "steel",
-            (K.y - 0.35, K.z - 0.40))                                              # top rim strip
+            (my(K.y - 0.35), mz(K.z - 0.40)))                                      # top plate
     for i in range(5):                                                              # tapered teeth
         x = 0.40 - 0.40 + i * 0.20
-        tooth = [(K.y - 0.86, K.z - 0.43), (K.y - 0.86, K.z - 0.59), (TIP_REL.y + K.y, TIP_REL.z + K.z)]
+        tooth = [(my(K.y - 0.86), mz(K.z - 0.43)), (my(K.y - 0.86), mz(K.z - 0.59)), (TIP_REL.y + K.y, TIP_REL.z + K.z)]
         b.prism(tooth, x - 0.055, x + 0.055, "steel")
-    for sx in (-1, 1):                                                                  # lugs for the stick pin and the link
-        b.span(0.40 + sx * 0.22 - 0.03, 0.40 + sx * 0.22 + 0.03, K.y - 0.08, K.y + 0.18, K.z - 0.12, K.z + 0.45, "bucket")
+    lug = K + BUCKET_LUG_REL
+    base_z = min(arc[0][1], lip_top[1]) - 0.06                       # into the top plate
+    for sx in (-1, 1):                     # lugs on top of the bucket: the stick pin (K) and the cylinder (link) pin
+        x = 0.40 + sx * 0.22
+        b.prism([(K.y + 0.22, base_z), (K.y + 0.16, K.z + 0.14), (lug.y + 0.08, lug.z + 0.12),
+                 (lug.y - 0.12, lug.z + 0.02), (lug.y - 0.14, base_z)],
+                x - 0.03, x + 0.03, "bucket")
+    b.cyl((0.40 - 0.27, lug.y, lug.z), (0.40 + 0.27, lug.y, lug.z), 0.06, "steel", 10)  # link pin, 2 cm out of the lugs
 
     # ---- cylinders -----------------------------------------------------------------------------
     for name, c in CYL.items():
         P, A = c["P"], c["A"]
         d = A - P
-        L = d.length
-        u = d / L
+        u = d / d.length
+        barrel, rod = CYL_LEN[name]["barrel"], CYL_LEN[name]["rod"]
         for x in CYL_X[name]:
             Px, Ax = Vector((x, P.y, P.z)), Vector((x, A.y, A.z))
             b.bone = BONES.index(name + "Cyl")
-            b.cyl(Px, Px + u * 0.58 * L, 0.095, "cylinder", 14)
+            b.cyl(Px, Px + u * barrel, 0.095, "cylinder", 14)
             b.cyl(Px - Vector((0.10, 0, 0)), Px + Vector((0.10, 0, 0)), 0.08, "steel", 10)    # pivot eye
             b.bone = BONES.index(name + "Rod")
-            b.cyl(Ax - u * 0.52 * L, Ax, 0.055, "chrome", 12)
+            b.cyl(Ax - u * rod, Ax, 0.055, "chrome", 12)
             b.cyl(Ax - Vector((0.10, 0, 0)), Ax + Vector((0.10, 0, 0)), 0.075, "steel", 10)   # rod eye
 
 
@@ -378,22 +431,66 @@ def interp(keys, f):
     return tuple(math.radians(a) for a in keys[-1][1])
 
 
-# (yaw, boom, stick, bucket) in degrees; boom/stick/bucket + = down / curl-in
-DIG = [
-    (0, (0, 10, -25, -50)),      # reach out, bucket open, above the ground
-    (16, (0, 26, -20, -50)),     # lower until the teeth touch the ground
-    (24, (0, 21.5, -5, -50)),    # start dragging the bucket in
-    (34, (0, 8.7, 10, -10)),     # crowd (stick in) - teeth stay on the ground
-    (44, (0, 1.0, 25, 20)),
-    (52, (0, 1.0, 35, 45)),      # curl the bucket = grab
-    (62, (0, -8, 35, 70)),       # lift, bucket full
-    (76, (60, -4, 15, 70)),      # swing towards the dump point
-    (88, (90, -4, 5, 70)),
-    (96, (90, 6, -14, 70)),      # over the dump point
-    (104, (90, 6, -14, -30)),    # open the bucket = dump
-    (120, (0, 10, -25, -50)),    # swing back
+# (yaw, boom, stick, bucket) in degrees; boom + = down, stick + = crowd in (towards the cab),
+# bucket + = curl (teeth towards the cab, mouth up), bucket - = open / dump.
+# GROUND as the boom angle: solved so the lowest bucket point is at GROUND_Z (teeth in the ground line).
+GROUND, GROUND_Z = "ground", 0.02
+DIG_KEYS = [
+    (0, (0, 6, -28, -55)),         # reach out, bucket open, above the ground
+    (16, (0, GROUND, -24, -45)),   # lower until the teeth touch the ground
+    (24, (0, GROUND, -10, -35)),   # start dragging the bucket in
+    (34, (0, GROUND, 6, -20)),     # crowd (stick in) - the bucket stays on the ground
+    (44, (0, GROUND, 18, 5)),
+    (52, (0, GROUND, 24, 40)),     # curl the bucket = grab
+    (62, (0, -8, 28, 80)),         # lift, bucket full (mouth up)
+    (76, (60, -6, 12, 80)),        # swing towards the dump point
+    (88, (90, -6, 2, 80)),
+    (96, (90, 4, -14, 80)),        # over the dump point
+    (104, (90, 4, -14, -60)),      # open the bucket = dump
+    (120, (0, 6, -28, -55)),       # swing back
 ]
 SWING = [(0, (0, -8, -18, 40)), (120, (360, -8, -18, 40))]
+
+
+def bucket_low(tb, ts, tk):
+    """Lowest z of the bucket (outer arc, floor, teeth) in a pose (radians)."""
+    Dk = pose_matrices(0.0, tb, ts, tk)[3]
+    return min((Dk @ p).z for p in BUCKET_LOW_POINTS)
+
+
+def solve_ground(ts, tk):
+    """Boom angle (degrees) that puts the lowest bucket point on GROUND_Z (bisection, boom + = down)."""
+    lo, hi = -30.0, 60.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        if bucket_low(math.radians(mid), math.radians(ts), math.radians(tk)) > GROUND_Z:
+            lo = mid
+        else:
+            hi = mid
+    return round((lo + hi) / 2, 3)
+
+
+DIG = [(f, (y, solve_ground(s, k) if b == GROUND else b, s, k)) for f, (y, b, s, k) in DIG_KEYS]
+
+
+def _cyl_lengths():
+    """Shortest and longest cylinder length over both clips -> barrel and rod lengths that always overlap."""
+    joint_pt = {"Boom": F, "Stick": E, "Bucket": K}
+    idx = {"Boom": 1, "Stick": 2, "Bucket": 3}
+    out = {}
+    for nm, c in CYL.items():
+        P, A = c["P"], c["A"]
+        lens = []
+        for keys in (DIG, SWING):
+            for f in range(CYCLE + 1):
+                ang = interp(keys, f)[idx[nm]]
+                lens.append(((rot_about(joint_pt[nm], ang) @ A) - P).length)
+        lmin, lmax = min(lens), max(lens)
+        barrel = 0.86 * lmin                       # never reaches the rod eye, even fully retracted
+        rod = lmax - barrel + 0.14                 # still 14 cm inside the barrel fully extended
+        out[nm] = {"min": round(lmin, 3), "max": round(lmax, 3), "rest": round((A - P).length, 3),
+                   "barrel": barrel, "rod": rod, "rod_fits": rod <= lmin - 0.04}
+    return out
 
 
 def animate(arm):
@@ -438,6 +535,9 @@ def animate(arm):
                 pb.keyframe_insert("location", frame=f, group=nm)
                 pb.keyframe_insert("rotation_quaternion", frame=f, group=nm)
             tip = tip_world(yaw, tb, ts, tk)
+            low = bucket_low(tb, ts, tk)
+            key = "min_bucket_z_dig" if name == "Dig" else "min_bucket_z_swing"
+            stats[key] = round(min(stats.get(key, 9.0), low), 3)
             stats["min_tip_z"] = min(stats["min_tip_z"], tip.z) if name == "Dig" else stats["min_tip_z"]
             stats["max_reach"] = max(stats["max_reach"], abs(tip.y)) if name == "Dig" else stats["max_reach"]
         act = arm.animation_data.action
@@ -458,6 +558,9 @@ def animate(arm):
     stats["max_reach"] = round(stats["max_reach"], 3)
     stats["cyl"] = {k: [round(v[0], 3), round(v[1], 3)] for k, v in stats["cyl"].items()}
     return stats
+
+
+CYL_LEN = _cyl_lengths()
 
 
 # ---------------------------------------------------------------- scene
@@ -547,7 +650,9 @@ def main():
         "blend": BLEND_PATH, "glb": GLB_PATH, "glb_bytes": os.path.getsize(GLB_PATH),
         "dimensions_m": [round(v, 3) for v in ob.dimensions], "tris": tris,
         "bones": [bn.name for bn in arm.data.bones], "actions": [a.name for a in bpy.data.actions],
-        "frames": [0, CYCLE], "fps": FPS, "motion": stats}))
+        "frames": [0, CYCLE], "fps": FPS, "motion": stats,
+        "dig_keys": [[f, list(v)] for f, v in DIG],
+        "cylinders": {k: {kk: (round(vv, 3) if isinstance(vv, float) else vv) for kk, vv in v.items()} for k, v in CYL_LEN.items()}}))
 
 
 if __name__ == "__main__":

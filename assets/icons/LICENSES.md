@@ -67,3 +67,12 @@ Az alábbi táblákban a fájlnevek a készletek `icons/` mappájára vonatkozna
 | `truck.png` | Temaki `truck.svg` | – |
 | `tanker-truck.png` | Temaki `truck.svg` + saját | átrajzolt fülke, tartály, alváz, kerekek |
 | `semi-truck.png` | Temaki `truck.svg` + saját | átrajzolt fülke, pótkocsi, csatlakozás, kerekek |
+
+## Természeti elemek (díszítés)
+
+| Fájl | Forrás | Módosítás |
+|---|---|---|
+| `forest.png` | saját (`src/forest.svg`) | három fenyő, a középső elöl (2026-12-06) |
+| `tree-field.png` | saját (`src/tree-field.svg`) | két lombos fa (2026-12-06) |
+| `bush-field.png` | saját (`src/bush-field.svg`) | bokrok földsávon (2026-12-06) |
+| `lake.png` | saját (`src/lake.svg`) | víztükör két hullámvonallal (2026-12-06) |
