@@ -20,7 +20,7 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 |   TURNIN'                                                    |
 |   GREEN                                                      |
 |                                                              |
-|   [ NEW GAME > ]   [ CONTINUE ]   (ikon) SETTINGS  (ikon) WIKI|
+|   [ NEW GAME > ]  [ CONTINUE ]  (ikon) SETTINGS  ? TUTORIAL  (ikon) WIKI |
 |                                                              |
 |   ----------------------------------------------------       |
 |                                                              |
@@ -37,7 +37,8 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 | `NEW GAME` | Kitöltött, a cím színével; mellette kis nyíl, amely egérráhúzásra animál | Azonnal új játékot indít; mentési helyet csak az első mentéskor kell választani |
 | `CONTINUE` | Átlátszó, csak keret | Betölti a kiválasztott mentést |
 | `SETTINGS` | Nincs kerete és kitöltése; a szöveg bal oldalán ikon | Megnyitja a beállításokat |
-| `WIKI` | Mint a `SETTINGS`: keret és kitöltés nélkül, ikonnal; **(javaslat)** a `SETTINGS` jobb oldalán | Megnyitja az [asset-wikit](./Wiki_page.md) (jóváhagyva) |
+| `TUTORIAL` | Mint a `SETTINGS`: keret és kitöltés nélkül, `?` ikonnal, a `SETTINGS` és a `WIKI` között (jóváhagyva, 2026-12-06) | Megnyitja a [szöveges útmutatót](./tutorial.md) |
+| `WIKI` | Mint a `SETTINGS`: keret és kitöltés nélkül, ikonnal; **(javaslat)** a `TUTORIAL` jobb oldalán | Megnyitja az [asset-wikit](./Wiki_page.md) (jóváhagyva) |
 
 - **(javaslat)** A `CONTINUE` halvány és inaktív, amíg nincs kiválasztva nem üres mentés.
 - **(javaslat)** A főmenü `SETTINGS` ablaka ugyanazokat a beállításokat tartalmazza (köztük az effektek hangerejét is), mint a [pause menüé](./pause-menu.md#settings), a mentés és kilépés gombok nélkül.
@@ -82,3 +83,4 @@ A játék **csak asztali számítógépen** működik, mobilra nincs optimalizá
 5. Mobil eszközön csak a tájékoztató képernyő jelenik meg angol szöveggel; a Phaser, a Three.js, a modellek és a hangok nem töltődnek le.
 6. Asztali gépen a főmenü jelenik meg, keskeny böngészőablakban is.
 7. A `WIKI` gomb megnyitja az asset-wikit, onnan vissza lehet térni a főmenübe.
+8. A `TUTORIAL` gomb megnyitja az [útmutatót](./tutorial.md), onnan vissza lehet térni a főmenübe.

@@ -54,6 +54,13 @@ A felhasználó kérésére: `R` / `Shift+R` és ⟳ gomb a lerakási sávban, 9
 - Új `BUILDINGS` lap (`buildingsPage.js`): épületenként kártya koordinátával, nyíl (kameraugrás) és szem (HUD-jelölő) ikonnal. A jelölő a képernyő szélén, az épület irányában jelenik meg, ha az épület nincs a képernyőn (`HudScene.updateMarkers`).
 - `SETTINGS` lap a `WIKI` alatt (ugyanaz a panel, mint a főmenüben). Kamerakoordináta a HUD-on a raktár mellett.
 
+## Kiegészítés: ikonok, jelölőirány, útmutató (2026-12-06)
+
+- Saját ikonok: `uranium-ore`, `reactor-fuel`, `spent-fuel` (`assets/icons/`, SVG-forrás: `assets/icons/src/`).
+- A HUD-jelölők iránya a kamera koordinátarendszeréből (`World.viewOf`): a távoli vágósík mögötti épületek miatt eddig fordítva mutattak.
+- A BUILDINGS oldal áthúzott szeme ugyanolyan színű, mint a nyitott.
+- Szöveges útmutató 10 fejezettel (`spec/tutorial.md`, `ui/tutorialView.js`): főmenü `TUTORIAL` gomb és irányítópult-lap a `WIKI` felett.
+
 ## Későbbre
 
 - Állatok (nyúl, őz, medve) kóborlása az épületeket kerülve – Blender-modellek a `model-script-and-scale-sheet` szabály szerint.

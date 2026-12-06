@@ -11,6 +11,7 @@ import { S } from './strings.js';
 import { BootScene } from './scenes/BootScene.js';
 import { MainMenuScene } from './scenes/MainMenuScene.js';
 import { WikiScene } from './scenes/WikiScene.js';
+import { TutorialScene } from './scenes/TutorialScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { HudScene } from './scenes/HudScene.js';
 import { DashboardScene } from './scenes/DashboardScene.js';
@@ -29,7 +30,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
   input: { mouse: { preventDefaultWheel: true } },
   disableContextMenu: true,
-  scene: [BootScene, MainMenuScene, WikiScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
+  scene: [BootScene, MainMenuScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
 });
 
 // Every canvas follows Phaser's resize event: Phaser resizes its own, the two Three.js canvases are resized here.

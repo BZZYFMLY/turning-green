@@ -150,12 +150,17 @@ export class Ui {
         g.fillStyle(col, 1);
         g.fillTriangle(x + c + s * 1.5, y + c - s * 1.5, x + c + s * 1.5, y + c + s * 0.2, x + c - s * 0.2, y + c - s * 1.5);
       } else if (current === 'eye' || current === 'eyeOff') {
+        // The crossed-out eye has the open eye's colour too; the slash gets a dark edge so it stays readable.
         const off = current === 'eyeOff';
-        const col = off ? T.line : hover ? 0xffffff : T.accent;
+        const col = hover ? 0xffffff : T.accent;
         g.lineStyle(2, col, 1);
         g.strokeEllipse(x + c, y + c, s * 3.6, s * 2.2);
         g.fillStyle(col, 1); g.fillCircle(x + c, y + c, s * 0.7);
-        if (off) { g.lineStyle(3, T.bad, 1); g.lineBetween(x + c - s * 1.6, y + c + s * 1.6, x + c + s * 1.6, y + c - s * 1.6); }
+        if (off) {
+          const x1 = x + c - s * 1.6, y1 = y + c + s * 1.6, x2 = x + c + s * 1.6, y2 = y + c - s * 1.6;
+          g.lineStyle(6, hover ? T.panel3 : T.panel2, 1); g.lineBetween(x1, y1, x2, y2);
+          g.lineStyle(2.5, col, 1); g.lineBetween(x1, y1, x2, y2);
+        }
       } else {
         g.fillTriangle(x + c - s * 0.9, y + c - s * 1.3, x + c - s * 0.9, y + c + s * 1.3, x + c + s * 1.4, y + c);
       }

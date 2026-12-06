@@ -61,6 +61,8 @@ export class MainMenuScene extends Phaser.Scene {
     bx += cont.width + 20;
     const st = ui.button(bx, by, 160, 52, `⚙  ${S.settings}`, () => { this.settingsOpen = true; this.needsBuild = true; }, { style: 'plain', size: 18 });
     bx += st.width + 12;
+    const tu = ui.button(bx, by, 150, 52, `?  ${S.tutorialNav}`, () => this.scene.start('Tutorial'), { style: 'plain', size: 18 });
+    bx += tu.width + 12;
     ui.button(bx, by, 120, 52, `☰  ${S.wiki}`, () => this.scene.start('Wiki'), { style: 'plain', size: 18 });
 
     // Divider: does not reach either edge of the screen, same colour as the CONTINUE border.

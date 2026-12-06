@@ -16,6 +16,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 | BUILDINGS      |                                             |
 | TECH TREE      |          a kiválasztott oldal tartalma      |
 | BUILD          |                                             |
+| TUTORIAL       |                                             |
 | WIKI           |                                             |
 | SETTINGS       |                                             |
 +----------------+---------------------------------------------+
@@ -24,7 +25,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - Jobb felül `X` gomb zárja be az irányítópultot.
 - **Jóváhagyva (2026-12-06):** a navigáció negyedik lapja a `WIKI`: ugyanaz a nézet, mint a főmenü [Wikije](./Wiki_page.md) (lista, élő 3D modell, adatok); a kiválasztás a munkamenet alatt megmarad.
 - **Jóváhagyva:** a mentés és a kilépés nem itt, hanem a külön [pause menüben](./pause-menu.md) van, amelyet az `Esc` nyit. **Jóváhagyva (2026-12-06):** a navigáció utolsó lapja a `SETTINGS`: ugyanazok a beállítások, mint a főmenü `SETTINGS` ablakában ([Settings](./pause-menu.md#settings)).
-- **Jóváhagyva (2026-12-06):** a lapok sorrendje: `MARKET` (korábban `STATISTICS`), `BUILDINGS`, `TECH TREE`, `BUILD`, `WIKI`, `SETTINGS`. Magyarul: PIAC, ÉPÜLETEK, TECH TREE, ÉPÍTÉS, WIKI, BEÁLLÍTÁSOK.
+- **Jóváhagyva (2026-12-06):** a lapok sorrendje: `MARKET` (korábban `STATISTICS`), `BUILDINGS`, `TECH TREE`, `BUILD`, `TUTORIAL`, `WIKI`, `SETTINGS`. Magyarul: PIAC, ÉPÜLETEK, TECH TREE, ÉPÍTÉS, ÚTMUTATÓ, WIKI, BEÁLLÍTÁSOK. A `TUTORIAL` lap ugyanaz a [szöveges útmutató](./tutorial.md), mint a főmenüben. Alacsony ablaknál a navigációs gombok sűrűbben állnak, hogy elférjenek.
 - **(javaslat)** Az irányítópultot a `Tab` billentyű és egy HUD-gomb nyitja és zárja; nyitott irányítópultnál az `Esc` bezárja.
 - **Jóváhagyva:** a játék az irányítópult mögött is fut. Szünet / lejátszás gomb van az irányítópulton és a HUD-on is; **jóváhagyva:** felirat helyett ikon (❚❚ szünet, ▶ lejátszás).
 - **Jóváhagyva:** 1 játéknap 2 valós perc; bezárt játéknál az idő nem telik.
@@ -93,6 +94,7 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 - **(javaslat)** Egy gombnyomás a készlet 10%-át adja hozzá vagy veszi el.
 - **Jóváhagyva (2026-12-06):** az eladási sorok felett `SELL ALL` (`MINDENT ELAD`) gomb: minden termékből eladja, ami a beállított működési tartalék felett van; a kiégett fűtőelemet nem szállítja el. Ha nincs eladható mennyiség, a gomb tiltott. A gomb felső éle egy vonalban van a kördiagram tetejével, az eladási sorok alatta kezdődnek.
 - **Jóváhagyva (2026-12-06):** az uránérc és a reaktorfűtőanyag is eladható, saját sorral és tartalékkal (árak: [Alapárak](./buildings-and-tech-tree.md#alapárak)).
+- **Jóváhagyva (2026-12-06):** minden sorban a termék ikonja látszik a színe mellett. Az uránérc (kőzetdarab sugárzásjellel), a reaktorfűtőanyag (fűtőelem-köteg) és a kiégett fűtőelem (hulladékhordó sugárzásjellel) ikonja a projekt saját rajza, a többi ikonnal azonos stílusban: 32×32 px, átlátszó háttér, egyszínű, a termék színével (`assets/icons/`, források: `assets/icons/src/*.svg`, licenc: `assets/icons/LICENSES.md`).
 
 ### Kiégett fűtőelem: elszállítás
 
@@ -107,7 +109,20 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 - állapot (működik, energiahiány …) és a működés aránya;
 - mit és mennyit termel, mit használ fel, mennyi a kibocsátása;
 - **nyíl ikon:** bezárja az irányítópultot, és a kamerát az épületre állítja;
-- **szem ikon** a kártya jobb végén: alapból áthúzott (ki). Bekapcsolva a játéktéren jelölő jelenik meg az épület ikonjával. Ha az épület közepe a képernyőn van, a jelölő eltűnik; ha kívül esik, a jelölő a képernyő szélén, az épület irányában látszik, egy kifelé mutató nyíllal. A jelölőre kattintva a kamera az épületre ugrik. A bekapcsolt jelölők a munkamenetig élnek, nem mentődnek; lebontott épület jelölője megszűnik.
+- **szem ikon** a kártya jobb végén: alapból áthúzott (ki). **Jóváhagyva (2026-12-06):** az áthúzott szem és az áthúzás vonala ugyanolyan színű, mint a nyitott szem (a vonalnak sötét kontúrja van, hogy olvasható maradjon). Bekapcsolva a játéktéren jelölő jelenik meg az épület ikonjával. A jelölőre kattintva a kamera az épületre ugrik. A bekapcsolt jelölők a munkamenetig élnek, nem mentődnek; lebontott épület jelölője megszűnik.
+
+### Jelölők helye (jóváhagyva, 2026-12-06)
+
+A jelölő mindig arra mutat, amerre az épület van, vagyis amerre a kamerát mozgatni kell (`W`/`A`/`S`/`D` vagy a nyilak abba az irányba; egérrel húzva a térkép a kurzorral együtt mozog, ezért ott ellenkező irányba kell húzni).
+
+| Az épület helyzete | A jelölő |
+|---|---|
+| a képernyőn, a látótávolságon belül | nem látszik |
+| a képernyő irányában, de a látótávolságon túl (nem rajzolódik ki) | az épület helyén lebeg, nyíl nélkül, a képernyőn belül tartva |
+| előttünk, de a képernyőn kívül | a képernyő szélén, az épület vetített iránya felé, kifelé mutató nyíllal |
+| a kamera mögött | a képernyő szélén, a kamerához viszonyított irányban: ami mögöttünk van, az alsó szélen, ami mögöttünk jobbra, az alul-jobbra |
+
+- Az irány a kamera saját koordinátarendszeréből számolódik (`World.viewOf`). Korábban a távoli vágósík mögötti, de előttünk lévő épületet a játék „kamera mögöttinek” vette, és a jelölő a képernyő ellenkező oldalán jelent meg; ez javítva.
 
 ## Tech Tree
 

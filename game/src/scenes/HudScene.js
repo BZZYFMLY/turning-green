@@ -127,8 +127,10 @@ export class HudScene extends Phaser.Scene {
   // ---------- markers of tracked buildings ----------
   /**
    * A marker with the building's icon for every tracked building (eye on, BUILDINGS page). It hides while the
-   * building's centre is on the screen and otherwise sits on the screen edge in the building's direction,
-   * with a small arrow pointing outwards. Clicking it moves the camera there.
+   * building's centre is on the screen and otherwise sits on the screen edge in the building's direction (where
+   * the camera has to move: WASD or the arrow keys that way), with a small arrow pointing outwards. A building in
+   * the screen's direction but beyond the render distance (not drawn) gets the marker over its place, without the
+   * arrow. Clicking a marker moves the camera there.
    */
   updateMarkers() {
     const s = this.session, sim = this.sim, world = s.world;
@@ -153,23 +155,31 @@ export class HudScene extends Phaser.Scene {
     for (const mk of this.markers) {
       const u = sim.unit(mk.id);
       const c = world.units.center(mk.id);
-      const p = u && c ? world.toScreen(this.markerPos.set(c.x, u.def.h / 2, c.z)) : null;
-      const onScreen = !p || (p.visible && p.x >= 0 && p.x <= W && p.y >= BAR_H && p.y <= H);
-      mk.g.setVisible(!onScreen); mk.img?.setVisible(!onScreen); mk.z.input.enabled = !onScreen;
-      if (onScreen) continue;
-      // Direction from the middle of the view; a point behind the camera projects mirrored.
-      let dx = p.x - cx, dy = p.y - cy;
-      if (!p.visible) { dx = -dx; dy = -dy; }
-      if (!dx && !dy) dy = 1;
-      const t = Math.min(dx ? ((dx > 0 ? right : left) - cx) / dx : Infinity, dy ? ((dy > 0 ? bottom : top) - cy) / dy : Infinity);
-      const mx = cx + dx * t, my = cy + dy * t;
-      const a = Math.atan2(dy, dx);
+      const p = u && c ? world.viewOf(this.markerPos.set(c.x, u.def.h / 2, c.z)) : null;
+      const inView = !!p && !p.behind && p.x >= 0 && p.x <= W && p.y >= BAR_H && p.y <= H;
+      const hidden = !p || (inView && !p.far);
+      mk.g.setVisible(!hidden); mk.img?.setVisible(!hidden); mk.z.input.enabled = !hidden;
+      if (hidden) continue;
+      let mx, my, a = null;
+      if (inView) {
+        // Ahead but beyond the render distance: over its place, kept inside the screen.
+        mx = Math.min(right, Math.max(left, p.x)); my = Math.min(bottom, Math.max(top, p.y));
+      } else {
+        // Off the screen: on the edge, in the direction seen from the camera (right ahead and behind).
+        let dx = p.behind ? p.dirX : p.x - cx, dy = p.behind ? p.dirY : p.y - cy;
+        if (!dx && !dy) dy = 1;
+        const t = Math.min(dx ? ((dx > 0 ? right : left) - cx) / dx : Infinity, dy ? ((dy > 0 ? bottom : top) - cy) / dy : Infinity);
+        mx = cx + dx * t; my = cy + dy * t;
+        a = Math.atan2(dy, dx);
+      }
       const g = mk.g;
       g.clear();
       g.fillStyle(T.accent, 1);
       const tip = MARKER_R + 9, base = MARKER_R - 2, half = 0.42;
-      g.fillTriangle(mx + Math.cos(a) * tip, my + Math.sin(a) * tip,
-        mx + Math.cos(a + half) * base, my + Math.sin(a + half) * base, mx + Math.cos(a - half) * base, my + Math.sin(a - half) * base);
+      if (a !== null) {
+        g.fillTriangle(mx + Math.cos(a) * tip, my + Math.sin(a) * tip,
+          mx + Math.cos(a + half) * base, my + Math.sin(a + half) * base, mx + Math.cos(a - half) * base, my + Math.sin(a - half) * base);
+      }
       g.fillStyle(T.navy, 0.92); g.fillCircle(mx, my, MARKER_R);
       g.lineStyle(2, T.accent, 1); g.strokeCircle(mx, my, MARKER_R);
       mk.img?.setPosition(mx, my);
