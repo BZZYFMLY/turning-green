@@ -7,10 +7,13 @@
 // The bots are simple and deterministic (fixed seed); they show tendencies, not optimal play.
 import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { BALANCE } from '../src/config/balance.js';
-import { PRODUCT } from '../src/config/products.js';
+import { PRODUCT, SELLABLE } from '../src/config/products.js';
 import { DEF, TECHS } from '../src/config/buildings.js';
 
 const part = process.argv[2] ?? 'all';
+// Optional what-if values for the strategies run: FEE=perDay,max DEPTH=marketDepth (e.g. FEE=0.5,40 DEPTH=12000 = the first reform values)
+if (process.env.FEE) [BALANCE.carbonFeePerDay, BALANCE.carbonFeeMax] = process.env.FEE.split(',').map(Number);
+if (process.env.DEPTH) BALANCE.marketDepth = Number(process.env.DEPTH);
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toFixed(d) : '∞');
 const pad = (s, n) => String(s).padEnd(n);
 const lpad = (s, n) => String(s).padStart(n);
@@ -118,6 +121,7 @@ class Bot {
   constructor(name, think, opts = {}) {
     this.name = name;
     this.think = think;
+    this.opts = opts;
     this.sim = new Simulation(newGameState(SEED));
     if (opts.destroyStarter) for (const u of [...this.sim.units]) if (u.def.pollution > 0) this.sim.destroy(u.id);
     this.income = 0;
@@ -171,13 +175,21 @@ class Bot {
     if (sim.used() > sim.capacity() * 0.75) return this.build(sim.isUnlocked('loading-warehouse') || sim.money > 900 ? 'loading-warehouse' : 'warehouse');
     return null;
   }
+  /** Sells a product only while its market is not flooded (price factor >= 0.75), or when the warehouse is nearly full. */
+  smartSell() {
+    const sim = this.sim, full = sim.used() > sim.capacity() * 0.85;
+    for (const p of SELLABLE) {
+      if (!full && sim.priceFactor(p.key) < 0.75) continue;
+      sim.sell(p.key, Infinity);
+    }
+  }
   run(minutes) {
     const sim = this.sim;
     const marks = [30, 60, 120, 240, 360].filter((m) => m <= minutes);
     while (this.t < minutes * 60 && !sim.ended) {
       for (let k = 0; k < STEP / BALANCE.simStep; k++) sim.step(BALANCE.simStep);
       this.t += STEP;
-      sim.sellAll();
+      if (this.opts.smartSell) this.smartSell(); else sim.sellAll();
       sim.dispose('spentFuel', sim.stock('spentFuel'));
       this.think(this);
       if (marks.includes(this.t / 60)) this.mark();
@@ -189,7 +201,7 @@ class Bot {
     const sim = this.sim;
     const emission = sim.units.reduce((a, u) => a + u.emission, 0);
     this.log.push({ min: Math.round(this.t / 60), over, money: Math.round(sim.money), income: Math.round(this.income), co2: sim.co2Percent,
-      emission, buildings: sim.units.filter((u) => !u.attached).length });
+      emission, fees: Math.round(sim.state.carbonFees), buildings: sim.units.filter((u) => !u.attached).length });
   }
 }
 
@@ -316,6 +328,96 @@ function partBots(minutes = 360) {
   }
 }
 
+// ---- strategies of the economy-reform measurement (part 4)
+/** Switches a polluting producer off when the carbon fee (and its energy) costs more than what it sells for. */
+function feeAware(bot) {
+  const sim = bot.sim, fee = sim.carbonFee;
+  for (const u of sim.units) {
+    if (u.attached || !u.def.pollution || !u.switchable || u.off) continue;
+    const value = Object.entries(u.def.produces).reduce((a, [p, q]) => a + (PRODUCT[p].sellable ? q * sim.sellPrice(p) : 0), 0) * (u.excavator ? 1.5 : 1);
+    const cost = u.def.pollution * (1 - (u.scrub ?? 0)) * fee + (u.def.needs.energy ?? 0) * PRODUCT.energy.price;
+    if (value < cost) { sim.setOff(u.id, true); bot.notes.add('switched unprofitable polluters off'); }
+  }
+}
+
+/** Fossil growth until the carbon fee eats `share` of the income of the last 10 minutes, then clean replaces it. */
+function feeExit(share) {
+  let last = { t: 0, income: 0, fees: 0 }, switched = false;
+  return (bot) => {
+    const sim = bot.sim;
+    if (!switched && bot.t - last.t >= 600) {
+      const dInc = bot.income - last.income, dFee = sim.state.carbonFees - last.fees;
+      if (dInc > 0 && dFee / (dInc + dFee) > share) { switched = true; bot.notes.add(`left fossil at min ${Math.round(bot.t / 60)}: fee ${Math.round(100 * dFee / dInc)}% of income`); }
+      last = { t: bot.t, income: bot.income, fees: sim.state.carbonFees };
+    }
+    if (!switched) { fossilGrowth(bot); return; }
+    transition(0)(bot);
+  };
+}
+
+/** Clean growth that alternates wind and solar (the weather takes only one of them at a time). */
+function cleanMixed(bot) {
+  const sim = bot.sim;
+  if (bot.storage()) return;
+  if (!sim.count('transformer-station') && sim.count('wind-turbine') + sim.count('solar-park') >= 2) { bot.build('transformer-station'); return; }
+  if (sim.energyBalance() >= 4 && sim.stock('energy') > 40 && sim.money < 1500) return;
+  const kind = sim.count('wind-turbine') <= sim.count('solar-park') + sim.count('solar-farm') ? 'wind-turbine' : (sim.money > 3200 && sim.prereqMet('solar-farm') ? 'solar-farm' : 'solar-park');
+  bot.build(kind);
+}
+
+/** Clean energy plus a big warehouse buffer (a rainy or snowy spell is bridged from storage). */
+function cleanBuffered(bot) {
+  const sim = bot.sim;
+  if (sim.count('warehouse') + sim.count('loading-warehouse') < 2 && sim.money > 900) { bot.build('warehouse'); return; }
+  cleanMixed(bot);
+}
+
+/** Fossil extraction + dry scrubbers (cheap) at every polluter. */
+function fossilDry(bot) {
+  const sim = bot.sim;
+  fossilGrowth(bot);
+  for (const p of sim.units) {
+    if (p.def.pollution <= 0 || p.attached || p.scrubbers.length || sim.money < 1200) continue;
+    if (!sim.isUnlocked('scrubber-dry')) { if (sim.money < DEF['scrubber-dry'].unlock + DEF['scrubber-dry'].build + 100) break; sim.unlock('scrubber-dry'); }
+    const r = sim.build('scrubber-dry', p.p.i - 2, p.p.j);
+    if (r.ok) { bot.spent += r.unit.p.paid; break; }
+  }
+}
+
+function partStrategies(minutes = 240) {
+  console.log(`\n## 4. Strategies on the reformed economy, ${minutes} min (${minutes / 2} game days), seed ${SEED}\n`);
+  console.log(`Carbon fee: ${BALANCE.carbonFeePerDay} $/pt/day (max ${BALANCE.carbonFeeMax}), market depth ${BALANCE.marketDepth}. "fees" = carbon fees paid so far.\n`);
+  const bots = [
+    new Bot('A. fossil greed, sells everything at once', fossilGrowth),
+    new Bot('B. fossil greed, sells only on healthy markets', fossilGrowth, { smartSell: true }),
+    new Bot('C. fossil, unprofitable polluters switched off', (b) => { fossilGrowth(b); feeAware(b); }, { smartSell: true }),
+    new Bot('D. fossil + dry scrubbers', fossilDry, { smartSell: true }),
+    new Bot('E. fossil, exit to clean when the fee eats 25% of income', feeExit(0.25), { smartSell: true }),
+    new Bot('F. clean only, wind + solar mixed', cleanMixed, { smartSell: true }),
+    new Bot('G. clean + warehouse buffer', cleanBuffered, { smartSell: true }),
+    new Bot('J. fossil, transition to clean at 8% CO2', transition(8), { smartSell: true }),
+    new Bot('K. fossil, transition to clean at 14% CO2', transition(14), { smartSell: true }),
+    new Bot('L. clean only, starter pumpjack destroyed', cleanMixed, { smartSell: true, destroyStarter: true }),
+    new Bot('H. hybrid (clean energy, oil/gas extraction), fee-aware', (b) => { hybridGrowth(b); feeAware(b); }, { smartSell: true }),
+    new Bot('I. nuclear', nuclearGrowth, { smartSell: true }),
+  ];
+  const marks = [30, 60, 120, 240, 360].filter((m) => m <= minutes);
+  const summary = [];
+  for (const b of bots) {
+    b.run(minutes);
+    console.log(`### ${b.name}${b.notes.size ? `  (${[...b.notes].join('; ')})` : ''}`);
+    console.log(`${lpad('min', 5)}${lpad('money $', 11)}${lpad('sold $ total', 14)}${lpad('fees $', 10)}${lpad('CO2 %', 8)}${lpad('CO2/min', 9)}${lpad('buildings', 11)}`);
+    for (const r of b.log) console.log(`${lpad(r.min, 5)}${lpad(r.money, 11)}${lpad(r.income, 14)}${lpad(r.fees, 10)}${lpad(r.co2.toFixed(2), 8)}${lpad(r.emission.toFixed(1), 9)}${lpad(r.buildings, 11)}${r.over ? '   GAME OVER' : ''}`);
+    console.log('');
+    const l = b.log[b.log.length - 1];
+    summary.push({ name: b.name, ...l });
+  }
+  console.log('### Summary\n');
+  console.log(`${pad('strategy', 62)}${lpad('end min', 8)}${lpad('money $', 10)}${lpad('sold $', 11)}${lpad('fees $', 9)}${lpad('CO2 %', 7)}${lpad('bldgs', 7)}  result`);
+  for (const r of summary) console.log(`${pad(r.name, 62)}${lpad(r.min, 8)}${lpad(r.money, 10)}${lpad(r.income, 11)}${lpad(r.fees, 9)}${lpad(r.co2.toFixed(1), 7)}${lpad(r.buildings, 7)}  ${r.over ? 'GAME OVER' : 'survived'}`);
+}
+
 if (part === 'all' || part === 'units') { partUnits(); partRoi(); }
 if (part === 'all' || part === 'budget') partBudget();
 if (part === 'all' || part === 'bots') partBots(Number(process.argv[3] ?? 360));
+if (part === 'strategies') partStrategies(Number(process.argv[3] ?? 240));
