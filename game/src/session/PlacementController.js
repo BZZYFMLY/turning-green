@@ -1,6 +1,7 @@
 // @ts-check
 // Placement of a building or an attachment (excavator, vehicles): the ghost preview under the pointer,
-// the price/reason shown by the HUD hint, and the build itself. Pointer positions come in as
+// the price/reason shown by the HUD hint, and the build itself. Buildings turn in quarter turns (R / Shift+R
+// or the HUD button); the turn is kept for the next placement of the session. Attachments follow their host. Pointer positions come in as
 // normalised device coordinates (ndc), so this class knows nothing about Phaser input.
 import { reasonText } from '../strings.js';
 import { isAttachment } from '../config/attachments.js';
@@ -18,11 +19,22 @@ export class PlacementController {
     this.slug = null;
     /** @type {GhostInfo | null} what the HUD hint shows */
     this.info = null;
+    /** Quarter turns (0..3) of the building being placed. */
+    this.rot = 0;
   }
 
   get sim() { return this.session.sim; }
   get world() { return this.session.world; }
   get active() { return this.slug !== null; }
+  /** Attachments stand on fixed places: they cannot be turned. */
+  get canRotate() { return this.slug !== null && !isAttachment(this.slug); }
+
+  /** Turns the building being placed by a quarter turn (dir 1 = clockwise, -1 = back). */
+  rotate(dir = 1) {
+    if (!this.canRotate) return;
+    this.rot = (this.rot + dir + 4) % 4;
+    this.update(this.pointerNdc());
+  }
 
   start(slug) {
     this.slug = slug;
@@ -51,10 +63,10 @@ export class PlacementController {
   update(ndc) {
     if (!this.slug || !this.world.hasGhost) return;
     if (isAttachment(this.slug)) { this.updateAttach(ndc); return; }
-    const a = this.world.anchorUnder(ndc.x, ndc.y, this.slug);
+    const a = this.world.anchorUnder(ndc.x, ndc.y, this.slug, this.rot);
     if (!a) { this.hidePreview(); return; }
-    const chk = this.sim.canPlace(this.slug, a.i, a.j);
-    this.world.placeGhost(a.i, a.j, !chk.ok ? 'bad' : chk.warning ? 'warn' : 'ok');
+    const chk = this.sim.canPlace(this.slug, a.i, a.j, this.rot);
+    this.world.placeGhost(a.i, a.j, !chk.ok ? 'bad' : chk.warning ? 'warn' : 'ok', this.rot);
     this.info = { ...chk, i: a.i, j: a.j };
   }
 
@@ -79,9 +91,9 @@ export class PlacementController {
     if (isAttachment(slug)) {
       res = this.sim.build(slug, 0, 0, { host: this.hostUnder(ndc)?.id });
     } else {
-      const a = this.world.anchorUnder(ndc.x, ndc.y, slug);
+      const a = this.world.anchorUnder(ndc.x, ndc.y, slug, this.rot);
       if (!a) return;
-      res = this.sim.build(slug, a.i, a.j);
+      res = this.sim.build(slug, a.i, a.j, { r: this.rot });
     }
     if (!res.ok) { this.session.toast(reasonText(res.reason), 'bad'); return; }
     this.session.emit('placed', slug);

@@ -59,7 +59,7 @@ const en = {
   hud: {
     money: 'MONEY', energy: 'ENERGY', co2: (p) => `CO₂ (${p}% = GAME OVER)`, day: 'DAY', storage: 'STORAGE', paused: 'PAUSED',
     placing: (n) => `Placing ${n}`, fine: (m) => `+ ${m} fine (decorated cells)`,
-    placeHelp: 'Click to build · hold SHIFT to build more · right click or Esc to cancel',
+    placeHelp: 'Click to build · hold SHIFT to build more · right click or Esc to cancel', rotateHelp: 'R / Shift+R: turn',
     scrubTipUnlock: 'Tip: CO₂ is rising. Unlock a scrubber in the TECH TREE (dashboard, Tab): built at most 1 cell from a polluting building, it cuts that building’s emission.',
     scrubTipBuild: 'Tip: CO₂ is rising. Build a scrubber (BUILD page) at most 1 cell from a polluting building: it cuts that building’s emission.',
   },
@@ -200,7 +200,7 @@ const hu = {
   hud: {
     money: 'PÉNZ', energy: 'ENERGIA', co2: (p) => `CO₂ (${p}% = VÉGE)`, day: 'NAP', storage: 'RAKTÁR', paused: 'SZÜNET',
     placing: (n) => `Elhelyezés: ${n}`, fine: (m) => `+ ${m} bírság (díszített mezők)`,
-    placeHelp: 'Kattintás: építés · SHIFT nyomva: több épület · jobb klikk vagy Esc: mégse',
+    placeHelp: 'Kattintás: építés · SHIFT nyomva: több épület · jobb klikk vagy Esc: mégse', rotateHelp: 'R / Shift+R: forgatás',
     scrubTipUnlock: 'Tipp: nő a CO₂. Oldj fel egy gáztisztítót a TECH TREE-ben (irányítópult, Tab): egy szennyező épülettől legfeljebb 1 cellára építve csökkenti annak kibocsátását.',
     scrubTipBuild: 'Tipp: nő a CO₂. Építs gáztisztítót (ÉPÍTÉS oldal) egy szennyező épülettől legfeljebb 1 cellára: csökkenti annak kibocsátását.',
   },

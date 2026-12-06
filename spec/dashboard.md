@@ -145,7 +145,8 @@ Az élő, canvasra rajzolt 3D modell jóváhagyott követelmény. Az alábbi meg
 2. Második kattintás: az irányítópult bezárul, és megjelenik az épület átlátszó előnézete (ghost), amely követi az egeret.
 3. Kattintás a pályán: az épület véglegesen lekerül.
 4. `SHIFT` nyomva tartásával további kattintásokkal több ugyanilyen épület helyezhető le.
-5. **Kotró és járművek:** nem a pályára, hanem egy gazdaépület szabad helyére kerülnek (bánya, illetve raktár); a ghost a kurzor alatti épület helyére ugrik, lásd [Rátétek](./buildings-and-tech-tree.md#rátétek).
+5. **Forgatás (jóváhagyva, 2026-12-06):** elhelyezés közben az `R` 90°-kal az óramutató irányába, a `Shift+R` visszafelé forgatja az épületet; ugyanezt teszi a lerakási sáv melletti ⟳ gomb. Páratlan negyedfordulatnál az épület szélessége és mélysége felcserélődik; a ghost, a hely ellenőrzése (foglalt, túl közel) és a bírság azonnal követi. A választott irány a munkamenet következő lerakásainál is megmarad. Lerakott épület nem forgatható (le kell bontani és újra lerakni).
+6. **Kotró és járművek:** nem a pályára, hanem egy gazdaépület szabad helyére kerülnek (bánya, illetve raktár); a ghost a kurzor alatti épület helyére ugrik, lásd [Rátétek](./buildings-and-tech-tree.md#rátétek).
 
 - **Jóváhagyva:** a kártyák listája mellett görgetősáv van; a csúszkája húzható, a sávra kattintva oldalanként lapoz, a görgő is működik.
 

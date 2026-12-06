@@ -65,14 +65,17 @@ export class WorldEffects {
    * @param {any} unit  simulation unit (ratio, scrub, def)
    * @param {THREE.Vector3} center footprint centre
    * @param {((out: THREE.Vector3) => THREE.Vector3)[]} flares outlets of Smoke_Flare markers (flame on top of the smoke)
+   * @param {number} [yaw] the model's turn around the vertical axis: the extras' offsets and areas turn with it
    */
-  addUnit(unit, center, flares) {
+  addUnit(unit, center, flares, yaw = 0) {
     const list = [];
     for (const getPos of flares) list.push({ e: this.glow.add({ getPos, params: FX.flame }), whenWorking: true });
+    const across = Math.abs(Math.sin(yaw)) > 0.5;   // a quarter turn: box areas swap x and z
     for (const x of BUILDING_EXTRAS[unit.def.slug] ?? []) {
       const at = x.at(unit.def);
-      const p = new THREE.Vector3(center.x + at.x, at.y, center.z + at.z);
-      const params = x.area ? { ...FX[x.fx], area: x.area(unit.def) } : FX[x.fx];
+      const p = new THREE.Vector3(at.x, at.y, at.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(center);
+      const a = x.area?.(unit.def);
+      const params = a ? { ...FX[x.fx], area: across ? { x: a.z, y: a.y, z: a.x } : a } : FX[x.fx];
       const sys = x.fx === 'sparks' ? this.glow : this.dust;
       list.push({ e: sys.add({ getPos: (out) => out.copy(p), params, pulse: x.pulse }), whenWorking: !x.always, sys });
     }
@@ -86,11 +89,11 @@ export class WorldEffects {
     this.units.delete(unit.id);
   }
 
-  /** Short dust cloud around a footprint (placed or destroyed building). */
-  burst(def, center) {
+  /** Short dust cloud around a footprint (placed or destroyed building). @param {{ w: number, d: number }} size cells, after rotation */
+  burst(size, center) {
     if (!this.on) return;
-    const hw = def.w * CELL / 2, hd = def.d * CELL / 2;
-    const n = Math.min(70, 16 + def.w * def.d * 3);
+    const hw = size.w * CELL / 2, hd = size.d * CELL / 2;
+    const n = Math.min(70, 16 + size.w * size.d * 3);
     const p = new THREE.Vector3();
     for (let k = 0; k < n; k++) {
       // around the edge of the footprint

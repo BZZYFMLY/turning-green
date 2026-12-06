@@ -131,7 +131,7 @@ export class HudScene extends Phaser.Scene {
   updateHint() {
     const pl = this.session.placement;
     const info = pl.info;
-    const key = pl.slug ? `${pl.slug}|${info?.total}|${info?.ok}|${info?.reason}|${info?.warning}|${this.scale.width}` : '';
+    const key = pl.slug ? `${pl.slug}|${pl.rot}|${info?.total}|${info?.ok}|${info?.reason}|${info?.warning}|${this.scale.width}` : '';
     if (key === this.lastHint) return;
     this.lastHint = key;
     this.hintUi.clear();
@@ -144,10 +144,14 @@ export class HudScene extends Phaser.Scene {
       if (!info.ok) text += ` · ${reasonText(info.reason)}`;
       else if (info.warning) text += ` · ${reasonText(info.warning)}`;
     }
-    const w = Math.min(W - 40, 860);
+    const w = Math.min(W - (pl.canRotate ? 120 : 40), 860);   // room for the turn button
     this.hintUi.rect((W - w) / 2, H - 86, w, 66, T.navy, 0.9, { radius: 8 });
     this.hintUi.text(W / 2, H - 72, text, { size: 16, bold: true, color: info && !info.ok ? T.c.bad : info?.warning ? T.c.warn : T.c.text, origin: [0.5, 0] });
-    this.hintUi.text(W / 2, H - 46, S.hud.placeHelp, { size: 13, color: T.c.dim, origin: [0.5, 0] });
+    this.hintUi.text(W / 2, H - 46, pl.canRotate ? `${S.hud.placeHelp} · ${S.hud.rotateHelp}` : S.hud.placeHelp, { size: 13, color: T.c.dim, origin: [0.5, 0] });
+    // Turn button for pointer users (buildings only), right of the hint.
+    if (pl.canRotate) {
+      this.hintUi.button((W + w) / 2 + 10, H - 80, 54, 54, '⟳', () => pl.rotate(1), { style: 'outline', size: 26, fit: false });
+    }
   }
 
   // ---------- building info popup (opened and closed through the session: 'select' / 'deselect') ----------

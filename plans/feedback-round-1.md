@@ -43,6 +43,10 @@ Forrás: egy tesztelő Discord-üzenetei. A pontokat a felhasználóval egyenké
 7. **Szövegek** (`i18n/texts.js`, EN + HU) és **spec** frissítése (`spec/buildings-and-tech-tree.md`, `spec/dashboard.md`, `spec/lighting-shadows-particles.md`, `spec/pause-menu.md`).
 8. Ellenőrzés: `npm run simulate`, `npm run typecheck`, `npm run build`, böngészős próba.
 
+## Kiegészítés: épületek forgatása (2026-12-06)
+
+A felhasználó kérésére: `R` / `Shift+R` és ⟳ gomb a lerakási sávban, 90°-onként. Mentés: `PlacedBuilding.r` (1–3, 0-nál nincs mező). Közös méretfüggvény: `footprintOf(slug, r)` és `yawOf(r)` a `config/buildings.js`-ben; ezt használja a szimuláció (mezők, térköz, szűrő, bírság), a ghost, a modellek, a rátéthelyek (`slotPose`) és az effektek. Lerakott épület nem forgatható.
+
 ## Későbbre
 
 - Állatok (nyúl, őz, medve) kóborlása az épületeket kerülve – Blender-modellek a `model-script-and-scale-sheet` szabály szerint.

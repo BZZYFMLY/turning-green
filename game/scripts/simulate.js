@@ -187,6 +187,32 @@ const place = (sim, slug, i, j, host) => {
   check(`fee removes 10 units for $1500 ($${BALANCE.spentFuelRemovalFee} each)`, near(sim.stock('spentFuel'), spent - 10, 0.01) && sim.money < 1, sim.stock('spentFuel').toFixed(2));
 }
 
+// 9a. Rotation: an odd quarter turn swaps the footprint; gap, scrubbing and saves use the turned size.
+{
+  const sim = empty({ stock: { ...newGameState().stock, energy: 400 } });
+  const wt = place(sim, 'wind-turbine', 0, 0);                     // 6x3
+  const wt2 = (() => { sim.debugSet({ money: 1e6 }); const r = sim.build('wind-turbine', 20, 0, { r: 1 }); return r.unit; })();
+  check('a turned wind turbine takes 3x6 cells', wt.rect.w === 6 && wt.rect.d === 3 && wt2.rect.w === 3 && wt2.rect.d === 6 &&
+    sim.occupiedBy(21, 5).length === 1 && sim.occupiedBy(23, 0).length === 0);
+  // turned turbine: columns 20..22 -> column 23 touches it, column 24 leaves the 1 free cell
+  check('the gap is measured from the turned footprint', sim.canPlace('warehouse', 23, 0).reason === 'tooClose' &&
+    sim.canPlace('warehouse', 24, 0).reason !== 'tooClose');
+  check('a turn of 2 keeps the footprint, 3 swaps it', (() => { const r = sim.canPlace('wind-turbine', 0, 20, 3); return r.ok; })() &&
+    sim.build('wind-turbine', 0, 20, { r: 2 }).unit.rect.w === 6);
+  check('rotation is stored only when turned', !('r' in wt.p) && wt2.p.r === 1);
+  const pp = place(sim, 'powerplant', 40, 40);
+  sim.debugSet({ money: 1e6, unlocked: [...sim.state.unlocked, 'scrubber-dry'] });
+  const dry = sim.build('scrubber-dry', 44, 40, { r: 1 }).unit;     // 2x3 turned -> 3x2, 1 cell right of the plant
+  run(sim, 1);
+  check('a turned scrubber cleans from its turned footprint', dry.rect.w === 3 && near(pp.scrub, 0.5, 0.001), pp.scrub.toFixed(3));
+  const loaded = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())));
+  check('a turned building keeps its turn after save and load', loaded.unit(wt2.id).rect.d === 6 && loaded.unit(wt2.id).rot === 1);
+  const st = sim.snapshot();
+  st.buildings[0].r = 7; st.buildings[1].r = 'x';
+  const fixed = migrateState(st);
+  check('an invalid turn of a save is dropped', !('r' in fixed.buildings[0]) && !('r' in fixed.buildings[1]));
+}
+
 // 9b. Game speed and SELL ALL.
 {
   const sim = new Simulation(newGameState(1));
