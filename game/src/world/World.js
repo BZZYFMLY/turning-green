@@ -126,7 +126,11 @@ export class World {
     this.camera.fov = settings.get('fov');
     this.camera.updateProjectionMatrix();
     this.rig.sensitivity = settings.get('sensitivity');
-    const size = Math.ceil((R * 2.6) / CELL) * CELL;
+    // An even number of cells: the grid lines of the ground texture then fall on the cell borders of the buildings
+    // (an odd count shifted the grid by half a cell, e.g. at MEDIUM: 219 cells).
+    let cells = Math.ceil((R * 2.6) / CELL);
+    cells += cells % 2;
+    const size = cells * CELL;
     this.ground.scale.set(size, size, 1);
     this.groundTex.repeat.set(size / CELL, size / CELL);
     const p = settings.get('particles');
