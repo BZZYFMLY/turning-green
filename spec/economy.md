@@ -6,7 +6,7 @@
 
 - **Idő:** a termelés és a fogyasztás egység/perc, a futó játékidő valós percében; 1 játéknap = 2 valós perc ([Egységek](./buildings-and-tech-tree.md#egységek)).
 - **Központi készlet:** minden épület ebből vesz és ide termel; mérete a raktáraktól függ (kis raktár 500, nagy raktár 1 000 egység); megtelt raktárnál a többlet elvész ([Tárolás](./buildings-and-tech-tree.md#tárolás)).
-- **Energia:** tárolható és eladható; transzformátor nélkül 10% veszteség; hiánynál arányos elosztás, amelybe a tárolt energia is beleszámít.
+- **Energia:** tárolható és eladható; transzformátor nélkül 10% veszteség. Amíg van tárolt energia, minden fogyasztó teljes erővel megy; ha elfogy, a lehető legtöbb fogyasztó marad bekapcsolva, a többi leáll, és csak kézzel kapcsolható vissza, ha a termelési többlet vagy 5 percnyi tárolt energia fedezi ([energiaszabály](./game-dilemma.md#gazdaság-és-készletek), 2026-12-06).
 - **Bevétel:** kizárólag kézi eladásból, az [alapárakon](./buildings-and-tech-tree.md#alapárak), termékenkénti működési tartalékkal ([Eladás](./dashboard.md#eladás)).
 - **Kiadás:** technológiafeloldás, építés, a díszített mezőkre építés bírsága, a kiégett fűtőelem elszállítása ([Technológiafeloldási és építési költségek](./buildings-and-tech-tree.md#technológiafeloldási-és-építési-költségek-javaslat)).
 - **`DESTROY`:** a kifizetett építési ár felét visszaadja; ez nem bevétel.
@@ -23,11 +23,19 @@
 | Energia (`energy`) | igen | 3 $ | erőmű, hőerőmű, szél, nap, atomerőmű | szinte minden épület |
 | Uránérc (`uraniumOre`) | igen (2026-12-06) | 10 $ (javaslat) | uránbánya (+ kotró) | urándúsító |
 | Reaktorfűtőanyag (`reactorFuel`) | igen (2026-12-06) | 220 $ (javaslat) | urándúsító | atomerőmű |
-| Kiégett fűtőelem (`spentFuel`) | nem; kézi elszállítás 10 $/db, 10 raktárhelyet foglal | – | atomerőmű | – |
+| Kiégett fűtőelem (`spentFuel`) | nem; kézi elszállítás 50 $/db, 10 raktárhelyet foglal | – | atomerőmű | – |
+
+## Piac, szén-díj, zöld árak (jóváhagyva, 2026-12-06)
+
+A [gazdasági vizsgálat](../plans/economy-review.md) alapján. Részletek: [Játékmeneti dilemma](./game-dilemma.md#gazdasági-szabályok-2026-12-06).
+
+- **Piaci telítődés:** egy termék ára az elmúlt napokban eladott mennyiséggel csökken, és idővel visszaáll. Egy eladás bevétele az ár integrálja (a darabolt eladás nem ad többet). Állandók: `BALANCE.marketDepth`, `marketHalfLife`.
+- **Szén-díj:** minden kibocsátott CO₂-pontért fizetni kell; a díj naponta 0,5 $/ponttal nő, legfeljebb 40 $/pontig (`carbonFeePerDay`, `carbonFeeMax`). Csak a meglévő pénzből vonódik le, adósság nincs.
+- **Zöld árcsökkenés:** a szél- és napenergia építése idővel és tapasztalattal olcsóbb (lásd [Épületek](./buildings-and-tech-tree.md#technológiafeloldási-és-építési-költségek-javaslat)).
 
 ## Járművek
 
-**Jóváhagyva:** a járművek (`truck`, `tanker-truck`, `semi-truck`) díszítő elemek kis bónusszal: lehelyezett járművenként +1% eladási ár, összesen legfeljebb +10%. Az eladáshoz **nem** kell jármű, és a járművek nem szállítanak.
+**Jóváhagyva:** a járművek (`truck`, `tanker-truck`, `semi-truck`) díszítő elemek kis bónusszal: lehelyezett járművenként +1% eladási ár, összesen legfeljebb +10%. Mindhárom járműtípus példányonként +2 kibocsátási pontot ad percenként. Az eladáshoz **nem** kell jármű, és a járművek nem szállítanak.
 
 ## Elvetett korai ötletek
 

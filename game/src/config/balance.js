@@ -6,13 +6,13 @@ export const BALANCE = {
   startMoney: 1000,                 // (javaslat)
   startStock: { energy: 150 },      // approved; 0 coal is a proposal
   energyLoss: 0.1,                  // lost without a transformer
-  spentFuelRemovalFee: 10,          // $ per unit, taken away only by hand on the MARKET page (approved 2026-12-06)
+  spentFuelRemovalFee: 50,          // $ per unit, taken away only by hand on the MARKET page (economy review J8, 2026-12-06)
   decorationFine: 20,               // $ per decorated cell built over
   specializationDiscount: 0.1,
   vehicleBonusEach: 0.01,
   vehicleBonusMax: 0.1,
   excavatorBoost: 0.5,
-  scrubCap: 0.9,                    // (javaslat) multiplicative stacking, at most 90%
+  scrubCap: 0.9,                    // (javaslat) multiplicative stacking, at most 90% (CO2 and smog alike)
   reserveMinutesDefault: 5,         // operating reserve kept back from selling
   destroyRefund: 0.5,
   secondsPerDay: 120,               // 1 game day = 2 real minutes
@@ -26,4 +26,14 @@ export const BALANCE = {
   speeds: [1, 2, 5],                // game speed choices (approved 2026-12-06)
   buildingGap: 1,                   // free cells required between two buildings (approved 2026-12-06)
   scrubRange: 1,                    // a scrubber cleans buildings at most this many free cells away
+  // ---- economy review, approved 2026-12-06 (plans/economy-review.md); the numbers are proposals to be play-tested
+  carbonFeePerDay: 0.5,             // J6: polluters pay $ per CO2 point; the fee grows by this much every game day
+  carbonFeeMax: 40,                 //     ... up to this many $ per point
+  marketHalfLife: 240,              // J2: seconds until half of a flooded market recovers (2 game days)
+  marketDepth: 12000,               //     $ of base value sold within the recovery time that halves a product's price
+  greenPerDay: 0.99,                // J4: clean build prices x this every game day (the world learns) ...
+  greenPerBuild: 0.97,              //     ... and x this for every clean building the player has built (own experience)
+  greenFloor: 0.4,                  //     never below 40% of the list price
+  switchOnMinutes: 5,               // energy rule: a building it switched off goes back on if the production surplus
+                                    //     covers it, or the stored energy covers the deficit for this many minutes
 };

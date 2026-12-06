@@ -1,7 +1,7 @@
 // @ts-check
 // Snow cover without extra models (approved 2026-12-06): one shared uniform whitens the ground and every
 // upward-facing surface (tree tops, bushes, roofs) of the materials it is added to. World sets the value
-// from the weather calendar (fx/weather.js) every frame.
+// from the simulation's weather (sim/weather.js) every frame.
 import * as THREE from 'three';
 
 /** 0 = no snow, 1 = full snow cover. Shared by every patched material. */

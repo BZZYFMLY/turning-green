@@ -24,7 +24,7 @@ Hét hang van; mindegyik elkészült.
 - **Effektek:** az `SFX VOLUME` állítja, a zenétől függetlenül.
 - **Lerakás:** a két lerakáshang **(javaslat)** váltakozva szól, kis véletlen hangmagasság-eltéréssel (±10%), hogy a sorozatos (`SHIFT`) lerakás ne legyen egyhangú. A hangok szabadon mélyíthetők vagy vékonyíthatók (hangmagasság), ha szerkeszteni kell őket.
 - **(javaslat) Gépzaj a pályán:** a gyár, a szélerőmű és a kotró hangja (markoló- és motorhang) térbeli: csak a kamera közelében hallható, a távolsággal halkul. Típusonként egyszerre legfeljebb egy hurok szól, a legközelebbi működő példány helyéről; így 50 gyár sem ad 50 egymásra szóló hangot.
-- **(javaslat)** A gép hangja csak akkor szól, ha az épület működik: energiahiánynál a termelés arányában halkabb, leállt épületnél (nincs alapanyag, nincs energia) elhallgat.
+- **(javaslat)** A gép hangja csak akkor szól, ha az épület működik: alapanyaghiánynál a termelés arányában halkabb, leállt épületnél (nincs alapanyag, kevés energia miatt leállt, kikapcsolva) elhallgat.
 - **(javaslat)** Szünetben és nyitott pause menüben a gépzajok elhallgatnak, a zene halkabban tovább szól.
 - A böngésző csak felhasználói művelet után enged hangot: a zene az első kattintás vagy billentyűleütés után indul.
 

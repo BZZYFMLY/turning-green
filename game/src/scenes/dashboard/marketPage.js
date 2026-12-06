@@ -1,11 +1,14 @@
 // MARKET page (spec/dashboard.md#market, formerly STATISTICS): pie of the stock by sale value and the storage use
 // on the left; on the right SELL ALL and a row per product. Sellable products have a SELL button and an
 // operating reserve; spent fuel has a REMOVE button instead: taking it away costs money (approved 2026-12-06).
-// The list of placed buildings moved to the BUILDINGS page.
+// The list of placed buildings moved to the BUILDINGS page. Economy review (2026-12-06): each row shows the current
+// price, which falls while a product floods the market and recovers over time (J2); the preview integrates it.
+// Below the pie: the carbon budget left (J1) and the carbon fee (J6).
 import { T, money } from '../../ui/Ui.js';
 import { SELLABLE, MARKET_ROWS, spaceOf } from '../../config/products.js';
 import { BALANCE } from '../../config/balance.js';
 import { S, productName } from '../../strings.js';
+import { CO2_BUDGET } from '../../sim/simulation.js';
 
 const STEP = 0.1;   // one press adds or removes 10% of the stock (javaslat); the bar can also be clicked or dragged
 
@@ -29,6 +32,8 @@ export function buildMarket(ui, R, ctx) {
   const pie = ui.graphics();
   const pieLabel = ui.text(pcx, pcy, '', { size: 12, bold: true, align: 'center', origin: [0.5, 0.5] });
   const capText = ui.text(R.x, pcy + radius + 22, '', { size: 14 });
+  const budgetText = ui.text(R.x, pcy + radius + 48, '', { size: 13, wrap: pieW + 10 });
+  const feeText = ui.text(R.x, pcy + radius + 90, '', { size: 13, color: T.c.dim, wrap: pieW + 10 });
   refreshers.push(() => {
     pie.clear();
     const values = SELLABLE.map((p) => ({ p, v: sim.stock(p.key) * p.price }));
@@ -47,6 +52,8 @@ export function buildMarket(ui, R, ctx) {
     }
     pieLabel.setText(`${L.stockValue}\n${money(total)}`);
     capText.setText(L.storage(Math.floor(sim.used()), sim.capacity()));
+    budgetText.setText(L.budget(Math.floor(sim.co2Left), CO2_BUDGET));
+    feeText.setText(L.fee(money(sim.carbonFee), money(sim.rates.carbonFee)));
   });
 
   // ---- SELL ALL: its top edge is level with the top of the pie (approved 2026-12-06) ----
@@ -116,8 +123,11 @@ export function buildMarket(ui, R, ctx) {
       const on = stock > 0;
       if (!on) memory.sell[p.key] = 0;
       const n = amount();
-      const preview = n ? (disposal ? L.disposePreview(n, money(n * BALANCE.spentFuelRemovalFee)) : L.preview(n, money(n * sim.sellPrice(p.key)))) : '';
-      amountText.setText(`${stock}${preview ? `   ${preview}` : ''}`);
+      const preview = n ? (disposal ? L.disposePreview(n, money(n * BALANCE.spentFuelRemovalFee)) : L.preview(n, money(sim.saleIncome(p.key, n)))) : '';
+      // Current price of one unit and how much the flooded market takes off it.
+      const cut = disposal ? 0 : Math.round((1 - sim.priceFactor(p.key)) * 100);
+      const price = disposal ? '' : `   ${L.price(`$${sim.sellPrice(p.key).toFixed(2)}`, cut)}`;
+      amountText.setText(`${stock}${price}${preview ? `   ${preview}` : ''}`);
       amountText.setAlpha(on ? 1 : 0.5);
       bar.clear();
       bar.fillStyle(T.line, on ? 1 : 0.45); bar.fillRoundedRect(barX, y + 22, barW, 16, 8);

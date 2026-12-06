@@ -66,7 +66,7 @@ export class World {
     this.scene.add(this.smoke.points);
     // Extras from the HIGH particle level: flame, sparks, dust, leaves, mist, weather (fx/extras.js).
     this.fx = new WorldEffects(this.scene, () => this.rig.target, () => this.camera.position,
-      () => ({ seed: sim.state.seed, time: sim.state.elapsed }));
+      () => sim.weatherNow);
 
     this.units = new UnitViews({ lib, scene: this.scene, root: this.root, smoke: this.smoke, fx: this.fx, onChanged: () => this.atmosphere.invalidateShadow() });
     this.decor = new DecorLayer({ lib, sim, root: this.root, fx: this.fx });

@@ -41,7 +41,9 @@ export function buildBuildPage(ui, R, ctx) {
     const price = sim.buildPrice(b.slug);
     const label = sel ? S.purchase : S.price;
     ui.text(tx, y + cardH - 34, label, { size: 15, bold: true, color: sel ? T.c.good : T.c.dim });
-    const pt = ui.text(tx + (sel ? 104 : 64), y + cardH - 34, money(price) + (price < b.build ? ' (-10%)' : ''), { size: 15, bold: true });
+    // Discounts: specialisation (-10%) and, for clean buildings, the falling green price (J4).
+    const pctOff = Math.round((1 - price / b.build) * 100);
+    const pt = ui.text(tx + (sel ? 104 : 64), y + cardH - 34, money(price) + (pctOff > 0 ? ` (−${pctOff}%)` : ''), { size: 15, bold: true });
     priceTexts.push({ pt, price });
     ui.text(x + cardW - 12, y + cardH - 32, P.built(sim.count(b.slug)), { size: 12, color: T.c.dim, origin: [1, 0] });
     ui.zone(x, y, cardW, cardH).on('pointerup', () => {

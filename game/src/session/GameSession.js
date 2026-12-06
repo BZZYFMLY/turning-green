@@ -4,13 +4,14 @@
 // their launch data and talk to the game only through it. The session tells them about changes with events:
 //   'select' (id, x, y)   a building was clicked: the HUD shows its info popup
 //   'deselect'            the info popup closes
-//   'toast' (text, kind)  a short message on the HUD
+//   'toast' (text, kind, ms) a short message on the HUD (ms: how long, optional)
 //   'menu' (open)         a menu that stops the game (pause, game over) opened or closed (GameScene ducks the music)
 //   'placed' (slug)       a building or attachment was placed (GameScene plays the sound)
 //   'tracked'             the set of buildings with a HUD marker changed (eye on the BUILDINGS page)
 // The session knows nothing about audio or rendering; the GameScene turns these events into sounds.
 import Phaser from 'phaser';
 import { PlacementController } from './PlacementController.js';
+import { S } from '../strings.js';
 
 /** Screens launched on top of the game, stopped when the session ends. */
 const OVERLAYS = ['Pause', 'Dashboard', 'Hud', 'GameOver'];
@@ -42,6 +43,8 @@ export class GameSession extends Phaser.Events.EventEmitter {
       if (this.tracked.delete(e.unit.id)) this.emit('tracked');
     });
     // Lethal CO2 ends the game (spec/game-dilemma.md): everything stops and the GAME OVER window opens.
+    // Energy rule: when the stored energy runs out, the switched-off consumers are announced on the HUD.
+    const offShutdown = sim.on('shutdown', (e) => this.emit('toast', S.hud.shutdown(e.units.length), 'bad', 7000));
     const offGameOver = sim.on('gameover', () => {
       this.placement.stop();
       this.toggleDashboard(false);
@@ -49,7 +52,7 @@ export class GameSession extends Phaser.Events.EventEmitter {
       this.setMenuPaused(true);
       this.scenes.launch('GameOver', { session: this });
     });
-    this.offSim = () => { offDestroy(); offGameOver(); };
+    this.offSim = () => { offDestroy(); offShutdown(); offGameOver(); };
   }
 
   /** @param {boolean} v */

@@ -3,8 +3,9 @@
 // Worked out from the save's seed and the running game time, so it follows the game speed, survives a
 // load and needs nothing in the save. Rain and snow never overlap (no switching from one to the other):
 // a shower that would fall during a snowfall or while its snow is melting is left out.
-// Renderer-independent: runs in Node too.
-import { rng } from '../sim/decor.js';
+// Renderer-independent: runs in Node too. Since 2026-12-06 it is game logic too: wind turbines stand in the rain,
+// solar panels under the snow cover (Simulation.weatherNow), so it lives in sim/.
+import { rng } from './decor.js';
 
 const DAY = 120;   // seconds per game day (BALANCE.secondsPerDay)
 

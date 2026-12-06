@@ -29,7 +29,7 @@ A study kezelőgombjai (sebesség, klipválasztás, forgatás leállítása) csa
 ## Szabályok
 
 - **Adatvezérelt:** a GLB-ben tárolt klip automatikusan lejátszódik; modellenként kódba írt animáció nem kell. Több klip esetén a GLB első klipje az alapértelmezett (az `excavator`-nál ez a `Dig`). Új, klippel exportált modell kódmódosítás nélkül animál.
-- **Kapcsolat a termeléssel** (a [fény-spec](./lighting-shadows-particles.md#kapcsolat-a-szennyezéssel) szerint): energiahiánynál az animáció a termelési aránnyal lassul, leállt épületnél megáll.
+- **Kapcsolat a termeléssel** (a [fény-spec](./lighting-shadows-particles.md#kapcsolat-a-szennyezéssel) szerint): alapanyaghiánynál az animáció a termelési aránnyal lassul, leállt épületnél (kevés energia, kikapcsolva) megáll.
   - `oil-pumpjack`: a saját termelési aránya szerint.
   - `wind-turbine`: nincs bemenete, ezért mindig teljes sebességgel forog.
   - `excavator` **(javaslat)**: a hozzá rendelt szénbánya termelési aránya szerint; ha nincs bányája (`NO MINE`), áll.
@@ -42,7 +42,7 @@ A study kezelőgombjai (sebesség, klipválasztás, forgatás leállítása) csa
 
 1. A pályán a működő `excavator`, `oil-pumpjack` és `wind-turbine` ugyanazzal a mozgással animál, mint a saját studyja alapállapotában.
 2. A `BUILD` kártyákon és az asset-wikiben ugyanez a három modell animál.
-3. Energiahiánynál az animáció lassul, leállt épületnél megáll; a szélerőmű mindig forog, amíg a játék fut.
+3. Alapanyaghiánynál az animáció lassul, leállt épületnél (kevés energia, kikapcsolva) megáll; a szélerőmű forog, amíg termel (esőben áll, 2026-12-06).
 4. A járművek állnak, a kerekük nem forog.
 5. Egy új, klippel exportált GLB kódmódosítás nélkül animál.
 6. 50 épülettel, köztük animált modellekkel is legalább 30 kép/mp ([mérési körülmények](./tech-stack.md#teljesítmény)).
