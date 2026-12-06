@@ -1,6 +1,7 @@
 // @ts-check
 // One InstancedMesh per merged material group of a model; instances are added and removed by key.
 import * as THREE from 'three';
+import { addSnow } from './snow.js';
 
 export class InstancedBatch {
   /**
@@ -9,6 +10,8 @@ export class InstancedBatch {
    * @param {string} kind  'building' | 'decoration' (picking ignores decorations)
    */
   constructor(groups, parent, kind) {
+    // Snow cover on every instanced building and decoration, not on blob shadows (world/snow.js); shared materials are patched once.
+    if (kind !== 'blob') for (const g of groups) addSnow(g.material);
     this.groups = groups;
     this.parent = parent;
     this.kind = kind;

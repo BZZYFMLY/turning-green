@@ -6,8 +6,7 @@ export const BALANCE = {
   startMoney: 1000,                 // (javaslat)
   startStock: { energy: 150 },      // approved; 0 coal is a proposal
   energyLoss: 0.1,                  // lost without a transformer
-  spentFuelCapacity: 100,
-  spentFuelRemovalFee: 25,          // $ per unit, automatic
+  spentFuelRemovalFee: 150,         // $ per unit, automatic (approved 2026-12-06; spent fuel takes 10 storage places each)
   decorationFine: 20,               // $ per decorated cell built over
   specializationDiscount: 0.1,
   vehicleBonusEach: 0.01,
@@ -24,4 +23,7 @@ export const BALANCE = {
   co2Lethal: 20,                    // percent: game over (approved 2026-12-05; ~24 min for a strong fossil base)
   co2Warn: 15,                      // percent: the HUD value flashes red (approved)
   simStep: 0.1,                     // seconds per logic step
+  speeds: [1, 2, 5],                // game speed choices (approved 2026-12-06)
+  buildingGap: 1,                   // free cells required between two buildings (approved 2026-12-06)
+  scrubRange: 1,                    // a scrubber cleans buildings at most this many free cells away
 };

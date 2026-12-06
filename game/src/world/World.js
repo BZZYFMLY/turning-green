@@ -7,7 +7,7 @@
 //   Atmosphere - lights, sky, emission fog and the sun's shadow map
 // It only shows the simulation; it never changes it.
 import * as THREE from 'three';
-import { DEF } from '../config/buildings.js';
+import { DEF, footprintOf, yawOf } from '../config/buildings.js';
 import { CELL, footprintCenter, anchorAt } from './grid.js';
 import { CameraRig } from './CameraRig.js';
 import { UnitViews } from './UnitViews.js';
@@ -15,6 +15,7 @@ import { DecorLayer } from './DecorLayer.js';
 import { Atmosphere } from './Atmosphere.js';
 import { SmokeSystem } from '../fx/SmokeSystem.js';
 import { WorldEffects } from '../fx/WorldEffects.js';
+import { addSnow, snowUniform } from './snow.js';
 import { isAttachment } from '../config/attachments.js';
 import { settings, PARTICLE_CAP, RENDER_METRES } from '../state/settingsStore.js';
 
@@ -64,7 +65,8 @@ export class World {
     this.smoke = new SmokeSystem(4000);
     this.scene.add(this.smoke.points);
     // Extras from the HIGH particle level: flame, sparks, dust, leaves, mist, weather (fx/extras.js).
-    this.fx = new WorldEffects(this.scene, () => this.rig.target, () => this.camera.position);
+    this.fx = new WorldEffects(this.scene, () => this.rig.target, () => this.camera.position,
+      () => ({ seed: sim.state.seed, time: sim.state.elapsed }));
 
     this.units = new UnitViews({ lib, scene: this.scene, root: this.root, smoke: this.smoke, fx: this.fx, onChanged: () => this.atmosphere.invalidateShadow() });
     this.decor = new DecorLayer({ lib, sim, root: this.root, fx: this.fx });
@@ -82,12 +84,12 @@ export class World {
     const offBuild = sim.on('build', (e) => {
       this.units.add(e.unit);
       for (const o of e.removedDecorations) this.decor.remove(o);
-      this.fx.burst(e.unit.def, this.units.center(e.unit.id) ?? new THREE.Vector3());
+      this.fx.burst(e.unit.size, this.units.center(e.unit.id) ?? new THREE.Vector3());
     });
     const offDestroy = sim.on('destroy', (e) => {
       const c = this.units.center(e.unit.id);
       this.units.remove(e.unit);
-      if (c) this.fx.burst(e.unit.def, c);
+      if (c) this.fx.burst(e.unit.size, c);
     });
     this.offSim = () => { offBuild(); offDestroy(); };
 
@@ -111,7 +113,7 @@ export class World {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 4;
     this.groundTex = tex;
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: tex }));
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), addSnow(new THREE.MeshLambertMaterial({ map: tex })));
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
@@ -187,12 +189,12 @@ export class World {
     this.ghostMat.color.setHex(state === 'bad' ? 0xff5a5a : 0x7cf29c);
   }
 
-  /** @param {'ok'|'bad'|'warn'} state */
-  placeGhost(i, j, state) {
+  /** @param {'ok'|'bad'|'warn'} state @param {number} [r] quarter turns (the footprint pad turns with the model) */
+  placeGhost(i, j, state, r = 0) {
     if (!this.ghost) return;
-    this.ghost.rotation.y = 0;
-    const def = DEF[this.ghostSlug];
-    const c = footprintCenter(i, j, def.w, def.d);
+    this.ghost.rotation.y = yawOf(r);
+    const s = footprintOf(this.ghostSlug, r);
+    const c = footprintCenter(i, j, s.w, s.d);
     this.ghost.position.set(c.x, 0, c.z);
     this.ghost.visible = true;
     this.ghostMat.color.setHex(state === 'bad' ? 0xff5a5a : state === 'warn' ? 0xffc857 : 0x7cf29c);
@@ -206,12 +208,12 @@ export class World {
     return this.raycaster.ray.intersectPlane(this.groundPlane, p) ? p : null;
   }
 
-  /** Footprint anchor for a slug under the pointer. */
-  anchorUnder(ndcX, ndcY, slug) {
+  /** Footprint anchor for a slug turned r quarter turns under the pointer. */
+  anchorUnder(ndcX, ndcY, slug, r = 0) {
     const p = this.groundAt(ndcX, ndcY);
     if (!p) return null;
-    const def = DEF[slug];
-    return anchorAt(p.x, p.z, def.w, def.d);
+    const s = footprintOf(slug, r);
+    return anchorAt(p.x, p.z, s.w, s.d);
   }
 
   /** Unit id under the pointer: meshes first, then the ground cell. */
@@ -258,6 +260,7 @@ export class World {
       this.fx.setScale(this.height, this.camera.fov);
     }
     this.fx.update(Math.min(dt, 0.1), view, running);
+    snowUniform.value = this.fx.snowCover;
 
     this.atmosphere.update(dt, {
       target: t,
@@ -283,6 +286,7 @@ export class World {
   }
 
   dispose() {
+    snowUniform.value = 0;
     this.offSim?.();
     this.offSettings?.();
     this.units.dispose();

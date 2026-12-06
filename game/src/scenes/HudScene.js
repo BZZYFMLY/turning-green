@@ -1,5 +1,6 @@
 // HUD (spec/dashboard.md#hud-állandó-kijelző): money, energy balance, the single CO2 score, days,
-// pause/play emblem and a dashboard button; also the placement hint, the building info popup and toasts.
+// game speed (1x / 2x / 5x), pause/play emblem and a dashboard button; also the placement hint, the building
+// info popup, toasts and the one-off scrubber tip.
 import Phaser from 'phaser';
 import { Ui, T, money, num } from '../ui/Ui.js';
 import { S, nameOf, effectOf, categoryName, reasonText } from '../strings.js';
@@ -8,6 +9,9 @@ import { listRates, perMin, fmtAmount } from '../ui/describe.js';
 import { BALANCE } from '../config/balance.js';
 
 const BAR_H = 52;
+/** CO2 levels (%) at which the scrubber tip is shown once each, while no scrubber stands (approved 2026-12-06). */
+const SCRUB_TIP_AT = [3, 10];
+const TIP_MS = 7000;
 
 export class HudScene extends Phaser.Scene {
   constructor() { super('Hud'); }
@@ -51,7 +55,9 @@ export class HudScene extends Phaser.Scene {
     ui.blocker(0, 0, W, BAR_H);
     const H = S.hud;
     const cells = [[H.money, 'money'], [H.energy, 'energy'], [H.co2(BALANCE.co2Lethal), 'co2'], [H.day, 'day'], [H.storage, 'storage']];
-    const cw = Math.min(190, (W - 360) / cells.length);
+    const speeds = BALANCE.speeds, sw = 42;
+    const speedX = W - 244 - speeds.length * (sw + 4);
+    const cw = Math.min(190, (speedX - 24) / cells.length);
     this.fields = {};
     cells.forEach(([label, key], k) => {
       const x = 16 + k * cw;
@@ -60,6 +66,10 @@ export class HudScene extends Phaser.Scene {
       ui.text(x, 6, label, { size: 11, bold: true, color: T.c.dim });
       this.fields[key] = ui.text(x, 22, '', { size: 18, bold: true });
     });
+    // Game speed: 1x / 2x / 5x (keys 1 / 2 / 3).
+    speeds.forEach((v, k) => ui.button(speedX + k * (sw + 4), 9, sw, 34, `${v}×`, () => this.sim.setSpeed(v),
+      { style: 'outline', size: 14, selected: this.sim.speed === v, fit: false }));
+    this.shownSpeed = this.sim.speed;
     // Pause / play emblem instead of a text label.
     this.pauseBtn = ui.iconButton(W - 236, 9, 34, this.sim.paused ? 'play' : 'pause', () => this.session.togglePause());
     ui.button(W - 188, 9, 172, 34, `${S.dashboard} [Tab]`, () => this.session.toggleDashboard(), { style: 'filled', size: 14 });
@@ -90,6 +100,8 @@ export class HudScene extends Phaser.Scene {
     const used = sim.used(), cap = sim.capacity();
     this.set('storage', `${Math.floor(used)} / ${cap}`, used >= cap - 0.5 ? T.c.warn : T.c.text);
     this.pauseBtn.setKind(sim.paused ? 'play' : 'pause');
+    if (this.shownSpeed !== sim.speed) this.needsBuild = true;
+    this.scrubTip(time);
     const pausedText = sim.playerPaused && !sim.ended ? S.hud.paused : '';
     if (this.last.paused !== pausedText) { this.pausedLabel.setText(pausedText); this.last.paused = pausedText; }
     if (this.debugText) {
@@ -101,11 +113,25 @@ export class HudScene extends Phaser.Scene {
     if (this.info && this.infoTimer > 400) { this.infoTimer = 0; this.refreshInfo(); }
   }
 
+  /** A tip when CO2 grows and no scrubber stands yet (spec/buildings-and-tech-tree.md#légszűrők). */
+  scrubTip(time) {
+    if (time - (this.tipChecked ?? 0) < 1000) return;   // real time: delta is smoothed on slow frames
+    this.tipChecked = time;
+    const sim = this.sim;
+    const s = this.session;
+    s.scrubTips ??= 0;
+    if (s.scrubTips >= SCRUB_TIP_AT.length || sim.co2Percent < SCRUB_TIP_AT[s.scrubTips]) return;
+    s.scrubTips++;
+    if (sim.units.some((u) => u.def.scrub)) return;
+    const unlocked = sim.isUnlocked('scrubber-dry') || sim.isUnlocked('scrubbers');
+    this.toast(unlocked ? S.hud.scrubTipBuild : S.hud.scrubTipUnlock, 'info', TIP_MS);
+  }
+
   // ---------- placement hint ----------
   updateHint() {
     const pl = this.session.placement;
     const info = pl.info;
-    const key = pl.slug ? `${pl.slug}|${info?.total}|${info?.ok}|${info?.reason}|${info?.warning}|${this.scale.width}` : '';
+    const key = pl.slug ? `${pl.slug}|${pl.rot}|${info?.total}|${info?.ok}|${info?.reason}|${info?.warning}|${this.scale.width}` : '';
     if (key === this.lastHint) return;
     this.lastHint = key;
     this.hintUi.clear();
@@ -118,10 +144,14 @@ export class HudScene extends Phaser.Scene {
       if (!info.ok) text += ` · ${reasonText(info.reason)}`;
       else if (info.warning) text += ` · ${reasonText(info.warning)}`;
     }
-    const w = Math.min(W - 40, 860);
+    const w = Math.min(W - (pl.canRotate ? 120 : 40), 860);   // room for the turn button
     this.hintUi.rect((W - w) / 2, H - 86, w, 66, T.navy, 0.9, { radius: 8 });
     this.hintUi.text(W / 2, H - 72, text, { size: 16, bold: true, color: info && !info.ok ? T.c.bad : info?.warning ? T.c.warn : T.c.text, origin: [0.5, 0] });
-    this.hintUi.text(W / 2, H - 46, S.hud.placeHelp, { size: 13, color: T.c.dim, origin: [0.5, 0] });
+    this.hintUi.text(W / 2, H - 46, pl.canRotate ? `${S.hud.placeHelp} · ${S.hud.rotateHelp}` : S.hud.placeHelp, { size: 13, color: T.c.dim, origin: [0.5, 0] });
+    // Turn button for pointer users (buildings only), right of the hint.
+    if (pl.canRotate) {
+      this.hintUi.button((W + w) / 2 + 10, H - 80, 54, 54, '⟳', () => pl.rotate(1), { style: 'outline', size: 26, fit: false });
+    }
   }
 
   // ---------- building info popup (opened and closed through the session: 'select' / 'deselect') ----------
@@ -193,13 +223,13 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ---------- toasts ----------
-  toast(message, kind = 'info') {
+  toast(message, kind = 'info', ms = 1800) {
     this.toastUi.clear();
     const W = this.scale.width;
-    const t = this.toastUi.text(W / 2, BAR_H + 40, message, { size: 16, bold: true, color: kind === 'bad' ? T.c.bad : T.c.text, origin: [0.5, 0] });
+    const t = this.toastUi.text(W / 2, BAR_H + 40, message, { size: 16, bold: true, color: kind === 'bad' ? T.c.bad : T.c.text, origin: [0.5, 0], align: 'center', wrap: Math.min(760, W - 80) });
     const bg = this.toastUi.rect(W / 2 - t.width / 2 - 14, BAR_H + 32, t.width + 28, t.height + 16, T.navy, 0.9, { radius: 6 });
     bg.setDepth(59);
     this.toastTimer?.remove();
-    this.toastTimer = this.time.delayedCall(1800, () => this.toastUi.clear());
+    this.toastTimer = this.time.delayedCall(ms, () => this.toastUi.clear());
   }
 }

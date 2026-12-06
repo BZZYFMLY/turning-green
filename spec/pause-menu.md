@@ -24,6 +24,7 @@ Felül a beállítások ([Settings](#settings)), alattuk két gomb: `CREATE SAVE
 | `MUSIC VOLUME` | csúszka |
 | `SFX VOLUME` | csúszka (effektek hangereje) |
 | `MUSIC` | `ON / OFF` kapcsoló |
+| `MUSIC TRACK` | választó a zeneszámok közül; **jóváhagyva (2026-12-06):** csak akkor látszik, ha egynél több szám van (`game/src/config/music.js`) |
 | `SENSITIVITY` | csúszka (kamera érzékenysége) |
 | `FOV` | csúszka (kamera látószöge) |
 | `RENDER DISTANCE` **(javaslat: felirat)** | háromállású csúszka (közeli / **közepes**, alapérték / távoli): a [végtelen pályából](./buildings-and-tech-tree.md#pálya) renderelt látótávolság |

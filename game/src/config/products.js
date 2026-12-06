@@ -2,7 +2,10 @@
 // Products of the central stock (names are in src/i18n/texts.js). Source: spec/buildings-and-tech-tree.md (Alapárak; raised ~50% on 2026-12-05),
 // spec/dashboard.md (Kördiagram colours), spec/economy.md (Termékek).
 
-/** @typedef {{ key: string, price: number, sellable: boolean, storage: 'shared'|'spent', color: number, icon?: string }} Product */
+/**
+ * @typedef {{ key: string, price: number, sellable: boolean, storage: 'shared', space?: number, color: number, icon?: string }} Product
+ *   space: storage places one unit takes (default 1)
+ */
 
 /** @type {Product[]} */
 export const PRODUCTS = [
@@ -14,9 +17,11 @@ export const PRODUCTS = [
   { key: 'goods', price: 45, sellable: true, storage: 'shared', color: 0xf08a24, icon: 'goods' },
   { key: 'uraniumOre', price: 0, sellable: false, storage: 'shared', color: 0x9ccc65 },
   { key: 'reactorFuel', price: 0, sellable: false, storage: 'shared', color: 0x26c6da },
-  { key: 'spentFuel', price: 0, sellable: false, storage: 'spent', color: 0x78909c },
+  { key: 'spentFuel', price: 0, sellable: false, storage: 'shared', space: 10, color: 0x78909c },   // approved 2026-12-06: takes warehouse space,
 ];
 
+/** Storage places one unit of a product takes. */
+export const spaceOf = (key) => PRODUCT[key]?.space ?? 1;
 export const PRODUCT = Object.fromEntries(PRODUCTS.map((p) => [p.key, p]));
 export const SELLABLE = PRODUCTS.filter((p) => p.sellable);
 export const NON_SELLABLE = PRODUCTS.filter((p) => !p.sellable);

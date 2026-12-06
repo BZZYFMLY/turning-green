@@ -1,7 +1,8 @@
 // STATISTICS page (spec/dashboard.md#statistics, spec/in-game-menu/statistics.md):
-// pie of the stock by sale value, a sell row per product, non-sellable stock, a card per building type.
+// pie of the stock by sale value, a sell row per product with SELL ALL above them, non-sellable stock,
+// a card per building type.
 import { T, money } from '../../ui/Ui.js';
-import { SELLABLE, NON_SELLABLE } from '../../config/products.js';
+import { SELLABLE, NON_SELLABLE, spaceOf } from '../../config/products.js';
 import { DEF } from '../../config/buildings.js';
 import { BALANCE } from '../../config/balance.js';
 import { perMin } from '../../ui/describe.js';
@@ -56,12 +57,20 @@ export function buildStatistics(ui, R, ctx) {
   const nsTexts = NON_SELLABLE.map((p, k) => ui.text(R.x, nsY + 20 + k * 22, '', { size: 14 }));
   refreshers.push(() => NON_SELLABLE.forEach((p, k) => {
     const v = Math.floor(sim.stock(p.key));
-    nsTexts[k].setText(p.key === 'spentFuel' ? `${productName(p.key)}: ${v} / ${BALANCE.spentFuelCapacity}` : `${productName(p.key)}: ${v}`);
+    nsTexts[k].setText(spaceOf(p.key) > 1 ? `${productName(p.key)}: ${v}  ${L.spaceEach(spaceOf(p.key))}` : `${productName(p.key)}: ${v}`);
   }));
 
   // ---- sell rows ----
   const bonus = sim.vehicleBonus();
   ui.text(x0, rowsTop - 2, L.sellHeader(Math.round(bonus * 100)), { size: 12, bold: true, color: T.c.dim });
+  // SELL ALL: everything above the operating reserves (approved 2026-12-06).
+  const sellAllW = 150;
+  const sellAllBtn = ui.button(x0 + rowW - sellAllW, rowsTop - 12, sellAllW, 26, L.sellAll, () => {
+    const r = sim.sellAll();
+    if (r.ok) for (const p of SELLABLE) memory.sell[p.key] = 0;
+    refresh();
+  }, { style: 'filled', size: 13, fit: false });
+  refreshers.push(() => sellAllBtn.setEnabled(SELLABLE.some((p) => sim.sellable(p.key) > 0)));
   // Row: name | [-] gap bar gap [+] | SELL | reserve. The gaps keep the knob (radius 9) clear of the buttons.
   const nameW = 136, btn = 28, gapBtn = 20, sellW = 74, gapSell = 18, resW = 150;
   const minusX = x0 + nameW;

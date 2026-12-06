@@ -4,6 +4,7 @@
 // units (add/remove on its build/destroy events) and never changes them.
 import * as THREE from 'three';
 import { CELL, footprintCenter } from './grid.js';
+import { yawOf } from '../config/buildings.js';
 import { InstancedBatch } from './InstancedBatch.js';
 import { HOST_SLOTS } from '../config/attachments.js';
 import { isSmokeNode, readEmitterParams } from '../assets/ModelLibrary.js';
@@ -72,10 +73,14 @@ export class UnitViews {
    * @returns {{ pos: THREE.Vector3, rot: number }}
    */
   slotPose(host, slot, slug) {
-    const hc = footprintCenter(host.p.i, host.p.j, host.def.w, host.def.d);
+    const hs = host.size;
+    const hc = footprintCenter(host.p.i, host.p.j, hs.w, hs.d);
     const len = this.lib.get(slug)?.box.getSize(new THREE.Vector3()).z ?? 0;
     const z = slot.z ?? (slot.rearZ !== undefined ? slot.rearZ + len / 2 : slot.frontZ - len / 2);
-    return { pos: new THREE.Vector3(hc.x + slot.x, 0, hc.z + z), rot: slot.rot ?? 0 };
+    // The place is given in the unturned host's space: it turns with the host.
+    const yaw = yawOf(host.rot);
+    const off = new THREE.Vector3(slot.x, 0, z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+    return { pos: new THREE.Vector3(hc.x + off.x, 0, hc.z + off.z), rot: (slot.rot ?? 0) + yaw };
   }
 
   center(id) { return this.views.get(id)?.center ?? null; }
@@ -85,9 +90,10 @@ export class UnitViews {
     const proto = this.lib.get(u.slug);
     if (!proto) return;
     const { smoke, fx } = this.ctx;
-    const c = footprintCenter(u.p.i, u.p.j, u.def.w, u.def.d);
+    const size = u.size;
+    const c = footprintCenter(u.p.i, u.p.j, size.w, size.d);
     /** @type {UnitView} */
-    const view = { unit: u, center: new THREE.Vector3(c.x, 0, c.z), rot: 0, emitters: [], flares: [], obj: null, mixer: null, acc: 0 };
+    const view = { unit: u, center: new THREE.Vector3(c.x, 0, c.z), rot: yawOf(u.rot), emitters: [], flares: [], obj: null, mixer: null, acc: 0 };
     // An excavator or vehicle stands on its place on the host building.
     const slot = u.host && (HOST_SLOTS[u.host.slug] ?? []).find((s) => s.id === u.p.slot);
     if (slot) { const pose = this.slotPose(u.host, slot, u.slug); view.center.copy(pose.pos); view.rot = pose.rot; }
@@ -120,11 +126,11 @@ export class UnitViews {
     }
     if (!slot) {   // attachments sit inside the host's soft shadow
       const blob = new THREE.Matrix4().compose(new THREE.Vector3(view.center.x, 0.05, view.center.z), new THREE.Quaternion(),
-        new THREE.Vector3(u.def.w * CELL * 1.3, 1, u.def.d * CELL * 1.3));
+        new THREE.Vector3(size.w * CELL * 1.3, 1, size.d * CELL * 1.3));
       this.blobs.add(u.id, blob);
     }
     this.views.set(u.id, view);
-    fx.addUnit(u, view.center, view.flares);
+    fx.addUnit(u, view.center, view.flares, view.rot);
     this.ctx.onChanged();
   }
 

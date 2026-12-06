@@ -111,10 +111,12 @@ Első körben a meglévő saját pontfelhő-rendszer bővítése; instanced spri
 | Halvány fehér gőz | `scrubbers` (a két torony teteje) | működés közben |
 | Hulló levelek / virágpor / pára | erdő és famező / bokormező / tó | csak a kamera közelében lévő díszítőkön |
 | Építési porfelhő | a lábnyom pereme | épület lerakásakor és lerombolásakor |
-| Eső (függőleges csíkok) vagy hó | egyetlen, a kamerát követő rendszer | ritkán: 90 másodpercenként 30% esély, 60–140 s, a események negyede hó; eső alatt a fény kicsit gyengébb |
+| Eső (függőleges csíkok) vagy hó | egyetlen, a kamerát követő rendszer | naptár szerint (lásd lent); eső alatt a fény kicsit gyengébb |
 
 - **Keret (javaslat):** `HIGH` és `ULTRA` fokozaton a csúszka kerete megoszlik: füst 55% (legalább 1500), por és természet 20%, láng és szikra 10%, időjárás 15%. `HIGH` = 1650 / 600 / 300 / 450, `ULTRA` = 2200 / 800 / 400 / 600 részecske.
 - A `prefers-reduced-motion` beállításnál az időjárás nem jelenik meg.
+- **Időjárás-naptár (jóváhagyva, 2026-12-06):** eső nagyjából **5 játéknaponta** (fél–1,2 nap hosszan), hó nagyjából **30 játéknaponta** (0,6–1,2 nap). A mentés seedjéből és a játékidőből számolódik (`game/src/fx/weather.js`): a gyorsítással együtt gyorsul, betöltés után ugyanúgy folytatódik, mentést nem igényel. Eső és hó sosem fedi egymást: a havazás vagy olvadás idejére eső eső kimarad, így az egyik nem vált át a másikba. 15 s alatt erősödik és gyengül.
+- **Hótakaró (jóváhagyva, 2026-12-06):** havazás alatt a talaj és minden felfelé néző felület (fák, bokrok, tetők, a tó jege) fokozatosan kifehéredik (a havazás 40%-ánál teljes), utána 1,5 játéknap alatt elolvad. Új modell nélkül, shaderrel (`game/src/world/snow.js`); a részecskeszinttől független. A debugpanel `RAIN` / `SNOW` / `CLEAR` gombja 2 percre felülírja a naptárt.
 - **Mérés** (Intel UHD integrált GPU, 1080p, 50 épület): `MEDIUM` 45–47, `HIGH` 44–47, `HIGH` + eső 46, `ULTRA` + eső 45 kép/mp, vagyis az extrák költsége a mérés zaján belül van.
 
 ## Kapcsolat a szennyezéssel

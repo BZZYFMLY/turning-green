@@ -51,7 +51,7 @@ export const BUILDINGS = [
   B('oil-refinery', { category: 'Processing', tier: 2, needs: { energy: 20, oil: 30 }, produces: { fuel: 25 }, pollution: 9, unlock: 1000, build: 2800, prereq: ['oil-drilling-rig', 'transformer-station'], branch: 'fossil' }),
   B('excavator', { category: 'Extraction', tier: 2, excavator: true, pollution: 2, unlock: 300, build: 700, prereq: ['coal-mine'] }),
   B('scrubbers', { category: 'Environment', tier: 2, needs: { energy: 12 }, scrub: 0.8, unlock: 700, build: 1500, prereq: ['anyPolluting'] }),
-  B('scrubber-dry', { category: 'Environment', tier: 2, needs: { energy: 6 }, scrub: 0.5, unlock: 700, build: 1500, prereq: ['anyPolluting'] }),
+  B('scrubber-dry', { category: 'Environment', tier: 2, needs: { energy: 6 }, scrub: 0.5, unlock: 300, build: 800, prereq: ['anyPolluting'] }),
   B('uranium-mine', { category: 'Extraction', tier: 2, needs: { energy: 10 }, produces: { uraniumOre: 8 }, pollution: 4, unlock: 1800, build: 4800, prereq: ['coal-mine', 'transformer-station'], branch: 'nuclear' }),
   B('truck', { kind: 'vehicle', category: 'Vehicle', tier: 2, unlock: 250, build: 750, prereq: ['oil-refinery', 'warehouse'] }),
   B('tanker-truck', { kind: 'vehicle', category: 'Vehicle', tier: 2, unlock: 400, build: 1000, prereq: ['oil-refinery', 'loading-warehouse'] }),
@@ -71,6 +71,14 @@ export const BUILDINGS = [
 export const DEF = Object.fromEntries(BUILDINGS.map((b) => [b.slug, b]));
 export const TECHS = BUILDINGS.filter((b) => b.kind !== 'decoration');
 export const DECORATIONS = BUILDINGS.filter((b) => b.kind === 'decoration');
+
+/**
+ * Footprint of a building turned r quarter turns (approved 2026-12-06): an odd r swaps width and depth.
+ * @param {string} slug @param {number} [r] 0..3 @returns {{ w: number, d: number }}
+ */
+export const footprintOf = (slug, r = 0) => (r % 2 ? { w: DEF[slug].d, d: DEF[slug].w } : { w: DEF[slug].w, d: DEF[slug].d });
+/** Yaw of r quarter turns (radians, around the vertical axis; a positive r turns clockwise seen from above). */
+export const yawOf = (r = 0) => -r * Math.PI / 2;
 
 /** Buildings that turn on the 'anyEnergy' prerequisite. */
 export const ENERGY_PRODUCERS = TECHS.filter((b) => b.produces.energy).map((b) => b.slug);

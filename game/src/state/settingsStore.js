@@ -1,5 +1,6 @@
 // @ts-check
 // Device-level settings in localStorage (not per save). Spec: spec/pause-menu.md#settings.
+import { MUSIC_IDS } from '../config/music.js';
 const KEY = 'turning-green:settings';
 
 /** Supported UI languages (texts in src/i18n/texts.js). */
@@ -26,6 +27,7 @@ const BASE = {
   musicVolume: 0.5,
   sfxVolume: 0.8,
   music: true,
+  musicTrack: MUSIC_IDS[0],
   sensitivity: 1,
   fov: 55,
   renderDistance: 'MEDIUM',
@@ -42,6 +44,7 @@ const VALID = {
   musicVolume: (v) => typeof v === 'number' && v >= 0 && v <= 1,
   sfxVolume: (v) => typeof v === 'number' && v >= 0 && v <= 1,
   music: (v) => typeof v === 'boolean',
+  musicTrack: (v) => MUSIC_IDS.includes(v),
   sensitivity: (v) => typeof v === 'number' && v >= 0.25 && v <= 2,
   fov: (v) => typeof v === 'number' && v >= 40 && v <= 80,
   renderDistance: (v) => RENDER_DISTANCES.includes(v),

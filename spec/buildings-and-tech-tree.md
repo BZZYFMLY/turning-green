@@ -17,7 +17,7 @@
 - **Jóváhagyva:** ha a raktárak megteltek, a további termelés **elvész**.
 - Az energia is tárolható és eladható készlet.
 - **(javaslat)** Egy időlépésben a fogyasztás előbb a friss termelésből fedeződik; csak a fel nem használt többlet kerül raktárba, illetve vész el.
-- **Jóváhagyva:** az uránérc és a reaktorfűtőanyag is a közös raktárhelyet foglalja; ha eltömik a raktárakat, az a játékos döntéseinek következménye. A kiégett fűtőelemnek külön kapacitása van.
+- **Jóváhagyva:** az uránérc és a reaktorfűtőanyag is a közös raktárhelyet foglalja; ha eltömik a raktárakat, az a játékos döntéseinek következménye. **Jóváhagyva (2026-12-06):** a kiégett fűtőelem is a közös raktárhelyet foglalja, egységenként **10 helyet** (korábban külön, 100 egységes tárolója volt).
 
 ## Alapárak
 
@@ -48,8 +48,8 @@
 | Gázfúrótorony (`gas-drilling-rig`) | 6 energia | 12 gáz | ~90 | +2 |
 | Olajfúrótorony (`oil-drilling-rig`) | 15 energia | 40 olaj | ~435 | +5 |
 | Finomító (`oil-refinery`) | 20 energia, 30 olaj | 25 üzemanyag | ~330 | +9 |
-| Nedves gáztisztító (`scrubbers`) | 12 energia | a közvetlenül szomszédos mezőn lévő épületek szennyezése -80% | 0 | 0 |
-| Száraz gáztisztító (`scrubber-dry`) | 6 energia | a közvetlenül szomszédos mezőn lévő épületek szennyezése -50% | 0 | 0 |
+| Nedves gáztisztító (`scrubbers`) | 12 energia | a legfeljebb 1 mezőnyire álló épületek szennyezése -80% | 0 | 0 |
+| Száraz gáztisztító (`scrubber-dry`) | 6 energia | a legfeljebb 1 mezőnyire álló épületek szennyezése -50% | 0 | 0 |
 | Gyár (`factory`) | 20 energia, 10 szén | 6 áru | ~130 | +7 |
 | Kis raktár (`warehouse`) | 2 energia | 500 egység tárhely | 0 | 0 |
 | Nagy rakodóraktár (`loading-warehouse`) | 2 energia | 1 000 egység tárhely | 0 | 0 |
@@ -88,7 +88,9 @@ A szenes erőmű nyeresége szándékosan kicsi, mert a szenet ki kell termelni;
 - **Régi mentés:** a korábban önállóan lerakott kotró és jármű betöltéskor eltűnik, és a teljes ára visszajár.
 - A helyek pontos koordinátái a modellszkriptekből számolva: `game/src/config/attachments.js`.
 
-A jóváhagyott működés szerint a nedves gáztisztító 12 energia/percet használ, és 80%-kal csökkenti a közvetlenül szomszédos mezőn lévő épületek szennyezését. A száraz gáztisztító 6 energia/percet használ, és 50%-os csökkentést ad. Mindkét típus kizárólag a közvetlenül szomszédos mezőt érinti. A csökkentés a [CO₂-szám](./game-dilemma.md#co₂-szám-a-hud-on) lassabb növekedésében jelenik meg.
+A jóváhagyott működés szerint a nedves gáztisztító 12 energia/percet használ, és 80%-kal csökkenti a hatókörében álló épületek szennyezését. A száraz gáztisztító 6 energia/percet használ, és 50%-os csökkentést ad. **Hatókör (jóváhagyva, 2026-12-06):** azok az épületek, amelyeket legfeljebb **1 szabad mező** választ el a tisztítótól, átlósan is (a kötelező térköz miatt a legközelebbi épületek pontosan 1 mezőre állnak). A régi mentések egymáshoz érő épületei is a hatókörben vannak.
+
+**Tipp (jóváhagyva, 2026-12-06):** ha a CO₂ eléri a 3%-ot, majd a 10%-ot, és még nem áll gáztisztító, a HUD egyszer-egyszer tippet ad: ha nincs feloldva, a TECH TREE-re, ha fel van oldva, az építésre irányít. A csökkentés a [CO₂-szám](./game-dilemma.md#co₂-szám-a-hud-on) lassabb növekedésében jelenik meg.
 
 **Gáztisztítók halmozódása (javaslat):** ha egy épület több gáztisztító hatókörébe esik, a csökkentések **szorzódnak** (a megmaradó kibocsátás a megmaradó hányadok szorzata), és az együttes csökkentés legfeljebb **90%**. Így a második tisztító még hasznos, de egyre kevesebbet ad, és egy épület kibocsátása soha nem nullázható ki.
 
@@ -107,6 +109,9 @@ A jóváhagyott működés szerint a nedves gáztisztító 12 energia/percet has
 
 - **Jóváhagyva:** a pálya négyzetrácsos és **végtelen**. Csak a látótávolságon belüli rész renderelődik; a [látótávolság a Settingsben állítható](./pause-menu.md#settings).
 - **Jóváhagyva:** egy épület több mezőt is foglalhat, és minden oldallal vagy sarokkal érintkező épület szomszédos.
+- **Jóváhagyva (2026-12-06):** két épület között legalább **1 szabad mező** kell, átlósan is; ennél közelebb a ghost piros, és a sáv kiírja: „Túl közel”. A rátétek (kotró, járművek) nem foglalnak mezőt, rájuk nem vonatkozik. A régi mentésekben egymáshoz érő épületek a helyükön maradnak.
+- **Jóváhagyva (2026-12-06):** az épületek 90°-onként forgathatók, lásd [Építés menete](./dashboard.md#építés-menete). A mentésben az épület `r` mezője a negyedfordulatok száma (1–3; forgatás nélkül nincs mező, így a régi mentések változatlanok). Páratlan `r` felcseréli a lefoglalt terület szélességét és mélységét; a térköz, a gáztisztító hatóköre és a díszítési bírság a forgatott területtel számol. A modell, a füst, a részecske-extrák és a rátétek helyei (kotró, járművek) a gazdaépülettel együtt fordulnak. A rátétek maguk nem forgathatók.
+- **Jóváhagyva (2026-12-06):** sűrűbb díszítés: chunkonként 4–8 elhelyezési próbálkozás (korábban 2–5). Mivel ettől a mentések díszítése új elrendezést kap, betöltéskor az épületek alá eső díszítés bírság nélkül eltűnik.
 - **Jóváhagyva:** a díszítő természeti elemek véletlenszerűen jelennek meg a pályán. Ha a játékos a helyükre épít, az **pénzbüntetéssel** jár. **Jóváhagyva:** 20 $ minden elfoglalt díszített mező után. **(javaslat)** Az építéskor vonódik le, a ghost előre mutatja.
 - **(javaslat)** A látótávolságon kívüli épületek is termelnek, fogyasztanak és növelik a CO₂-számot.
 
@@ -148,7 +153,7 @@ A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezd�
 | 2 | Nyerges vontató (`semi-truck`) | Finomító és Rakodóraktár | 600 | 1 600 |
 | 2 | Kotró (`excavator`) | Bánya | 300 | 700 |
 | 2 | Nedves gáztisztító (`scrubbers`) | legalább egy szennyező technológia | 700 | 1 500 |
-| 2 | Száraz gáztisztító (`scrubber-dry`) | legalább egy szennyező technológia | 700 | 1 500 |
+| 2 | Száraz gáztisztító (`scrubber-dry`) | legalább egy szennyező technológia | 300 | 800 |
 | 2 | Uránbánya (`uranium-mine`) | Bánya és Transzformátor | 1 800 | 4 800 |
 | 3 | Gyár (`factory`) | Erőmű, Bánya és Finomító | 1 500 | 4 200 |
 | 3 | Urándúsító (`uranium-enrichment-plant`) | Uránbánya és Transzformátor | 4 000 | 10 000 |
@@ -159,7 +164,7 @@ A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezd�
 - **Modellállapot:** a 3D modell elkészült. Ez a specifikációs módosítás a modellfájlokat nem érinti.
 - **Lánc:** Uránbánya (8 uránérc/perc) → Urándúsító (8 uránérc + 20 energia → 1 reaktorfűtőanyag/perc) → Atomerőmű (1 reaktorfűtőanyag → 200 energia + 1 kiégett fűtőelem/perc). Ezek absztrakt játékegységek, nem valós tömeg- vagy dúsítási arányok.
 - **Folyamatos készlet:** az uránbánya lelőhelye végtelen, de a kitermelést 8 egység/percre és 10 energia/percre korlátozzuk javaslatként. Így a nyersanyag nem fogy el, de a termelési lánc energia-, beruházási és környezetterhelési ára megmarad.
-- **Kiégett fűtőelem:** a reaktor a kiégett fűtőelemet a központi készletbe adja le; nincs helyszíni vagy épületenkénti tároló. A központi kiégett-fűtőelem-készlet kapacitása véges (**100 egység**, jóváhagyva). Ha a készlet betelik és nem tud új hulladékot fogadni, az atomerőmű leáll; az elszállítás után, amikor ismét van hely, újraindulhat. Külön kezelési technológia vagy modell nincs: a hulladékot fizetős elszállítási szolgáltatás távolítja el. A jóváhagyott díj 25 $/egység, automatikusan levonva. Ha nincs elég pénz az elszállításra, a szolgáltatás szünetel, a hulladék gyűlik, és a kapacitás elérésekor a reaktor leáll; ki nem fizetett díjból nem keletkezik adósság vagy hátralék. A készlet nem eladható; az elszállítás eltávolítja a játékból, külön végleges elhelyezési épület nincs modellezve.
+- **Kiégett fűtőelem:** a reaktor a kiégett fűtőelemet a központi készletbe adja le; nincs helyszíni vagy épületenkénti tároló. **Jóváhagyva (2026-12-06):** a kiégett fűtőelem a közös raktárban van, egységenként **10 raktárhelyet** foglal. Az atomerőmű csak annyit termel, amennyi kiégett fűtőelemnek van hely; teli raktárnál lelassul vagy leáll („Lassít: megtelt a raktár”), és amikor ismét van hely, újraindul. A kiégett fűtőelem a raktárba elsőként kerül be, a többi termék csak a maradó helyre. Külön kezelési technológia vagy modell nincs: a hulladékot fizetős elszállítási szolgáltatás távolítja el. **Jóváhagyva (2026-12-06):** a díj **150 $/egység** (korábban 25 $), automatikusan levonva. Ha nincs elég pénz az elszállításra, a szolgáltatás szünetel, a hulladék gyűlik és kiszorítja az árut, végül a reaktor leáll; ki nem fizetett díjból nem keletkezik adósság vagy hátralék. A készlet nem eladható; az elszállítás eltávolítja a játékból, külön végleges elhelyezési épület nincs modellezve.
 - Az uránérc, reaktorfűtőanyag és kiégett fűtőelem a központi készlet része, nem kézi eladásra szánt termék; mennyiségüket az irányítópult nem eladható készletként mutatja.
 - A kitermelés +4, a dúsítás +1, az atomenergia +0,2 pont/perc értéke játékmeneti terhelésjavaslat, nem valós CO₂-egyenérték vagy nukleáris biztonsági mutató.
 - **Járművek (jóváhagyva):** csak díszítő elemek egy kis bónusszal; nem szállítanak, nem fogyasztanak üzemanyagot, és nem mozognak (a kerekük sem forog, lásd [Animációk](./animations.md)). **Bónusz (jóváhagyva):** minden lehelyezett jármű +1% eladási árat ad, összesen legfeljebb +10%-ot. A modellszkript dobozos és konténeres nyerges vontatót ír le, de a készletben csak `semi-truck` modellmappa van; a konténeres változat nem külön játékbeli technológia.

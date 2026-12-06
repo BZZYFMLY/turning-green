@@ -4,7 +4,8 @@ import { services } from '../services.js';
 import { ModelLibrary } from '../assets/ModelLibrary.js';
 import { CardRenderer } from '../cards/CardRenderer.js';
 import { createWorldRenderer } from '../world/World.js';
-import { AudioController, AUDIO_FILES, MUSIC_URL } from '../audio/AudioController.js';
+import { AudioController, AUDIO_FILES, musicKey } from '../audio/AudioController.js';
+import { MUSIC_TRACKS } from '../config/music.js';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
 import { S } from '../strings.js';
@@ -17,7 +18,7 @@ export class BootScene extends Phaser.Scene {
   preload() {
     for (const [key, url] of Object.entries(AUDIO_FILES)) this.load.audio(key, url);
     // Without Web Audio the music cannot be decoded later, so the boot loader takes it too.
-    if (typeof this.sound.decodeAudio !== 'function') this.load.audio('music', MUSIC_URL);
+    if (typeof this.sound.decodeAudio !== 'function') for (const t of MUSIC_TRACKS) this.load.audio(musicKey(t.id), t.url);
     for (const [path, url] of Object.entries(ICONS)) this.load.image(`icon-${path.split('/').pop().replace('.png', '')}`, url);
     this.ui = new Ui(this);
     this.drawProgress(0, S.boot.sounds);

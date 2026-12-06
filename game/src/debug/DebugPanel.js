@@ -36,7 +36,7 @@ export function mountDebugPanel(getSession) {
       <div class="row"><span>CO₂ %</span><input type="number" data-k="co2" step="0.5" min="0" max="100" /><button data-set="co2">SET</button></div>
       <div class="btns"><button data-act="all">UNLOCK ALL</button><button data-act="none">LOCK ALL</button></div>
       <div class="btns"><button data-act="rain">RAIN</button><button data-act="snow">SNOW</button><button data-act="clear">CLEAR</button></div>
-      <div class="note">Extras (flame, dust, weather) show from PARTICLE QUALITY = HIGH.</div>
+      <div class="note">Extras (flame, dust, falling rain/snow) show from PARTICLE QUALITY = HIGH; the snow cover always. Buttons override the weather calendar for 2 min.</div>
       <div class="techs">${TECHS.map((t) => `<label><input type="checkbox" data-tech="${t.slug}" /> T${t.tier} ${nameOf(t.slug)}</label>`).join('')}</div>
     </div>`;
   document.body.appendChild(el);
@@ -70,9 +70,9 @@ export function mountDebugPanel(getSession) {
   el.querySelector('[data-act="all"]').addEventListener('click', () => setUnlocked(TECHS.map((t) => t.slug)));
   el.querySelector('[data-act="none"]').addEventListener('click', () => setUnlocked(free));
   for (const kind of ['rain', 'snow']) {
-    el.querySelector(`[data-act="${kind}"]`).addEventListener('click', () => getSession()?.world.fx.startWeather(kind, 120));
+    el.querySelector(`[data-act="${kind}"]`).addEventListener('click', () => getSession()?.world.fx.forceWeather(kind, 120));
   }
-  el.querySelector('[data-act="clear"]').addEventListener('click', () => { const w = getSession()?.world.fx.weatherState; if (w) w.until = w.clock; });
+  el.querySelector('[data-act="clear"]').addEventListener('click', () => getSession()?.world.fx.forceWeather(null, 120));
   el.querySelectorAll('input[data-tech]').forEach((c) => c.addEventListener('change', () => {
     const sim = simOf();
     if (!sim) return;
