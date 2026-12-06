@@ -126,6 +126,48 @@ Eredmények az elfogadott értékekkel:
 - Az atomlánc javítása számolással igazolt: az energia-építési költség 89 → 72 $/(energia/perc) (a legjobb szél- és napmegoldás 77–90 között van), a CO₂ 100 energiára 3,1 → 1,3 pont. A valódi bevételi előny egy okosabb botot igényel, amely a reaktorfűtőanyagot külön termékként is adja el (külön piaci plafon), a lánc CO₂-ját a bányánál tisztítóval csökkenti, és csak a pénz elérésekor építi meg a láncot.
 - Ugyanez igaz a J-re: a botok a fosszilis nyitásban a CO₂-keret miatt csak kb. 2 pumpjackig jutnak, ezért a J előnye kicsi az F-hez képest.
 
+## A raktárak szennyezése után (2026-12-07)
+
+**Változás:** a kis raktár 1, a nagy rakodóraktár 2 CO₂-pontot bocsát ki percenként. A kezdőállapot így 3 helyett 4 pont/perc (pumpjack + raktár).
+
+**Botjavítások (a mérés nélkülük félrevezető lett volna):**
+- A botok korábban a raktárakat is lerombolták az átálláskor, és az energiát is visszatartották („okos eladás"), így tucatnyi raktárt építettek, és a CO₂ ~120. percre elérte a határt. Most a raktárakat nem rombolják le, és az energiát mindig eladják, így a raktárak száma ésszerű marad.
+- A „P" és „I" atomos botok továbbra is megbízhatatlanok (a láncot nem építik meg, ezért a P ugyanúgy viselkedik, mint az F), az eredményükből nem vonok le következtetést.
+
+**Eredmények (szén-díj 0,25/20, seed 7, 480 percig vagy a játék végéig):**
+
+| Stratégia | vége | érték $ | eladva $ | díj $ | CO₂ % | eredmény |
+|---|---:|---:|---:|---:|---:|---|
+| A. fossil greed, sells everything at once | 312. perc | 271 882 | 561 247 | 18 552 | 20,0 | **vége** |
+| F. clean only, wind + solar mixed | 312. perc | 288 215 | 593 980 | 18 539 | 20,0 | **vége** |
+| Q. nuclear chain, starter pumpjack destroyed | 360. perc | 289 541 | 583 687 | 5 599 | 5,8 | túlél |
+| J. fossil, transition to clean at 8% CO2 | 360. perc | 335 059 | 677 489 | 8 502 | 11,8 | túlél |
+| K. fossil, transition to clean at 14% CO2 | 360. perc | 331 222 | 675 131 | 13 890 | 16,3 | túlél |
+| L. clean only, starter pumpjack destroyed | 360. perc | 287 312 | 579 257 | 5 600 | 5,8 | túlél |
+| I. nuclear | 312. perc | 277 944 | 573 402 | 18 523 | 20,0 | **vége** |
+| P. clean opening, nuclear chain as soon as it is affordable | 312. perc | 287 679 | 592 775 | 18 546 | 20,0 | **vége** |
+
+**Mérföldkő-idők (perc):**
+
+| Stratégia | 50 ezer $ | 150 ezer $ | 300 ezer $ | 600 ezer $ |
+|---|---:|---:|---:|---:|
+| A. fossil greed, sells everything at once | 83 | 131 | 197 | – |
+| F. clean only, wind + solar mixed | 78 | 122 | 186 | – |
+| Q. nuclear chain, starter pumpjack destroyed | 127 | 172 | 237 | 367 |
+| J. fossil, transition to clean at 8% CO2 | 83 | 131 | 196 | 327 |
+| K. fossil, transition to clean at 14% CO2 | 83 | 131 | 197 | 328 |
+| L. clean only, starter pumpjack destroyed | 129 | 174 | 239 | 369 |
+| I. nuclear | 83 | 131 | 195 | – |
+| P. clean opening, nuclear chain as soon as it is affordable | 78 | 122 | 186 | – |
+
+**Megállapítások:**
+- **A kezdő pumpjack + raktár (4 pont/perc) 312 perc alatt kimeríti a CO₂-keretet.** A „csak tiszta + pumpjack" (F), a fosszilis mohóság (A) és a többi, a pumpjacket megtartó bot a 312. percben véget ér, ami a korábbi 416 percnél jóval korábbi. A raktár ~25%-kal rövidíti az időt.
+- **A valóban zöld stratégiák (L, Q: a pumpjack lerombolva) túlélnek.** A CO₂-juk 5,8% a 360. percen, és innen csak a raktárak szennyeznek (1 pont/perc/raktár), tehát ~1 200 percig is bírnák.
+- **A korai átállás (J) a legjobb fenntartható stratégia:** 677 ezer $ eladás és 335 ezer $ érték 360 percre, 11,8% CO₂ mellett, szemben az L 579 ezer $ / 287 ezer $ értékével (+17%, +17%). Az 50 ezer $-t a 83. percben éri el, az L a 129.-ben.
+- **A K (átállás 14%-nál) alig különbözik a J-től** (675 ezer $, 16,3% CO₂), a korábbi átállás kevesebb CO₂-t használ el.
+- **A nukleáris lánc (Q) nem előzi meg a zöld alapot (L):** 584 ezer vs 579 ezer $, mert a botom a láncot szinte nem használja ki; az atomlánc előnye továbbra sem bizonyított méréssel.
+- **Összehasonlítás a raktárszennyezés előtti állapottal (360 perc):** a J 825 ezer $-ról 677 ezerre (−18%), az L 665 ezer $-ról 579 ezerre (−13%) esett, mert a raktárak szennyezése a CO₂-t és a szén-díjat emeli, a botok viszont ugyanannyi épületet építenek. A J előnye az L-lel szemben 24%-ról 17%-ra csökkent.
+
 ## Javaslatok
 
 - Ha a fosszilis ágnak versenyképesnek kell maradnia, érdemes a zöld árcsökkenést (`greenPerDay`, `greenPerBuild`) mérsékelni, vagy a `carbonFeePerDay` értékét 0,15 és 0,5 közé, kb. 0,25-re állítani.

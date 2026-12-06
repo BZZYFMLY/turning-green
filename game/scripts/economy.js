@@ -125,7 +125,7 @@ class Bot {
     this.think = think;
     this.opts = opts;
     this.sim = new Simulation(newGameState(SEED));
-    if (opts.destroyStarter) for (const u of [...this.sim.units]) if (u.def.pollution > 0) this.sim.destroy(u.id);
+    if (opts.destroyStarter) for (const u of [...this.sim.units]) if (u.def.pollution > 0 && !u.def.storage) this.sim.destroy(u.id);   // the warehouses stay: they hold the stock
     this.income = 0;
     this.spent = 0;
     this.sim.on('sell', (e) => { this.income += e.income; });
@@ -178,11 +178,12 @@ class Bot {
     if (sim.used() > sim.capacity() * 0.75) return this.build(sim.isUnlocked('loading-warehouse') || sim.money > 900 ? 'loading-warehouse' : 'warehouse');
     return null;
   }
-  /** Sells a product only while its market is not flooded (price factor >= 0.75), or when the warehouse is nearly full. */
+  /** Sells a product only while its market is not flooded (price factor >= 0.75, except energy), or when the warehouse is nearly full. */
   smartSell() {
     const sim = this.sim, full = sim.used() > sim.capacity() * 0.85;
     for (const p of SELLABLE) {
-      if (!full && sim.priceFactor(p.key) < 0.75) continue;
+      // energy is always sold: hoarding it only fills the warehouses, and a warehouse now pollutes
+      if (!full && p.key !== 'energy' && sim.priceFactor(p.key) < 0.75) continue;
       sim.sell(p.key, Infinity);
     }
   }
@@ -270,7 +271,7 @@ function transition(at) {
     if (!bot.notes.size) bot.notes.add(`switched at ${at}% (min ${Math.round(bot.t / 60)})`);
     // replace: keep building clean energy; destroy one polluter whenever the clean surplus covers its energy and the income allows
     if (bot.storage()) return;
-    const polluters = sim.units.filter((u) => u.def.pollution > 0 && !u.attached).sort((a, b) => b.def.pollution - a.def.pollution);
+    const polluters = sim.units.filter((u) => u.def.pollution > 0 && !u.def.storage && !u.attached).sort((a, b) => b.def.pollution - a.def.pollution);
     const p = polluters[0];
     if (p && sim.energyBalance() - (p.def.produces.energy ?? 0) > 2) { sim.destroy(p.id); return; }
     energy(bot, 'clean', true);
@@ -294,7 +295,7 @@ function hybridThenClean(at) {
     const sim = bot.sim;
     if (sim.co2Percent < at) { hybridGrowth(bot); return; }
     if (!bot.notes.size) bot.notes.add(`stopped extraction at ${at}% (min ${Math.round(bot.t / 60)})`);
-    for (const u of sim.units.filter((x) => x.def.pollution > 0 && !x.attached)) sim.destroy(u.id);
+    for (const u of sim.units.filter((x) => x.def.pollution > 0 && !x.def.storage && !x.attached)) sim.destroy(u.id);
     cleanGrowth(bot);
   };
 }
@@ -355,7 +356,7 @@ function partBots(minutes = 360) {
 function feeAware(bot) {
   const sim = bot.sim, fee = sim.carbonFee;
   for (const u of sim.units) {
-    if (u.attached || !u.def.pollution || !u.switchable || u.off) continue;
+    if (u.attached || !u.def.pollution || u.def.storage || !u.switchable || u.off) continue;
     const value = Object.entries(u.def.produces).reduce((a, [p, q]) => a + (PRODUCT[p].sellable ? q * sim.sellPrice(p) : 0), 0) * (u.excavator ? 1.5 : 1);
     const cost = u.def.pollution * (1 - (u.scrub ?? 0)) * fee + (u.def.needs.energy ?? 0) * PRODUCT.energy.price;
     if (value < cost) { sim.setOff(u.id, true); bot.notes.add('switched unprofitable polluters off'); }

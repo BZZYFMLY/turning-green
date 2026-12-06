@@ -205,7 +205,9 @@ A reform után a játékos azt jelezte, hogy a pénz túl gyorsan fogy. A részl
 - A gáztisztító hatósugarának 3 mezőre emelése a botoknál alig számít (kb. 2 perccel hosszabb élet sűrű telepen), mert a nedves tisztító csak −40% CO₂.
 - **Nem bizonyított:** az atomlánc bevételi előnye, mert a botjaim nem játsszák jól (CO₂-ba halnak, vagy a spórolás megállítja őket). A javulás számolással igazolt, a mérés okosabb botot igényel.
 
-**6. Egyéb szabályjavítások ugyanebből a körből:** raktár lerombolásakor a kapacitáson felüli készlet arányosan elvész (a kiégett fűtőelem kivétel); a talaj rácsa mindig páros számú cellából áll, így nem csúszik el fél cellával az épületekhez képest.
+**6. Raktárszennyezés (2026-12-07):** a kis raktár 1, a nagy 2 CO₂-pontot ad percenként. A pumpjacket megtartó stratégiák ~312 perc alatt elérik a 20%-ot (korábban ~416), a valóban zöldek (pumpjack lerombolva) túlélnek (5,8% CO₂ 360 percnél). A korai átállás (J) 17%-kal több bevételt ad, mint a teljes zöld (L). Részletek: [economy-strategies.md](./economy-strategies.md).
+
+**7. Egyéb szabályjavítások ugyanebből a körből:** raktár lerombolásakor a kapacitáson felüli készlet arányosan elvész (a kiégett fűtőelem kivétel); a talaj rácsa mindig páros számú cellából áll, így nem csúszik el fél cellával az épületekhez képest.
 
 ## Reprodukálás
 
