@@ -64,7 +64,7 @@ A felhasználó kérésére: `R` / `Shift+R` és ⟳ gomb a lerakási sávban, 9
 ## Kiegészítés: kotró, díszítésikonok, fejlesztői szerver (2026-12-06)
 
 - Kotró (`assets/models/excavator/`): a kanál megfordítva (backhoe), a karhenger a gém tetején a kar sarkát tolja, a kanálhenger a kar külső oldalán; hengerhosszak a löketből; a földet érő kulcskockákon a gém szöge számolt. QA átment; a játék lábnyom-táblájában a magasság 4,0 → 4,4 m.
-- A Blender MCP ebben a munkamenetben nem csatlakozott: a `.mcp.json` a szervert a `.	urning-green\.venv\...` relatív úton keresi, ami csak a `c:\development` mappából indítva helyes. A modell a telepített Blender 5.2 parancssorával készült (ugyanaz a `bpy` kód). **Nyitott döntés:** a `.mcp.json` útvonalának javítása.
+- A Blender MCP ebben a munkamenetben nem csatlakozott: a `.mcp.json` a szervert a `.\turning-green\.venv\...` relatív úton keresi, ami csak a `c:\development` mappából indítva helyes. A modell a telepített Blender 5.2 parancssorával készült (ugyanaz a `bpy` kód). **Nyitott döntés:** a `.mcp.json` útvonalának javítása.
 - Saját ikonok a díszítésnek (`forest`, `tree-field`, `bush-field`, `lake`); a Wiki listájában látszanak.
 - A Vite fejlesztői szerver az `../assets` mappát is figyeli: új ikon vagy modell újraindítás nélkül bekerül (eddig az urán-ikonok emiatt nem látszottak a futó szerveren).
 
