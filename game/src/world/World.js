@@ -145,6 +145,12 @@ export class World {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Centres the camera on a point given in cells (a unit's centre). */
+  lookAt(cell) { this.rig.target.set(cell.x * CELL, 0, cell.z * CELL); }
+
+  /** Cell under the camera's target point (shown on the HUD). */
+  get cameraCell() { return { x: Math.floor(this.rig.target.x / CELL), z: Math.floor(this.rig.target.z / CELL) }; }
+
   /** Where an attachment stands on its host (see UnitViews.slotPose). */
   slotPose(host, slot, slug) { return this.units.slotPose(host, slot, slug); }
 
@@ -233,6 +239,24 @@ export class World {
   toScreen(v) {
     const p = v.clone().project(this.camera);
     return { x: (p.x * 0.5 + 0.5) * this.width, y: (-p.y * 0.5 + 0.5) * this.height, visible: p.z < 1 };
+  }
+
+  /**
+   * Where a world point is seen from the camera, for the HUD markers. Works beyond the far plane and behind the
+   * camera, where the projection alone is misleading (beyond the far plane its depth says "not visible", behind the
+   * camera its x/y are mirrored).
+   * @returns {{ x: number, y: number, behind: boolean, dirX: number, dirY: number, far: boolean }}
+   *   x/y: projected pixel position (meaningful only when not behind); dirX/dirY: screen direction of the point
+   *   (y down) taken from camera space, right both ahead and behind; far: beyond the render distance (not drawn)
+   */
+  viewOf(v) {
+    const cs = v.clone().applyMatrix4(this.camera.matrixWorldInverse);   // camera looks down -z
+    const behind = cs.z > -this.camera.near;
+    const p = v.clone().project(this.camera);
+    return {
+      x: (p.x * 0.5 + 0.5) * this.width, y: (-p.y * 0.5 + 0.5) * this.height,
+      behind, dirX: cs.x, dirY: -cs.y, far: -cs.z > this.renderDistance,
+    };
   }
 
   /** Distance from the camera to the nearest working instance of the given slugs (for engine sounds). */

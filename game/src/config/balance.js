@@ -6,7 +6,7 @@ export const BALANCE = {
   startMoney: 1000,                 // (javaslat)
   startStock: { energy: 150 },      // approved; 0 coal is a proposal
   energyLoss: 0.1,                  // lost without a transformer
-  spentFuelRemovalFee: 150,         // $ per unit, automatic (approved 2026-12-06; spent fuel takes 10 storage places each)
+  spentFuelRemovalFee: 10,          // $ per unit, taken away only by hand on the MARKET page (approved 2026-12-06)
   decorationFine: 20,               // $ per decorated cell built over
   specializationDiscount: 0.1,
   vehicleBonusEach: 0.01,

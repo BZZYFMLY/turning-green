@@ -7,6 +7,7 @@ A képernyők és a köztük lévő átmenetek. Minden képernyő külön Phaser
 
 Main Menu
 ├── WIKI ──────────────► Asset Wiki ──────────── BACK ──► Main Menu
+├── TUTORIAL ──────────► Útmutató ────────────── BACK ──► Main Menu
 ├── SETTINGS ──────────► Settings ─────────────── zár ──► Main Menu
 ├── NEW GAME ──────────► Game 3D (új mentés)
 └── CONTINUE (mentés) ─► Game 3D (betöltött mentés)
@@ -23,9 +24,13 @@ Game 3D (HUD mindig látszik)
 │                        ├── FŐMENÜ ──► Main Menu
 │                        └── FOLYTATÁS ─► mentési kártyák ─► BETÖLTÉS ─► Game 3D (másik mentés)
 └── Tab / HUD-gomb ────► In-Game Menu (irányítópult; a játék fut)
-                         ├── STATISTICS
+                         ├── MARKET
+                         ├── BUILDINGS ── nyíl / HUD-jelölő ─► Game 3D (kamera az épületen)
                          ├── TECH TREE
                          ├── BUILD ── kártya 2× ─► Game 3D (ghost elhelyezés)
+                         ├── TUTORIAL
+                         ├── WIKI
+                         ├── SETTINGS
                          └── X / Tab / Esc ─► Game 3D
 ```
 
@@ -33,10 +38,11 @@ Game 3D (HUD mindig látszik)
 |---|---|
 | Main Menu, mobil képernyő | [main-menu.md](./main-menu.md) |
 | Asset Wiki | [Wiki_page.md](./Wiki_page.md) |
+| Tutorial (útmutató) | [tutorial.md](./tutorial.md) |
 | Settings | [pause-menu.md#settings](./pause-menu.md#settings) (a főmenüben ugyanezek) |
 | Pause Menu | [pause-menu.md](./pause-menu.md) |
 | Game Over | [game-dilemma.md](./game-dilemma.md#co₂-szám-a-hud-on) |
-| In-Game Menu (irányítópult), HUD | [dashboard.md](./dashboard.md); oldalanként: [statistics](./in-game-menu/statistics.md), [tech-tree](./in-game-menu/tech-tree.md), [build-menu](./in-game-menu/build-menu.md) |
+| In-Game Menu (irányítópult), HUD | [dashboard.md](./dashboard.md); oldalanként: [market](./in-game-menu/market.md), [tech-tree](./in-game-menu/tech-tree.md), [build-menu](./in-game-menu/build-menu.md) |
 
 - **Jóváhagyva:** a pause menü és az irányítópult két külön képernyő; a pause menü megállítja a játékot, az irányítópult mögött a játék fut.
 - **(javaslat)** A `Tab` billentyű és a HUD-gomb az irányítópult megnyitására.

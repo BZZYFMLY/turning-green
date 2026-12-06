@@ -1,20 +1,26 @@
-// In-game dashboard (spec/dashboard.md): navigation on the left (STATISTICS, TECH TREE, BUILD, WIKI),
+// In-game dashboard (spec/dashboard.md): navigation on the left (MARKET, BUILDINGS, TECH TREE, BUILD, TUTORIAL, WIKI, SETTINGS),
 // the selected page on the right, X to close. The game keeps running behind it.
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { services } from '../services.js';
 import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
-import { buildStatistics } from './dashboard/statisticsPage.js';
+import { buildMarket } from './dashboard/marketPage.js';
+import { buildBuildingsPage } from './dashboard/buildingsPage.js';
+import { buildSettingsPage } from './dashboard/settingsPage.js';
 import { buildTechTree } from './dashboard/techTreePage.js';
 import { buildBuildPage } from './dashboard/buildPage.js';
 import { buildWikiPage } from './dashboard/wikiPage.js';
+import { buildTutorialPage } from './dashboard/tutorialPage.js';
 
 const PAGES = [
-  { key: 'statistics', label: () => S.statistics, build: buildStatistics },
+  { key: 'market', label: () => S.market, build: buildMarket },
+  { key: 'buildings', label: () => S.buildingsNav, build: buildBuildingsPage },
   { key: 'techtree', label: () => S.techTree, build: buildTechTree },
   { key: 'build', label: () => S.build, build: buildBuildPage },
+  { key: 'tutorial', label: () => S.tutorialNav, build: buildTutorialPage },
   { key: 'wiki', label: () => S.wiki, build: buildWikiPage },
+  { key: 'settings', label: () => S.settings, build: buildSettingsPage },
 ];
 
 export class DashboardScene extends Phaser.Scene {
@@ -58,8 +64,10 @@ export class DashboardScene extends Phaser.Scene {
     ui.blocker(0, 52, this.scale.width, this.scale.height - 52);
     ui.rect(r.x, r.y, r.w, r.h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 10 });
     ui.rect(r.x, r.y, navW, r.h, T.navy, 0.9, { radius: 10 });
+    // Seven pages: on a short window the buttons move closer so they stay above the note at the bottom.
+    const step = Math.max(40, Math.min(56, Math.floor((r.h - 120) / PAGES.length)));
     PAGES.forEach((p, k) => {
-      ui.button(r.x + 14, r.y + 18 + k * 56, navW - 28, 44, p.label(), () => { this.memory.page = p.key; this.needsBuild = true; },
+      ui.button(r.x + 14, r.y + 18 + k * step, navW - 28, Math.min(44, step - 6), p.label(), () => { this.memory.page = p.key; this.needsBuild = true; },
         { style: 'outline', size: 15, selected: this.memory.page === p.key });
     });
     ui.text(r.x + 16, r.y + r.h - 84, S.dash.keepsRunning, { size: 12, color: T.c.dim });
@@ -80,6 +88,7 @@ export class DashboardScene extends Phaser.Scene {
     this.page = def.build(this.pageUi, this.pageRect, {
       scene: this,
       sim: this.session.sim,
+      session: this.session,
       memory,
       rebuild: () => { this.pageDirty = true; },
       place: (slug) => this.session.startPlacing(slug),

@@ -21,6 +21,9 @@ Az alábbi táblákban a fájlnevek a készletek `icons/` mappájára vonatkozna
 | `coal.png` | Temaki `boulder2.svg`, `boulder1.svg` | három darabból összerakott kupac |
 | `fuel.png` | Maki `fuel.svg` | – |
 | `goods.png` | Temaki `storage.svg` | – |
+| `uranium-ore.png` | saját (`src/uranium-ore.svg`) | kőzetdarab kivágott sugárzásjellel (2026-12-06) |
+| `reactor-fuel.png` | saját (`src/reactor-fuel.svg`) | három fűtőelem-rúd két távtartóval (2026-12-06) |
+| `spent-fuel.png` | saját (`src/spent-fuel.svg`) | hulladékhordó kivágott sugárzásjellel (2026-12-06) |
 
 ## Energia
 

@@ -7,6 +7,7 @@
 //   'toast' (text, kind)  a short message on the HUD
 //   'menu' (open)         a menu that stops the game (pause, game over) opened or closed (GameScene ducks the music)
 //   'placed' (slug)       a building or attachment was placed (GameScene plays the sound)
+//   'tracked'             the set of buildings with a HUD marker changed (eye on the BUILDINGS page)
 // The session knows nothing about audio or rendering; the GameScene turns these events into sounds.
 import Phaser from 'phaser';
 import { PlacementController } from './PlacementController.js';
@@ -32,9 +33,14 @@ export class GameSession extends Phaser.Events.EventEmitter {
     /** @type {{ id: number, x: number, y: number } | null} building whose info popup is open */
     this.selection = null;
     /** Dashboard page state that survives closing and reopening it; a new session starts fresh. */
-    this.dashboardMemory = { page: 'statistics', sell: {}, scroll: {}, techSelected: null, buildSelected: null };
+    this.dashboardMemory = { page: 'market', sell: {}, scroll: {}, techSelected: null, buildSelected: null };
+    /** Buildings whose marker the HUD shows (eye switched on, BUILDINGS page); for this session only. */
+    this.tracked = new Set();
 
-    const offDestroy = sim.on('destroy', (e) => { if (e.unit.id === this.selection?.id) this.deselect(); });
+    const offDestroy = sim.on('destroy', (e) => {
+      if (e.unit.id === this.selection?.id) this.deselect();
+      if (this.tracked.delete(e.unit.id)) this.emit('tracked');
+    });
     // Lethal CO2 ends the game (spec/game-dilemma.md): everything stops and the GAME OVER window opens.
     const offGameOver = sim.on('gameover', () => {
       this.placement.stop();
@@ -100,6 +106,20 @@ export class GameSession extends Phaser.Events.EventEmitter {
   startPlacing(slug) {
     this.toggleDashboard(false);
     this.placement.start(slug);
+  }
+
+  /** Eye on the BUILDINGS page: shows or hides the HUD marker of a building. */
+  toggleTracked(id) {
+    if (!this.tracked.delete(id)) this.tracked.add(id);
+    this.emit('tracked');
+  }
+
+  /** Arrow on the BUILDINGS page or a HUD marker: closes the dashboard and centres the camera on the building. */
+  jumpTo(id) {
+    const u = this.sim.unit(id);
+    if (!u) return;
+    this.toggleDashboard(false);
+    this.world.lookAt(u.host?.center ?? u.center);
   }
 
   select(id, x, y) { this.selection = { id, x, y }; this.emit('select', id, x, y); }

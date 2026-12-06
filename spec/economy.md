@@ -21,9 +21,9 @@
 | Üzemanyag (`fuel`) | igen | 30 $ | finomító | – |
 | Áru (`goods`) | igen | 45 $ | gyár | – |
 | Energia (`energy`) | igen | 3 $ | erőmű, hőerőmű, szél, nap, atomerőmű | szinte minden épület |
-| Uránérc | nem | – | uránbánya | urándúsító |
-| Reaktorfűtőanyag | nem | – | urándúsító | atomerőmű |
-| Kiégett fűtőelem | nem (díjas elszállítás, 25 $/egység) | – | atomerőmű | – |
+| Uránérc (`uraniumOre`) | igen (2026-12-06) | 10 $ (javaslat) | uránbánya (+ kotró) | urándúsító |
+| Reaktorfűtőanyag (`reactorFuel`) | igen (2026-12-06) | 220 $ (javaslat) | urándúsító | atomerőmű |
+| Kiégett fűtőelem (`spentFuel`) | nem; kézi elszállítás 10 $/db, 10 raktárhelyet foglal | – | atomerőmű | – |
 
 ## Járművek
 

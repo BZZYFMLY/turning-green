@@ -1,7 +1,9 @@
 // HUD (spec/dashboard.md#hud-állandó-kijelző): money, energy balance, the single CO2 score, days,
 // game speed (1x / 2x / 5x), pause/play emblem and a dashboard button; also the placement hint, the building
-// info popup, toasts and the one-off scrubber tip.
+// info popup, toasts and the one-off scrubber tip. Also the camera's cell next to the storage, and a marker at the
+// screen edge for every building whose eye is on (BUILDINGS page) while it is off the screen.
 import Phaser from 'phaser';
+import * as THREE from 'three';
 import { Ui, T, money, num } from '../ui/Ui.js';
 import { S, nameOf, effectOf, categoryName, reasonText } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
@@ -12,6 +14,7 @@ const BAR_H = 52;
 /** CO2 levels (%) at which the scrubber tip is shown once each, while no scrubber stands (approved 2026-12-06). */
 const SCRUB_TIP_AT = [3, 10];
 const TIP_MS = 7000;
+const MARKER_R = 22;   // marker radius (px)
 
 export class HudScene extends Phaser.Scene {
   constructor() { super('Hud'); }
@@ -24,6 +27,10 @@ export class HudScene extends Phaser.Scene {
     this.infoUi = new Ui(this, 50);
     this.hintUi = new Ui(this, 40);
     this.toastUi = new Ui(this, 60);
+    this.markerUi = new Ui(this, 30);
+    this.markers = [];
+    this.markerKey = null;
+    this.markerPos = new THREE.Vector3();
     this.info = null;   // { id, x, y } of the open info popup
     this.debug = false;
     this.last = {};
@@ -35,12 +42,13 @@ export class HudScene extends Phaser.Scene {
     const onSelect = (id, x, y) => { this.info = { id, x, y }; this.infoLayout = null; this.refreshInfo(); };
     const onDeselect = () => { this.info = null; this.infoLayout = null; this.infoUi.clear(); };
     const onToast = (text, kind) => this.toast(text, kind);
-    s.on('select', onSelect).on('deselect', onDeselect).on('toast', onToast);
+    const onTracked = () => { this.markerKey = null; };
+    s.on('select', onSelect).on('deselect', onDeselect).on('toast', onToast).on('tracked', onTracked);
     // A new language redraws everything.
     this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; this.infoLayout = null; if (this.info) this.refreshInfo(); } });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off('resize', this.onResize);
-      s.off('select', onSelect).off('deselect', onDeselect).off('toast', onToast);
+      s.off('select', onSelect).off('deselect', onDeselect).off('toast', onToast).off('tracked', onTracked);
       this.offSettings();
     });
   }
@@ -54,7 +62,7 @@ export class HudScene extends Phaser.Scene {
     ui.rect(0, 0, W, BAR_H, T.navy, 0.88);
     ui.blocker(0, 0, W, BAR_H);
     const H = S.hud;
-    const cells = [[H.money, 'money'], [H.energy, 'energy'], [H.co2(BALANCE.co2Lethal), 'co2'], [H.day, 'day'], [H.storage, 'storage']];
+    const cells = [[H.money, 'money'], [H.energy, 'energy'], [H.co2(BALANCE.co2Lethal), 'co2'], [H.day, 'day'], [H.storage, 'storage'], [H.camera, 'camera']];
     const speeds = BALANCE.speeds, sw = 42;
     const speedX = W - 244 - speeds.length * (sw + 4);
     const cw = Math.min(190, (speedX - 24) / cells.length);
@@ -99,6 +107,9 @@ export class HudScene extends Phaser.Scene {
     this.set('day', String(sim.day));
     const used = sim.used(), cap = sim.capacity();
     this.set('storage', `${Math.floor(used)} / ${cap}`, used >= cap - 0.5 ? T.c.warn : T.c.text);
+    const cam = this.session.world.cameraCell;
+    this.set('camera', `${cam.x}, ${cam.z}`);
+    this.updateMarkers();
     this.pauseBtn.setKind(sim.paused ? 'play' : 'pause');
     if (this.shownSpeed !== sim.speed) this.needsBuild = true;
     this.scrubTip(time);
@@ -111,6 +122,69 @@ export class HudScene extends Phaser.Scene {
     this.updateHint();
     this.infoTimer = (this.infoTimer ?? 0) + delta;
     if (this.info && this.infoTimer > 400) { this.infoTimer = 0; this.refreshInfo(); }
+  }
+
+  // ---------- markers of tracked buildings ----------
+  /**
+   * A marker with the building's icon for every tracked building (eye on, BUILDINGS page). It hides while the
+   * building's centre is on the screen and otherwise sits on the screen edge in the building's direction (where
+   * the camera has to move: WASD or the arrow keys that way), with a small arrow pointing outwards. A building in
+   * the screen's direction but beyond the render distance (not drawn) gets the marker over its place, without the
+   * arrow. Clicking a marker moves the camera there.
+   */
+  updateMarkers() {
+    const s = this.session, sim = this.sim, world = s.world;
+    const ids = [...s.tracked].filter((id) => sim.unit(id));
+    const W = this.scale.width, H = this.scale.height;
+    const key = `${ids.join(',')}|${W}x${H}`;
+    if (key !== this.markerKey) {
+      this.markerKey = key;
+      this.markerUi.clear();
+      this.markers = ids.map((id) => {
+        const u = sim.unit(id);
+        const g = this.markerUi.graphics();
+        const img = this.markerUi.image(0, 0, `icon-${u.slug}`, MARKER_R * 1.25);
+        const z = this.markerUi.zone(0, 0, MARKER_R * 2, MARKER_R * 2);
+        z.on('pointerup', () => s.jumpTo(id));
+        return { id, g, img, z };
+      });
+    }
+    const cx = W / 2, cy = (BAR_H + H) / 2;
+    const edge = MARKER_R + 10;
+    const left = edge, right = W - edge, top = BAR_H + edge, bottom = H - edge;
+    for (const mk of this.markers) {
+      const u = sim.unit(mk.id);
+      const c = world.units.center(mk.id);
+      const p = u && c ? world.viewOf(this.markerPos.set(c.x, u.def.h / 2, c.z)) : null;
+      const inView = !!p && !p.behind && p.x >= 0 && p.x <= W && p.y >= BAR_H && p.y <= H;
+      const hidden = !p || (inView && !p.far);
+      mk.g.setVisible(!hidden); mk.img?.setVisible(!hidden); mk.z.input.enabled = !hidden;
+      if (hidden) continue;
+      let mx, my, a = null;
+      if (inView) {
+        // Ahead but beyond the render distance: over its place, kept inside the screen.
+        mx = Math.min(right, Math.max(left, p.x)); my = Math.min(bottom, Math.max(top, p.y));
+      } else {
+        // Off the screen: on the edge, in the direction seen from the camera (right ahead and behind).
+        let dx = p.behind ? p.dirX : p.x - cx, dy = p.behind ? p.dirY : p.y - cy;
+        if (!dx && !dy) dy = 1;
+        const t = Math.min(dx ? ((dx > 0 ? right : left) - cx) / dx : Infinity, dy ? ((dy > 0 ? bottom : top) - cy) / dy : Infinity);
+        mx = cx + dx * t; my = cy + dy * t;
+        a = Math.atan2(dy, dx);
+      }
+      const g = mk.g;
+      g.clear();
+      g.fillStyle(T.accent, 1);
+      const tip = MARKER_R + 9, base = MARKER_R - 2, half = 0.42;
+      if (a !== null) {
+        g.fillTriangle(mx + Math.cos(a) * tip, my + Math.sin(a) * tip,
+          mx + Math.cos(a + half) * base, my + Math.sin(a + half) * base, mx + Math.cos(a - half) * base, my + Math.sin(a - half) * base);
+      }
+      g.fillStyle(T.navy, 0.92); g.fillCircle(mx, my, MARKER_R);
+      g.lineStyle(2, T.accent, 1); g.strokeCircle(mx, my, MARKER_R);
+      mk.img?.setPosition(mx, my);
+      mk.z.setPosition(mx - MARKER_R, my - MARKER_R);
+    }
   }
 
   /** A tip when CO2 grows and no scrubber stands yet (spec/buildings-and-tech-tree.md#légszűrők). */
