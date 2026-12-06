@@ -266,7 +266,7 @@ export class Simulation {
     return Math.min(BALANCE.vehicleBonusMax, n * BALANCE.vehicleBonusEach);
   }
   /** Units of a product whose sale within the recovery time halves its price (J2). */
-  marketDepth(product) { return BALANCE.marketDepth / Math.max(1, PRODUCT[product].price); }
+  marketDepth(product) { return BALANCE.marketDepth * (BALANCE.marketDepthMul[product] ?? 1) / Math.max(1, PRODUCT[product].price); }
   /** How much of the full price a product sells for now (1 = full, 0.5 = half), after recent sales (J2). */
   priceFactor(product) { return 1 / (1 + (this.state.market[product] ?? 0) / this.marketDepth(product)); }
   /** Price of the next unit now (vehicle bonus and market saturation included). */

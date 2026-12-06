@@ -81,6 +81,51 @@ Eredmények az elfogadott értékekkel:
 
 Értékelés: a fosszilis nyitás megtérül (a fosszilis botok 96–105 percig bírják, korábban 82–85-ig), de a CO₂-keret továbbra is megöli őket. A tiszta ág viszont már lassabban gazdagodik, és az átállás drága, vagyis az „előbb fosszilis, aztán tiszta" választás valódi kompromisszum lett. A tiszta ág még így is túlél minden futásban, mert a botoknak nincs döntési nyomásuk. Emberi játékosnál az időjárás és a kisebb pénz ennél nagyobb kockázat.
 
+## Hangolás: korai átállás, atomlánc, teljes zöld (2026-12-06)
+
+**Kérés:** a korai (8%-os) átállás térüljön meg jobban, az atomlánc legyen versenyképesebb és jövedelmezőbb, a teljes zöld stratégia legyen kevésbé profitábilis.
+
+### Fontos mérési felismerés
+
+- **Minden pusztán energiát eladó bot ugyanahhoz a piaci plafonhoz ér.** Az árképzés termékenként ugyanannyi értéket enged percenként (`marketDepth · ln2 / marketHalfLife` ≈ 5 200 $/perc 30 000-es mélységnél), így 150 perc után a stratégiák bevétele szinte azonos. A különbség csak abban van, **mikor érik el a plafont** és **hány külön terméket adnak el**.
+- **A „csak tiszta" (F) bot nem tisztán zöld:** megtartja a kezdő pumpjacket, annak CO₂-ja (3 pont/perc) a 360. percre 17,3%-ra nő, és a **416. percben véget ér a játék**. A valóban zöld stratégia az **L** (a pumpjack lerombolva).
+
+### Mit módosítottam
+
+| Szabály | Eddig | Most | Cél |
+|---|---|---|---|
+| Energia piaci mélysége (`marketDepthMul.energy`) | 1,0 | **0,6** | a csak energiát eladó (teljes zöld) stratégia plafonja −40% |
+| Zöld ár: naponta / épületenként / alsó korlát | 0,5% / 1,5% / 50% | **1,5% / 0,5% / 50%** | a késői (átállós) építés olcsóbb, a korai zöld teljes áron indul |
+| Szélerőmű / napelempark / napelemfarm termelés | 12 / 15 / 30 | **10 / 12 / 26** | a zöld lassabban nő |
+| Szén / olaj / gáz ára | 8 / 12 / 9 | **10 / 15 / 11** | a fosszilis nyitás gyorsabban hoz tőkét |
+| Atomerőmű termelés | 200 | **240** | atomenergia $/energia: 89 → 72 (szél 90, nap 83, farm 77) |
+| Atomlánc építés / feloldás | 22 800 / 13 800 | **15 200 / 8 700** | olcsóbb belépés |
+| Uránbánya kibocsátás | 4 | **1,5** | az atomlánc CO₂-ja 5,2 → 2,7 pont/perc |
+| Uránérc / reaktorfűtőanyag ára | 10 / 220 | **14 / 450** | a lánc melléktermékei is jövedelmeznek |
+| Kiégett fűtőelem elszállítása | 50 $ | **30 $** | olcsóbb hulladékkezelés |
+
+### Eredmény (360 perc, szén-díj 0,25/20)
+
+| Stratégia | eladva $ | érték* $ | CO₂ % | megjegyzés |
+|---|---:|---:|---:|---|
+| F. csak tiszta + kezdő pumpjack | 834 137 | 411 623 | 17,3 | **a 416. percben véget ér** |
+| J. fosszilis, átállás 8%-nál | **824 749** | **405 261** | **8,6** | fenntartható |
+| K. fosszilis, átállás 14%-nál | 839 719 | 405 513 | 16,8 | |
+| **L. teljes zöld (pumpjack lerombolva)** | **665 328** | **333 714** | **0** | **J-nél 19% kevesebb bevétel, 18% kisebb érték** |
+| A. fosszilis mohóság | 669 708 | 327 145 | 17,3 | a CO₂ miatt a játék véget ér |
+
+*érték = pénz + a megépített épületek kifizetett árának fele (a botok mindent újra befektetnek, a puszta pénz félrevezető).
+
+- **A korai átállás (J) most 24%-kal több bevételt és 21%-kal nagyobb értéket ad, mint a teljes zöld (L)**, és fenntartható marad (8,6% CO₂). Az L az 50 000 $-t a 130., a J a 84. percben éri el.
+- **A teljes zöld (L) a hangolás előtti ~1,12 millió $ eladásról 665 ezerre esett** (−41%).
+- **J és F azonos bevételű,** de az F ténylegesen nem tisztán zöld és a 416. percig él.
+
+### Ami NEM bizonyított
+
+- **Az atomlánc előnye botokkal nem mérhető jól.** Az „I" bot a CO₂ miatt 100 perc körül véget ér, a „P"/„Q" botok pedig vagy nem építik meg a láncot (ha nem spórolnak), vagy a spórolás megállítja a növekedésüket (Q: 386 ezer $ 360 percre). Az eredményüket **nem** használom érvként.
+- Az atomlánc javítása számolással igazolt: az energia-építési költség 89 → 72 $/(energia/perc) (a legjobb szél- és napmegoldás 77–90 között van), a CO₂ 100 energiára 3,1 → 1,3 pont. A valódi bevételi előny egy okosabb botot igényel, amely a reaktorfűtőanyagot külön termékként is adja el (külön piaci plafon), a lánc CO₂-ját a bányánál tisztítóval csökkenti, és csak a pénz elérésekor építi meg a láncot.
+- Ugyanez igaz a J-re: a botok a fosszilis nyitásban a CO₂-keret miatt csak kb. 2 pumpjackig jutnak, ezért a J előnye kicsi az F-hez képest.
+
 ## Javaslatok
 
 - Ha a fosszilis ágnak versenyképesnek kell maradnia, érdemes a zöld árcsökkenést (`greenPerDay`, `greenPerBuild`) mérsékelni, vagy a `carbonFeePerDay` értékét 0,15 és 0,5 közé, kb. 0,25-re állítani.

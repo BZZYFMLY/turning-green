@@ -26,16 +26,16 @@
 
 | Nyersanyag | Ár |
 |---|---|
-| Szén | 8 $ |
-| Olaj | 12 $ |
-| Gáz | 9 $ |
+| Szén | 10 $ |
+| Olaj | 15 $ |
+| Gáz | 11 $ |
 | Energia | 3 $ |
 | Üzemanyag | 30 $ |
 | Áru | 45 $ |
-| Uránérc **(javaslat, 2026-12-06)** | 10 $ |
-| Reaktorfűtőanyag **(javaslat, 2026-12-06)** | 220 $ |
+| Uránérc **(javaslat, 2026-12-06)** | 14 $ |
+| Reaktorfűtőanyag **(javaslat, 2026-12-06)** | 450 $ |
 
-Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve többet ér (1 egység → 200 energia = 600 $), mint eladva.
+Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve többet ér (1 egység → 240 energia = 720 $), mint eladva.
 
 ## Épületek
 
@@ -46,9 +46,9 @@ Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve tö
 | Erőmű (`powerplant`) | 6 szén (2026-12-06 előtt 10) | 40 energia | ~72 | +6 |
 | Hőerőmű (`power-station`) | 40 szén | 200 energia | ~280 | +10 |
 | Transzformátor (`transformer-station`) | – | megszünteti a 10%-os energiaveszteséget | 0 | 0 |
-| Napelempark (`solar-park`) | – | 15 energia | 45 | 0 |
-| Napelemfarm (`solar-farm`) | – | 30 energia | 90 | 0 |
-| Szélerőmű (`wind-turbine`) | – | 12 energia | 36 | 0 |
+| Napelempark (`solar-park`) | – | 12 energia | 36 | 0 |
+| Napelemfarm (`solar-farm`) | – | 26 energia | 78 | 0 |
+| Szélerőmű (`wind-turbine`) | – | 10 energia | 30 | 0 |
 | Pumpjack (`oil-pumpjack`) | 3 energia | 8 olaj | ~87 | +3 |
 | Gázfúrótorony (`gas-drilling-rig`) | 6 energia | 12 gáz | ~90 | +2 |
 | Olajfúrótorony (`oil-drilling-rig`) | 15 energia | 40 olaj | ~435 | +5 |
@@ -64,9 +64,9 @@ Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve tö
 | Tó (`lake`) | – | díszítő elem | 0 | 0 |
 | Famező (`tree-field`) | – | díszítő elem | 0 | 0 |
 | Bokormező (`bush-field`) | – | díszítő elem | 0 | 0 |
-| Uránbánya (`uranium-mine`) | 10 energia | 8 uránérc | TBD | +4 |
+| Uránbánya (`uranium-mine`) | 10 energia | 8 uránérc | TBD | +1,5 (2026-12-06 előtt 4) |
 | Urándúsító (`uranium-enrichment-plant`) **(javaslat)** | 20 energia, 8 uránérc | 1 reaktorfűtőanyag | TBD | +1 |
-| Atomerőmű (`nuclear-plant`) **(javaslat)** | 1 reaktorfűtőanyag | 200 energia, 1 kiégett fűtőelem | TBD | +0,2 |
+| Atomerőmű (`nuclear-plant`) **(javaslat)** | 1 reaktorfűtőanyag | 240 energia, 1 kiégett fűtőelem | TBD | +0,2 |
 | Nyerges vontató (`semi-truck`) | – | dísz és kis bónusz | 0 | +2 |
 
 A szenet ki kell termelni; szenet vásárolni nem lehet. A szénerőmű 2026-12-06 óta olcsó, gyors, piszkos áramforrás (6 szén → 40 energia), vagyis valódi korai kísértés. A tiszta energiaág célja, hogy alternatívát adjon a fosszilis termelésre; a napelempark és a napelemfarm szennyezése 0 pont/perc. **Jóváhagyva (2026-12-06):** a szélerőmű esőben, a napelempark és a napelemfarm hótakaró alatt nem termel (az [időjárás-naptár](./lighting-shadows-particles.md#részecske-extrák-megvalósítva) szerint; a HUD előre jelzi). Napszak nincs. A szénerőmű 2026-12-06 óta 6 szenet kér, így a „gyors, olcsó, piszkos áram” valódi korai kísértés (megtérülése a szélerőműével azonos).
@@ -148,7 +148,7 @@ A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezd�
 | 1 | Napelempark (`solar-park`) | nincs; a tiszta energiaág közvetlenül elérhető | 0 | 1 000 |
 | 1 | Erőmű (`powerplant`) | Bánya | 300 | 1 200 |
 
-**Zöld árcsökkenés (jóváhagyva, 2026-12-06):** a tiszta ág (szélerőmű, napelempark, napelemfarm) építési ára minden játéknappal 0,5%-kal és minden megépített tiszta épülettel 1,5%-kal csökken, legfeljebb a listaár 50%-áig (2026-12-06 után élesítve: korábban 1%, 3%, 40%) (`BALANCE.green*`). A szakosodási kedvezmény erre szorzódik. Valós háttér: a nagyerőművi napelemes áram ára 2010 és 2023 között kb. 90%-kal csökkent (IRENA); lásd [gazdasági vizsgálat](../plans/economy-review.md).
+**Zöld árcsökkenés (jóváhagyva, 2026-12-06):** a tiszta ág (szélerőmű, napelempark, napelemfarm) építési ára minden játéknappal 1,5%-kal és minden megépített tiszta épülettel 0,5%-kal csökken, legfeljebb a listaár 50%-áig (2026-12-06 után hangolva: korábban 1%, 3%, 40%; az idő számít többet, hogy a későn, olcsón átálló is nyerjen) (`BALANCE.green*`). A szakosodási kedvezmény erre szorzódik. Valós háttér: a nagyerőművi napelemes áram ára 2010 és 2023 között kb. 90%-kal csökkent (IRENA); lásd [gazdasági vizsgálat](../plans/economy-review.md).
 | 1 | Transzformátor (`transformer-station`) | legalább egy energiatermelő technológia | 250 | 800 |
 | 1 | Gázfúrótorony (`gas-drilling-rig`) | Pumpjack és legalább egy energiatermelő technológia | 400 | 1 400 |
 | 1 | Rakodóraktár (`loading-warehouse`) | Raktár | 200 | 500 |
@@ -162,15 +162,15 @@ A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezd�
 | 2 | Kotró (`excavator`) | Bánya | 300 | 700 |
 | 2 | Nedves gáztisztító (`scrubbers`) | legalább egy szennyező technológia | 700 | 1 500 |
 | 2 | Száraz gáztisztító (`scrubber-dry`) | legalább egy szennyező technológia | 300 | 800 |
-| 2 | Uránbánya (`uranium-mine`) | Bánya és Transzformátor | 1 800 | 4 800 |
+| 2 | Uránbánya (`uranium-mine`) | Bánya és Transzformátor | 1 200 | 3 200 (2026-12-06 előtt 4 800) |
 | 3 | Gyár (`factory`) | Erőmű, Bánya és Finomító | 1 500 | 4 200 |
-| 3 | Urándúsító (`uranium-enrichment-plant`) | Uránbánya és Transzformátor | 4 000 | 6 000 (2026-12-06 előtt 10 000) |
-| 4 | Atomerőmű (`nuclear-plant`) | Urándúsító és Transzformátor | 8 000 | 12 000 (2026-12-06 előtt 20 000) |
+| 3 | Urándúsító (`uranium-enrichment-plant`) | Uránbánya és Transzformátor | 2 500 | 4 000 (2026-12-06 előtt 10 000) |
+| 4 | Atomerőmű (`nuclear-plant`) | Urándúsító és Transzformátor | 5 000 | 8 000 (2026-12-06 előtt 20 000) |
 
 ### Uránág: működési javaslatok és korlátozások
 
 - **Modellállapot:** a 3D modell elkészült. Ez a specifikációs módosítás a modellfájlokat nem érinti.
-- **Lánc:** Uránbánya (8 uránérc/perc) → Urándúsító (8 uránérc + 20 energia → 1 reaktorfűtőanyag/perc) → Atomerőmű (1 reaktorfűtőanyag → 200 energia + 1 kiégett fűtőelem/perc). Ezek absztrakt játékegységek, nem valós tömeg- vagy dúsítási arányok.
+- **Lánc:** Uránbánya (8 uránérc/perc) → Urándúsító (8 uránérc + 20 energia → 1 reaktorfűtőanyag/perc) → Atomerőmű (1 reaktorfűtőanyag → 240 energia + 1 kiégett fűtőelem/perc). Ezek absztrakt játékegységek, nem valós tömeg- vagy dúsítási arányok.
 - **Folyamatos készlet:** az uránbánya lelőhelye végtelen, de a kitermelést 8 egység/percre és 10 energia/percre korlátozzuk javaslatként. Így a nyersanyag nem fogy el, de a termelési lánc energia-, beruházási és környezetterhelési ára megmarad.
 - **Kiégett fűtőelem:** a reaktor a kiégett fűtőelemet a központi készletbe adja le; nincs helyszíni vagy épületenkénti tároló. **Jóváhagyva (2026-12-06):** a kiégett fűtőelem a közös raktárban van, egységenként **10 raktárhelyet** foglal. Az atomerőmű csak annyit termel, amennyi kiégett fűtőelemnek van hely; teli raktárnál lelassul vagy leáll („Lassít: megtelt a raktár”), és amikor ismét van hely, újraindul. A kiégett fűtőelem a raktárba elsőként kerül be, a többi termék csak a maradó helyre. Külön kezelési technológia vagy modell nincs: a hulladékot fizetős elszállítási szolgáltatás távolítja el. **Jóváhagyva (2026-12-06):** az elszállítás **kézi**: a [MARKET](./dashboard.md#kiégett-fűtőelem-elszállítás) oldalon a játékos indítja, **50 $/darab** (2026-12-06 óta; előtte 10 $), és csak annyit, amennyire a pénze elég. Automatikus elszállítás nincs, a `SELL ALL` sem viszi el. Amíg nem szállítják el, a hulladék gyűlik és kiszorítja az árut, végül a reaktor leáll; adósság nem keletkezik. A készlet nem eladható; az elszállítás eltávolítja a játékból, külön végleges elhelyezési épület nincs modellezve.
 - **Jóváhagyva (2026-12-06):** az uránérc és a reaktorfűtőanyag eladható a MARKET oldalon (tartalékkal, mint a többi termék); a kiégett fűtőelem nem adható el, csak elszállítható.

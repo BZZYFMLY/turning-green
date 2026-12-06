@@ -6,7 +6,7 @@ export const BALANCE = {
   startMoney: 1000,                 // (javaslat)
   startStock: { energy: 150 },      // approved; 0 coal is a proposal
   energyLoss: 0.1,                  // lost without a transformer
-  spentFuelRemovalFee: 50,          // $ per unit, taken away only by hand on the MARKET page (economy review J8, 2026-12-06)
+  spentFuelRemovalFee: 30,          // $ per unit, taken away only by hand on the MARKET page (economy review J8, 2026-12-06)
   decorationFine: 20,               // $ per decorated cell built over
   specializationDiscount: 0.1,
   vehicleBonusEach: 0.01,
@@ -30,10 +30,11 @@ export const BALANCE = {
   carbonFeePerDay: 0.25,            // J6: polluters pay $ per CO2 point; the fee grows by this much every game day
   carbonFeeMax: 20,                 //     ... up to this many $ per point
   marketHalfLife: 240,              // J2: seconds until half of a flooded market recovers (2 game days)
+  marketDepthMul: { energy: 0.6 }, // per-product factor of the market depth: energy saturates sooner (a pure-energy economy is capped)
   marketDepth: 30000,               //     $ of base value sold within the recovery time that halves a product's price
-  greenPerDay: 0.995,               // J4: clean build prices x this every game day (the world learns) ...
-  greenPerBuild: 0.985,              //     ... and x this for every clean building the player has built (own experience)
-  greenFloor: 0.5,                  //     never below 40% of the list price
+  greenPerDay: 0.985,               // J4: clean build prices x this every game day (the world learns) ...
+  greenPerBuild: 0.995,              //     ... and x this for every clean building the player has built (own experience)
+  greenFloor: 0.5,                  //     never below this share of the list price
   switchOnMinutes: 5,               // energy rule: a building it switched off goes back on if the production surplus
                                     //     covers it, or the stored energy covers the deficit for this many minutes
 };

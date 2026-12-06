@@ -39,7 +39,7 @@ Kapcsolódó specek: [Főmenü](./main-menu.md#gombok) · [Irányítópult](./da
 | 6 | Energia, alapanyag, raktár | energiaszabály (tárolt energiából teljes erő, kifogyáskor leállás és kézi visszakapcsolás), transzformátor, időjárásfüggő szél és nap, termelés ki/be, alapanyagok, közös raktár; a BUILDINGS oldal |
 | 7 | Eladás (MARKET) | csúszka, tartalék, SELL ALL, piaci telítődés, kördiagram |
 | 8 | Szennyezés és gáztisztítók | összegződő CO₂, szmog; 3 mezős hatókör, CO₂ −20% / −40%, szmog −50% / −80%; emelkedő szén-díj; a felesleges szennyező kikapcsolása |
-| 9 | Atomenergia | a lánc; kiégett fűtőelem: 10 raktárhely, kézi elszállítás 50 $/db; urántermékek eladása |
+| 9 | Atomenergia | a lánc; kiégett fűtőelem: 10 raktárhely, kézi elszállítás 30 $/db; urántermékek eladása |
 | 10 | Mentés, időjárás, tippek | pause menü és 3 mentés; eső és hó naptár szerint (a szél és a nap termelését is megállítja); tippek (energia, gáztisztító elhelyezése, sebesség, piac, szén-díj) |
 
 - A szövegek angolul és magyarul a `game/src/i18n/texts.js` `tutorial` csoportjában vannak. **Ha egy szabály vagy szám változik (árak, billentyűk, határértékek), az útmutatót is frissíteni kell.**

@@ -15,21 +15,21 @@
 
 | Termék | Eladható | Ár | Előállítja | Felhasználja |
 |---|---|---:|---|---|
-| Szén (`coal`) | igen | 8 $ | szénbánya (+ kotró) | erőmű, hőerőmű, gyár |
-| Olaj (`oil`) | igen | 12 $ | pumpjack, olajfúrótorony | finomító |
-| Gáz (`gas`) | igen | 9 $ | gázfúrótorony | – |
+| Szén (`coal`) | igen | 10 $ | szénbánya (+ kotró) | erőmű, hőerőmű, gyár |
+| Olaj (`oil`) | igen | 15 $ | pumpjack, olajfúrótorony | finomító |
+| Gáz (`gas`) | igen | 11 $ | gázfúrótorony | – |
 | Üzemanyag (`fuel`) | igen | 30 $ | finomító | – |
 | Áru (`goods`) | igen | 45 $ | gyár | – |
 | Energia (`energy`) | igen | 3 $ | erőmű, hőerőmű, szél, nap, atomerőmű | szinte minden épület |
-| Uránérc (`uraniumOre`) | igen (2026-12-06) | 10 $ (javaslat) | uránbánya (+ kotró) | urándúsító |
-| Reaktorfűtőanyag (`reactorFuel`) | igen (2026-12-06) | 220 $ (javaslat) | urándúsító | atomerőmű |
-| Kiégett fűtőelem (`spentFuel`) | nem; kézi elszállítás 50 $/db, 10 raktárhelyet foglal | – | atomerőmű | – |
+| Uránérc (`uraniumOre`) | igen (2026-12-06) | 14 $ (javaslat) | uránbánya (+ kotró) | urándúsító |
+| Reaktorfűtőanyag (`reactorFuel`) | igen (2026-12-06) | 450 $ (javaslat) | urándúsító | atomerőmű |
+| Kiégett fűtőelem (`spentFuel`) | nem; kézi elszállítás 30 $/db, 10 raktárhelyet foglal | – | atomerőmű | – |
 
 ## Piac, szén-díj, zöld árak (jóváhagyva, 2026-12-06)
 
 A [gazdasági vizsgálat](../plans/economy-review.md) alapján. Részletek: [Játékmeneti dilemma](./game-dilemma.md#gazdasági-szabályok-2026-12-06).
 
-- **Piaci telítődés:** egy termék ára az elmúlt napokban eladott mennyiséggel csökken, és idővel visszaáll. Egy eladás bevétele az ár integrálja (a darabolt eladás nem ad többet). Állandók: `BALANCE.marketDepth`, `marketHalfLife`.
+- **Piaci telítődés:** egy termék ára az elmúlt napokban eladott mennyiséggel csökken, és idővel visszaáll. Egy eladás bevétele az ár integrálja (a darabolt eladás nem ad többet). Állandók: `BALANCE.marketDepth`, `marketDepthMul`, `marketHalfLife`. **Az energia piaca 40%-kal sekélyebb** (`marketDepthMul.energy` = 0,6; 2026-12-06): a csak energiát eladó stratégia bevétele korlátos, ezért a tiszta ág nem skálázódik végtelenül.
 - **Szén-díj:** minden kibocsátott CO₂-pontért fizetni kell; a díj naponta 0,25 $/ponttal nő, legfeljebb 20 $/pontig (`carbonFeePerDay`, `carbonFeeMax`). Csak a meglévő pénzből vonódik le, adósság nincs.
 - **Zöld árcsökkenés:** a szél- és napenergia építése idővel és tapasztalattal olcsóbb (lásd [Épületek](./buildings-and-tech-tree.md#technológiafeloldási-és-építési-költségek-javaslat)).
 

@@ -107,6 +107,7 @@ function partBudget() {
 
 // ---------------------------------------------------------------- 3. bots
 const SEED = 7;
+const MILESTONES = [50000, 150000, 300000, 600000];   // cumulative sales ($): the minute a bot reaches them
 const STEP = 10;            // decision interval (game seconds)
 
 /** Building places on a widening square spiral, 12 cells apart, away from the starting buildings. */
@@ -133,6 +134,7 @@ class Bot {
     this.t = 0;
     this.log = [];
     this.notes = new Set();
+    this.milestone = {};
   }
   get money() { return this.sim.money; }
   has(slug) { return this.sim.count(slug); }
@@ -192,6 +194,7 @@ class Bot {
       this.t += STEP;
       if (this.opts.smartSell) this.smartSell(); else sim.sellAll();
       sim.dispose('spentFuel', sim.stock('spentFuel'));
+      for (const m of MILESTONES) if (this.milestone[m] === undefined && this.income >= m) this.milestone[m] = Math.round(this.t / 60);
       this.think(this);
       if (marks.includes(this.t / 60)) this.mark();
     }
@@ -202,7 +205,7 @@ class Bot {
     const sim = this.sim;
     const emission = sim.units.reduce((a, u) => a + u.emission, 0);
     this.log.push({ min: Math.round(this.t / 60), over, money: Math.round(sim.money), income: Math.round(this.income), co2: sim.co2Percent,
-      emission, fees: Math.round(sim.state.carbonFees), buildings: sim.units.filter((u) => !u.attached).length });
+      emission, fees: Math.round(sim.state.carbonFees), worth: Math.round(sim.money + 0.5 * sim.state.buildings.reduce((a, p) => a + p.paid, 0)), buildings: sim.units.filter((u) => !u.attached).length });
   }
 }
 
@@ -302,6 +305,24 @@ function nuclearGrowth(bot) {
   if (!sim.count('nuclear-plant')) { if (sim.co2Percent < 8) fossilGrowth(bot); else cleanGrowth(bot); if (sim.money > 26000) { bot.build('uranium-mine'); bot.build('uranium-enrichment-plant'); bot.build('nuclear-plant'); } return; }
   for (const p of sim.units.filter((u) => u.def.branch === 'fossil' && !u.attached)) { if (sim.energyBalance() - (p.def.produces.energy ?? 0) > 5) { sim.destroy(p.id); return; } }
   energy(bot, 'nuclear');
+}
+
+/** Clean opening (wind/solar), then the whole uranium chain and reactors as soon as the money is there; clean fills the gaps. */
+function cleanThenNuclear(bot) {
+  const sim = bot.sim;
+  if (bot.storage()) return;
+  const chainReady = sim.count('nuclear-plant') > 0;
+  if (!chainReady) {
+    const need = sim.count('uranium-mine') ? (sim.count('uranium-enrichment-plant') ? 0 : 1) : 2;
+    const cost = (need >= 2 ? DEF['uranium-mine'].build + DEF['uranium-mine'].unlock : 0) + (need >= 1 ? DEF['uranium-enrichment-plant'].build + DEF['uranium-enrichment-plant'].unlock : 0) + DEF['nuclear-plant'].build + DEF['nuclear-plant'].unlock;
+    // before 45 min it grows with clean energy; after that it saves for the chain and builds only what keeps the energy positive
+    if (sim.money < cost * 1.05) { if (bot.t < 45 * 60) cleanGrowth(bot); else { bot.storage(); energy(bot, 'clean'); } return; }
+  }
+  // keep one reactor per enrichment line; more lines once the first reactor runs
+  if (sim.count('uranium-mine') < 2 && (!sim.count('uranium-mine') || (bot.surplus('uraniumOre') < 8 && bot.surplus('reactorFuel') < 1))) { if (bot.build('uranium-mine')) return; }
+  if (!sim.count('uranium-enrichment-plant') || bot.surplus('reactorFuel') < 1) { if (bot.build('uranium-enrichment-plant')) return; }
+  if (sim.count('nuclear-plant') < sim.count('uranium-enrichment-plant')) { if (bot.build('nuclear-plant')) return; }
+  energy(bot, 'clean');
 }
 
 function partBots(minutes = 360) {
@@ -418,15 +439,20 @@ function partStrategies(minutes = 240) {
     new Bot('M. fossil, buildings 12 cells apart, wet scrubbers (1 per polluter)', (b) => fossilGrowth(b, { scrubbers: true }), { smartSell: true }),
     new Bot('N. fossil, buildings 5 cells apart, wet scrubbers cover several', (b) => { fossilGrowth(b); scrubCluster(b); }, { smartSell: true, spacing: 5 }),
     new Bot('O. fossil, buildings 5 cells apart, no scrubbers', fossilGrowth, { smartSell: true, spacing: 5 }),
+    new Bot('Q. nuclear chain, starter pumpjack destroyed', cleanThenNuclear, { smartSell: true, destroyStarter: true }),
     new Bot('J. fossil, transition to clean at 8% CO2', transition(8), { smartSell: true }),
     new Bot('K. fossil, transition to clean at 14% CO2', transition(14), { smartSell: true }),
     new Bot('L. clean only, starter pumpjack destroyed', cleanMixed, { smartSell: true, destroyStarter: true }),
     new Bot('H. hybrid (clean energy, oil/gas extraction), fee-aware', (b) => { hybridGrowth(b); feeAware(b); }, { smartSell: true }),
     new Bot('I. nuclear', nuclearGrowth, { smartSell: true }),
+    new Bot('P. clean opening, nuclear chain as soon as it is affordable', cleanThenNuclear, { smartSell: true }),
   ];
   const marks = [30, 60, 120, 240, 360].filter((m) => m <= minutes);
   const summary = [];
+  // ONLY=F,J,P runs just the strategies with these letters
+  const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
   for (const b of bots) {
+    if (only && !only.includes(b.name[0])) continue;
     b.run(minutes);
     console.log(`### ${b.name}${b.notes.size ? `  (${[...b.notes].join('; ')})` : ''}`);
     console.log(`${lpad('min', 5)}${lpad('money $', 11)}${lpad('sold $ total', 14)}${lpad('fees $', 10)}${lpad('CO2 %', 8)}${lpad('CO2/min', 9)}${lpad('buildings', 11)}`);
@@ -435,9 +461,11 @@ function partStrategies(minutes = 240) {
     const l = b.log[b.log.length - 1];
     summary.push({ name: b.name, ...l });
   }
-  console.log('### Summary\n');
-  console.log(`${pad('strategy', 62)}${lpad('end min', 8)}${lpad('money $', 10)}${lpad('sold $', 11)}${lpad('fees $', 9)}${lpad('CO2 %', 7)}${lpad('bldgs', 7)}  result`);
-  for (const r of summary) console.log(`${pad(r.name, 62)}${lpad(r.min, 8)}${lpad(r.money, 10)}${lpad(r.income, 11)}${lpad(r.fees, 9)}${lpad(r.co2.toFixed(1), 7)}${lpad(r.buildings, 7)}  ${r.over ? 'GAME OVER' : 'survived'}`);
+  console.log('### Time to cumulative sales (minute): ' + MILESTONES.map((m) => `${m / 1000}k`).join(' / ') + '\n');
+  for (const b of bots) if (!only || only.includes(b.name[0])) console.log(`${pad(b.name, 62)}${MILESTONES.map((m) => lpad(b.milestone[m] ?? '-', 7)).join('')}`);
+  console.log('\n### Summary\n');
+  console.log(`${pad('strategy', 62)}${lpad('end min', 8)}${lpad('worth $', 10)}${lpad('money $', 10)}${lpad('sold $', 11)}${lpad('fees $', 9)}${lpad('CO2 %', 7)}${lpad('bldgs', 7)}  result`);
+  for (const r of summary) console.log(`${pad(r.name, 62)}${lpad(r.min, 8)}${lpad(r.worth, 10)}${lpad(r.money, 10)}${lpad(r.income, 11)}${lpad(r.fees, 9)}${lpad(r.co2.toFixed(1), 7)}${lpad(r.buildings, 7)}  ${r.over ? 'GAME OVER' : 'survived'}`);
 }
 
 if (part === 'all' || part === 'units') { partUnits(); partRoi(); }

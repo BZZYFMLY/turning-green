@@ -57,10 +57,11 @@ const place = (sim, slug, i, j, host) => {
     `factory ${f.status}, warehouses ${w1.ratio} / ${w2.ratio}`);
   check('the shutdown is announced once', events.length === 1 && events[0] === 'factory', JSON.stringify(events));
   check('no surplus for the factory (15 - 4 = 11 < 20) and no stored energy: it cannot be switched on', sim.canSwitchOn(f.id).reason === 'noEnergySurplus' && !sim.setOff(f.id, false).ok);
-  // 9/min short: 5 minutes of it (45) in stock lets it go back on; it runs on the stock and stops again when it is empty.
-  sim.debugSet({ stock: { energy: 44 } });
-  check('44 stored < 9 x 5 minutes: still not', !sim.canSwitchOn(f.id).ok && near(sim.canSwitchOn(f.id).storedNeeded, 45, 1e-6));
-  sim.debugSet({ stock: { energy: 46 } });
+  // the factory (20) is short by the deficit: 5 minutes of it in stock lets it go back on; it runs on the stock and stops again when it is empty.
+  const deficit = 20 - (DEF['solar-park'].produces.energy - 4), need = deficit * 5;
+  sim.debugSet({ stock: { energy: need - 1 } });
+  check('less than 5 minutes of the deficit stored: still not', !sim.canSwitchOn(f.id).ok && near(sim.canSwitchOn(f.id).storedNeeded, need, 1e-6));
+  sim.debugSet({ stock: { energy: need + 1 } });
   check('5 minutes of stored energy for the deficit: it can be switched on, and runs at full power', sim.setOff(f.id, false).ok && (run(sim, 1), f.ratio === 1 && !f.off));
   run(sim, 60 * 6);
   check('when the stock runs dry again, the energy rule switches it off again', f.off && f.p.offBy === 'energy');

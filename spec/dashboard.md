@@ -100,7 +100,7 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 
 ### Kiégett fűtőelem: elszállítás
 
-**Jóváhagyva (2026-12-06):** a kiégett fűtőelem az utolsó sor. Ugyanúgy csúszkával állítható, de `SELL` helyett `REMOVE` (`ELSZÁLLÍTÁS`) gomb van: az elszállítás **50 $/darab** (2026-12-06 óta; előtte 10 $), a játékos fizeti, és csak annyit szállít el, amennyire a pénz elég. Automatikus elszállítás nincs, a `SELL ALL` sem viszi el. Amíg el nem szállítják, egységenként 10 raktárhelyet foglal. Tartalék nincs; a sor végén a díj és a helyfoglalás látszik.
+**Jóváhagyva (2026-12-06):** a kiégett fűtőelem az utolsó sor. Ugyanúgy csúszkával állítható, de `SELL` helyett `REMOVE` (`ELSZÁLLÍTÁS`) gomb van: az elszállítás **30 $/darab** (2026-12-06 óta; előtte 10 $), a játékos fizeti, és csak annyit szállít el, amennyire a pénz elég. Automatikus elszállítás nincs, a `SELL ALL` sem viszi el. Amíg el nem szállítják, egységenként 10 raktárhelyet foglal. Tartalék nincs; a sor végén a díj és a helyfoglalás látszik.
 
 ## Buildings
 
