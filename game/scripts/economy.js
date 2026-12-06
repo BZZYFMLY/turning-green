@@ -1,0 +1,321 @@
+// Economy probe for the balance review (plans/economy-review.md). Uses the real rules engine (src/sim/simulation.js).
+// Run: npm run economy            (all parts)
+//      npm run economy -- units   (only the per-building table)
+// Part 1: per-building economics at full rate (inputs and energy valued at their sale price = opportunity cost).
+// Part 2: the carbon budget: the lethal CO2 level is a fixed total of points, so every polluter has a "$ per point".
+// Part 3: scripted players (bots) with different strategies, simulated for hours of game time.
+// The bots are simple and deterministic (fixed seed); they show tendencies, not optimal play.
+import { Simulation, newGameState } from '../src/sim/simulation.js';
+import { BALANCE } from '../src/config/balance.js';
+import { PRODUCT } from '../src/config/products.js';
+import { DEF, TECHS } from '../src/config/buildings.js';
+
+const part = process.argv[2] ?? 'all';
+const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toFixed(d) : '∞');
+const pad = (s, n) => String(s).padEnd(n);
+const lpad = (s, n) => String(s).padStart(n);
+const BUDGET = BALANCE.co2Full * BALANCE.co2Lethal / 100;   // lethal total of CO2 points
+
+// ---------------------------------------------------------------- 1. per-building economics
+/** Net value per minute of one building at full rate; energy output after the 10% loss unless a transformer stands. */
+function unitEconomics(slug, transformer = true) {
+  const d = DEF[slug];
+  const loss = transformer ? 1 : 1 - BALANCE.energyLoss;
+  const out = Object.entries(d.produces).reduce((a, [k, q]) => a + q * (k === 'energy' ? loss : 1) * PRODUCT[k].price, 0);
+  const inp = Object.entries(d.needs).reduce((a, [k, q]) => a + q * PRODUCT[k].price, 0);
+  const spent = (d.produces.spentFuel ?? 0) * BALANCE.spentFuelRemovalFee;   // waste has to be taken away
+  const net = out - inp - spent;
+  const cost = d.build + d.unlock;
+  return { slug, branch: d.branch ?? '-', tier: d.tier, cost, build: d.build, net, pollution: d.pollution,
+    payback: net > 0 ? cost / net : Infinity, perPoint: d.pollution > 0 ? net / d.pollution : Infinity };
+}
+
+function partUnits() {
+  console.log('\n## 1. Per-building economics (full rate, transformer present, inputs at sale price)\n');
+  console.log(`${pad('building', 26)}${pad('branch', 8)}${lpad('cost $', 8)}${lpad('net $/min', 11)}${lpad('CO2/min', 9)}${lpad('payback min', 13)}${lpad('$ per CO2 pt', 14)}`);
+  const rows = TECHS.filter((t) => t.kind === 'building').map((t) => unitEconomics(t.slug)).sort((a, b) => b.net - a.net);
+  for (const r of rows) {
+    console.log(`${pad(r.slug, 26)}${pad(r.branch, 8)}${lpad(r.cost, 8)}${lpad(fmt(r.net, 1), 11)}${lpad(r.pollution || '-', 9)}${lpad(fmt(r.payback), 13)}${lpad(r.pollution ? fmt(r.perPoint, 1) : '-', 14)}`);
+  }
+  // Energy only: what one unit of energy per minute costs to build, per technology (incl. its fuel chain).
+  console.log('\n### Energy: build cost per 1 energy/min of NET capacity (fuel chain included, transformer present)\n');
+  const chains = [
+    ['wind-turbine', { 'wind-turbine': 1 }],
+    ['solar-park', { 'solar-park': 1 }],
+    ['solar-farm', { 'solar-farm': 1 }],
+    ['powerplant + 1 coal mine', { powerplant: 1, 'coal-mine': 1 }],
+    ['power-station + 4 coal mines', { 'power-station': 1, 'coal-mine': 4 }],
+    ['nuclear (1 plant + 1 enrichment + 1 mine)', { 'nuclear-plant': 1, 'uranium-enrichment-plant': 1, 'uranium-mine': 1 }],
+  ];
+  console.log(`${pad('chain', 44)}${lpad('build $', 9)}${lpad('net energy/min', 16)}${lpad('$ per energy/min', 18)}${lpad('CO2/min', 9)}${lpad('CO2 per 100 energy', 20)}`);
+  for (const [name, set] of chains) {
+    let cost = 0, energy = 0, co2 = 0, coal = 0, ore = 0, rf = 0;
+    for (const [slug, n] of Object.entries(set)) {
+      const d = DEF[slug];
+      cost += n * d.build;
+      energy += n * ((d.produces.energy ?? 0) - (d.needs.energy ?? 0));
+      co2 += n * d.pollution;
+      coal += n * ((d.produces.coal ?? 0) - (d.needs.coal ?? 0));
+      ore += n * ((d.produces.uraniumOre ?? 0) - (d.needs.uraniumOre ?? 0));
+      rf += n * ((d.produces.reactorFuel ?? 0) - (d.needs.reactorFuel ?? 0));
+    }
+    const note = coal < 0 ? ` (coal short by ${-coal}/min)` : ore < 0 || rf < 0 ? ' (fuel short)' : '';
+    console.log(`${pad(name + note, 44)}${lpad(cost, 9)}${lpad(fmt(energy, 1), 16)}${lpad(fmt(cost / energy, 1), 18)}${lpad(co2, 9)}${lpad(fmt(co2 / energy * 100, 1), 20)}`);
+  }
+}
+
+/**
+ * Return on investment of a building that gets its energy from solar parks (bought with it, pro rata):
+ * net $/min per $ invested, and the doubling time if all income is reinvested (ln 2 / rate).
+ */
+function partRoi() {
+  console.log('\n### Return per $ when the energy comes from solar parks bought with it (all income reinvested)\n');
+  const solar = unitEconomics('solar-park');
+  const perEnergy = DEF['solar-park'].build / DEF['solar-park'].produces.energy;   // $ of solar per 1 energy/min
+  console.log(`${pad('building (+ its solar share)', 32)}${lpad('invest $', 10)}${lpad('net $/min', 11)}${lpad('% per min', 11)}${lpad('doubling min', 14)}${lpad('CO2/min', 9)}`);
+  const rows = [];
+  for (const t of TECHS.filter((x) => x.kind === 'building' && (Object.keys(x.produces).length))) {
+    const d = DEF[t.slug];
+    const e = (d.needs.energy ?? 0);
+    const invest = d.build + d.unlock + e * perEnergy;
+    const out = Object.entries(d.produces).reduce((a, [k, q]) => a + q * PRODUCT[k].price, 0);
+    const inp = Object.entries(d.needs).filter(([k]) => k !== 'energy').reduce((a, [k, q]) => a + q * PRODUCT[k].price, 0);
+    const net = out - inp - (d.produces.spentFuel ?? 0) * BALANCE.spentFuelRemovalFee;
+    rows.push({ slug: t.slug, invest, net, rate: net / invest, co2: d.pollution });
+  }
+  rows.sort((a, b) => b.rate - a.rate);
+  for (const r of rows) console.log(`${pad(r.slug, 32)}${lpad(Math.round(r.invest), 10)}${lpad(fmt(r.net, 1), 11)}${lpad(fmt(r.rate * 100, 2), 11)}${lpad(r.rate > 0 ? fmt(Math.log(2) / r.rate) : '-', 14)}${lpad(r.co2 || '-', 9)}`);
+  void solar;
+}
+
+// ---------------------------------------------------------------- 2. carbon budget
+function partBudget() {
+  console.log(`\n## 2. Carbon budget: game over at ${BALANCE.co2Lethal}% = ${BUDGET} CO2 points in total (never decreases)\n`);
+  console.log(`${pad('polluter', 26)}${lpad('CO2/min', 9)}${lpad('alone: min to 20%', 19)}${lpad('$ per point', 13)}${lpad('$ from the whole budget', 25)}${lpad('with wet scrubber', 19)}`);
+  const wetCost = DEF.scrubbers.needs.energy * PRODUCT.energy.price;   // $/min of energy the scrubber burns
+  const rows = TECHS.filter((t) => t.pollution > 0 && t.kind === 'building').map((t) => unitEconomics(t.slug)).sort((a, b) => b.perPoint - a.perPoint);
+  for (const r of rows) {
+    // one wet scrubber per polluter (-80%); its energy is a cost; one scrubber can serve several neighbours in practice
+    const scrubbedPerPoint = (r.net - wetCost) / (r.pollution * (1 - DEF.scrubbers.scrub));
+    console.log(`${pad(r.slug, 26)}${lpad(r.pollution, 9)}${lpad(fmt(BUDGET / r.pollution), 19)}${lpad(fmt(r.perPoint, 1), 13)}${lpad(fmt(r.perPoint * BUDGET), 25)}${lpad(fmt(scrubbedPerPoint, 1) + ' $/pt', 19)}`);
+  }
+}
+
+// ---------------------------------------------------------------- 3. bots
+const SEED = 7;
+const STEP = 10;            // decision interval (game seconds)
+
+/** Building places on a widening square spiral, 12 cells apart, away from the starting buildings. */
+function* slots() {
+  for (let ring = 1; ring < 40; ring++) {
+    for (let a = -ring; a <= ring; a++) {
+      for (const [i, j] of [[a, -ring], [a, ring], [-ring, a], [ring, a]]) yield [i * 12, j * 12];
+    }
+  }
+}
+
+class Bot {
+  constructor(name, think, opts = {}) {
+    this.name = name;
+    this.think = think;
+    this.sim = new Simulation(newGameState(SEED));
+    if (opts.destroyStarter) for (const u of [...this.sim.units]) if (u.def.pollution > 0) this.sim.destroy(u.id);
+    this.income = 0;
+    this.spent = 0;
+    this.sim.on('sell', (e) => { this.income += e.income; });
+    this.places = [...slots()];
+    this.next = 0;
+    this.t = 0;
+    this.log = [];
+    this.notes = new Set();
+  }
+  get money() { return this.sim.money; }
+  has(slug) { return this.sim.count(slug); }
+  surplus(p) { return this.sim.rates.produced[p] - this.sim.links.demand[p]; }
+  /** Unlocks (when needed) and builds one building if the money is there (keeps `reserve` $ back). */
+  build(slug, reserve = 0) {
+    const sim = this.sim, d = DEF[slug];
+    const unlock = sim.isUnlocked(slug) ? 0 : d.unlock;
+    if (!sim.isUnlocked(slug) && !sim.prereqMet(slug)) return null;
+    if (sim.money < unlock + sim.buildPrice(slug) + reserve + 60) return null;   // + room for a decoration fine
+    if (unlock) sim.unlock(slug);
+    // Places are used in order: the pointer only moves on, so a search never re-checks the filled ones.
+    for (let k = this.next; k < this.places.length; k++) {
+      const [i, j] = this.places[k];
+      const chk = sim.canPlace(slug, i, j);
+      if (chk.reason === 'noMoney') return null;
+      if (chk.ok) {
+        const r = sim.build(slug, i, j);
+        if (r.ok) { this.spent += r.unit.p.paid + unlock; this.next = k + 1; return r.unit; }
+      }
+    }
+    return null;
+  }
+  /** A wet scrubber 1 free cell to the left of a building (one per polluter). */
+  scrub(u) {
+    const sim = this.sim;
+    if (!sim.isUnlocked('scrubbers')) { if (sim.money < DEF.scrubbers.unlock + DEF.scrubbers.build + 100) return false; sim.unlock('scrubbers'); }
+    if (sim.money < sim.buildPrice('scrubbers') + 60) return false;
+    const r = sim.build('scrubbers', u.p.i - 2, u.p.j);
+    if (r.ok) { this.spent += r.unit.p.paid; return true; }
+    return false;
+  }
+  attach(slug, host) {
+    const sim = this.sim;
+    if (!sim.isUnlocked(slug)) { if (!sim.prereqMet(slug) || sim.money < DEF[slug].unlock + DEF[slug].build) return null; sim.unlock(slug); }
+    const r = sim.build(slug, 0, 0, { host: host.id });
+    return r.ok ? r.unit : null;
+  }
+  storage() {
+    const sim = this.sim;
+    if (sim.used() > sim.capacity() * 0.75) return this.build(sim.isUnlocked('loading-warehouse') || sim.money > 900 ? 'loading-warehouse' : 'warehouse');
+    return null;
+  }
+  run(minutes) {
+    const sim = this.sim;
+    const marks = [30, 60, 120, 240, 360].filter((m) => m <= minutes);
+    while (this.t < minutes * 60 && !sim.ended) {
+      for (let k = 0; k < STEP / BALANCE.simStep; k++) sim.step(BALANCE.simStep);
+      this.t += STEP;
+      sim.sellAll();
+      sim.dispose('spentFuel', sim.stock('spentFuel'));
+      this.think(this);
+      if (marks.includes(this.t / 60)) this.mark();
+    }
+    if (sim.ended) this.mark(true);
+    return this;
+  }
+  mark(over = false) {
+    const sim = this.sim;
+    const emission = sim.units.reduce((a, u) => a + u.emission, 0);
+    this.log.push({ min: Math.round(this.t / 60), over, money: Math.round(sim.money), income: Math.round(this.income), co2: sim.co2Percent,
+      emission, buildings: sim.units.filter((u) => !u.attached).length });
+  }
+}
+
+// ---- strategies
+/** Keeps energy positive with the given producer choice (force: add capacity anyway); returns true when it acted. */
+function energy(bot, kind, force = false) {
+  const sim = bot.sim;
+  const bal = sim.energyBalance();
+  if (!force && bal >= 4 && sim.stock('energy') > 40) return false;
+  if (kind === 'fossil') {
+    // Opening: a coal chain (mine + plant = $2000) does not fit the starting $1000; building the mine first
+    // soft-locks the game (see the 'naive fossil' bot), so a wind turbine comes first until the chain is affordable.
+    if (!sim.count('powerplant') && !sim.count('power-station') && sim.money < 2200) return !!bot.build('wind-turbine');
+    if (bot.surplus('coal') < 10) return !!bot.build('coal-mine');
+    if (sim.isUnlocked('power-station') || sim.money > 4500) { if (bot.surplus('coal') >= 40) return !!bot.build('power-station'); return !!bot.build('coal-mine'); }
+    return !!bot.build('powerplant');
+  }
+  if (kind === 'nuclear') {
+    if (!sim.count('nuclear-plant')) return energy(bot, 'clean', force);
+    if (bot.surplus('reactorFuel') < 1 && bot.surplus('uraniumOre') < 8) return !!bot.build('uranium-mine');
+    if (bot.surplus('reactorFuel') < 1) return !!bot.build('uranium-enrichment-plant');
+    return !!bot.build('nuclear-plant');
+  }
+  // clean: the best $ per energy/min that is unlocked or unlockable
+  if (!sim.count('transformer-station') && sim.count('wind-turbine') + sim.count('solar-park') >= 2) return !!bot.build('transformer-station');
+  if (sim.money > 3200 && sim.prereqMet('solar-farm')) return !!bot.build('solar-farm');
+  return !!(bot.build('solar-park') ?? bot.build('wind-turbine'));
+}
+
+/** Fossil profit: more extraction and processing, ignoring CO2. */
+function fossilGrowth(bot, { scrubbers = false } = {}) {
+  const sim = bot.sim;
+  if (bot.storage()) return;
+  if (energy(bot, 'fossil')) return;
+  if (sim.count('coal-mine') && sim.isUnlocked('excavator') === false && sim.money > 1200) { const m = sim.unitsOf('coal-mine').find((u) => !u.excavator); if (m) bot.attach('excavator', m); }
+  for (const m of sim.unitsOf('coal-mine')) if (!m.excavator && sim.isUnlocked('excavator') && sim.money > 800) bot.attach('excavator', m);
+  let u = null;
+  if (sim.prereqMet('oil-refinery') && bot.surplus('oil') >= 30 && sim.money > 4500) u = bot.build('oil-refinery');
+  else if (sim.prereqMet('factory') && bot.surplus('coal') >= 10 && sim.money > 6000) u = bot.build('factory');
+  else if (sim.prereqMet('oil-drilling-rig') && sim.money > 4500) u = bot.build('oil-drilling-rig');
+  else if (!sim.count('transformer-station') && sim.money > 1300) u = bot.build('transformer-station');
+  else if (sim.prereqMet('gas-drilling-rig') && sim.count('gas-drilling-rig') < sim.count('oil-pumpjack')) u = bot.build('gas-drilling-rig');
+  else u = bot.build('oil-pumpjack');
+  if (u && scrubbers && u.def.pollution > 0) bot.scrub(u);
+  if (scrubbers) for (const p of sim.units) if (p.def.pollution > 0 && !p.attached && !p.scrubbers.length && sim.money > 2000) { if (bot.scrub(p)) break; }
+}
+
+/** Clean growth: only clean energy, sold as energy. */
+function cleanGrowth(bot) {
+  if (bot.storage()) return;
+  energy(bot, 'clean');
+  const sim = bot.sim;
+  // with a surplus, keep adding clean capacity (energy is the only product)
+  if (sim.money > 1200) energy(bot, 'clean', true);
+}
+
+/** Fossil until the CO2 reaches `at` %, then clean energy replaces the polluters, which are destroyed. */
+function transition(at) {
+  return (bot) => {
+    const sim = bot.sim;
+    if (sim.co2Percent < at) { fossilGrowth(bot); return; }
+    bot.notes.add(`switched at ${at}% (min ${Math.round(bot.t / 60)})`);
+    // replace: keep building clean energy; destroy one polluter whenever the clean surplus covers its energy and the income allows
+    if (bot.storage()) return;
+    const polluters = sim.units.filter((u) => u.def.pollution > 0 && !u.attached).sort((a, b) => b.def.pollution - a.def.pollution);
+    const p = polluters[0];
+    if (p && sim.energyBalance() - (p.def.produces.energy ?? 0) > 2) { sim.destroy(p.id); return; }
+    energy(bot, 'clean', true);
+  };
+}
+
+/** Hybrid: clean energy powers oil and gas extraction (the extraction is what pollutes and pays). */
+function hybridGrowth(bot) {
+  const sim = bot.sim;
+  if (bot.storage()) return;
+  if (energy(bot, 'clean')) return;
+  if (!sim.count('transformer-station') && sim.money > 1300) { bot.build('transformer-station'); return; }
+  if (sim.prereqMet('oil-drilling-rig') && sim.money > 4500) { bot.build('oil-drilling-rig'); return; }
+  if (sim.prereqMet('gas-drilling-rig') && sim.count('gas-drilling-rig') < sim.count('oil-pumpjack')) { bot.build('gas-drilling-rig'); return; }
+  bot.build('oil-pumpjack');
+}
+
+/** Hybrid until the CO2 reaches `at` %, then the extraction is destroyed and only clean energy is built. */
+function hybridThenClean(at) {
+  return (bot) => {
+    const sim = bot.sim;
+    if (sim.co2Percent < at) { hybridGrowth(bot); return; }
+    bot.notes.add(`stopped extraction at ${at}% (min ${Math.round(bot.t / 60)})`);
+    for (const u of sim.units.filter((x) => x.def.pollution > 0 && !x.attached)) sim.destroy(u.id);
+    cleanGrowth(bot);
+  };
+}
+
+function nuclearGrowth(bot) {
+  const sim = bot.sim;
+  if (bot.storage()) return;
+  if (!sim.count('nuclear-plant')) { if (sim.co2Percent < 8) fossilGrowth(bot); else cleanGrowth(bot); if (sim.money > 26000) { bot.build('uranium-mine'); bot.build('uranium-enrichment-plant'); bot.build('nuclear-plant'); } return; }
+  for (const p of sim.units.filter((u) => u.def.branch === 'fossil' && !u.attached)) { if (sim.energyBalance() - (p.def.produces.energy ?? 0) > 5) { sim.destroy(p.id); return; } }
+  energy(bot, 'nuclear');
+}
+
+function partBots(minutes = 360) {
+  console.log(`\n## 3. Scripted players, ${minutes} min of game time (${minutes / 2} game days), seed ${SEED}\n`);
+  const naive = (b) => { if (b.sim.energyBalance() < 4 && b.sim.stock('energy') < 40) { if (b.surplus('coal') < 10) b.build('coal-mine'); else b.build('powerplant'); } };
+  const bots = [
+    new Bot('naive fossil opening (coal mine first)', naive),
+    new Bot('fossil greed', (b) => fossilGrowth(b)),
+    new Bot('fossil + wet scrubbers', (b) => fossilGrowth(b, { scrubbers: true })),
+    new Bot('clean only (keeps the starter pumpjack)', cleanGrowth),
+    new Bot('clean only (pumpjack destroyed)', cleanGrowth, { destroyStarter: true }),
+    new Bot('hybrid: clean energy + oil/gas extraction', hybridGrowth),
+    new Bot('hybrid, extraction stopped at 10%', hybridThenClean(10)),
+    new Bot('hybrid, extraction stopped at 16%', hybridThenClean(16)),
+    new Bot('transition at 8%', transition(8)),
+    new Bot('transition at 14%', transition(14)),
+    new Bot('nuclear', nuclearGrowth),
+  ];
+  for (const b of bots) {
+    b.run(minutes);
+    console.log(`### ${b.name}${b.notes.size ? `  (${[...b.notes][0]})` : ''}`);
+    console.log(`${lpad('min', 5)}${lpad('money $', 11)}${lpad('sold $ total', 14)}${lpad('CO2 %', 8)}${lpad('CO2/min now', 13)}${lpad('buildings', 11)}`);
+    for (const r of b.log) console.log(`${lpad(r.min, 5)}${lpad(r.money, 11)}${lpad(r.income, 14)}${lpad(r.co2.toFixed(2), 8)}${lpad(r.emission.toFixed(1), 13)}${lpad(r.buildings, 11)}${r.over ? '   GAME OVER' : ''}`);
+    console.log('');
+  }
+}
+
+if (part === 'all' || part === 'units') { partUnits(); partRoi(); }
+if (part === 'all' || part === 'budget') partBudget();
+if (part === 'all' || part === 'bots') partBots(Number(process.argv[3] ?? 360));
