@@ -135,19 +135,19 @@ A projekt gazdája **J3 és J9 kivételével minden javaslatot elfogadott**, a k
 |---|---|---|
 | Győzelmi feltétel (J3) | **nincs** | – |
 | Biztonságos kezdés (J9) | nem kell | – |
-| Gáztisztító (J5) | **CO₂-csökkentő marad** | gyengébben: nedves −40%, száraz −20% CO₂; a szmog (köd, füst) −80% / −50%. A külön CO₂-leválasztó épület nem készült (modell kellene hozzá). |
-| Zöld árcsökkenés (J4) | **„idővel”** olcsóbb | idővel (−1%/játéknap, a világ tanul) **és** tapasztalattal (−3%/megépített tiszta erőmű), legfeljebb a listaár 40%-áig |
-| Piaci telítődés (J2) | **kell** | ár = alapár / (1 + eladott / K), K = 12 000 $ / alapár; az eladás bevétele az ár integrálja; 4 perces (2 napos) felezési idővel áll vissza |
+| Gáztisztító (J5) | **CO₂-csökkentő marad** | gyengébben: nedves −40%, száraz −20% CO₂; a szmog (köd, füst) −80% / −50%; **hatósugár 3 mező** (korábban 1). A külön CO₂-leválasztó épület nem készült (modell kellene hozzá). |
+| Zöld árcsökkenés (J4) | **„idővel”** olcsóbb | idővel (−1,5%/játéknap, a világ tanul) **és** tapasztalattal (−0,5%/megépített tiszta erőmű), legfeljebb a listaár 50%-áig (eredetileg −1% / −3% / 40%; hangolva, lásd lent) |
+| Piaci telítődés (J2) | **kell** | ár = alapár / (1 + eladott / K), K = 30 000 $ / alapár (eredetileg 12 000), az **energiánál ennek 0,6-szerese**; az eladás bevétele az ár integrálja; 4 perces (2 napos) felezési idővel áll vissza |
 | J1 | elfogadva | HUD: „N nap a 20%-ig”; lerakási sáv: CO₂-előrejelzés; MARKET: megmaradt szén-keret |
-| J6 | elfogadva (2026-12-06 után finomítva: 0,25 $/pont/nap, legfeljebb 20 $/pont; marketDepth 30000; zöld árcsökkenés 0,5%/nap, 1,5%/épület, alsó korlát 50%) | szén-díj 0,5 $/pont/nap, legfeljebb 40 $/pont; csak a meglévő pénzből |
+| J6 | elfogadva, később finomítva | szén-díj **0,25 $/pont/nap, legfeljebb 20 $/pont** (eredetileg 0,5 / 40, majd 0,15 / 12); csak a meglévő pénzből |
 | J7 | elfogadva | a szénerőmű 6 szenet kér (10 helyett) |
-| J8 | elfogadva | dúsító 6 000 $, atomerőmű 12 000 $; a kiégett fűtőelem elszállítása **50 $/db** (felülírja a korábbi 10 $-t) |
+| J8 | elfogadva | dúsító 4 000 $, atomerőmű 8 000 $, uránbánya 3 200 $ (feloldás: 1 200 / 2 500 / 5 000 $); a kiégett fűtőelem elszállítása **30 $/db**; az atomerőmű 240 energiát ad, az uránbánya 1,5 CO₂/perc |
 | J10 | **módosítva** | esőben a szélerőmű, hótakaró alatt a napelem nem termel (akkumulátor nincs); HUD-on időjárás és előrejelzés |
 | Új | elfogadva | épületre kattintva a termelés ki- és bekapcsolható |
 
 Az állandók a `game/src/config/balance.js`-ben vannak (`carbonFee*`, `market*`, `green*`), a szabályok a `game/src/sim/simulation.js`-ben, a szabályellenőrzések a `game/scripts/simulate.js` 9c. szakaszában.
 
-### Utómérés az elfogadott változások után (`npm run economy`, 2026-12-06)
+### Utómérés az elfogadott változások után (`npm run economy`, 2026-12-06, az első reform értékeivel)
 
 | Mérőszám | Előtte | Utána | Jelentés |
 |---|---:|---:|---|
@@ -160,6 +160,53 @@ Az állandók a `game/src/config/balance.js`-ben vannak (`carbonFee*`, `market*`
 
 **Korlát:** a fosszilis botok az új szabályokkal a nyitásnál ragadnak (a pénzüket azonnal szélerőműre költik, a szénlánc ára sosem gyűlik össze), ezért a stratégiák összehasonlítását az utómérés nem adja vissza. Ehhez okosabb botok kellenének (pl. célzott megtakarítás, a telített piac kerülése). Az analitikus táblák (1–2. rész) érvényesek, de a piaci telítődést és a szén-díjat nem tartalmazzák, mert ezek a játék menetétől függenek.
 
+### Hangolás és stratégiai szimulációk (2026-12-06, később)
+
+A reform után a játékos azt jelezte, hogy a pénz túl gyorsan fogy. A részletes mérés és a botok eredményei: [economy-strategies.md](./economy-strategies.md). Összefoglaló:
+
+**1. A fő ok a szén-díj volt.** 0,5 $/pont/nap mellett egy erős fosszilis bázis (kb. 52 pont/perc) a 40. napon ~1 040 $/perc díjat fizetett, ami a bevételét elvitte. A régi értékekkel még a túlélő botok pénze is nulla körül ragadt (pl. csak tiszta bot: 614 ezer $ eladás, 1 808 $ maradt).
+
+**2. Elfogadott értékek (`balance.js`, `buildings.js`, `products.js`):**
+
+| Szabály | Első reform | Most |
+|---|---|---|
+| Szén-díj | 0,5 $/pont/nap, max 40 | **0,25 $/pont/nap, max 20** |
+| Piaci mélység / energia szorzó | 12 000 / 1,0 | **30 000 / 0,6** |
+| Zöld ár naponta / épületenként / alsó korlát | 1% / 3% / 40% | **1,5% / 0,5% / 50%** |
+| Gáztisztító hatósugara | 1 mező | **3 mező** |
+| Szél / napelempark / napelemfarm termelés | 12 / 15 / 30 | **10 / 12 / 26** |
+| Szén / olaj / gáz ára | 8 / 12 / 9 | **10 / 15 / 11** |
+| Atomerőmű termelés, uránbánya CO₂ | 200, 4 | **240, 1,5** |
+| Uránérc / reaktorfűtőanyag ára | 10 / 220 | **14 / 450** |
+| Kiégett fűtőelem elszállítása | 50 $ | **30 $** |
+
+**3. Mérőszámok az új értékekkel (analitikus, `npm run economy -- units`):**
+
+| Mérőszám | Első reform után | Most | Jelentés |
+|---|---:|---:|---|
+| Atomlánc ára, $ / (energia/perc) | 134,1 | **72,4** | olcsóbb, mint a szélerőmű (90) és a napelempark (83), a napelemfarm (77) közelében |
+| Atomlánc CO₂ 100 energiára | – | **1,3 pont** | a szénerőműé 25,7 |
+| Szénerőmű + bánya, $ / (energia/perc) | – | 48,6 | olcsóbb, de 25,7 pont/100 energia |
+| Olajkút / szénbánya megtérülés | – | 6 perc | a fosszilis nyitás továbbra is a leggyorsabb |
+| Szél / napelempark megtérülés | – | 30 / 28 perc | |
+
+**4. Botok eredményei (360 perc, seed 7):**
+
+| Stratégia | Eladva $ | Érték $ | CO₂ % | Megjegyzés |
+|---|---:|---:|---:|---|
+| Fosszilis, átállás tiszta energiára 8%-nál (J) | 824 749 | 405 261 | 8,6 | fenntartható |
+| Teljes zöld, pumpjack lerombolva (L) | 665 328 | 333 714 | 0 | J-nél 19% kevesebb bevétel |
+| Csak tiszta + kezdő pumpjack (F) | 834 137 | 411 623 | 17,3 | a 416. percben véget ér |
+| Fosszilis mohóság (A) | 669 708 | 327 145 | 17,3 | a CO₂ miatt véget ér |
+
+**5. Megállapítások:**
+- A korai átállás (J) 24%-kal több bevételt ad, mint a teljes zöld (L), és fenntartható marad.
+- A pusztán energiát eladó stratégiák ugyanahhoz a piaci plafonhoz (~5 200 $/perc termékenként) érnek, ezért 150 perc után a bevételük alig különbözik; a különbség az, mikor érik el a plafont és hány külön terméket adnak el.
+- A gáztisztító hatósugarának 3 mezőre emelése a botoknál alig számít (kb. 2 perccel hosszabb élet sűrű telepen), mert a nedves tisztító csak −40% CO₂.
+- **Nem bizonyított:** az atomlánc bevételi előnye, mert a botjaim nem játsszák jól (CO₂-ba halnak, vagy a spórolás megállítja őket). A javulás számolással igazolt, a mérés okosabb botot igényel.
+
+**6. Egyéb szabályjavítások ugyanebből a körből:** raktár lerombolásakor a kapacitáson felüli készlet arányosan elvész (a kiégett fűtőelem kivétel); a talaj rácsa mindig páros számú cellából áll, így nem csúszik el fél cellával az épületekhez képest.
+
 ## Reprodukálás
 
 ```
@@ -167,4 +214,5 @@ cd game
 npm run economy -- units     # 1. rész: épületenként, energiaköltség, megtérülés
 npm run economy -- budget    # 2. rész: szén-költségvetés
 npm run economy -- bots 240  # 3. rész: botok 240 percig (kb. 4 perc futás)
+npm run economy -- strategies 360   # 4. rész: stratégiák (FEE=, DEPTH=, GREEN=, ONLY= környezeti változókkal hangolható)
 ```
