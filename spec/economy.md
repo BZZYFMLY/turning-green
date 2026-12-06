@@ -35,7 +35,7 @@ A [gazdasági vizsgálat](../plans/economy-review.md) alapján. Részletek: [Já
 
 ## Járművek
 
-**Jóváhagyva:** a járművek (`truck`, `tanker-truck`, `semi-truck`) díszítő elemek kis bónusszal: lehelyezett járművenként +1% eladási ár, összesen legfeljebb +10%. Az eladáshoz **nem** kell jármű, és a járművek nem szállítanak.
+**Jóváhagyva:** a járművek (`truck`, `tanker-truck`, `semi-truck`) díszítő elemek kis bónusszal: lehelyezett járművenként +1% eladási ár, összesen legfeljebb +10%. Mindhárom járműtípus példányonként +2 kibocsátási pontot ad percenként. Az eladáshoz **nem** kell jármű, és a járművek nem szállítanak.
 
 ## Elvetett korai ötletek
 

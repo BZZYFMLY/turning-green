@@ -57,7 +57,8 @@ Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve tö
 | Gyár (`factory`) | 20 energia, 10 szén | 6 áru | ~130 | +7 |
 | Kis raktár (`warehouse`) | 2 energia | 500 egység tárhely | 0 | 0 |
 | Nagy rakodóraktár (`loading-warehouse`) | 2 energia | 1 000 egység tárhely | 0 | 0 |
-| Teherautó (`truck`, `tanker-truck`) | – | dísz és kis bónusz; raktárhoz kerül ([rátét](#rátétek)) | 0 | 0 |
+| Teherautó (`truck`) | – | dísz és kis bónusz; raktárhoz kerül ([rátét](#rátétek)) | 0 | +2 |
+| Tartálykocsi (`tanker-truck`) | – | dísz és kis bónusz; rakodóraktárhoz kerül ([rátét](#rátétek)) | 0 | +2 |
 | Erdő (`forest`) | – | díszítő elem | 0 | 0 |
 | Tó (`lake`) | – | díszítő elem | 0 | 0 |
 | Famező (`tree-field`) | – | díszítő elem | 0 | 0 |
@@ -65,7 +66,7 @@ Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve tö
 | Uránbánya (`uranium-mine`) | 10 energia | 8 uránérc | TBD | +4 |
 | Urándúsító (`uranium-enrichment-plant`) **(javaslat)** | 20 energia, 8 uránérc | 1 reaktorfűtőanyag | TBD | +1 |
 | Atomerőmű (`nuclear-plant`) **(javaslat)** | 1 reaktorfűtőanyag | 200 energia, 1 kiégett fűtőelem | TBD | +0,2 |
-| Nyerges vontató (`semi-truck`) | – | dísz és kis bónusz | 0 | 0 |
+| Nyerges vontató (`semi-truck`) | – | dísz és kis bónusz | 0 | +2 |
 
 A szenet ki kell termelni; szenet vásárolni nem lehet. A szénerőmű 2026-12-06 óta olcsó, gyors, piszkos áramforrás (6 szén → 40 energia), vagyis valódi korai kísértés. A tiszta energiaág célja, hogy alternatívát adjon a fosszilis termelésre; a napelempark és a napelemfarm szennyezése 0 pont/perc. **Jóváhagyva (2026-12-06):** a szélerőmű esőben, a napelempark és a napelemfarm hótakaró alatt nem termel (az [időjárás-naptár](./lighting-shadows-particles.md#részecske-extrák-megvalósítva) szerint; a HUD előre jelzi). Napszak nincs. A szénerőmű 2026-12-06 óta 6 szenet kér, így a „gyors, olcsó, piszkos áram” valódi korai kísértés (megtérülése a szélerőműével azonos).
 
@@ -173,7 +174,7 @@ A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezd�
 - **Kiégett fűtőelem:** a reaktor a kiégett fűtőelemet a központi készletbe adja le; nincs helyszíni vagy épületenkénti tároló. **Jóváhagyva (2026-12-06):** a kiégett fűtőelem a közös raktárban van, egységenként **10 raktárhelyet** foglal. Az atomerőmű csak annyit termel, amennyi kiégett fűtőelemnek van hely; teli raktárnál lelassul vagy leáll („Lassít: megtelt a raktár”), és amikor ismét van hely, újraindul. A kiégett fűtőelem a raktárba elsőként kerül be, a többi termék csak a maradó helyre. Külön kezelési technológia vagy modell nincs: a hulladékot fizetős elszállítási szolgáltatás távolítja el. **Jóváhagyva (2026-12-06):** az elszállítás **kézi**: a [MARKET](./dashboard.md#kiégett-fűtőelem-elszállítás) oldalon a játékos indítja, **50 $/darab** (2026-12-06 óta; előtte 10 $), és csak annyit, amennyire a pénze elég. Automatikus elszállítás nincs, a `SELL ALL` sem viszi el. Amíg nem szállítják el, a hulladék gyűlik és kiszorítja az árut, végül a reaktor leáll; adósság nem keletkezik. A készlet nem eladható; az elszállítás eltávolítja a játékból, külön végleges elhelyezési épület nincs modellezve.
 - **Jóváhagyva (2026-12-06):** az uránérc és a reaktorfűtőanyag eladható a MARKET oldalon (tartalékkal, mint a többi termék); a kiégett fűtőelem nem adható el, csak elszállítható.
 - A kitermelés +4, a dúsítás +1, az atomenergia +0,2 pont/perc értéke játékmeneti terhelésjavaslat, nem valós CO₂-egyenérték vagy nukleáris biztonsági mutató.
-- **Járművek (jóváhagyva):** csak díszítő elemek egy kis bónusszal; nem szállítanak, nem fogyasztanak üzemanyagot, és nem mozognak (a kerekük sem forog, lásd [Animációk](./animations.md)). **Bónusz (jóváhagyva):** minden lehelyezett jármű +1% eladási árat ad, összesen legfeljebb +10%-ot. A modellszkript dobozos és konténeres nyerges vontatót ír le, de a készletben csak `semi-truck` modellmappa van; a konténeres változat nem külön játékbeli technológia.
+- **Járművek (jóváhagyva):** díszítő elemek egy kis bónusszal; nem szállítanak, nem fogyasztanak üzemanyagot, és nem mozognak (a kerekük sem forog, lásd [Animációk](./animations.md)). **Kibocsátás (jóváhagyva):** a teherautó, a tartálykocsi és a nyerges vontató példányonként +2 pont/perc kibocsátást ad. **Bónusz (jóváhagyva):** minden lehelyezett jármű +1% eladási árat ad, összesen legfeljebb +10%-ot. A modellszkript dobozos és konténeres nyerges vontatót ír le, de a készletben csak `semi-truck` modellmappa van; a konténeres változat nem külön játékbeli technológia.
 
 ### Ágak közötti szakosodás (jóváhagyott szabály)
 
