@@ -31,6 +31,10 @@
 | Energia | 3 $ |
 | Üzemanyag | 30 $ |
 | Áru | 45 $ |
+| Uránérc **(javaslat, 2026-12-06)** | 10 $ |
+| Reaktorfűtőanyag **(javaslat, 2026-12-06)** | 220 $ |
+
+Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve többet ér (1 egység → 200 energia = 600 $), mint eladva.
 
 ## Épületek
 
@@ -164,8 +168,8 @@ A pumpjack (3) és a raktár (2) együtt 5 energia/percet fogyaszt, így a kezd�
 - **Modellállapot:** a 3D modell elkészült. Ez a specifikációs módosítás a modellfájlokat nem érinti.
 - **Lánc:** Uránbánya (8 uránérc/perc) → Urándúsító (8 uránérc + 20 energia → 1 reaktorfűtőanyag/perc) → Atomerőmű (1 reaktorfűtőanyag → 200 energia + 1 kiégett fűtőelem/perc). Ezek absztrakt játékegységek, nem valós tömeg- vagy dúsítási arányok.
 - **Folyamatos készlet:** az uránbánya lelőhelye végtelen, de a kitermelést 8 egység/percre és 10 energia/percre korlátozzuk javaslatként. Így a nyersanyag nem fogy el, de a termelési lánc energia-, beruházási és környezetterhelési ára megmarad.
-- **Kiégett fűtőelem:** a reaktor a kiégett fűtőelemet a központi készletbe adja le; nincs helyszíni vagy épületenkénti tároló. **Jóváhagyva (2026-12-06):** a kiégett fűtőelem a közös raktárban van, egységenként **10 raktárhelyet** foglal. Az atomerőmű csak annyit termel, amennyi kiégett fűtőelemnek van hely; teli raktárnál lelassul vagy leáll („Lassít: megtelt a raktár”), és amikor ismét van hely, újraindul. A kiégett fűtőelem a raktárba elsőként kerül be, a többi termék csak a maradó helyre. Külön kezelési technológia vagy modell nincs: a hulladékot fizetős elszállítási szolgáltatás távolítja el. **Jóváhagyva (2026-12-06):** a díj **150 $/egység** (korábban 25 $), automatikusan levonva. Ha nincs elég pénz az elszállításra, a szolgáltatás szünetel, a hulladék gyűlik és kiszorítja az árut, végül a reaktor leáll; ki nem fizetett díjból nem keletkezik adósság vagy hátralék. A készlet nem eladható; az elszállítás eltávolítja a játékból, külön végleges elhelyezési épület nincs modellezve.
-- Az uránérc, reaktorfűtőanyag és kiégett fűtőelem a központi készlet része, nem kézi eladásra szánt termék; mennyiségüket az irányítópult nem eladható készletként mutatja.
+- **Kiégett fűtőelem:** a reaktor a kiégett fűtőelemet a központi készletbe adja le; nincs helyszíni vagy épületenkénti tároló. **Jóváhagyva (2026-12-06):** a kiégett fűtőelem a közös raktárban van, egységenként **10 raktárhelyet** foglal. Az atomerőmű csak annyit termel, amennyi kiégett fűtőelemnek van hely; teli raktárnál lelassul vagy leáll („Lassít: megtelt a raktár”), és amikor ismét van hely, újraindul. A kiégett fűtőelem a raktárba elsőként kerül be, a többi termék csak a maradó helyre. Külön kezelési technológia vagy modell nincs: a hulladékot fizetős elszállítási szolgáltatás távolítja el. **Jóváhagyva (2026-12-06):** az elszállítás **kézi**: a [MARKET](./dashboard.md#kiégett-fűtőelem-elszállítás) oldalon a játékos indítja, **10 $/darab**, és csak annyit, amennyire a pénze elég. Automatikus elszállítás nincs, a `SELL ALL` sem viszi el. Amíg nem szállítják el, a hulladék gyűlik és kiszorítja az árut, végül a reaktor leáll; adósság nem keletkezik. A készlet nem eladható; az elszállítás eltávolítja a játékból, külön végleges elhelyezési épület nincs modellezve.
+- **Jóváhagyva (2026-12-06):** az uránérc és a reaktorfűtőanyag eladható a MARKET oldalon (tartalékkal, mint a többi termék); a kiégett fűtőelem nem adható el, csak elszállítható.
 - A kitermelés +4, a dúsítás +1, az atomenergia +0,2 pont/perc értéke játékmeneti terhelésjavaslat, nem valós CO₂-egyenérték vagy nukleáris biztonsági mutató.
 - **Járművek (jóváhagyva):** csak díszítő elemek egy kis bónusszal; nem szállítanak, nem fogyasztanak üzemanyagot, és nem mozognak (a kerekük sem forog, lásd [Animációk](./animations.md)). **Bónusz (jóváhagyva):** minden lehelyezett jármű +1% eladási árat ad, összesen legfeljebb +10%-ot. A modellszkript dobozos és konténeres nyerges vontatót ír le, de a készletben csak `semi-truck` modellmappa van; a konténeres változat nem külön játékbeli technológia.
 

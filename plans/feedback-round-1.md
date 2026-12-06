@@ -47,6 +47,13 @@ Forrás: egy tesztelő Discord-üzenetei. A pontokat a felhasználóval egyenké
 
 A felhasználó kérésére: `R` / `Shift+R` és ⟳ gomb a lerakási sávban, 90°-onként. Mentés: `PlacedBuilding.r` (1–3, 0-nál nincs mező). Közös méretfüggvény: `footprintOf(slug, r)` és `yawOf(r)` a `config/buildings.js`-ben; ezt használja a szimuláció (mezők, térköz, szűrő, bírság), a ghost, a modellek, a rátéthelyek (`slotPose`) és az effektek. Lerakott épület nem forgatható.
 
+## Kiegészítés: MARKET, BUILDINGS, SETTINGS, jelölők (2026-12-06)
+
+- `STATISTICS` → `MARKET` (`scenes/dashboard/marketPage.js`); az eladás lejjebb került, a `SELL ALL` felső éle a kördiagram tetejével egy vonalban.
+- Uránérc (10 $) és reaktorfűtőanyag (220 $) eladható (árak: javaslat). A kiégett fűtőelem utolsó sor `REMOVE` gombbal: kézi elszállítás 10 $/db, nincs automatikus elszállítás, a `SELL ALL` nem viszi el, 10 raktárhelyet foglal.
+- Új `BUILDINGS` lap (`buildingsPage.js`): épületenként kártya koordinátával, nyíl (kameraugrás) és szem (HUD-jelölő) ikonnal. A jelölő a képernyő szélén, az épület irányában jelenik meg, ha az épület nincs a képernyőn (`HudScene.updateMarkers`).
+- `SETTINGS` lap a `WIKI` alatt (ugyanaz a panel, mint a főmenüben). Kamerakoordináta a HUD-on a raktár mellett.
+
 ## Későbbre
 
 - Állatok (nyúl, őz, medve) kóborlása az épületeket kerülve – Blender-modellek a `model-script-and-scale-sheet` szabály szerint.

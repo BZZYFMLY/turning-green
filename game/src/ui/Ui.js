@@ -127,7 +127,7 @@ export class Ui {
 
   /**
    * Square button with a drawn emblem instead of a label.
-   * @param {'pause'|'play'} kind
+   * @param {'pause'|'play'|'goto'|'eye'|'eyeOff'} kind goto: arrow (jump there); eye / eyeOff: shown / hidden (crossed out)
    */
   iconButton(x, y, size, kind, onClick, { title = '' } = {}) {
     const g = this.graphics();
@@ -142,6 +142,20 @@ export class Ui {
       if (current === 'pause') {
         g.fillRect(x + c - s - 1, y + c - s * 1.3, s * 0.8, s * 2.6);
         g.fillRect(x + c + s * 0.2 + 1, y + c - s * 1.3, s * 0.8, s * 2.6);
+      } else if (current === 'goto') {
+        // Arrow pointing up-right: "take me there".
+        const col = hover ? 0xffffff : T.accent;
+        g.lineStyle(3, col, 1);
+        g.lineBetween(x + c - s * 1.3, y + c + s * 1.3, x + c + s * 0.9, y + c - s * 0.9);
+        g.fillStyle(col, 1);
+        g.fillTriangle(x + c + s * 1.5, y + c - s * 1.5, x + c + s * 1.5, y + c + s * 0.2, x + c - s * 0.2, y + c - s * 1.5);
+      } else if (current === 'eye' || current === 'eyeOff') {
+        const off = current === 'eyeOff';
+        const col = off ? T.line : hover ? 0xffffff : T.accent;
+        g.lineStyle(2, col, 1);
+        g.strokeEllipse(x + c, y + c, s * 3.6, s * 2.2);
+        g.fillStyle(col, 1); g.fillCircle(x + c, y + c, s * 0.7);
+        if (off) { g.lineStyle(3, T.bad, 1); g.lineBetween(x + c - s * 1.6, y + c + s * 1.6, x + c + s * 1.6, y + c - s * 1.6); }
       } else {
         g.fillTriangle(x + c - s * 0.9, y + c - s * 1.3, x + c - s * 0.9, y + c + s * 1.3, x + c + s * 1.4, y + c);
       }

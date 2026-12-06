@@ -2,7 +2,7 @@
 
 A játék közbeni felület nem csak a szokásos menüfunkciókra való, ezért a neve **irányítópult**. A felület szövegei angolul és magyarul jelennek meg (a nyelv a [beállításokban](./pause-menu.md#settings) választható). A **(javaslat)** jelölésű részek kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá.
 
-Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Pause menü](./pause-menu.md) · [Főmenü](./main-menu.md) · [Épületek és tech tree](./buildings-and-tech-tree.md) · oldalankénti összefoglalók: [Statistics](./in-game-menu/statistics.md), [Tech Tree](./in-game-menu/tech-tree.md), [Build](./in-game-menu/build-menu.md)
+Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Pause menü](./pause-menu.md) · [Főmenü](./main-menu.md) · [Épületek és tech tree](./buildings-and-tech-tree.md) · oldalankénti összefoglalók: [Market](./in-game-menu/market.md), [Tech Tree](./in-game-menu/tech-tree.md), [Build](./in-game-menu/build-menu.md)
 
 Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2fa0c9a09/editor/preview). A korábbi kézi vázlatoktól eltérő pontokban ez a leírás az irányadó. Az `in-game-menu/` összefoglalóival való eltérésnél is ez a dokumentum az irányadó.
 
@@ -12,16 +12,19 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 
 ```
 +----------------+-----------------------------------------[X]-+
-| STATISTICS     |                                             |
+| MARKET         |                                             |
+| BUILDINGS      |                                             |
 | TECH TREE      |          a kiválasztott oldal tartalma      |
 | BUILD          |                                             |
 | WIKI           |                                             |
+| SETTINGS       |                                             |
 +----------------+---------------------------------------------+
 ```
 
 - Jobb felül `X` gomb zárja be az irányítópultot.
 - **Jóváhagyva (2026-12-06):** a navigáció negyedik lapja a `WIKI`: ugyanaz a nézet, mint a főmenü [Wikije](./Wiki_page.md) (lista, élő 3D modell, adatok); a kiválasztás a munkamenet alatt megmarad.
-- **Jóváhagyva:** a beállítások, a mentés és a kilépés nem itt, hanem a külön [pause menüben](./pause-menu.md) vannak, amelyet az `Esc` nyit.
+- **Jóváhagyva:** a mentés és a kilépés nem itt, hanem a külön [pause menüben](./pause-menu.md) van, amelyet az `Esc` nyit. **Jóváhagyva (2026-12-06):** a navigáció utolsó lapja a `SETTINGS`: ugyanazok a beállítások, mint a főmenü `SETTINGS` ablakában ([Settings](./pause-menu.md#settings)).
+- **Jóváhagyva (2026-12-06):** a lapok sorrendje: `MARKET` (korábban `STATISTICS`), `BUILDINGS`, `TECH TREE`, `BUILD`, `WIKI`, `SETTINGS`. Magyarul: PIAC, ÉPÜLETEK, TECH TREE, ÉPÍTÉS, WIKI, BEÁLLÍTÁSOK.
 - **(javaslat)** Az irányítópultot a `Tab` billentyű és egy HUD-gomb nyitja és zárja; nyitott irányítópultnál az `Esc` bezárja.
 - **Jóváhagyva:** a játék az irányítópult mögött is fut. Szünet / lejátszás gomb van az irányítópulton és a HUD-on is; **jóváhagyva:** felirat helyett ikon (❚❚ szünet, ▶ lejátszás).
 - **Jóváhagyva:** 1 játéknap 2 valós perc; bezárt játéknál az idő nem telik.
@@ -36,6 +39,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - az energiamérleg;
 - az egyetlen, összesített [CO₂-pontszám](./game-dilemma.md#co₂-szám-a-hud-on), százalékban (20% = game over; 15%-tól pirosan villog);
 - a játékban eltelt napok száma;
+- a raktár foglaltsága, mellette **(jóváhagyva, 2026-12-06)** a kamera koordinátája: a kamera célpontja alatti mező `X, Z` cellakoordinátája (ugyanaz a rendszer, mint a [BUILDINGS](#buildings) kártyáin);
 - a játéksebesség gombjai (1× / 2× / 5×, jóváhagyva 2026-12-06);
 - a szünet / lejátszás ikon;
 - **(javaslat)** egy gomb, amely az irányítópultot nyitja.
@@ -51,7 +55,9 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 | Forgatás | `Q` / `E` |
 | Dőlésszög | **(javaslat)** jobb egérgombos húzás |
 
-## Statistics
+## Market
+
+**Jóváhagyva (2026-12-06):** a korábbi `STATISTICS` oldal neve `MARKET`; a megépített épületek listája a [BUILDINGS](#buildings) oldalra került.
 
 ### Kördiagram
 
@@ -85,21 +91,23 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 - Bevétel **csak kézi eladásból** származik; automatikus bevétel nincs. (A [`DESTROY`](#lehelyezett-épület) visszatérítése nem bevétel.)
 - **Jóváhagyva:** termékenként működési tartalék állítható, alapból 5 percnyi fogyasztás; a `SELL` a tartalék alá nem enged. Így a játékos nem akaszthatja el véletlenül a saját termelését.
 - **(javaslat)** Egy gombnyomás a készlet 10%-át adja hozzá vagy veszi el.
-- **Jóváhagyva (2026-12-06):** az eladási sorok felett `SELL ALL` (`MINDENT ELAD`) gomb: minden termékből eladja, ami a beállított működési tartalék felett van. Ha nincs eladható mennyiség, a gomb tiltott.
+- **Jóváhagyva (2026-12-06):** az eladási sorok felett `SELL ALL` (`MINDENT ELAD`) gomb: minden termékből eladja, ami a beállított működési tartalék felett van; a kiégett fűtőelemet nem szállítja el. Ha nincs eladható mennyiség, a gomb tiltott. A gomb felső éle egy vonalban van a kördiagram tetejével, az eladási sorok alatta kezdődnek.
+- **Jóváhagyva (2026-12-06):** az uránérc és a reaktorfűtőanyag is eladható, saját sorral és tartalékkal (árak: [Alapárak](./buildings-and-tech-tree.md#alapárak)).
 
-### Központi, nem eladható készletek
+### Kiégett fűtőelem: elszállítás
 
-Az irányítópult read-only módon mutatja a központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyiségét. Ezek nem jelennek meg az eladási sorokban, és nem adhatók el. A kiégett fűtőelemnél a mennyiség mellett az is látható, hogy egységenként 10 raktárhelyet foglal (jóváhagyva 2026-12-06).
+**Jóváhagyva (2026-12-06):** a kiégett fűtőelem az utolsó sor. Ugyanúgy csúszkával állítható, de `SELL` helyett `REMOVE` (`ELSZÁLLÍTÁS`) gomb van: az elszállítás **10 $/darab**, a játékos fizeti, és csak annyit szállít el, amennyire a pénz elég. Automatikus elszállítás nincs, a `SELL ALL` sem viszi el. Amíg el nem szállítják, egységenként 10 raktárhelyet foglal. Tartalék nincs; a sor végén a díj és a helyfoglalás látszik.
 
-### Épületkártyák
+## Buildings
 
-A diagram és az eladási sorok alatt hosszúkás kártyák sorakoznak egymás alatt, a tartalmi terület teljes szélességében. Minden megépített **épülettípusnak** egy kártyája van, ezekkel az adatokkal:
+**Jóváhagyva (2026-12-06):** minden megépített épületnek (a rátétek kivételével) egy hosszúkás kártyája van, építési sorrendben, görgethető listában:
 
-- darabszám;
-- termelőosztály (kategória);
-- mit és mennyit termel;
-- mit és mennyit használ fel a termeléshez (alapanyag);
-- mi kell a működéséhez (energia, üzemanyag).
+- ikon, név és sorszám (`#id`); a rajta álló rátétek (kotró, járművek) a kártyán szerepelnek;
+- **koordináta:** az épület közepének `X, Z` cellakoordinátája (a HUD kamerakoordinátájával azonos rendszer);
+- állapot (működik, energiahiány …) és a működés aránya;
+- mit és mennyit termel, mit használ fel, mennyi a kibocsátása;
+- **nyíl ikon:** bezárja az irányítópultot, és a kamerát az épületre állítja;
+- **szem ikon** a kártya jobb végén: alapból áthúzott (ki). Bekapcsolva a játéktéren jelölő jelenik meg az épület ikonjával. Ha az épület közepe a képernyőn van, a jelölő eltűnik; ha kívül esik, a jelölő a képernyő szélén, az épület irányában látszik, egy kifelé mutató nyíllal. A jelölőre kattintva a kamera az épületre ugrik. A bekapcsolt jelölők a munkamenetig élnek, nem mentődnek; lebontott épület jelölője megszűnik.
 
 ## Tech Tree
 

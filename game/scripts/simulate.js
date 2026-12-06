@@ -182,9 +182,17 @@ const place = (sim, slug, i, j, host) => {
   check('without money a full storage throttles the reactor', n.ratio < 0.5 && n.status === 'spentFull' && near(sim.used(), sim.capacity(), 0.001),
     `${sim.used().toFixed(1)} / ${sim.capacity()}, spent ${sim.stock('spentFuel').toFixed(1)}`);
   const spent = sim.stock('spentFuel');
-  sim.debugSet({ money: 1500 });
-  run(sim, 0.1);
-  check(`fee removes 10 units for $1500 ($${BALANCE.spentFuelRemovalFee} each)`, near(sim.stock('spentFuel'), spent - 10, 0.01) && sim.money < 1, sim.stock('spentFuel').toFixed(2));
+  sim.debugSet({ money: 5000 });
+  run(sim, 1);
+  check('spent fuel is never taken away automatically', near(sim.stock('spentFuel'), spent, 0.5) && sim.money === 5000, sim.stock('spentFuel').toFixed(2));
+  sim.sellAll();
+  check('SELL ALL leaves the spent fuel', sim.stock('spentFuel') >= spent - 0.5);
+  sim.debugSet({ money: 100 });
+  const before = sim.stock('spentFuel');
+  const d = sim.dispose('spentFuel', 1000);
+  check(`taking it away costs $${BALANCE.spentFuelRemovalFee} each, as far as the money goes`, d.removed === 10 && d.cost === 100 && sim.money === 0 &&
+    near(sim.stock('spentFuel'), before - 10, 1e-9), `${d.removed} removed`);
+  check('other products cannot be disposed of', sim.dispose('coal', 5).removed === 0);
 }
 
 // 9a. Rotation: an odd quarter turn swaps the footprint; gap, scrubbing and saves use the turned size.

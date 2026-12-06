@@ -16,10 +16,11 @@ export const SAVE_VERSION = 1;
  *   destroy  { unit, refund }               a unit was removed
  *   unlock   { slug }                       a technology was unlocked
  *   sell     { product, sold, income }      (sellAll sends one per product sold)
+ *   dispose  { product, removed, cost }     spent fuel taken away for a fee
  *   debug    {}                             values were set directly (debug panel, rule checks)
  *   gameover { day, co2 }                   lethal CO2 was reached (once)
  */
-export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'debug', 'gameover']);
+export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'dispose', 'debug', 'gameover']);
 /** @typedef {(typeof SIM_EVENTS)[number]} SimEvent */
 
 /**
@@ -414,7 +415,24 @@ export class Simulation {
     return { ok: true, sold: n, income };
   }
 
-  /** Sells everything above the operating reserve of every product. */
+  /** Spent fuel the money is enough to have taken away. */
+  disposable(product) {
+    if (!PRODUCT[product]?.disposal) return 0;
+    return Math.max(0, Math.min(Math.floor(this.state.stock[product]), Math.floor(this.state.money / BALANCE.spentFuelRemovalFee)));
+  }
+
+  /** Has spent fuel taken away by hand for BALANCE.spentFuelRemovalFee per unit (never automatic, never by SELL ALL). */
+  dispose(product, amount) {
+    const n = Math.min(Math.floor(amount), this.disposable(product));
+    if (n <= 0) return { ok: false, removed: 0, cost: 0 };
+    const cost = n * BALANCE.spentFuelRemovalFee;
+    this.state.stock[product] -= n;
+    this.state.money -= cost;
+    this.emit('dispose', { product, removed: n, cost });
+    return { ok: true, removed: n, cost };
+  }
+
+  /** Sells everything above the operating reserve of every product (spent fuel is not sold, it stays). */
   sellAll() {
     let sold = 0, income = 0;
     for (const p of SELLABLE) {
@@ -569,12 +587,7 @@ export class Simulation {
     for (const p of PRODUCTS) S[p.key] += surplus[p.key] * keep;
     for (const p of PRODUCTS) S[p.key] = Math.max(0, S[p.key]);
 
-    // 5. Spent fuel is taken away automatically for a fee, as long as money allows.
-    if (S.spentFuel > 0 && this.state.money > 0) {
-      const n = Math.min(S.spentFuel, this.state.money / BALANCE.spentFuelRemovalFee);
-      S.spentFuel -= n;
-      this.state.money -= n * BALANCE.spentFuelRemovalFee;
-    }
+    // 5. Spent fuel stays until the player has it taken away (MARKET page, Simulation.dispose).
 
     // 6. Emission: scrubbers multiply, capped; energy-starved scrubbers clean less.
     let emission = 0;

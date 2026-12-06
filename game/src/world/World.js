@@ -145,6 +145,12 @@ export class World {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Centres the camera on a point given in cells (a unit's centre). */
+  lookAt(cell) { this.rig.target.set(cell.x * CELL, 0, cell.z * CELL); }
+
+  /** Cell under the camera's target point (shown on the HUD). */
+  get cameraCell() { return { x: Math.floor(this.rig.target.x / CELL), z: Math.floor(this.rig.target.z / CELL) }; }
+
   /** Where an attachment stands on its host (see UnitViews.slotPose). */
   slotPose(host, slot, slug) { return this.units.slotPose(host, slot, slug); }
 
