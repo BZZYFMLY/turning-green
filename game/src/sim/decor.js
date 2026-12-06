@@ -42,7 +42,7 @@ export class DecorMap {
     list = [];
     const r = rng(hash(this.seed, cx, cz));
     const total = Object.values(WEIGHTS).reduce((a, b) => a + b, 0);
-    const tries = 2 + Math.floor(r() * 4);
+    const tries = 4 + Math.floor(r() * 5);   // 4..8 (was 2..5; denser map approved 2026-12-06)
     for (let k = 0; k < tries; k++) {
       let pick = r() * total, slug = 'forest';
       for (const [s, w] of Object.entries(WEIGHTS)) { pick -= w; if (pick <= 0) { slug = s; break; } }

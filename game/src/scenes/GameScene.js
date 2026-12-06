@@ -7,6 +7,7 @@ import { services } from '../services.js';
 import { Simulation, newGameState } from '../sim/simulation.js';
 import { World } from '../world/World.js';
 import { GameSession } from '../session/GameSession.js';
+import { BALANCE } from '../config/balance.js';
 
 const DRAG_THRESHOLD = 6;
 
@@ -86,6 +87,8 @@ export class GameScene extends Phaser.Scene {
     kb.addCapture('TAB');
     kb.on('keydown-ESC', () => this.session.escape());
     kb.on('keydown-TAB', () => { if (!this.session.menuPaused && !this.sim.ended) this.session.toggleDashboard(); });
+    // Game speed 1x / 2x / 5x.
+    ['ONE', 'TWO', 'THREE'].forEach((key, k) => kb.on(`keydown-${key}`, () => { if (!this.session.menuPaused) this.sim.setSpeed(BALANCE.speeds[k]); }));
   }
 
   select(p) {

@@ -2,7 +2,7 @@
 // Renderer-independent game logic. No Phaser or Three.js imports: runs in Node too (scripts/simulate.js).
 // Rules: spec/game-dilemma.md, spec/buildings-and-tech-tree.md, spec/economy.md, spec/dashboard.md (Eladás).
 import { BUILDINGS, DEF, TECHS, ENERGY_PRODUCERS, POLLUTERS, validateBuildings } from '../config/buildings.js';
-import { PRODUCTS, PRODUCT } from '../config/products.js';
+import { PRODUCTS, PRODUCT, SELLABLE, spaceOf } from '../config/products.js';
 import { BALANCE } from '../config/balance.js';
 import { DecorMap } from './decor.js';
 import { HOST_SLOTS, ATTACH_KIND, isAttachment } from '../config/attachments.js';
@@ -15,7 +15,7 @@ export const SAVE_VERSION = 1;
  *   build    { unit, removedDecorations }   a building or attachment was placed
  *   destroy  { unit, refund }               a unit was removed
  *   unlock   { slug }                       a technology was unlocked
- *   sell     { product, sold, income }
+ *   sell     { product, sold, income }      (sellAll sends one per product sold)
  *   debug    {}                             values were set directly (debug panel, rule checks)
  *   gameover { day, co2 }                   lethal CO2 was reached (once)
  */
@@ -116,9 +116,8 @@ export function migrateState(input) {
 }
 
 const rectsOverlap = (a, b) => a.i < b.i + b.w && b.i < a.i + a.w && a.j < b.j + b.d && b.j < a.j + a.d;
-/** Touching by a side or a corner, without overlapping. */
-const rectsAdjacent = (a, b) => !rectsOverlap(a, b) &&
-  a.i - 1 < b.i + b.w && b.i < a.i + a.w + 1 && a.j - 1 < b.j + b.d && b.j < a.j + a.d + 1;
+/** Free cells between two rectangles, counted like a king's move (a corner-to-corner gap counts too); 0 = touching. */
+const rectsGap = (a, b) => Math.max(0, b.i - (a.i + a.w), a.i - (b.i + b.w), b.j - (a.j + a.d), a.j - (b.j + b.d));
 
 /** Runtime view of a placed building (not saved). Outside the Simulation it is read-only. */
 export class Unit {
@@ -156,12 +155,19 @@ export class Simulation {
     this.state = migrateState(state);
     this.decor = new DecorMap(this.state.seed);
     this.cleared = new Set(this.state.cleared);
+    // Decorations under a building (the map's decorations changed with the game version) are cleared free of charge.
+    for (const p of this.state.buildings) {
+      if (isAttachment(p.slug)) continue;
+      for (const o of this.decorationsIn(p.i, p.j, DEF[p.slug].w, DEF[p.slug].d)) { this.cleared.add(o.id); this.state.cleared.push(o.id); }
+    }
     /** @type {Unit[]} */
     this.units = this.state.buildings.map((p) => new Unit(p));
     /** @type {Map<number, Unit>} */
     this.byId = new Map(this.units.map((u) => [u.id, u]));
     /** Paused by the player (pause/play button). */
     this.playerPaused = false;
+    /** Game speed (1, 2 or 5); runtime only. */
+    this.speed = 1;
     /** The game is over (lethal CO2). Set once; a loaded save that is already over starts ended. */
     this.ended = this.gameOver;
     this.acc = 0;
@@ -213,7 +219,8 @@ export class Simulation {
   unlockedList() { return [...this.state.unlocked]; }
 
   capacity() { return this.links.capacity; }
-  used() { return PRODUCTS.filter((p) => p.storage === 'shared').reduce((s, p) => s + this.state.stock[p.key], 0); }
+  /** Storage places taken (spent fuel takes several places per unit). */
+  used() { return PRODUCTS.reduce((s, p) => s + this.state.stock[p.key] * spaceOf(p.key), 0); }
 
   vehicleBonus() {
     const n = this.units.filter((u) => u.def.kind === 'vehicle').length;
@@ -267,6 +274,11 @@ export class Simulation {
     const r = { i, j, w, d };
     return this.units.filter((u) => rectsOverlap(u.rect, r));
   }
+  /** Buildings closer than the required gap to a rectangle (attachments take no cells and never count). */
+  tooCloseTo(i, j, w, d) {
+    const r = { i, j, w, d };
+    return this.units.filter((u) => !u.attached && rectsGap(u.rect, r) < BALANCE.buildingGap);
+  }
   decorationsIn(i, j, w, d) {
     return this.decor.inRect(i, j, w, d).filter((o) => !this.cleared.has(o.id));
   }
@@ -293,6 +305,7 @@ export class Simulation {
     const res = { ok: true, price, fine, total };
     if (!this.isUnlocked(slug)) return { ...res, ok: false, reason: 'notUnlocked' };
     if (this.occupiedBy(i, j, def.w, def.d).length) return { ...res, ok: false, reason: 'occupied' };
+    if (this.tooCloseTo(i, j, def.w, def.d).length) return { ...res, ok: false, reason: 'tooClose' };
     if (this.state.money < total) return { ...res, ok: false, reason: 'noMoney' };
     return res;
   }
@@ -388,6 +401,16 @@ export class Simulation {
     return { ok: true, sold: n, income };
   }
 
+  /** Sells everything above the operating reserve of every product. */
+  sellAll() {
+    let sold = 0, income = 0;
+    for (const p of SELLABLE) {
+      const r = this.sell(p.key, Infinity);
+      sold += r.sold; income += r.income;
+    }
+    return { ok: sold > 0, sold, income };
+  }
+
   setReserve(product, minutes) {
     this.state.reserves[product] = Math.max(0, Math.min(60, Math.round(minutes)));
   }
@@ -432,19 +455,23 @@ export class Simulation {
       // 1 excavator = 1 mine: the one it stands on (coal or uranium mine).
       if (u.def.excavator) { u.mine = h; h.excavator = u; }
     }
+    // A scrubber cleans every polluter at most BALANCE.scrubRange free cells away (touching ones of old saves too).
     const scrubbers = this.units.filter((u) => u.def.scrub);
     for (const u of this.units) {
       if (u.def.pollution <= 0) continue;
       const r = (u.host ?? u).rect;   // an attachment is scrubbed like its host
-      u.scrubbers = scrubbers.filter((s) => rectsAdjacent(s.rect, r));
+      u.scrubbers = scrubbers.filter((s) => !rectsOverlap(s.rect, r) && rectsGap(s.rect, r) <= BALANCE.scrubRange);
     }
   }
 
   // ---------- time ----------
-  /** Advances by real seconds; runs fixed logic steps. */
+  /** @param {number} v one of BALANCE.speeds (runtime only, not saved) */
+  setSpeed(v) { if (BALANCE.speeds.includes(v)) this.speed = v; }
+
+  /** Advances by real seconds times the game speed; runs fixed logic steps. */
   advance(dtSec) {
     if (this.paused) return;
-    this.acc += Math.min(dtSec, 1);
+    this.acc += Math.min(dtSec, 1) * this.speed;
     const step = BALANCE.simStep;
     while (this.acc >= step) { this.acc -= step; this.step(step); }
   }
@@ -467,9 +494,9 @@ export class Simulation {
         let r = base(u), lack = null;
         for (const p of Object.keys(u.def.needs)) if (p !== 'energy' && share[p] < 1) { r = Math.min(r, base(u) * share[p]); lack = p; }
         if (lack) u.status = r <= 0 ? 'noInput' : 'lowInput';
-        // A full spent-fuel store limits further; when it is the tighter limit, it is the status shown.
+        // Spent fuel needs free storage places; when they are the tighter limit, it is the status shown.
         if (u.def.produces.spentFuel) {
-          const free = BALANCE.spentFuelCapacity - S.spentFuel;
+          const free = (this.capacity() - this.used()) / spaceOf('spentFuel');
           const want = u.def.produces.spentFuel * m * r;
           if (want > free && want > 0) { r *= Math.max(0, free) / want; u.status = 'spentFull'; }
         }
@@ -521,13 +548,13 @@ export class Simulation {
     const surplus = {};
     surplus.energy = Math.max(0, energy - energyUsed);
     for (const p of PRODUCTS) if (p.key !== 'energy') surplus[p.key] = produced[p.key];
+    // Spent fuel was already limited to the free places by the reactors; it goes in first and is never lost.
     S.spentFuel += surplus.spentFuel; surplus.spentFuel = 0;
-    const totalSurplus = PRODUCTS.filter((p) => p.storage === 'shared').reduce((s, p) => s + surplus[p.key], 0);
+    const totalSurplus = PRODUCTS.reduce((s, p) => s + surplus[p.key] * spaceOf(p.key), 0);
     const free = Math.max(0, this.capacity() - this.used());
     const keep = totalSurplus > 0 ? Math.min(1, free / totalSurplus) : 1;
-    for (const p of PRODUCTS) if (p.storage === 'shared') S[p.key] += surplus[p.key] * keep;
+    for (const p of PRODUCTS) S[p.key] += surplus[p.key] * keep;
     for (const p of PRODUCTS) S[p.key] = Math.max(0, S[p.key]);
-    S.spentFuel = Math.min(S.spentFuel, BALANCE.spentFuelCapacity);
 
     // 5. Spent fuel is taken away automatically for a fee, as long as money allows.
     if (S.spentFuel > 0 && this.state.money > 0) {

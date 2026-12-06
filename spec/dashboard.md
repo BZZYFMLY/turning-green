@@ -15,14 +15,17 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 | STATISTICS     |                                             |
 | TECH TREE      |          a kiválasztott oldal tartalma      |
 | BUILD          |                                             |
+| WIKI           |                                             |
 +----------------+---------------------------------------------+
 ```
 
 - Jobb felül `X` gomb zárja be az irányítópultot.
+- **Jóváhagyva (2026-12-06):** a navigáció negyedik lapja a `WIKI`: ugyanaz a nézet, mint a főmenü [Wikije](./Wiki_page.md) (lista, élő 3D modell, adatok); a kiválasztás a munkamenet alatt megmarad.
 - **Jóváhagyva:** a beállítások, a mentés és a kilépés nem itt, hanem a külön [pause menüben](./pause-menu.md) vannak, amelyet az `Esc` nyit.
 - **(javaslat)** Az irányítópultot a `Tab` billentyű és egy HUD-gomb nyitja és zárja; nyitott irányítópultnál az `Esc` bezárja.
 - **Jóváhagyva:** a játék az irányítópult mögött is fut. Szünet / lejátszás gomb van az irányítópulton és a HUD-on is; **jóváhagyva:** felirat helyett ikon (❚❚ szünet, ▶ lejátszás).
 - **Jóváhagyva:** 1 játéknap 2 valós perc; bezárt játéknál az idő nem telik.
+- **Jóváhagyva (2026-12-06):** játéksebesség **1× / 2× / 5×** (HUD-gombok a szünet mellett, billentyű: `1` / `2` / `3`). A szimuláció, a napok és az időjárás gyorsul; a sebesség nem mentődik, új vagy betöltött játék 1×-en indul.
 - A termelést a játékos építéssel és rombolással szabályozza; az épületeknek nincs ki/be kapcsolója.
 
 ## HUD (állandó kijelző)
@@ -33,6 +36,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - az energiamérleg;
 - az egyetlen, összesített [CO₂-pontszám](./game-dilemma.md#co₂-szám-a-hud-on), százalékban (20% = game over; 15%-tól pirosan villog);
 - a játékban eltelt napok száma;
+- a játéksebesség gombjai (1× / 2× / 5×, jóváhagyva 2026-12-06);
 - a szünet / lejátszás ikon;
 - **(javaslat)** egy gomb, amely az irányítópultot nyitja.
 
@@ -81,10 +85,11 @@ A diagram mellett minden termékkategóriához tartozik egy sor:
 - Bevétel **csak kézi eladásból** származik; automatikus bevétel nincs. (A [`DESTROY`](#lehelyezett-épület) visszatérítése nem bevétel.)
 - **Jóváhagyva:** termékenként működési tartalék állítható, alapból 5 percnyi fogyasztás; a `SELL` a tartalék alá nem enged. Így a játékos nem akaszthatja el véletlenül a saját termelését.
 - **(javaslat)** Egy gombnyomás a készlet 10%-át adja hozzá vagy veszi el.
+- **Jóváhagyva (2026-12-06):** az eladási sorok felett `SELL ALL` (`MINDENT ELAD`) gomb: minden termékből eladja, ami a beállított működési tartalék felett van. Ha nincs eladható mennyiség, a gomb tiltott.
 
 ### Központi, nem eladható készletek
 
-Az irányítópult read-only módon mutatja a központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyiségét. Ezek nem jelennek meg az eladási sorokban, és nem adhatók el. A kiégett fűtőelemnél a kijelzett mennyiség mellett a központi kapacitáslimit is látható (100 egység).
+Az irányítópult read-only módon mutatja a központi uránérc-, reaktorfűtőanyag- és kiégettfűtőelem-készlet mennyiségét. Ezek nem jelennek meg az eladási sorokban, és nem adhatók el. A kiégett fűtőelemnél a mennyiség mellett az is látható, hogy egységenként 10 raktárhelyet foglal (jóváhagyva 2026-12-06).
 
 ### Épületkártyák
 
@@ -104,6 +109,7 @@ A diagram és az eladási sorok alatt hosszúkás kártyák sorakoznak egymás a
 - A feloldások mentésenként külön tárolódnak.
 - **(javaslat)** Egy technológia csak akkor vehető meg, ha az előfeltételei már fel vannak oldva.
 - **Jóváhagyva (2026-12-05):** a fa teljes méretben, összetolás nélkül jelenik meg; jobbra görgethető, bal egérgombbal húzva mozgatható, görgővel nagyítható és kicsinyíthető. Kattintásra alul látszik a kiválasztott technológia hatása és ára.
+- **Jóváhagyva (2026-12-06):** a kiválasztott technológia közvetlen előfeltételei és a hozzájuk vezető vonalak lila, a rá közvetlenül épülő technológiák és vonalaik narancs színnel kiemelődnek, a többi elhalványul; alul színmagyarázat. Ismételt kattintás megszünteti a kijelölést. A „bármely energiatermelő / szennyező” feltételek csak szövegben szerepelnek.
 
 ## Build
 

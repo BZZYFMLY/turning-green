@@ -51,7 +51,7 @@ export const BUILDINGS = [
   B('oil-refinery', { category: 'Processing', tier: 2, needs: { energy: 20, oil: 30 }, produces: { fuel: 25 }, pollution: 9, unlock: 1000, build: 2800, prereq: ['oil-drilling-rig', 'transformer-station'], branch: 'fossil' }),
   B('excavator', { category: 'Extraction', tier: 2, excavator: true, pollution: 2, unlock: 300, build: 700, prereq: ['coal-mine'] }),
   B('scrubbers', { category: 'Environment', tier: 2, needs: { energy: 12 }, scrub: 0.8, unlock: 700, build: 1500, prereq: ['anyPolluting'] }),
-  B('scrubber-dry', { category: 'Environment', tier: 2, needs: { energy: 6 }, scrub: 0.5, unlock: 700, build: 1500, prereq: ['anyPolluting'] }),
+  B('scrubber-dry', { category: 'Environment', tier: 2, needs: { energy: 6 }, scrub: 0.5, unlock: 300, build: 800, prereq: ['anyPolluting'] }),
   B('uranium-mine', { category: 'Extraction', tier: 2, needs: { energy: 10 }, produces: { uraniumOre: 8 }, pollution: 4, unlock: 1800, build: 4800, prereq: ['coal-mine', 'transformer-station'], branch: 'nuclear' }),
   B('truck', { kind: 'vehicle', category: 'Vehicle', tier: 2, unlock: 250, build: 750, prereq: ['oil-refinery', 'warehouse'] }),
   B('tanker-truck', { kind: 'vehicle', category: 'Vehicle', tier: 2, unlock: 400, build: 1000, prereq: ['oil-refinery', 'loading-warehouse'] }),

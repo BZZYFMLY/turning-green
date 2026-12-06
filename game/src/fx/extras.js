@@ -67,12 +67,8 @@ export const DECOR_EXTRAS = {
   lake: { fx: 'mist', y: () => 0.35, area: 0.3 },
 };
 
-/** Weather timing (javaslat): a rare shower or snowfall, never while the player asked for reduced motion. */
+/** Look of the weather; its timing is the calendar in fx/weather.js. Never falls while the player asked for reduced motion. */
 export const WEATHER = {
-  checkEvery: 90,            // seconds between chances
-  chance: 0.3,               // chance at each check
-  duration: [60, 140],       // seconds
-  snowShare: 0.25,           // share of snowfalls among the events
   box: { x: 55, y: 20, z: 55 },
   height: 24,                // centre of the spawn box above the ground
   towardCamera: 0.45,        // the box sits this far from the camera target towards the camera, so drops are close

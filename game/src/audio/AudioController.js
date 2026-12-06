@@ -4,9 +4,10 @@
 // fading with the distance to the camera.
 import Phaser from 'phaser';
 import { settings } from '../state/settingsStore.js';
+import { MUSIC_TRACKS } from '../config/music.js';
 
-/** The music is the largest file (4.5 MB): it is fetched after the boot screen, see loadMusic(). */
-export const MUSIC_URL = new URL('../../../assets/music/zene.mp3', import.meta.url).href;
+/** Audio cache key of a music track. The music files are large (4.5 MB): fetched after the boot screen, see loadMusic(). */
+export const musicKey = (id) => `music:${id}`;
 /** Short sounds, loaded by the boot screen. */
 export const AUDIO_FILES = {
   place1: new URL('../../../assets/sfx/elsolerakas.mp3', import.meta.url).href,
@@ -31,10 +32,18 @@ export class AudioController {
   constructor(sound) {
     this.sound = sound;
     this.music = null;
+    /** id of the track in this.music */
+    this.musicId = null;
+    /** @type {Map<string, Promise<boolean>>} track id -> loading */
+    this.musicLoads = new Map();
+    this.musicWanted = false;
     this.engines = {};
     this.placeToggle = false;
     this.menuDuck = 1;
-    settings.on((k) => { if (['mainVolume', 'musicVolume', 'music'].includes(k)) this.updateMusic(); });
+    settings.on((k) => {
+      if (['mainVolume', 'musicVolume', 'music'].includes(k)) this.updateMusic();
+      if (k === 'musicTrack' && this.musicWanted) this.startMusic();
+    });
   }
 
   get sfxVolume() { return settings.get('mainVolume') * settings.get('sfxVolume'); }
@@ -42,34 +51,44 @@ export class AudioController {
   /** Web Audio can decode a fetched file at any time; the HTML5 audio fallback needs the boot loader. */
   get canLoadLater() { return this.sound instanceof Phaser.Sound.WebAudioSoundManager; }
 
+  /** The chosen track (the first one if the stored id is unknown). */
+  get trackId() { return MUSIC_TRACKS.find((t) => t.id === settings.get('musicTrack'))?.id ?? MUSIC_TRACKS[0].id; }
+
   /**
-   * Fetches and decodes the music in the background (once).
-   * @returns {Promise<boolean>} true when the music is in the audio cache
+   * Fetches and decodes a music track in the background (once per track).
+   * @returns {Promise<boolean>} true when the track is in the audio cache
    */
-  loadMusic() {
+  loadMusic(id = this.trackId) {
     const cache = this.sound.game.cache.audio;
-    if (!this.musicLoad) {
-      this.musicLoad = cache.exists('music') || !this.canLoadLater ? Promise.resolve(cache.exists('music'))
-        : fetch(MUSIC_URL)
+    const key = musicKey(id);
+    let load = this.musicLoads.get(id);
+    if (!load) {
+      const url = MUSIC_TRACKS.find((t) => t.id === id)?.url;
+      load = cache.exists(key) || !this.canLoadLater || !url ? Promise.resolve(cache.exists(key))
+        : fetch(url)
           .then((r) => { if (!r.ok) throw new Error(`music: HTTP ${r.status}`); return r.arrayBuffer(); })
           .then((buf) => new Promise((resolve) => {
             const sound = /** @type {Phaser.Sound.WebAudioSoundManager} */ (this.sound);
-            sound.once(Phaser.Sound.Events.DECODED_ALL, () => resolve(cache.exists('music')));
-            sound.decodeAudio('music', buf);
+            sound.once(Phaser.Sound.Events.DECODED_ALL, () => resolve(cache.exists(key)));
+            sound.decodeAudio(key, buf);
           }))
           .catch((e) => { console.warn(e); return false; });
+      this.musicLoads.set(id, load);
     }
-    return this.musicLoad;
+    return load;
   }
 
-  /** Music plays in the main menu and in the game (spec/sfx.md); it starts as soon as it is loaded. */
+  /** Music plays in the main menu and in the game (spec/sfx.md); it starts as soon as it is loaded. A new choice replaces it. */
   startMusic() {
-    this.loadMusic().then((ok) => { if (ok) this.playMusic(); });
+    this.musicWanted = true;
+    const id = this.trackId;
+    this.loadMusic(id).then((ok) => { if (ok && id === this.trackId) this.playMusic(id); });
   }
 
-  playMusic() {
-    if (!this.music) this.music = this.sound.add('music', { loop: true });
-    const start = () => { if (!this.music.isPlaying) this.music.play(); this.updateMusic(); };
+  playMusic(id) {
+    if (this.music && this.musicId !== id) { this.music.destroy(); this.music = null; }
+    if (!this.music) { this.music = this.sound.add(musicKey(id), { loop: true }); this.musicId = id; }
+    const start = () => { if (this.music && !this.music.isPlaying) this.music.play(); this.updateMusic(); };
     if (this.sound.locked) this.sound.once('unlocked', start); else start();
   }
 

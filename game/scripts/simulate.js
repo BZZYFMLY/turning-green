@@ -80,21 +80,36 @@ const place = (sim, slug, i, j, host) => {
   check('income = amount x price', r.income === 50 * PRODUCT.coal.price, `${r.income}`);
 }
 
-// 5. Scrubbers: multiplicative stacking, capped at 90%.
+// 5. Scrubbers: multiplicative stacking, capped at 90%; they reach buildings 1 free cell away.
 {
   const sim = empty({ stock: { ...newGameState().stock, energy: 400 } });
   place(sim, 'warehouse', 40, 40);
   const pp = place(sim, 'powerplant', 0, 0);           // 3x3 at 0..2
   sim.debugSet({ stock: { coal: 400 } });
-  place(sim, 'scrubbers', 3, 0);                        // wet, right side
+  sim.debugSet({ unlocked: [...sim.state.unlocked, 'scrubbers'] });
+  check('buildings may not touch: 1 free cell is required', sim.canPlace('scrubbers', 3, 0).reason === 'tooClose' &&
+    sim.canPlace('scrubbers', 3, 3).reason === 'tooClose');
+  place(sim, 'scrubbers', 4, 0);                        // wet, right side, 1 cell gap
   run(sim, 1);
-  check('one wet scrubber -> 80%', near(pp.scrub, 0.8, 0.001), pp.scrub.toFixed(3));
-  place(sim, 'scrubber-dry', -2, 0);                    // dry, left side
+  check('one wet scrubber 1 cell away -> 80%', near(pp.scrub, 0.8, 0.001), pp.scrub.toFixed(3));
+  place(sim, 'scrubber-dry', -3, 0);                    // dry, left side
   run(sim, 1);
   check('wet + dry -> 90%', near(pp.scrub, 0.9, 0.001), pp.scrub.toFixed(3));
-  place(sim, 'scrubbers', 0, 3);                        // second wet, below
+  place(sim, 'scrubbers', 0, 4);                        // second wet, below
   run(sim, 1);
   check('capped at 90%', near(pp.scrub, 0.9, 0.001), pp.scrub.toFixed(3));
+  const far = place(sim, 'powerplant', 20, 0);
+  place(sim, 'scrubbers', 25, 0);                       // 2 free cells away: out of range
+  run(sim, 1);
+  check('a scrubber 2 cells away does not clean', far.scrub === 0, far.scrub.toFixed(3));
+  // Old saves: touching buildings stay and are still scrubbed.
+  const st = newGameState(1);
+  st.buildings.push({ id: 10, slug: 'powerplant', i: 20, j: 20, paid: 0 }, { id: 11, slug: 'scrubbers', i: 23, j: 20, paid: 0 });
+  st.nextId = 12;
+  const old = new Simulation(st);
+  old.debugSet({ stock: { energy: 100, coal: 100 } });
+  run(old, 1);
+  check('touching buildings of an old save are kept and scrubbed', near(old.unit(10).scrub, 0.8, 0.001));
 }
 
 // 6. Attachments: the excavator stands on a mine (+50%), vehicles stand at warehouses; places are limited.
@@ -154,16 +169,36 @@ const place = (sim, slug, i, j, host) => {
   check('tie -> no discount', sim.specialization() === null);
 }
 
-// 9. Spent fuel: removal fee, reactor stops when storage is full and money is gone.
+// 9. Spent fuel takes 10 storage places per unit; removal fee; the reactor stops when the storage is full.
 {
-  const sim = empty({ money: 0, stock: { ...newGameState().stock, reactorFuel: 400, energy: 0 } });
-  place(sim, 'loading-warehouse', 30, 30);
+  const sim = empty({ money: 0, stock: { ...newGameState().stock, reactorFuel: 100, energy: 0 } });
+  place(sim, 'loading-warehouse', 30, 30);             // 1000 places
   const n = place(sim, 'nuclear-plant', 0, 0);
-  run(sim, 60 * 101);
-  check('reactor stops at 100 spent fuel without money', n.ratio === 0 && near(sim.state.stock.spentFuel, 100, 0.001), `${sim.state.stock.spentFuel.toFixed(1)}`);
-  sim.debugSet({ money: 100 });
-  run(sim, 1);
-  check('fee removes 4 units for $100', near(sim.state.stock.spentFuel, 96, 0.01) && sim.state.money < 1, sim.state.stock.spentFuel.toFixed(2));
+  run(sim, 60);
+  check('1 spent fuel takes 10 places', near(sim.used(), sim.stock('reactorFuel') + sim.stock('spentFuel') * 10 + sim.stock('energy'), 1e-9) &&
+    near(sim.stock('spentFuel'), 1, 0.01), sim.used().toFixed(1));
+  run(sim, 60 * 120);
+  // Reactor fuel, spent fuel and the reactor's own energy share the 1000 places; the warehouse's energy use frees a trickle.
+  check('without money a full storage throttles the reactor', n.ratio < 0.5 && n.status === 'spentFull' && near(sim.used(), sim.capacity(), 0.001),
+    `${sim.used().toFixed(1)} / ${sim.capacity()}, spent ${sim.stock('spentFuel').toFixed(1)}`);
+  const spent = sim.stock('spentFuel');
+  sim.debugSet({ money: 1500 });
+  run(sim, 0.1);
+  check(`fee removes 10 units for $1500 ($${BALANCE.spentFuelRemovalFee} each)`, near(sim.stock('spentFuel'), spent - 10, 0.01) && sim.money < 1, sim.stock('spentFuel').toFixed(2));
+}
+
+// 9b. Game speed and SELL ALL.
+{
+  const sim = new Simulation(newGameState(1));
+  sim.setSpeed(5);
+  for (let k = 0; k < 10; k++) sim.advance(0.5);
+  check('5x speed: 5 s real = 25 s game', near(sim.state.elapsed, 25, 0.01), sim.state.elapsed.toFixed(2));
+  sim.setSpeed(3);
+  check('only 1x / 2x / 5x', sim.speed === 5);
+  sim.debugSet({ stock: { oil: 100, energy: 100 } });
+  const r = sim.sellAll();
+  // reserves: 5 min of demand; oil has no demand, energy 5 x 5 = 25
+  check('SELL ALL keeps the reserves', r.ok && sim.stock('oil') === 0 && near(sim.stock('energy'), 25, 0.001), `oil ${sim.stock('oil')}, energy ${sim.stock('energy')}`);
 }
 
 // 10. Destroy refunds half of what was paid.
@@ -208,7 +243,7 @@ const place = (sim, slug, i, j, host) => {
 // 13. Saves: a snapshot survives JSON and loading; old and broken saves are repaired or refused.
 {
   const sim = new Simulation(newGameState(7));
-  const mine = place(sim, 'coal-mine', 6, 6);
+  const mine = place(sim, 'coal-mine', 8, 6);
   place(sim, 'excavator', 0, 0, mine);
   run(sim, 90);
   const json = JSON.stringify(sim.snapshot());

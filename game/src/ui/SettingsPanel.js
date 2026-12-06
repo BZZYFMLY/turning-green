@@ -4,9 +4,12 @@ import { settings, PARTICLE_LEVELS, SHADOW_LEVELS, RENDER_DISTANCES, LANGUAGE_CO
 import { TEXTS } from '../i18n/texts.js';
 import { S } from '../strings.js';
 import { T } from './Ui.js';
+import { MUSIC_TRACKS, MUSIC_IDS } from '../config/music.js';
 
 export const SETTINGS_ROW = 38;
-export const settingsHeight = () => SETTINGS_ROW * 10 + (settings.weak ? 22 : 0);
+/** The track choice shows only when there is more than one track. */
+const trackChoice = () => MUSIC_TRACKS.length > 1;
+export const settingsHeight = () => SETTINGS_ROW * (10 + (trackChoice() ? 1 : 0)) + (settings.weak ? 22 : 0);
 
 /** @param {import('./Ui.js').Ui} ui @returns {number} height used */
 export function buildSettings(ui, x, y, w) {
@@ -44,6 +47,7 @@ export function buildSettings(ui, x, y, w) {
   label('music');
   ui.toggle(x + labelW, y + row * SETTINGS_ROW, settings.get('music'), (v) => settings.set('music', v), { labels: [S.levels.OFF, S.levels.ON] });
   row++;
+  if (trackChoice()) choice('musicTrack', MUSIC_IDS, (id) => MUSIC_TRACKS.find((t) => t.id === id).name);
   slider('sensitivity', 0.25, 2, (v) => `${v.toFixed(2)}x`);
   slider('fov', 40, 80, (v) => `${Math.round(v)}°`);
   choice('renderDistance', RENDER_DISTANCES);

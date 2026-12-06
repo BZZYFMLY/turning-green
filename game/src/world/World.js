@@ -15,6 +15,7 @@ import { DecorLayer } from './DecorLayer.js';
 import { Atmosphere } from './Atmosphere.js';
 import { SmokeSystem } from '../fx/SmokeSystem.js';
 import { WorldEffects } from '../fx/WorldEffects.js';
+import { addSnow, snowUniform } from './snow.js';
 import { isAttachment } from '../config/attachments.js';
 import { settings, PARTICLE_CAP, RENDER_METRES } from '../state/settingsStore.js';
 
@@ -64,7 +65,8 @@ export class World {
     this.smoke = new SmokeSystem(4000);
     this.scene.add(this.smoke.points);
     // Extras from the HIGH particle level: flame, sparks, dust, leaves, mist, weather (fx/extras.js).
-    this.fx = new WorldEffects(this.scene, () => this.rig.target, () => this.camera.position);
+    this.fx = new WorldEffects(this.scene, () => this.rig.target, () => this.camera.position,
+      () => ({ seed: sim.state.seed, time: sim.state.elapsed }));
 
     this.units = new UnitViews({ lib, scene: this.scene, root: this.root, smoke: this.smoke, fx: this.fx, onChanged: () => this.atmosphere.invalidateShadow() });
     this.decor = new DecorLayer({ lib, sim, root: this.root, fx: this.fx });
@@ -111,7 +113,7 @@ export class World {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 4;
     this.groundTex = tex;
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: tex }));
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), addSnow(new THREE.MeshLambertMaterial({ map: tex })));
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
@@ -258,6 +260,7 @@ export class World {
       this.fx.setScale(this.height, this.camera.fov);
     }
     this.fx.update(Math.min(dt, 0.1), view, running);
+    snowUniform.value = this.fx.snowCover;
 
     this.atmosphere.update(dt, {
       target: t,
@@ -283,6 +286,7 @@ export class World {
   }
 
   dispose() {
+    snowUniform.value = 0;
     this.offSim?.();
     this.offSettings?.();
     this.units.dispose();
