@@ -7,6 +7,7 @@ import Phaser from 'phaser';
 import { services } from './services.js';
 import { settings } from './state/settingsStore.js';
 import { detectWeakMachine } from './boot/weakMachine.js';
+import { installHiDpi } from './ui/hidpi.js';
 import { S } from './strings.js';
 import { BootScene } from './scenes/BootScene.js';
 import { MainMenuScene } from './scenes/MainMenuScene.js';
@@ -27,11 +28,15 @@ const game = new Phaser.Game({
   parent: 'ui-layer',
   transparent: true,
   banner: false,
+  render: { roundPixels: true },
   scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
   input: { mouse: { preventDefaultWheel: true } },
   disableContextMenu: true,
   scene: [BootScene, MainMenuScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
 });
+
+// Sharp UI on high-DPI screens: the Phaser canvas renders at CSS size × devicePixelRatio (see ui/hidpi.js).
+if (game.isRunning) installHiDpi(game); else game.events.once(Phaser.Core.Events.READY, () => installHiDpi(game));
 
 // Every canvas follows Phaser's resize event: Phaser resizes its own, the two Three.js canvases are resized here.
 game.scale.on('resize', (size) => {

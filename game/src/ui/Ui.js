@@ -1,6 +1,7 @@
 // Small UI toolkit on top of Phaser game objects. A Ui instance tracks what it created,
 // so a screen can be rebuilt on resize (clear() + build again) without leaking objects.
 import Phaser from 'phaser';
+import { uiResolution } from './hidpi.js';
 
 export const T = {
   navy: 0x0b1d33,
@@ -36,9 +37,10 @@ export class Ui {
   }
 
   text(x, y, str, { size = 16, color = T.c.text, bold = false, align = 'left', wrap = 0, origin = [0, 0] } = {}) {
-    const t = this.scene.add.text(x, y, str, {
+    const t = this.scene.add.text(Math.round(x), Math.round(y), str, {
       fontFamily: T.font, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', align,
       wordWrap: wrap ? { width: wrap } : undefined,
+      resolution: uiResolution(),   // text texture at the canvas pixel ratio, so it stays sharp
     });
     t.setOrigin(origin[0], origin[1]);
     return this.track(t);
@@ -83,12 +85,14 @@ export class Ui {
    */
   button(x, y, w, h, label, onClick, { style = 'outline', size = 16, enabled = true, selected = false, icon = null, fit = true } = {}) {
     const g = this.graphics();
-    const t = this.text(x + w / 2 + (icon ? 12 : 0), y + h / 2, label, { size, bold: true, origin: [0.5, 0.5] });
+    const tx = Math.round(x + w / 2 + (icon ? 12 : 0));
+    const ty = Math.round(y + h / 2);
+    const t = this.text(tx, ty, label, { size, bold: true, origin: [0.5, 0.5] });
     // Never narrower than its content: the label (and icon) must stay inside the button and its hover background.
     const need = t.width + (icon ? size + 14 : 0) + 24;
-    if (fit && need > w) { w = Math.ceil(need); t.setX(x + w / 2 + (icon ? 12 : 0)); }
+    if (fit && need > w) { w = Math.ceil(need); t.setX(Math.round(x + w / 2 + (icon ? 12 : 0))); }
     let ic = null;
-    if (icon) ic = this.image(x + w / 2 - t.width / 2 - 8, y + h / 2, icon, size + 6);
+    if (icon) ic = this.image(Math.round(x + w / 2 - t.width / 2 - 8), ty, icon, size + 6);
     const z = this.zone(x, y, w, h);
     let hover = false, on = enabled, sel = selected;
     const draw = () => {
@@ -201,7 +205,7 @@ export class Ui {
     let fs = size;
     while (fs > 9 && probe.width * (fs / size) > bw - 10) fs--;
     probe.destroy();
-    const buttons = options.map((opt, i) => this.button(x + i * (bw + gap), y, bw, h, opt, () => {
+    const buttons = options.map((opt, i) => this.button(Math.round(x + i * (bw + gap)), y, bw, h, opt, () => {
       buttons.forEach((b, k) => b.setSelected(k === i));
       onChange(opt);
     }, { style: 'outline', size: fs, selected: opt === value, fit: false }));
