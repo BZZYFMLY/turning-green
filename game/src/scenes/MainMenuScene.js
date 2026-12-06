@@ -40,9 +40,9 @@ export class MainMenuScene extends Phaser.Scene {
     const titleSize = Math.max(56, Math.min(120, Math.round(H * 0.12)));
     const titleY = Math.round(H * 0.36) - titleSize;
     ui.text(left, titleY, S.title[0], { size: titleSize, bold: true, color: T.c.accent });
-    ui.text(left, titleY + titleSize * 1.05, S.title[1], { size: titleSize, bold: true, color: T.c.accent });
+    ui.text(left, Math.round(titleY + titleSize * 1.05), S.title[1], { size: titleSize, bold: true, color: T.c.accent });
 
-    const by = titleY + titleSize * 2.35;
+    const by = Math.round(titleY + titleSize * 2.35);
     // NEW GAME: filled with the title colour, small arrow that animates on hover.
     const probe = this.add.text(0, 0, S.newGame, { fontFamily: T.font, fontSize: '18px', fontStyle: 'bold' });
     const ngW = Math.max(200, Math.ceil(probe.width) + 80);   // room for the label and the arrow

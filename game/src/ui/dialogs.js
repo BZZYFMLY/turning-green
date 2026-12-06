@@ -9,12 +9,13 @@ export function drawSaveCards(ui, x, y, w, h, selected, onSelect) {
   const cw = (w - gap * 2) / 3;
   SLOTS.forEach((slot, k) => {
     const info = slotInfo(slot);
-    const cx = x + k * (cw + gap);
+    const cx = Math.round(x + k * (cw + gap));
+    const cwRounded = Math.round(cw);
     const sel = selected === slot;
-    ui.rect(cx, y, cw, h, sel ? T.panel3 : T.panel2, 0.95, { stroke: sel ? 3 : 1, strokeColor: sel ? T.accent : T.line, radius: 8 });
-    ui.text(cx + cw / 2, y + h / 2 - 14, S.save(slot), { size: 20, bold: true, origin: [0.5, 0.5] });
-    ui.text(cx + cw / 2, y + h / 2 + 16, info ? S.days(info.days) : S.empty, { size: 15, bold: !!info, color: info ? '#ffffff' : T.c.dim, origin: [0.5, 0.5] });
-    ui.zone(cx, y, cw, h).on('pointerup', () => onSelect(slot));
+    ui.rect(cx, y, cwRounded, h, sel ? T.panel3 : T.panel2, 0.95, { stroke: sel ? 3 : 1, strokeColor: sel ? T.accent : T.line, radius: 8 });
+    ui.text(Math.round(cx + cwRounded / 2), Math.round(y + h / 2 - 14), S.save(slot), { size: 20, bold: true, origin: [0.5, 0.5] });
+    ui.text(Math.round(cx + cwRounded / 2), Math.round(y + h / 2 + 16), info ? S.days(info.days) : S.empty, { size: 15, bold: !!info, color: info ? '#ffffff' : T.c.dim, origin: [0.5, 0.5] });
+    ui.zone(cx, y, cwRounded, h).on('pointerup', () => onSelect(slot));
   });
 }
 
