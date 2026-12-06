@@ -13,6 +13,8 @@ Kapcsolódó specek: [Környezet: füst a modelleken](./environment.md) · [Fén
 | Modell | Animáció a studyban (alapállapot) | Forrás | A játékban |
 |---|---|---|---|
 | `excavator` | `Dig` klip, ismétlődve | GLB-klip, csontváz (`Root > Swing > Boom > Stick > Bucket`) | `Dig` ismétlődve |
+
+**Kotró (javítva 2026-12-06):** hátrafelé ásó (backhoe) elrendezés. A kanál lekerekített háta kifelé, a szája és a fogai a gép felé néznek, a behajlítás a fülke felé húzza; mindkét csap a kanál tetején lévő füleken van. A karhenger a gém tetején ül (bak a gém könyöke fölött), és a kar csap fölé nyúló sarkát tolja; a kanálhenger a kar külső oldalán van; két gémhenger a fedélzet és a gém alja között. A hengerek csöve és rúdja a két klip teljes löketéből van méretezve, a rúd sosem hagyja el a csövet. A `Dig` földet érő kulcskockáin a gém szögét az építőszkript számolja ki, hogy a kanál legalsó pontja a talajon legyen (`assets/models/excavator/scripts/excavator.py`).
 | `oil-pumpjack` | `Pumping` klip, ismétlődve | GLB-klip | `Pumping` ismétlődve |
 | `wind-turbine` | `Rotor_Spin` klip, ismétlődve | GLB-klip | `Rotor_Spin` ismétlődve |
 

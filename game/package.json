@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "simulate": "node scripts/simulate.js",
+    "economy": "node scripts/economy.js",
     "footprints": "node scripts/footprints.js",
     "typecheck": "tsc -p jsconfig.json"
   },
