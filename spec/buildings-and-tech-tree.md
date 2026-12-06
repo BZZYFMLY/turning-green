@@ -15,6 +15,7 @@
 
 - **Jóváhagyva:** a készlet nem végtelen. Egy kis raktár (`warehouse`) összesen **500**, egy nagy raktár (`loading-warehouse`) összesen **1 000** egységet tárol. A raktárak kapacitása összeadódik, és a termékek közösen használják.
 - **Jóváhagyva:** ha a raktárak megteltek, a további termelés **elvész**.
+- **Jóváhagyva (2026-12-06):** raktár lerombolásakor, ha a megmaradt kapacitás kisebb a készletnél, a többlet **elvész**: minden termék ugyanakkora arányban veszít (pl. 1 000 kapacitásból 800 tele, az egyik kis raktár lerombolása után 500 marad, és mindegyik termék 37,5%-ot veszít). **Kivétel a kiégett fűtőelem:** annak mennyisége változatlan marad (csak kézzel szállítható el), a többi termék adja át neki a helyet; ha önmagában is több helyet foglal a kapacitásnál, a többi termék elfogy.
 - Az energia is tárolható és eladható készlet.
 - **(javaslat)** Egy időlépésben a fogyasztás előbb a friss termelésből fedeződik; csak a fel nem használt többlet kerül raktárba, illetve vész el.
 - **Jóváhagyva:** az uránérc és a reaktorfűtőanyag is a közös raktárhelyet foglalja; ha eltömik a raktárakat, az a játékos döntéseinek következménye. **Jóváhagyva (2026-12-06):** a kiégett fűtőelem is a közös raktárhelyet foglalja, egységenként **10 helyet** (korábban külön, 100 egységes tárolója volt).
@@ -52,8 +53,8 @@ Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve tö
 | Gázfúrótorony (`gas-drilling-rig`) | 6 energia | 12 gáz | ~90 | +2 |
 | Olajfúrótorony (`oil-drilling-rig`) | 15 energia | 40 olaj | ~435 | +5 |
 | Finomító (`oil-refinery`) | 20 energia, 30 olaj | 25 üzemanyag | ~330 | +9 |
-| Nedves gáztisztító (`scrubbers`) | 12 energia | a legfeljebb 1 mezőnyire álló épületek CO₂-kibocsátása -40%, szmogja -80% | 0 | 0 |
-| Száraz gáztisztító (`scrubber-dry`) | 6 energia | a legfeljebb 1 mezőnyire álló épületek CO₂-kibocsátása -20%, szmogja -50% | 0 | 0 |
+| Nedves gáztisztító (`scrubbers`) | 12 energia | a legfeljebb 3 mezőnyire álló épületek CO₂-kibocsátása -40%, szmogja -80% | 0 | 0 |
+| Száraz gáztisztító (`scrubber-dry`) | 6 energia | a legfeljebb 3 mezőnyire álló épületek CO₂-kibocsátása -20%, szmogja -50% | 0 | 0 |
 | Gyár (`factory`) | 20 energia, 10 szén | 6 áru | ~130 | +7 |
 | Kis raktár (`warehouse`) | 2 energia | 500 egység tárhely | 0 | 0 |
 | Nagy rakodóraktár (`loading-warehouse`) | 2 energia | 1 000 egység tárhely | 0 | 0 |
@@ -93,7 +94,7 @@ A szenet ki kell termelni; szenet vásárolni nem lehet. A szénerőmű 2026-12-
 - **Régi mentés:** a korábban önállóan lerakott kotró és jármű betöltéskor eltűnik, és a teljes ára visszajár.
 - A helyek pontos koordinátái a modellszkriptekből számolva: `game/src/config/attachments.js`.
 
-A nedves gáztisztító 12 energia/percet használ, a száraz 6-ot. **Jóváhagyva (2026-12-06, a [gazdasági vizsgálat](../plans/economy-review.md) alapján, jóváhagyva 2026-12-06):** a tisztító CO₂-csökkentő hatású marad, de gyengébben (nedves −40%, száraz −20%), a szmogot (a ködöt és a füstöt) viszont erősen csökkenti (nedves −80%, száraz −50%). A valós füstgázmosók főleg a kén-dioxidot és a port szűrik ki, a CO₂-t csak kevéssé. **Hatókör (jóváhagyva, 2026-12-06):** azok az épületek, amelyeket legfeljebb **1 szabad mező** választ el a tisztítótól, átlósan is (a kötelező térköz miatt a legközelebbi épületek pontosan 1 mezőre állnak). A régi mentések egymáshoz érő épületei is a hatókörben vannak.
+A nedves gáztisztító 12 energia/percet használ, a száraz 6-ot. **Jóváhagyva (2026-12-06, a [gazdasági vizsgálat](../plans/economy-review.md) alapján, jóváhagyva 2026-12-06):** a tisztító CO₂-csökkentő hatású marad, de gyengébben (nedves −40%, száraz −20%), a szmogot (a ködöt és a füstöt) viszont erősen csökkenti (nedves −80%, száraz −50%). A valós füstgázmosók főleg a kén-dioxidot és a port szűrik ki, a CO₂-t csak kevéssé. **Hatókör (jóváhagyva, 2026-12-06):** azok az épületek, amelyeket legfeljebb **3 szabad mező** választ el a tisztítótól, átlósan is (`BALANCE.scrubRange`; 2026-12-06-ig 1 mező volt). A kötelező térköz miatt a legközelebbi épületek pontosan 1 mezőre állnak, így egy tisztító több szomszédot is tisztíthat. A régi mentések egymáshoz érő épületei is a hatókörben vannak.
 
 **Tipp (jóváhagyva, 2026-12-06):** ha a CO₂ eléri a 3%-ot, majd a 10%-ot, és még nem áll gáztisztító, a HUD egyszer-egyszer tippet ad: ha nincs feloldva, a TECH TREE-re, ha fel van oldva, az építésre irányít. A csökkentés a [CO₂-szám](./game-dilemma.md#co₂-szám-a-hud-on) lassabb növekedésében jelenik meg.
 

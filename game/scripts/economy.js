@@ -109,10 +109,10 @@ const SEED = 7;
 const STEP = 10;            // decision interval (game seconds)
 
 /** Building places on a widening square spiral, 12 cells apart, away from the starting buildings. */
-function* slots() {
+function* slots(step = 12) {
   for (let ring = 1; ring < 40; ring++) {
     for (let a = -ring; a <= ring; a++) {
-      for (const [i, j] of [[a, -ring], [a, ring], [-ring, a], [ring, a]]) yield [i * 12, j * 12];
+      for (const [i, j] of [[a, -ring], [a, ring], [-ring, a], [ring, a]]) yield [i * step, j * step];
     }
   }
 }
@@ -127,7 +127,7 @@ class Bot {
     this.income = 0;
     this.spent = 0;
     this.sim.on('sell', (e) => { this.income += e.income; });
-    this.places = [...slots()];
+    this.places = [...slots(opts.spacing ?? 12)];
     this.next = 0;
     this.t = 0;
     this.log = [];
@@ -263,7 +263,7 @@ function transition(at) {
   return (bot) => {
     const sim = bot.sim;
     if (sim.co2Percent < at) { fossilGrowth(bot); return; }
-    bot.notes.add(`switched at ${at}% (min ${Math.round(bot.t / 60)})`);
+    if (!bot.notes.size) bot.notes.add(`switched at ${at}% (min ${Math.round(bot.t / 60)})`);
     // replace: keep building clean energy; destroy one polluter whenever the clean surplus covers its energy and the income allows
     if (bot.storage()) return;
     const polluters = sim.units.filter((u) => u.def.pollution > 0 && !u.attached).sort((a, b) => b.def.pollution - a.def.pollution);
@@ -289,7 +289,7 @@ function hybridThenClean(at) {
   return (bot) => {
     const sim = bot.sim;
     if (sim.co2Percent < at) { hybridGrowth(bot); return; }
-    bot.notes.add(`stopped extraction at ${at}% (min ${Math.round(bot.t / 60)})`);
+    if (!bot.notes.size) bot.notes.add(`stopped extraction at ${at}% (min ${Math.round(bot.t / 60)})`);
     for (const u of sim.units.filter((x) => x.def.pollution > 0 && !x.attached)) sim.destroy(u.id);
     cleanGrowth(bot);
   };
@@ -384,6 +384,25 @@ function fossilDry(bot) {
   }
 }
 
+/** One wet scrubber placed where it reaches the most uncleaned polluters (range BALANCE.scrubRange). */
+function scrubCluster(bot) {
+  const sim = bot.sim, R = BALANCE.scrubRange;
+  const gap = (a, b) => Math.max(0, b.i - (a.i + a.w), a.i - (b.i + b.w), b.j - (a.j + a.d), a.j - (b.j + b.d));
+  const bare = sim.units.filter((u) => u.def.pollution > 0 && !u.attached && !u.scrubbers.length);
+  if (!bare.length || sim.money < 2500) return;
+  const anchor = bare[0];
+  if (!sim.isUnlocked('scrubbers')) { if (sim.money < DEF.scrubbers.unlock + DEF.scrubbers.build + 500) return; sim.unlock('scrubbers'); }
+  const size = DEF.scrubbers; let best = null;
+  for (let di = -(size.w + R); di <= anchor.rect.w + R; di++) for (let dj = -(size.d + R); dj <= anchor.rect.d + R; dj++) {
+    const i = anchor.p.i + di, j = anchor.p.j + dj;
+    if (!sim.canPlace('scrubbers', i, j).ok) continue;
+    const r = { i, j, w: size.w, d: size.d };
+    const covers = bare.filter((u) => gap(r, u.rect) <= R).length;
+    if (covers && (!best || covers > best.covers)) best = { i, j, covers };
+  }
+  if (best && sim.build('scrubbers', best.i, best.j).ok) bot.notes.add('wet scrubbers placed to cover several polluters');
+}
+
 function partStrategies(minutes = 240) {
   console.log(`\n## 4. Strategies on the reformed economy, ${minutes} min (${minutes / 2} game days), seed ${SEED}\n`);
   console.log(`Carbon fee: ${BALANCE.carbonFeePerDay} $/pt/day (max ${BALANCE.carbonFeeMax}), market depth ${BALANCE.marketDepth}. "fees" = carbon fees paid so far.\n`);
@@ -395,6 +414,9 @@ function partStrategies(minutes = 240) {
     new Bot('E. fossil, exit to clean when the fee eats 25% of income', feeExit(0.25), { smartSell: true }),
     new Bot('F. clean only, wind + solar mixed', cleanMixed, { smartSell: true }),
     new Bot('G. clean + warehouse buffer', cleanBuffered, { smartSell: true }),
+    new Bot('M. fossil, buildings 12 cells apart, wet scrubbers (1 per polluter)', (b) => fossilGrowth(b, { scrubbers: true }), { smartSell: true }),
+    new Bot('N. fossil, buildings 5 cells apart, wet scrubbers cover several', (b) => { fossilGrowth(b); scrubCluster(b); }, { smartSell: true, spacing: 5 }),
+    new Bot('O. fossil, buildings 5 cells apart, no scrubbers', fossilGrowth, { smartSell: true, spacing: 5 }),
     new Bot('J. fossil, transition to clean at 8% CO2', transition(8), { smartSell: true }),
     new Bot('K. fossil, transition to clean at 14% CO2', transition(14), { smartSell: true }),
     new Bot('L. clean only, starter pumpjack destroyed', cleanMixed, { smartSell: true, destroyStarter: true }),

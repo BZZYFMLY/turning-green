@@ -25,7 +25,7 @@ export const BALANCE = {
   simStep: 0.1,                     // seconds per logic step
   speeds: [1, 2, 5],                // game speed choices (approved 2026-12-06)
   buildingGap: 1,                   // free cells required between two buildings (approved 2026-12-06)
-  scrubRange: 1,                    // a scrubber cleans buildings at most this many free cells away
+  scrubRange: 3,                    // a scrubber cleans buildings at most this many free cells away
   // ---- economy review, approved 2026-12-06 (plans/economy-review.md); the numbers are proposals to be play-tested
   carbonFeePerDay: 0.15,            // J6: polluters pay $ per CO2 point; the fee grows by this much every game day
   carbonFeeMax: 12,                 //     ... up to this many $ per point

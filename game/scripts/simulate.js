@@ -107,7 +107,7 @@ const place = (sim, slug, i, j, host) => {
   check('income = price integrated over the falling price', near(r.income, PRODUCT.coal.price * K * Math.log((K + 70) / K), 1e-9) && r.income < 70 * PRODUCT.coal.price, `${r.income.toFixed(2)}`);
 }
 
-// 5. Scrubbers: multiplicative stacking, capped at 90%; they reach buildings 1 free cell away.
+// 5. Scrubbers: multiplicative stacking, capped at 90%; they reach buildings up to BALANCE.scrubRange (3) free cells away.
 {
   const sim = empty({ stock: { ...newGameState().stock, energy: 400 } });
   place(sim, 'warehouse', 40, 40);
@@ -126,9 +126,13 @@ const place = (sim, slug, i, j, host) => {
   run(sim, 1);
   check('a second wet scrubber: CO2 -71%', near(pp.scrub, 0.712, 0.001), pp.scrub.toFixed(3));
   const far = place(sim, 'powerplant', 20, 0);
-  place(sim, 'scrubbers', 25, 0);                       // 2 free cells away: out of range
+  place(sim, 'scrubbers', 28, 0);                       // 5 free cells away: out of range
+  const near3 = place(sim, 'powerplant', 20, 12);
+  place(sim, 'scrubbers', 26, 12);                      // 3 free cells away: still in range
+  sim.debugSet({ stock: { coal: 400 } });
   run(sim, 1);
-  check('a scrubber 2 cells away does not clean', far.scrub === 0, far.scrub.toFixed(3));
+  check('a scrubber 5 cells away does not clean', far.scrub === 0, far.scrub.toFixed(3));
+  check('a scrubber 3 cells away still cleans (CO2 -40%)', near(near3.scrub, 0.4, 0.001), near3.scrub.toFixed(3));
   // Old saves: touching buildings stay and are still scrubbed.
   const st = newGameState(1);
   st.buildings.push({ id: 10, slug: 'powerplant', i: 20, j: 20, paid: 0 }, { id: 11, slug: 'scrubbers', i: 23, j: 20, paid: 0 });

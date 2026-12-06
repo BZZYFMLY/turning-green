@@ -186,7 +186,7 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 
 | Gomb | Működés |
 |---|---|
-| `DESTROY` | Lerombolja az épületet, és visszaadja a rá kifizetett pénz felét |
+| `DESTROY` | Lerombolja az épületet, és visszaadja a rá kifizetett pénz felét; raktár esetén a kapacitást meghaladó készlet arányosan elvész ([Tárolás](./buildings-and-tech-tree.md#tárolás)) |
 
 Épületfejlesztés (`UPGRADE`) az első verzióban **nincs** (jóváhagyva).
 

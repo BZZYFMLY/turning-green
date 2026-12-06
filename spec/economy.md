@@ -9,7 +9,7 @@
 - **Energia:** tárolható és eladható; transzformátor nélkül 10% veszteség. Amíg van tárolt energia, minden fogyasztó teljes erővel megy; ha elfogy, a lehető legtöbb fogyasztó marad bekapcsolva, a többi leáll, és csak kézzel kapcsolható vissza, ha a termelési többlet vagy 5 percnyi tárolt energia fedezi ([energiaszabály](./game-dilemma.md#gazdaság-és-készletek), 2026-12-06).
 - **Bevétel:** kizárólag kézi eladásból, az [alapárakon](./buildings-and-tech-tree.md#alapárak), termékenkénti működési tartalékkal ([Eladás](./dashboard.md#eladás)).
 - **Kiadás:** technológiafeloldás, építés, a díszített mezőkre építés bírsága, a kiégett fűtőelem elszállítása ([Technológiafeloldási és építési költségek](./buildings-and-tech-tree.md#technológiafeloldási-és-építési-költségek-javaslat)).
-- **`DESTROY`:** a kifizetett építési ár felét visszaadja; ez nem bevétel.
+- **`DESTROY`:** a kifizetett építési ár felét visszaadja; ez nem bevétel. Raktár lerombolásakor a kapacitáson felüli készlet arányosan elvész (a kiégett fűtőelem kivételével, [Tárolás](./buildings-and-tech-tree.md#tárolás)).
 
 ## Termékek
 
