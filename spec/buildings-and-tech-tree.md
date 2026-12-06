@@ -56,8 +56,8 @@ Az urántermékek 2026-12-06 óta eladhatók. A reaktorfűtőanyag elégetve tö
 | Nedves gáztisztító (`scrubbers`) | 12 energia | a legfeljebb 3 mezőnyire álló épületek CO₂-kibocsátása -40%, szmogja -80% | 0 | 0 |
 | Száraz gáztisztító (`scrubber-dry`) | 6 energia | a legfeljebb 3 mezőnyire álló épületek CO₂-kibocsátása -20%, szmogja -50% | 0 | 0 |
 | Gyár (`factory`) | 20 energia, 10 szén | 6 áru | ~130 | +7 |
-| Kis raktár (`warehouse`) | 2 energia | 500 egység tárhely | 0 | 0 |
-| Nagy rakodóraktár (`loading-warehouse`) | 2 energia | 1 000 egység tárhely | 0 | 0 |
+| Kis raktár (`warehouse`) | 2 energia | 500 egység tárhely | 0 | +1 (jóváhagyva, 2026-12-07) |
+| Nagy rakodóraktár (`loading-warehouse`) | 2 energia | 1 000 egység tárhely | 0 | +2 (jóváhagyva, 2026-12-07) |
 | Teherautó (`truck`) | – | dísz és kis bónusz; raktárhoz kerül ([rátét](#rátétek)) | 0 | +2 |
 | Tartálykocsi (`tanker-truck`) | – | dísz és kis bónusz; rakodóraktárhoz kerül ([rátét](#rátétek)) | 0 | +2 |
 | Erdő (`forest`) | – | díszítő elem | 0 | 0 |

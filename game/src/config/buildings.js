@@ -38,14 +38,14 @@ export const BUILDINGS = [
   // Tier 0
   B('coal-mine', { category: 'Extraction', tier: 0, needs: { energy: 5 }, produces: { coal: 10 }, pollution: 3, build: 500, branch: 'fossil' }),
   B('oil-pumpjack', { category: 'Extraction', tier: 0, needs: { energy: 3 }, produces: { oil: 8 }, pollution: 3, build: 650, branch: 'fossil' }),
-  B('warehouse', { category: 'Storage', tier: 0, needs: { energy: 2 }, storage: 500, build: 200 }),
+  B('warehouse', { category: 'Storage', tier: 0, needs: { energy: 2 }, storage: 500, pollution: 1, build: 200 }),
   // Tier 1
   B('wind-turbine', { category: 'Energy', tier: 1, produces: { energy: 10 }, build: 900, branch: 'clean', stopsIn: 'rain' }),
   B('solar-park', { category: 'Energy', tier: 1, produces: { energy: 12 }, build: 1000, branch: 'clean', stopsIn: 'snow' }),
   B('powerplant', { category: 'Energy', tier: 1, needs: { coal: 6 }, produces: { energy: 40 }, pollution: 6, unlock: 300, build: 1200, prereq: ['coal-mine'], branch: 'fossil' }),
   B('transformer-station', { category: 'Infrastructure', tier: 1, transformer: true, unlock: 250, build: 800, prereq: ['anyEnergy'] }),
   B('gas-drilling-rig', { category: 'Extraction', tier: 1, needs: { energy: 6 }, produces: { gas: 12 }, pollution: 2, unlock: 400, build: 1400, prereq: ['oil-pumpjack', 'anyEnergy'], branch: 'fossil' }),
-  B('loading-warehouse', { category: 'Storage', tier: 1, needs: { energy: 2 }, storage: 1000, unlock: 200, build: 500, prereq: ['warehouse'] }),
+  B('loading-warehouse', { category: 'Storage', tier: 1, needs: { energy: 2 }, storage: 1000, pollution: 2, unlock: 200, build: 500, prereq: ['warehouse'] }),
   // Tier 2
   B('solar-farm', { category: 'Energy', tier: 2, produces: { energy: 26 }, unlock: 900, build: 2000, prereq: ['solar-park', 'transformer-station'], branch: 'clean', stopsIn: 'snow' }),
   B('power-station', { category: 'Energy', tier: 2, needs: { coal: 40 }, produces: { energy: 200 }, pollution: 10, unlock: 900, build: 3200, prereq: ['coal-mine', 'powerplant'], branch: 'fossil' }),

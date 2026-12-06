@@ -284,9 +284,10 @@ const place = (sim, slug, i, j, host) => {
   c.debugSet({ stock: { energy: 500 } });
   const m0 = c.money;
   const f = BALANCE.carbonFeePerDay;
-  run(c, 60);   // the pumpjack: 3 points/min at 10 days' worth of fee per point
-  // 60 s = half a day: the fee grows from 10 f to 10.5 f meanwhile; 3 points at 10.25 f on average
-  check('carbon fee: grows per day, paid while polluting', near(c.carbonFee, 10.5 * f, 0.001) && near(c.state.carbonFees, 30.75 * f, 0.002) && near(m0 - c.money, 30.75 * f, 0.002),
+  run(c, 60);   // the starter pumpjack (3 points/min) and warehouse (1 point/min) at 10 days' worth of fee per point
+  // 60 s = half a day: the fee grows from 10 f to 10.5 f meanwhile; the points at 10.25 f on average
+  const pts = 3 + DEF.warehouse.pollution;
+  check('carbon fee: grows per day, paid while polluting', near(c.carbonFee, 10.5 * f, 0.001) && near(c.state.carbonFees, pts * 10.25 * f, 0.002) && near(m0 - c.money, pts * 10.25 * f, 0.002),
     `fee $${c.carbonFee.toFixed(2)}/pt, paid $${c.state.carbonFees.toFixed(2)}`);
 
   // J10: wind stands in the rain, solar under the snow (debug override of the weather calendar).
@@ -306,8 +307,8 @@ const place = (sim, slug, i, j, host) => {
   o.debugSet({ stock: { energy: 500 } });
   const pj = o.units[0];
   o.setOff(pj.id, true); run(o, 6);
-  check('a switched-off pumpjack: no oil, no energy demand, no emission', pj.status === 'off' && pj.ratio === 0 && o.demandPerMinute('energy') === 2 &&
-    o.rates.emission === 0 && o.rates.produced.oil === 0);
+  check('a switched-off pumpjack: no oil, no energy demand, no emission (only the warehouse pollutes)', pj.status === 'off' && pj.ratio === 0 && o.demandPerMinute('energy') === 2 &&
+    near(o.rates.emission, DEF.warehouse.pollution, 1e-6) && o.rates.produced.oil === 0);
   o.setOff(pj.id, false); run(o, 6);
   check('switched on again it works', pj.status === 'ok' && pj.ratio === 1 && o.rates.produced.oil > 0);
   check('the switch survives a save', (() => { o.setOff(pj.id, true); return new Simulation(JSON.parse(JSON.stringify(o.snapshot()))).unit(pj.id).off; })());
