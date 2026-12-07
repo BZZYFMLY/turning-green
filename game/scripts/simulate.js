@@ -22,7 +22,11 @@ const empty = (extra = {}) => {
 const place = (sim, slug, i, j, host) => {
   if (!sim.isUnlocked(slug)) sim.debugSet({ unlocked: [...sim.state.unlocked, slug] });
   sim.debugSet({ money: sim.money + 1e6 });
+  // These scenarios test the economy at hand-picked spots; that industrial roads block building has its own checks.
+  const blocks = sim.industry.blockedRect;
+  sim.industry.blockedRect = () => false;
   const r = sim.build(slug, i, j, { host: host?.id });
+  sim.industry.blockedRect = blocks;
   sim.debugSet({ money: sim.money - 1e6 });
   if (!r.ok) throw new Error(`${slug} at ${i},${j}: ${r.reason}`);
   return r.unit;
@@ -441,6 +445,82 @@ const place = (sim, slug, i, j, host) => {
   sim.debugSet({ money: 1e6 });
   sim.unlock('powerplant');
   check('events are subscribed by name; an unknown name fails', threw && events.join() === 'unlock');
+}
+
+// Hills and mountains (2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak): one per 2 000 m block, placed
+// before the settlements; no settlement, road or big forest on them, and nothing can be built there.
+{
+  const sim = new Simulation(newGameState(3));
+  const map = sim.settlements;
+  const B = 400, list = [];
+  for (let bx = -2; bx < 2; bx++) for (let bz = -2; bz < 2; bz++) list.push(map.landform(bx, bz));
+  check('every 2 000 m block holds one hill or mountain, inside the block',
+    list.every((l, k) => l && /^(hill-500|mountain-1000)-[ab]$/.test(l.slug) && Math.floor(l.i / B) === Math.floor(k / 4) - 2 && Math.floor((l.i + l.w - 1) / B) === Math.floor(k / 4) - 2));
+  check('both sizes and all four models spawn', new Set([1, 2, 3, 4, 5, 6].flatMap((seed) => {
+    const m = new Simulation(newGameState(seed)).settlements;
+    return [-2, -1, 0, 1].flatMap((bx) => [-2, -1, 0, 1].map((bz) => m.landform(bx, bz)?.slug));
+  })).size === 4);
+  map.ensureArea(-400, -400, 800, 800);
+  const all = /** @type {any[]} */ (list);
+  const touch = (a, b, g = 0) => a.i < b.i + b.w + g && b.i < a.i + a.w + g && a.j < b.j + b.d + g && b.j < a.j + a.d + g;
+  check('no settlement on a hill or mountain or within 14 cells of it', all.every((l) => map.settlementsIn(l.i - 14, l.j - 14, l.w + 28, l.d + 28).length === 0));
+  check('no road crosses a hill or mountain', [...map.roads.keys()].every((k) => {
+    const [i, j] = k.split(',').map(Number);
+    return !map.landformsIn(i, j, 1, 1).length;
+  }));
+  check('no big forest on a hill or mountain', all.every((l) => {
+    for (let rx = Math.floor(l.i / 200); rx <= Math.floor((l.i + l.w) / 200); rx++) {
+      for (let rz = Math.floor(l.j / 200); rz <= Math.floor((l.j + l.d) / 200); rz++) if (map.forestsOf(rx, rz).some((f) => touch(f, l))) return false;
+    }
+    return true;
+  }));
+  const l = all[0];
+  check('nothing can be built on a hill or mountain', sim.canPlace('solar-park', l.i + 10, l.j + 10).reason === 'settlement');
+  check('the start area stays free of hills and mountains', !map.landformsIn(-54, -54, 108, 108).length);
+  // small decorations stand on the flat, free foot of a hill or mountain, lifted onto its ground; never on a slope
+  const onLand = all.flatMap((lf) => sim.decor.inRect(lf.i, lf.j, lf.w, lf.d).filter((o) => o.i >= lf.i && o.j >= lf.j && o.i + o.w <= lf.i + lf.w && o.j + o.d <= lf.j + lf.d).map((o) => ({ o, lf })));
+  check('small decorations also grow on the flat foot of hills and mountains', onLand.length > 20);
+  check('none of them on a slope, a creek, a boulder or a tree of the model', onLand.every(({ o, lf }) => {
+    for (let x = o.i; x < o.i + o.w; x++) for (let z = o.j; z < o.j + o.d; z++) if (map.landformCell(lf, x, z) === null) return false;
+    return true;
+  }));
+  check('they are lifted onto the ground of the hill (0.02..0.27 m)', onLand.every(({ o }) => {
+    const h = map.decorLift(o.i, o.j, o.w, o.d);
+    return h >= 0.02 && h <= 0.27;
+  }));
+  check('the top of every hill and mountain is blocked, whichever way it is turned', all.every((lf) =>
+    map.landformCell(lf, lf.i + lf.w / 2, lf.j + lf.d / 2) === null));
+}
+
+// Industrial roads (approved 2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak): every production and
+// storage building gets a road from its RoadPort, to the earlier ones and to a settlement road; roads block building.
+{
+  const sim = new Simulation(newGameState(1));
+  const ind = sim.industry;
+  const [pump, store] = sim.units;
+  const portKey = (u) => ind.ports.get(u.id).map((q) => `${q.i},${q.j}`);
+  check('the starting pumpjack and warehouse have a road port each, on their front edge', portKey(pump).length === 1 && portKey(store).length === 1);
+  check('both are on the road network, joined to each other', ind.links.some((l) => l.unit === store.id && l.to.unit === pump.id));
+  check('the network is joined to a settlement road', ind.links.some((l) => l.to.road));
+  const roadCell = [...ind.roads.keys()][0].split(',').map(Number);
+  check('nothing can be built on an industrial road', sim.canPlace('solar-park', roadCell[0], roadCell[1]).reason === 'settlement');
+  check('no industrial road runs under a building, a settlement or a big forest', [...ind.roads.keys()].every((k) => {
+    const [i, j] = k.split(',').map(Number);
+    return !sim.occupiedBy(i, j).length && !sim.settlements.featuresIn(i, j, 1, 1).length;
+  }));
+  // a new building only adds its own roads; the save gives the same roads back
+  const before = new Map(ind.roads);
+  sim.debugSet({ money: 1e6, unlocked: [...sim.state.unlocked, 'coal-mine'] });
+  const r = sim.build('coal-mine', -30, 20);
+  check('a new production building is joined to the network', r.ok && ind.links.some((l) => l.unit === r.unit.id));
+  check('earlier roads stay where they were', [...before].every(([k, m]) => (ind.roads.get(k) & m) === m));
+  const loaded = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())));
+  check('the roads come back the same from the save', JSON.stringify([...loaded.industry.roads].sort()) === JSON.stringify([...ind.roads].sort()));
+  sim.destroy(r.unit.id);
+  check('destroying the newest building takes its roads away', JSON.stringify([...ind.roads].sort()) === JSON.stringify([...before].sort()));
+  sim.debugSet({ money: 1e6, unlocked: [...sim.state.unlocked, 'wind-turbine'] });
+  const wind = sim.build('wind-turbine', 30, -30);
+  check('energy buildings get no road', wind.ok && !ind.ports.has(wind.unit.id) && !ind.links.some((l) => l.unit === wind.unit.id));
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

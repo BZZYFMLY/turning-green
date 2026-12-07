@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Vehicles study (road traffic)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    html, body { margin: 0; height: 100%; background: #1b1f26; overflow: hidden; font: 13px system-ui, sans-serif; color: #eee; }
+    #game { position: fixed; inset: 0; }
+    #game canvas { display: block; }
+    #ui { position: fixed; top: 8px; left: 8px; background: #000a; padding: 8px 10px; border-radius: 6px; }
+    #ui button, #ui select { margin-right: 4px; }
+    #info { margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="ui">
+    <label for="variant">Vehicle</label>
+    <select id="variant"></select>
+    <button id="rotate">Pause rotation</button>
+    <button id="reset">Reset camera</button>
+    <div id="info">Loading...</div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

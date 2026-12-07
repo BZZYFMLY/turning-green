@@ -165,7 +165,7 @@ def tower(name, ty, side):
     # absorber shell + cone + stack, one smooth lathe
     B.lathe([(0, ZB - 0.05), (TOWER_R, ZB - 0.05), (TOWER_R, Z_SHELL), (0.62, Z_CONE), (0.62, Z_TOP), (0, Z_TOP)],
             c, "Z", "shell_grey", segs=32)
-    B.band(c, TOWER_R, ZB - 0.05, ZB + 1.2, "steel", t=0.06)                  # sump skirt
+    B.band(c, TOWER_R, ZB - 0.03, ZB + 1.2, "steel", t=0.06)                  # sump skirt (bottom 2 cm above the shell's)
     B.band(c, 0.62, Z_TOP - 0.25, Z_TOP + 0.05, "steel", segs=24, t=0.08)  # stack rim
     for z in (2.5, 4.5, 6.5, 8.5):                                     # stiffening rings
         B.band(c, TOWER_R, z, z + 0.12, "steel", t=0.06)
@@ -198,7 +198,7 @@ def tower(name, ty, side):
     for i in range(16):
         a = 2 * math.pi * i / 16
         px, py = TOWER_X + (TOWER_R + 0.605) * math.cos(a), ty + (TOWER_R + 0.605) * math.sin(a)
-        B.box((px - 0.02, px + 0.02), (py - 0.02, py + 0.02), (zp + 0.06, zp + 1.1), "safety_yellow")
+        B.box((px - 0.02, px + 0.02), (py - 0.02, py + 0.02), (zp + 0.06, zp + 1.08), "safety_yellow")  # ends inside the rail
     # gas inlet stub (+X side) with flange
     xs = TOWER_X + TOWER_R
     B.cyl((0, ty, STUB_Z), "X", 0.38, xs - 0.1, xs + 0.5, "pipe_blue")

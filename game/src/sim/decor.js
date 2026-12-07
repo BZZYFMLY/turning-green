@@ -23,13 +23,18 @@ export function rng(seed) {
 const hash = (seed, x, z) => (Math.imul(seed ^ 0x9e3779b9, 73856093) ^ Math.imul(x, 19349663) ^ Math.imul(z, 83492791)) >>> 0;
 
 /**
- * @typedef {{ id: string, slug: string, i: number, j: number, w: number, d: number }} Decoration
+ * @typedef {{ id: string, slug: string, i: number, j: number, w: number, d: number, r: number }} Decoration   r: quarter
+ *   turns (0..3, 0/90/180/270°), from its own hash so the placements stay those of older saves
  */
 
 export class DecorMap {
-  /** @param {number} seed */
-  constructor(seed) {
+  /**
+   * @param {number} seed
+   * @param {(i: number, j: number, w: number, d: number) => boolean} [blocked] cells taken by settlements and roads
+   */
+  constructor(seed, blocked = () => false) {
     this.seed = seed;
+    this.blocked = blocked;
     /** @type {Map<string, Decoration[]>} */
     this.chunks = new Map();
   }
@@ -51,7 +56,9 @@ export class DecorMap {
       const j = cz * CHUNK + Math.floor(r() * (CHUNK - def.d + 1));
       if (Math.abs(i + def.w / 2) < CLEAR_RADIUS && Math.abs(j + def.d / 2) < CLEAR_RADIUS) continue;
       if (list.some((o) => i < o.i + o.w && o.i < i + def.w && j < o.j + o.d && o.j < j + def.d)) continue;
-      list.push({ id: `${cx},${cz},${k}`, slug, i, j, w: def.w, d: def.d });
+      if (this.blocked(i, j, def.w, def.d)) continue;   // no forest or lake on a settlement or a road
+      const turns = Math.floor(rng(hash(this.seed ^ 0x7a11, i, j))() * 4);
+      list.push({ id: `${cx},${cz},${k}`, slug, i, j, w: def.w, d: def.d, r: turns });
     }
     this.chunks.set(key, list);
     return list;

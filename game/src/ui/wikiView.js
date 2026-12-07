@@ -7,7 +7,7 @@ import { services } from '../services.js';
 import { S, nameOf } from '../strings.js';
 
 export const WIKI_ORDER = [
-  ...BUILDINGS.filter((b) => b.kind !== 'decoration').sort((a, b) => a.tier - b.tier),
+  ...BUILDINGS.filter((b) => b.kind === 'building' || b.kind === 'vehicle').sort((a, b) => a.tier - b.tier),
   ...BUILDINGS.filter((b) => b.kind === 'decoration'),
 ];
 

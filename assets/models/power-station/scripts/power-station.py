@@ -176,8 +176,9 @@ H.box((HX0, HX1), (HY0, HY1), (Z - 0.05, Z + HZ), "hall_wall")
 H.box((HX0 - 0.2, HX1 + 0.2), (HY0 - 0.2, HY1 + 0.2), (Z + HZ, Z + HZ + 0.4), "hall_roof")            # roof slab
 H.box((HX0 - 0.2, HX1 + 0.2), (HY0 - 0.2, HY0 - 0.1), (Z + HZ + 0.4, Z + HZ + 1.0), "concrete")       # parapet front
 H.box((HX0 - 0.2, HX1 + 0.2), (HY1 + 0.1, HY1 + 0.2), (Z + HZ + 0.4, Z + HZ + 1.0), "concrete")
-H.box((HX0 - 0.2, HX0 - 0.1), (HY0 - 0.2, HY1 + 0.2), (Z + HZ + 0.4, Z + HZ + 1.0), "concrete")
-H.box((HX1 + 0.1, HX1 + 0.2), (HY0 - 0.2, HY1 + 0.2), (Z + HZ + 0.4, Z + HZ + 1.0), "concrete")
+# side parapets a hair thinner and lower, so at the corners they share no plane with the front/back ones
+H.box((HX0 - 0.19, HX0 - 0.1), (HY0 - 0.15, HY1 + 0.15), (Z + HZ + 0.4, Z + HZ + 0.98), "concrete")
+H.box((HX1 + 0.1, HX1 + 0.19), (HY0 - 0.15, HY1 + 0.15), (Z + HZ + 0.4, Z + HZ + 0.98), "concrete")
 H.box((HX0, HX1), (HY0 - 0.12, HY0), (Z - 0.05, Z + 1.0), "concrete")                                 # plinth band
 # pilasters + window strip on the front
 for i in range(12):
@@ -225,7 +226,7 @@ for k in range(10):
     z = 1.0 + k * 2.2
     BH.beam((BX1 + 2.35, -2.8 if k % 2 == 0 else -0.7, Z + z), (BX1 + 2.35, -0.7 if k % 2 == 0 else -2.8, Z + z + 2.0), 0.05, "safety_yellow")
 # flue duct to the chimney (+Y side)
-BH.box((-11.5, -8.5), (BY1, 10.2), (Z + 3.0, Z + 7.5), "steel")
+BH.box((-11.5, -8.5), (BY1 - 0.1, 10.2), (Z + 3.0, Z + 7.5), "steel")   # starts inside the wall, not in its plane
 objs.append(BH.finish("PowerStation_BoilerHouse"))
 
 # ----------------------------------------------------------------------------- chimney + coal handling
@@ -288,7 +289,7 @@ prof = tower_profile()
 for cx, cy in TOWERS:
     T.lathe(prof, (cx, cy, 0), "Z", "tower_concrete", segs=36)
     rbase = prof[1][0]
-    T.band((cx, cy, 0), rbase, Z, Z + 0.9, "concrete", segs=36, t=0.1)                       # base ring
+    T.band((cx, cy, 0), rbase, Z + 0.02, Z + 0.9, "concrete", segs=36, t=0.1)                # base ring (off the shell bottom)
     for k in range(18):  # inlet columns around the base (V-legs)
         a = 2 * math.pi * k / 18
         T.beam((cx + (rbase + 0.55) * math.cos(a), cy + (rbase + 0.55) * math.sin(a), Z),
@@ -308,13 +309,13 @@ P.cyl((4.0, 0, Z + 1.0), "Y", 0.5, -7.5, 7.5, "pipe", segs=14)
 for y in (-5.0, 0.0, 5.0):
     P.box((3.8, 4.2), (y - 0.15, y + 0.15), (Z, Z + 0.5), "steel")
 # steam pipe bridge from the boiler to the hall (z 9)
-P.cyl((-8.0, 0, Z + 9.0), "Y", 0.45, HY1, BY0, "pipe", segs=14)
-P.cyl((-6.8, 0, Z + 9.0), "Y", 0.45, HY1, BY0, "pipe", segs=14)
+P.cyl((-8.0, 0, Z + 9.0), "Y", 0.45, HY1, BY0 + 0.1, "pipe", segs=14)   # ends inside the boiler wall
+P.cyl((-6.8, 0, Z + 9.0), "Y", 0.45, HY1, BY0 + 0.1, "pipe", segs=14)
 objs.append(P.finish("PowerStation_Piping"))
 
 # ----------------------------------------------------------------------------- transformer yard
 Y = Builder()
-Y.box((-3.5, 4.5), (-1.5, 13.5), (Z - 0.05, Z + 0.05), "concrete")  # yard slab
+Y.box((-3.5, 4.5), (-1.5, 13.5), (Z - 0.04, Z + 0.05), "concrete")  # yard slab (bottom off the stair tower's)
 for ty in (2.5, 9.0):
     tx = -0.5
     Y.box((tx - 1.5, tx + 1.5), (ty - 1.3, ty + 1.3), (Z + 0.3, Z + 3.5), "transformer")

@@ -5,6 +5,8 @@ import { BUILDINGS, DEF, TECHS, ENERGY_PRODUCERS, POLLUTERS, validateBuildings, 
 import { PRODUCTS, PRODUCT, SELLABLE, spaceOf } from '../config/products.js';
 import { BALANCE } from '../config/balance.js';
 import { DecorMap } from './decor.js';
+import { SettlementMap } from './settlements.js';
+import { IndustryRoads } from './industry.js';
 import { HOST_SLOTS, ATTACH_KIND, isAttachment } from '../config/attachments.js';
 import { Emitter } from './events.js';
 import { weatherAt } from './weather.js';
@@ -187,7 +189,14 @@ export class Simulation {
   constructor(state) {
     validateBuildings();
     this.state = migrateState(state);
-    this.decor = new DecorMap(this.state.seed);
+    // Settlements and roads come from the seed; one never spawns on a building of an older save, and the map's
+    // decorations leave their cells free (spec/buildings-and-tech-tree.md#települések-és-utak).
+    this.settlements = new SettlementMap(this.state.seed, (i, j, w, d) => this.state.buildings.some((p) => {
+      if (isAttachment(p.slug)) return false;
+      const s = footprintOf(p.slug, p.r);
+      return i < p.i + s.w && p.i < i + w && j < p.j + s.d && p.j < j + d;
+    }));
+    this.decor = new DecorMap(this.state.seed, (i, j, w, d) => this.settlements.decorBlocked(i, j, w, d));
     this.cleared = new Set(this.state.cleared);
     // Decorations under a building (the map's decorations changed with the game version) are cleared free of charge.
     for (const p of this.state.buildings) {
@@ -199,6 +208,18 @@ export class Simulation {
     this.units = this.state.buildings.map((p) => new Unit(p));
     /** @type {Map<number, Unit>} */
     this.byId = new Map(this.units.map((u) => [u.id, u]));
+    // Industrial roads from the placed buildings (spec/buildings-and-tech-tree.md#települések-és-utak, "Ipari utak").
+    // The terrain cost uses every decoration of the seed's map, built over or not, so earlier roads never move.
+    this.industry = new IndustryRoads(this.settlements, (i, j, w, d) => {
+      const out = [];
+      for (const o of this.decor.inRect(i, j, w, d)) {
+        for (let x = Math.max(i, o.i); x < Math.min(i + w, o.i + o.w); x++) {
+          for (let z = Math.max(j, o.j); z < Math.min(j + d, o.j + o.d); z++) out.push((x - i) * d + (z - j));
+        }
+      }
+      return out;
+    });
+    this.industry.rebuild(this.state.buildings);
     /** Paused by the player (pause/play button). */
     this.playerPaused = false;
     /** Game speed (1, 2 or 5); runtime only. */
@@ -371,6 +392,7 @@ export class Simulation {
     const res = { ok: true, price, fine, total };
     if (!this.isUnlocked(slug)) return { ...res, ok: false, reason: 'notUnlocked' };
     if (this.occupiedBy(i, j, size.w, size.d).length) return { ...res, ok: false, reason: 'occupied' };
+    if (this.settlements.blockedRect(i, j, size.w, size.d) || this.industry.blockedRect(i, j, size.w, size.d)) return { ...res, ok: false, reason: 'settlement' };
     if (this.tooCloseTo(i, j, size.w, size.d).length) return { ...res, ok: false, reason: 'tooClose' };
     if (this.state.money < total) return { ...res, ok: false, reason: 'noMoney' };
     return res;
@@ -423,6 +445,7 @@ export class Simulation {
     if (r) p.r = r;   // not turned: no field, so older saves and new ones look the same
     if (def.branch === 'clean') this.state.cleanBuilt++;
     const u = this.addUnit(p);
+    this.industry.append(p);   // the newest building: only its own roads are routed
     this.emit('build', { unit: u, removedDecorations: removed });
     return { ok: true, unit: u };
   }
@@ -461,6 +484,7 @@ export class Simulation {
     this.units = this.units.filter((x) => x !== u);
     this.byId.delete(u.id);
     this.state.buildings = this.state.buildings.filter((p) => p !== u.p);
+    if (!u.attached) this.industry.rebuild(this.state.buildings);
     this.relink();
     this.trimStock();
     this.emit('destroy', { unit: u, refund });

@@ -26,15 +26,54 @@
     "tanker-truck",
     "excavator"
   ],
+  "Forgalom (dekoráció)": [
+    "car-sedan",
+    "car-hatchback",
+    "car-suv",
+    "car-pickup",
+    "car-van",
+    "bus-city",
+    "bus-coach"
+  ],
+  "Légiforgalom (dekoráció)": [
+    "plane-small",
+    "plane-medium",
+    "plane-large"
+  ],
   "Természet": [
     "tree-field",
     "bush-field",
     "forest",
-    "lake"
+    "lake",
+    "forest-100",
+    "forest-200"
   ],
   "Nukleáris": [
     "nuclear-plant",
     "uranium-enrichment-plant",
     "uranium-mine"
+  ],
+  "Falvak": [
+    "village-50-a",
+    "village-50-b",
+    "village-100-a",
+    "village-100-b"
+  ],
+  "Városkák": [
+    "town-50-a",
+    "town-50-b",
+    "town-100-a",
+    "town-100-b"
+  ],
+  "Városok": [
+    "city-300-a",
+    "city-300-b"
+  ],
+  "Utak": [
+    "road-straight",
+    "road-curve",
+    "road-t",
+    "road-cross",
+    "road-end"
   ]
 }
