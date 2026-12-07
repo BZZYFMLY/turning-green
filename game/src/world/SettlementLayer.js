@@ -1,5 +1,5 @@
 // @ts-check
-// Settlements (villages, towns, cities) and the road tiles between them around the camera target
+// Settlements (villages, towns, cities), the road tiles between them and the industrial roads around the camera target
 // (spec/buildings-and-tech-tree.md#települések-és-utak). Owned by World; reads the Simulation's SettlementMap.
 // Every settlement model and road piece is one InstancedBatch; chimney smoke (Smoke_* empties of the village
 // models) only runs for settlements near the camera target.
@@ -42,7 +42,7 @@ export class SettlementLayer {
   sync(target, renderDistance, force = false) {
     const { sim, lib, smoke } = this.ctx;
     const cs = CHUNK * CELL;
-    const key = `${Math.floor(target.x / cs)},${Math.floor(target.z / cs)},${renderDistance}`;
+    const key = `${Math.floor(target.x / cs)},${Math.floor(target.z / cs)},${renderDistance},${sim.industry.version}`;
     if (!force && key === this.lastKey) return;
     this.lastKey = key;
     const R = Math.ceil(renderDistance / CELL);
@@ -74,7 +74,15 @@ export class SettlementLayer {
       }
     }
 
-    for (const r of map.roadsIn(i0, j0, n, n)) {
+    // settlement roads and industrial roads share their tiles: a cell's pieces join into one mask
+    /** @type {Map<string, { i: number, j: number, mask: number }>} */
+    const cells = new Map();
+    for (const r of [...map.roadsIn(i0, j0, n, n), ...sim.industry.roadsIn(i0, j0, n, n)]) {
+      const k = `${r.i},${r.j}`;
+      const c = cells.get(k);
+      if (c) c.mask |= r.mask; else cells.set(k, { ...r });
+    }
+    for (const r of cells.values()) {
       if (sim.occupiedBy(r.i, r.j).length) continue;   // older saves: a building already stands on the road cell
       const tile = ROAD_TILE[r.mask];
       if (!tile || !lib.get(tile.slug)) continue;

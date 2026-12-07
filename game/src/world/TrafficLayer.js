@@ -9,11 +9,28 @@
 //   settlement joined by road, picked at random (closer ones more likely, the road it came on only if there is no other).
 // - Right-hand traffic: the path is offset to the right of the road centreline; corners are rounded.
 // - Fading is dithered (screen-door) per instance, so the vehicles stay opaque: no transparency sorting.
+// - Trucks (spec "Teherforgalom", approved 2026-12-07): trucks, tankers and semi-trucks appear at the road ports of the
+//   industrial buildings and drive between them on the industrial roads (IndustryRoads) and the settlement roads; the
+//   truck and the semi-truck also go to a settlement reached by road and back. Cars and buses never take an
+//   industrial road: they only follow the routed roads between the settlements.
 import * as THREE from 'three';
+import { DX, DZ } from '../sim/settlements.js';
 
 /** Spawn weights of the traffic models. */
 const MODELS = { 'car-sedan': 3, 'car-hatchback': 3, 'car-suv': 2, 'car-pickup': 2, 'car-van': 1.5, 'bus-city': 0.6, 'bus-coach': 0.5 };
 const BUS = new Set(['bus-city', 'bus-coach']);
+/** Trucks: spawn weight, half length (m, measured from the GLBs) and whether it also drives to settlements. The truck
+ *  models face +z, the cars -z. */
+const TRUCKS = {
+  truck: { w: 3, half: 3.75, town: true },
+  'tanker-truck': { w: 2, half: 5.3, town: false },
+  'semi-truck': { w: 1.5, half: 8.8, town: true },
+};
+/** Trucks: per connected industrial building in view, at most; chance to head for a settlement; waiting time (s). */
+const TRUCKS_PER_BUILDING = 0.75, MAX_TRUCKS = 24, TOWN_CHANCE = 0.35, WAIT_MIN = 3, WAIT_SPAN = 4;
+const SPEED_TRUCK = 12;
+/** Road cells a truck's route search may visit. */
+const SEARCH_LIMIT = 40000;
 /** Lane: distance of the driving line from the road centreline (m); road surface height (m). */
 const LANE = 1.15, ROAD_Y = 0.3;
 /** Speeds (m/s): on the open road, inside settlements; acceleration (m/s²). */
@@ -21,7 +38,7 @@ const SPEED_ROAD = 16, SPEED_BUS = 13, SPEED_TOWN = 8, ACCEL = 3;
 /** Following: keep this gap (m, bumper to bumper) to the vehicle ahead; look this far ahead (m). */
 const GAP = 3, LOOK_AHEAD = 16;
 /** Half the length of a vehicle (m), for bumper-to-bumper gaps. */
-const HALF_LENGTH = (slug) => (BUS.has(slug) ? 6.3 : slug === 'car-pickup' || slug === 'car-van' ? 2.7 : 2.4);
+const HALF_LENGTH = (slug) => (slug in TRUCKS ? TRUCKS[slug].half : BUS.has(slug) ? 6.3 : slug === 'car-pickup' || slug === 'car-van' ? 2.7 : 2.4);
 const FADE_TIME = 1.2;
 const CELL = 5;
 /** Vehicles per render distance: one per this many metres of render distance. */
@@ -156,7 +173,7 @@ export class TrafficLayer {
     this.cap = 64;
     /** @type {Map<string, Fleet>} */
     this.fleets = new Map();
-    for (const slug of Object.keys(MODELS)) {
+    for (const slug of [...Object.keys(MODELS), ...Object.keys(TRUCKS)]) {
       const proto = ctx.lib.get(slug);
       if (proto) this.fleets.set(slug, new Fleet(proto.groups, ctx.root, this.cap));
     }
@@ -175,6 +192,7 @@ export class TrafficLayer {
   }
 
   get map() { return this.ctx.sim.settlements; }
+  get industry() { return this.ctx.sim.industry; }
 
   pickModel() {
     const total = Object.values(MODELS).reduce((a, b) => a + b, 0);
@@ -307,9 +325,16 @@ export class TrafficLayer {
     if (running) {
       dt = Math.min(dt, 0.1);
       this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0 && this.vehicles.filter((v) => v.fadeDir > 0).length < want) {
+      if (this.spawnTimer <= 0 && this.vehicles.filter((v) => v.fadeDir > 0 && !v.truck).length < want) {
         this.spawnTimer = 0.35;
         this.spawn(target, R);
+      }
+      this.truckTimer = (this.truckTimer ?? 0) - dt;
+      if (this.truckTimer <= 0) {
+        this.truckTimer = 0.5;
+        const sites = this.truckSites(target, R);
+        const trucks = Math.min(MAX_TRUCKS, Math.round(sites.length * TRUCKS_PER_BUILDING));
+        if (sites.length && this.vehicles.filter((v) => v.fadeDir > 0 && v.truck).length < trucks) this.spawnTruck(sites, R);
       }
       for (const v of this.vehicles) this.drive(v, dt, target, R);
       this.vehicles = this.vehicles.filter((v) => !(v.fadeDir < 0 && v.fade <= 0));
@@ -319,8 +344,15 @@ export class TrafficLayer {
 
   drive(v, dt, target, R) {
     v.fade = Math.min(1, Math.max(0, v.fade + (v.fadeDir * dt) / FADE_TIME));
+    if (v.wait > 0) {   // a truck at a building: stands, then turns round on its next trip
+      v.wait -= dt;
+      v.speed = 0;
+      if (v.wait <= 0) this.nextTrip(v, R);
+      if (Math.hypot(v.x - target.x, v.z - target.z) > R + 40) v.fadeDir = -1;
+      return;
+    }
     const inTown = v.townAt.some(([a, b]) => v.pos >= a - 15 && v.pos <= b + 15);
-    let top = inTown ? SPEED_TOWN : BUS.has(v.slug) ? SPEED_BUS : SPEED_ROAD;
+    let top = inTown ? SPEED_TOWN : v.truck ? SPEED_TRUCK : BUS.has(v.slug) ? SPEED_BUS : SPEED_ROAD;
     // Keep clear of every vehicle in front (bumper to bumper, its length counted): follow one going the same way,
     // and at a crossing give way to the one coming from the right (right-hand rule). Oncoming traffic keeps its own
     // lane. Two vehicles blocking each other for long (a rare deadlock) let one of them pass for a moment.
@@ -365,6 +397,12 @@ export class TrafficLayer {
     if (v.pos >= v.line.len) {
       if (v.fadeDir < 0) { v.fade = 0; return; }
       const over = v.pos - v.line.len;
+      if (v.truck) {
+        v.pos = v.line.len;
+        this.place(v);
+        this.truckArrive(v, R);
+        return;
+      }
       this.arrive(v);
       v.pos = Math.min(over, v.line.len);
     }
@@ -378,11 +416,169 @@ export class TrafficLayer {
     let used = 0;
     for (const v of this.vehicles) {
       if (!v.line) continue;
-      this.q.setFromAxisAngle(this.up, Math.atan2(-v.hx, -v.hz));
+      this.q.setFromAxisAngle(this.up, Math.atan2(-v.hx, -v.hz) + (v.truck ? Math.PI : 0));
       const m = matrixFrom(this.pool, used++).compose(this.p.set(v.x, ROAD_Y, v.z), this.q, this.one);
       lists.get(v.slug)?.push({ m, fade: v.fade });
     }
     for (const [slug, list] of lists) this.fleets.get(slug)?.write(list);
+  }
+
+  // ---------- trucks ----------
+  /** Connected industrial buildings within the render distance: their unit id and the road port they use. */
+  truckSites(target, R) {
+    const { sim } = this.ctx;
+    const out = [];
+    for (const [id, ports] of this.industry.ports) {
+      const port = ports.find((q) => this.industry.roads.has(`${q.i},${q.j}`));
+      if (!port || Math.hypot(port.x - target.x, port.z - target.z) > R * 0.9) continue;
+      if (sim.unit(id)) out.push({ unit: id, port });
+    }
+    return out;
+  }
+
+  pickTruck() {
+    const list = Object.entries(TRUCKS).filter(([slug]) => this.fleets.has(slug));
+    let r = this.rand() * list.reduce((a, [, t]) => a + t.w, 0);
+    for (const [slug, t] of list) { r -= t.w; if (r <= 0) return slug; }
+    return list[0][0];
+  }
+
+  /** A new truck at the road port of an industrial building in view, leaving for its first trip. */
+  spawnTruck(sites, R) {
+    const site = sites[Math.floor(this.rand() * sites.length)];
+    const slug = this.pickTruck();
+    if (!slug) return;
+    const { port } = site;
+    if (this.vehicles.some((o) => Math.hypot(o.x - port.x, o.z - port.z) < 14)) return;
+    const v = { id: this.nextId++, slug, truck: true, speed: 0, fade: 0, fadeDir: 1, x: port.x, z: port.z, hx: DX[port.dir], hz: DZ[port.dir],
+      line: null, pos: 0, dest: null, link: null, townAt: [], wait: 0, at: { unit: site.unit, port }, tail: null };
+    this.nextTrip(v, R);
+    if (!v.line) return;
+    this.place(v);
+    this.vehicles.push(v);
+  }
+
+  /**
+   * Road cells reachable from a cell over the joined settlement and industrial roads (breadth first, along the
+   * connection masks of both cells), at most maxDepth cells away.
+   * @returns {{ prev: Map<string, string | null>, order: string[], depth: Map<string, number> }}
+   */
+  search(startKey, maxDepth) {
+    const roads = this.map.roads, ind = this.industry.roads;
+    const mask = (k) => (roads.get(k) ?? 0) | (ind.get(k) ?? 0);
+    /** @type {Map<string, string | null>} */
+    const prev = new Map([[startKey, null]]);
+    const order = [startKey];
+    const depth = new Map([[startKey, 0]]);
+    for (let h = 0; h < order.length && order.length < SEARCH_LIMIT; h++) {
+      const k = order[h], m = mask(k);
+      const dk = /** @type {number} */ (depth.get(k));
+      if (dk >= maxDepth) continue;
+      const [i, j] = k.split(',').map(Number);
+      for (let d = 0; d < 4; d++) {
+        if (!(m & (1 << d))) continue;
+        const nk = `${i + DX[d]},${j + DZ[d]}`;
+        if (prev.has(nk) || !(mask(nk) & (1 << ((d + 2) % 4)))) continue;
+        prev.set(nk, k);
+        depth.set(nk, dk + 1);
+        order.push(nk);
+      }
+    }
+    return { prev, order, depth };
+  }
+
+  /** Cell centres from the search start to a reached cell. */
+  pathTo(prev, k) {
+    const out = [];
+    for (let c = k; c; c = prev.get(c) ?? null) {
+      const [i, j] = c.split(',').map(Number);
+      out.push({ x: (i + 0.5) * CELL, z: (j + 0.5) * CELL });
+    }
+    return out.reverse();
+  }
+
+  /**
+   * The next trip of a truck from where it stands (v.at: an industrial building's port, or a settlement it reached):
+   * to an industrial building reached by road (closer ones more likely), or for trucks and semi-trucks sometimes to a
+   * settlement. Its line starts with the end of the previous one, so it turns round where it stopped.
+   */
+  nextTrip(v, R) {
+    const at = v.at;
+    /** the way out: to the start cell of the road search */
+    let out, startKey;
+    if (at.unit !== undefined) {
+      out = [{ x: at.port.x, z: at.port.z }];
+      startKey = `${at.port.i},${at.port.j}`;
+    } else {
+      const g = this.map.streets(at.s);
+      const exit = g.portNode[at.s.ports.indexOf(at.port)];
+      out = [...this.map.streetRoute(g, g.centre, exit).map((k) => g.nodes[k]), { x: at.port.x, z: at.port.z }];
+      startKey = `${at.port.i},${at.port.j}`;
+    }
+    const { prev, order, depth } = this.search(startKey, Math.ceil((2 * R) / CELL));
+    /** @type {{ k: string, d: number, unit?: number, port?: any, s?: any }[]} */
+    const plants = [], towns = [];
+    const townPorts = this.settlementPorts();
+    for (const k of order) {
+      const d = /** @type {number} */ (depth.get(k));
+      const unit = this.industry.portCell.get(k);
+      if (unit !== undefined && unit !== at.unit && this.ctx.sim.unit(unit)) {
+        const port = this.industry.ports.get(unit)?.find((q) => `${q.i},${q.j}` === k);
+        if (port) plants.push({ k, d, unit, port });
+      }
+      const t = townPorts.get(k);
+      if (t && t.s !== at.s) towns.push({ k, d, ...t });
+    }
+    const pick = (list) => {
+      const w = list.map((o) => 1 / Math.max(10, o.d));
+      let r = this.rand() * w.reduce((a, b) => a + b, 0);
+      for (let n = 0; n < list.length; n++) { r -= w[n]; if (r <= 0) return list[n]; }
+      return list[list.length - 1];
+    };
+    const toTown = TRUCKS[v.slug].town && towns.length && (this.rand() < TOWN_CHANCE || !plants.length);
+    const goal = toTown ? pick(towns) : plants.length ? pick(plants) : null;
+    if (!goal) { v.fadeDir = -1; v.wait = 0; return; }
+    const cells = this.pathTo(prev, goal.k);
+    let arrive;
+    if (goal.unit !== undefined) {
+      arrive = [{ x: goal.port.x, z: goal.port.z }];
+      v.next = { unit: goal.unit, port: goal.port };
+    } else {
+      const g = this.map.streets(goal.s);
+      const inNode = g.portNode[goal.s.ports.indexOf(goal.port)];
+      arrive = [{ x: goal.port.x, z: goal.port.z }, ...this.map.streetRoute(g, inNode, g.centre).map((k) => g.nodes[k])];
+      v.next = { s: goal.s, port: goal.port };
+    }
+    const raw = [...(v.tail ?? []), ...out, ...cells, ...arrive];
+    v.line = drivingLine(raw);
+    v.townAt = this.townStretches(v.line);
+    v.tail = raw.slice(-2);
+    v.seg = 0;
+    // continue from where the truck stands (the start of the new line is the end of the previous one)
+    let best = 0, bestD = Infinity;
+    for (let k = 0; k < Math.min(v.line.x.length, 24); k++) {
+      const dd = Math.hypot(v.line.x[k] - v.x, v.line.z[k] - v.z);
+      if (dd < bestD) { bestD = dd; best = k; }
+    }
+    v.pos = v.tail && v.line.s[best] !== undefined && bestD < 4 ? v.line.s[best] : 0;
+  }
+
+  /** Settlement road ports: port cell -> the settlement and its port. */
+  settlementPorts() {
+    const out = new Map();
+    for (const l of this.map.paths) {
+      out.set(`${l.pa.i},${l.pa.j}`, { s: l.a, port: l.pa });
+      out.set(`${l.pb.i},${l.pb.j}`, { s: l.b, port: l.pb });
+    }
+    return out;
+  }
+
+  /** End of a truck's line: it stands a while at a building; in a settlement it turns round at once. */
+  truckArrive(v, R) {
+    v.at = v.next;
+    if (v.at?.unit !== undefined && !this.ctx.sim.unit(v.at.unit)) { v.fadeDir = -1; return; }   // destroyed meanwhile
+    if (v.at?.unit !== undefined) v.wait = WAIT_MIN + this.rand() * WAIT_SPAN;
+    else this.nextTrip(v, R);
   }
 
   dispose() {

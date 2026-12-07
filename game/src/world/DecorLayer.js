@@ -33,6 +33,8 @@ export class DecorLayer {
     /** chunk key -> 'near' | 'far' */
     this.chunkLod = new Map();
     this.lastChunk = null;
+    /** industry road version the loaded chunks were filtered with */
+    this.roadsVersion = -1;
   }
 
   batch(slug) {
@@ -67,8 +69,19 @@ export class DecorLayer {
     const cs = CHUNK * CELL;
     const cx = Math.floor(target.x / cs), cz = Math.floor(target.z / cs);
     const key0 = `${cx},${cz},${renderDistance}`;
-    if (!force && key0 === this.lastChunk) return;
+    // The industrial roads changed (a building was built or destroyed): the decorations they cross are hidden, so
+    // every loaded chunk is shown again.
+    const roadsChanged = sim.industry.version !== this.roadsVersion;
+    if (!force && !roadsChanged && key0 === this.lastChunk) return;
     this.lastChunk = key0;
+    if (roadsChanged) {
+      this.roadsVersion = sim.industry.version;
+      for (const key of this.chunkLod.keys()) {
+        const [x, z] = key.split(',').map(Number);
+        for (const o of sim.decor.chunk(x, z)) this.remove(o);
+      }
+      this.chunkLod.clear();
+    }
     const r = Math.ceil(renderDistance / cs);
     const want = new Map();
     for (let x = cx - r; x <= cx + r; x++) {
@@ -88,6 +101,7 @@ export class DecorLayer {
       const [x, z] = key.split(',').map(Number);
       for (const o of sim.decor.chunk(x, z)) {
         if (sim.cleared.has(o.id) || !lib.get(o.slug)) continue;
+        if (sim.industry.blockedRect(o.i, o.j, o.w, o.d)) continue;   // an industrial road runs across it
         const c = footprintCenter(o.i, o.j, o.w, o.d);
         const turns = o.w === o.d ? (o.i * 7 + o.j * 13) & 3 : ((o.i + o.j) & 1) * 2;
         q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turns * Math.PI / 2);

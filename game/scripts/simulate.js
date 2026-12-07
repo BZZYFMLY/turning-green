@@ -22,7 +22,11 @@ const empty = (extra = {}) => {
 const place = (sim, slug, i, j, host) => {
   if (!sim.isUnlocked(slug)) sim.debugSet({ unlocked: [...sim.state.unlocked, slug] });
   sim.debugSet({ money: sim.money + 1e6 });
+  // These scenarios test the economy at hand-picked spots; that industrial roads block building has its own checks.
+  const blocks = sim.industry.blockedRect;
+  sim.industry.blockedRect = () => false;
   const r = sim.build(slug, i, j, { host: host?.id });
+  sim.industry.blockedRect = blocks;
   sim.debugSet({ money: sim.money - 1e6 });
   if (!r.ok) throw new Error(`${slug} at ${i},${j}: ${r.reason}`);
   return r.unit;
@@ -441,6 +445,37 @@ const place = (sim, slug, i, j, host) => {
   sim.debugSet({ money: 1e6 });
   sim.unlock('powerplant');
   check('events are subscribed by name; an unknown name fails', threw && events.join() === 'unlock');
+}
+
+// Industrial roads (approved 2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak): every production and
+// storage building gets a road from its RoadPort, to the earlier ones and to a settlement road; roads block building.
+{
+  const sim = new Simulation(newGameState(1));
+  const ind = sim.industry;
+  const [pump, store] = sim.units;
+  const portKey = (u) => ind.ports.get(u.id).map((q) => `${q.i},${q.j}`);
+  check('the starting pumpjack and warehouse have a road port each, on their front edge', portKey(pump).length === 1 && portKey(store).length === 1);
+  check('both are on the road network, joined to each other', ind.links.some((l) => l.unit === store.id && l.to.unit === pump.id));
+  check('the network is joined to a settlement road', ind.links.some((l) => l.to.road));
+  const roadCell = [...ind.roads.keys()][0].split(',').map(Number);
+  check('nothing can be built on an industrial road', sim.canPlace('solar-park', roadCell[0], roadCell[1]).reason === 'settlement');
+  check('no industrial road runs under a building, a settlement or a big forest', [...ind.roads.keys()].every((k) => {
+    const [i, j] = k.split(',').map(Number);
+    return !sim.occupiedBy(i, j).length && !sim.settlements.featuresIn(i, j, 1, 1).length;
+  }));
+  // a new building only adds its own roads; the save gives the same roads back
+  const before = new Map(ind.roads);
+  sim.debugSet({ money: 1e6, unlocked: [...sim.state.unlocked, 'coal-mine'] });
+  const r = sim.build('coal-mine', -30, 20);
+  check('a new production building is joined to the network', r.ok && ind.links.some((l) => l.unit === r.unit.id));
+  check('earlier roads stay where they were', [...before].every(([k, m]) => (ind.roads.get(k) & m) === m));
+  const loaded = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())));
+  check('the roads come back the same from the save', JSON.stringify([...loaded.industry.roads].sort()) === JSON.stringify([...ind.roads].sort()));
+  sim.destroy(r.unit.id);
+  check('destroying the newest building takes its roads away', JSON.stringify([...ind.roads].sort()) === JSON.stringify([...before].sort()));
+  sim.debugSet({ money: 1e6, unlocked: [...sim.state.unlocked, 'wind-turbine'] });
+  const wind = sim.build('wind-turbine', 30, -30);
+  check('energy buildings get no road', wind.ok && !ind.ports.has(wind.unit.id) && !ind.links.some((l) => l.unit === wind.unit.id));
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

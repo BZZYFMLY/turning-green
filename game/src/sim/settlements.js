@@ -47,11 +47,11 @@ const FOREST_WEIGHTS = { 'forest-100': 2, 'forest-200': 1 };
 const FOREST_GAP_SETTLEMENT = 14, FOREST_GAP = 4;
 
 /** Directions: 0 N (-z), 1 E (+x), 2 S (+z), 3 W (-x); bit = 1 << dir. */
-const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
-const dirOf = (dx, dz) => (dz < 0 ? 0 : dx > 0 ? 1 : dz > 0 ? 2 : 3);
+export const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
+export const dirOf = (dx, dz) => (dz < 0 ? 0 : dx > 0 ? 1 : dz > 0 ? 2 : 3);
 
 /** Rotates a centre-relative vector (x, z) by r quarter turns, exactly as the renderer turns the model (yawOf). */
-function turn(x, z, r) {
+export function turn(x, z, r) {
   const a = yawOf(r), c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));
   return { x: x * c + z * s, z: -x * s + z * c };
 }
@@ -487,7 +487,7 @@ export class SettlementMap {
 }
 
 /** Binary min-heap of state ids; ties go to the larger g (deeper nodes first), which keeps A* narrow on open ground. */
-class Heap {
+export class Heap {
   constructor() { this.ids = []; this.f = []; this.g = []; }
   get size() { return this.ids.length; }
   less(a, b) { return this.f[a] < this.f[b] || (this.f[a] === this.f[b] && this.g[a] > this.g[b]); }
