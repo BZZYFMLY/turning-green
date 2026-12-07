@@ -63,7 +63,8 @@ GROUND = (0.208, 0.359, 0.100)
 MATS = {}
 for name, c, rough in (
     ("soil", (0.30, 0.22, 0.14), 0.95), ("meadow", tuple(c * 1.06 for c in GROUND), 0.95), ("grass", GROUND, 0.95),
-    ("grass_dark", tuple(c * 0.84 for c in GROUND), 0.95), ("scree", (0.52, 0.49, 0.44), 0.9), ("rock", (0.46, 0.44, 0.41), 0.9),
+    ("grass_dark", tuple(c * 0.84 for c in GROUND), 0.95),
+    ("meadow_light", tuple(c * 1.14 for c in GROUND), 0.95), ("meadow_dark", tuple(c * 0.92 for c in GROUND), 0.95), ("scree", (0.52, 0.49, 0.44), 0.9), ("rock", (0.46, 0.44, 0.41), 0.9),
     ("rock_dark", (0.32, 0.31, 0.30), 0.9), ("snow", (0.93, 0.95, 0.97), 0.7),
     ("bark", (0.33, 0.22, 0.13), 0.95), ("pine", (0.18, 0.36, 0.20), 0.9), ("pine_light", (0.25, 0.45, 0.24), 0.9),
     ("leaf", (0.30, 0.50, 0.20), 0.9), ("leaf_autumn", (0.80, 0.52, 0.20), 0.9),
@@ -165,8 +166,10 @@ def paint(tri):
         return "scree" if slope > 22 else "rock"
     if slope > 24:
         return "grass_dark"
-    if z < RIM + P["peak"] * 0.12 + wob:
-        return "meadow"
+    if z < RIM + P["peak"] * 0.12 + wob:   # meadow, with faint lighter and darker patches so it is not one flat tone
+        c = (tri[0].co + tri[1].co + tri[2].co) / 3
+        patch = noise.noise(Vector((c.x / 42.0, c.y / 42.0, 7.3)) + OFF)
+        return "meadow_light" if patch > 0.28 else ("meadow_dark" if patch < -0.3 else "meadow")
     return "grass" if wob > -1.5 else "grass_dark"
 
 
