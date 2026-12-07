@@ -1,10 +1,27 @@
-// Build-time GLB compression (meshopt): quantized attributes + EXT_meshopt_compression.
+// Build-time GLB compression for the web (spec/tech-stack.md#modellek-tömörítése):
+//   1. texture coordinates are dropped where the material has no texture (every model is flat-coloured, so the UVs the
+//      Blender exporter writes are never sampled; they were about half of the compressed size),
+//   2. unused accessors are pruned, keeping every node (Smoke_*, RoadPort_*, Streets empties) and attribute,
+//   3. meshopt 'high': quantized attributes, normals with the 8-bit octahedral filter, EXT_meshopt_compression.
 // The source GLBs in assets/models/ stay untouched; only the copies in dist/ are compressed.
 // Runtime decoding: GLTFLoader.setMeshoptDecoder in src/assets/ModelLibrary.js.
 import { NodeIO, Logger } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { meshopt } from '@gltf-transform/functions';
+import { meshopt, prune } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
+
+/** Removes TEXCOORD_* from every primitive whose material samples no texture. @returns {import('@gltf-transform/core').Transform} */
+const dropUnusedUVs = () => (doc) => {
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      const m = prim.getMaterial();
+      const textured = m && (m.getBaseColorTexture() || m.getNormalTexture() || m.getEmissiveTexture()
+        || m.getMetallicRoughnessTexture() || m.getOcclusionTexture());
+      if (textured) continue;
+      for (const s of prim.listSemantics()) if (s.startsWith('TEXCOORD_')) prim.setAttribute(s, null);
+    }
+  }
+};
 
 let io = null;
 async function getIO() {
@@ -18,11 +35,11 @@ async function getIO() {
 export async function compressGlb(glb) {
   const nio = await getIO();
   const doc = await nio.readBinary(glb);
-  // Only meshopt (quantize + compress, unused accessors dropped); no join/flatten/simplify, so node names
-  // (Smoke_* markers), extras and animations stay as authored. Checked on every model on 2026-12-05; quantization
-  // may add an unnamed wrapper node above a mesh, which changes nothing visible.
+  // No join/flatten/simplify, and prune keeps the leaf nodes, so node names (Smoke_* markers), extras and animations
+  // stay as authored. Quantization may add an unnamed wrapper node above a mesh, which changes nothing visible.
   doc.setLogger(new Logger(Logger.Verbosity.ERROR));
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  await doc.transform(dropUnusedUVs(), prune({ keepLeaves: true, keepAttributes: true }),
+    meshopt({ encoder: MeshoptEncoder, level: 'high' }));
   return nio.writeBinary(doc);
 }
 

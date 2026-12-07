@@ -34,6 +34,15 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu
 - A `study/` projektek a `three ^0.187.0`, `vite ^8.4.0` és (ahol van Phaser) `phaser ^3.90.0` verziókat adják meg.
 - Elkészült eszközök: GLB modellek (`assets/models/`, 46 MB a forrásfájlokkal együtt), zene és hangeffektek (`assets/music/`, `assets/sfx/`), ikonok (`assets/icons/`).
 
+### Modellek tömörítése
+
+- **Jóváhagyva (2026-12-07):** a modelleket a webes letöltéshez a build tömöríti (`game/scripts/compressGlb.js`); a forrás GLB-k az `assets/models/` alatt változatlanok. A lépések:
+  1. a textúra nélküli anyagú primitívekről lekerülnek a textúrakoordináták (`TEXCOORD_*`): minden modell sima színes, a Blender-export UV-jait semmi nem olvassa, és a tömörített méret kb. felét adták;
+  2. a nem használt adatok törlődnek, de minden csomópont (a `Smoke_*`, `RoadPort_*` és `Streets` jelölők) és attribútum megmarad;
+  3. meshopt `high` szint: kvantált pozíció (14 bit), a normálok 8 bites oktaéderes szűrővel, `EXT_meshopt_compression`.
+- Eredmény (2026-12-07): az összes GLB a buildben 16,8 MB → 8,2 MB; például a `city-300-a` 2,3 MB → 0,96 MB, a `forest-200` 2,3 MB → 0,97 MB. Mind az 54 modellnél ellenőrizve, hogy a név szerinti csomópontok az extrákkal, az animációk, a háromszögszám és az anyagok megegyeznek a forrással.
+- Háromszögcsökkentés (simplify) nincs: 0,05%-os hibahatárral is alig hozott valamit (a városnál kb. 1%), a szénbányánál pedig látható részleteket vett volna el.
+
 ## Alaptechnológiák
 
 | Csomag | Legfrissebb stabil | Licenc | Karbantartás | Szerep |
