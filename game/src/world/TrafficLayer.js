@@ -43,6 +43,11 @@ function fadeMaterial(src) {
   return m;
 }
 
+/** The k-th matrix of a reusable pool, created on first use. @param {THREE.Matrix4[]} pool @param {number} k */
+function matrixFrom(pool, k) {
+  return pool[k] ?? (pool[k] = new THREE.Matrix4());
+}
+
 class Fleet {
   /** One InstancedMesh per material group of a model, with a per-instance fade attribute. */
   constructor(groups, parent, cap) {
@@ -165,6 +170,8 @@ export class TrafficLayer {
     this.up = new THREE.Vector3(0, 1, 0);
     this.one = new THREE.Vector3(1, 1, 1);
     this.p = new THREE.Vector3();
+    /** reused instance matrices, so drawing allocates nothing per frame @type {THREE.Matrix4[]} */
+    this.pool = [];
   }
 
   get map() { return this.ctx.sim.settlements; }
@@ -368,10 +375,11 @@ export class TrafficLayer {
   draw() {
     /** @type {Map<string, { m: THREE.Matrix4, fade: number }[]>} */
     const lists = new Map([...this.fleets.keys()].map((k) => [k, []]));
+    let used = 0;
     for (const v of this.vehicles) {
       if (!v.line) continue;
       this.q.setFromAxisAngle(this.up, Math.atan2(-v.hx, -v.hz));
-      const m = new THREE.Matrix4().compose(this.p.set(v.x, ROAD_Y, v.z), this.q, this.one);
+      const m = matrixFrom(this.pool, used++).compose(this.p.set(v.x, ROAD_Y, v.z), this.q, this.one);
       lists.get(v.slug)?.push({ m, fade: v.fade });
     }
     for (const [slug, list] of lists) this.fleets.get(slug)?.write(list);
@@ -442,6 +450,8 @@ export class AirTrafficLayer {
     this.one = new THREE.Vector3(1, 1, 1);
     this.p = new THREE.Vector3();
     this.e = new THREE.Euler();
+    /** reused instance matrices, so drawing allocates nothing per frame @type {THREE.Matrix4[]} */
+    this.pool = [];
   }
 
   pickModel() {
@@ -536,6 +546,7 @@ export class AirTrafficLayer {
     }
     /** @type {Map<string, { m: THREE.Matrix4, fade: number }[]>} */
     const lists = new Map([...this.fleets.keys()].map((k) => [k, []]));
+    let used = 0;
     for (const v of this.planes) {
       // heading, then the nose up/down along the climb (pitch around the aeroplane's own x axis)
       this.q.setFromEuler(this.e.set(Math.atan2(v.vy, v.speed), Math.atan2(-v.hx, -v.hz), 0, 'YXZ'));
@@ -545,7 +556,7 @@ export class AirTrafficLayer {
         for (const m of v.mats ?? []) m.userData.fade.value = v.fade;
         continue;
       }
-      lists.get(v.slug)?.push({ m: new THREE.Matrix4().compose(this.p.set(v.x, v.y, v.z), this.q, this.one), fade: v.fade });
+      lists.get(v.slug)?.push({ m: matrixFrom(this.pool, used++).compose(this.p.set(v.x, v.y, v.z), this.q, this.one), fade: v.fade });
     }
     for (const [slug, list] of lists) this.fleets.get(slug)?.write(list);
   }
