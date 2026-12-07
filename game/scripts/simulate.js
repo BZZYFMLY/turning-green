@@ -477,6 +477,19 @@ const place = (sim, slug, i, j, host) => {
   const l = all[0];
   check('nothing can be built on a hill or mountain', sim.canPlace('solar-park', l.i + 10, l.j + 10).reason === 'settlement');
   check('the start area stays free of hills and mountains', !map.landformsIn(-54, -54, 108, 108).length);
+  // small decorations stand on the flat, free foot of a hill or mountain, lifted onto its ground; never on a slope
+  const onLand = all.flatMap((lf) => sim.decor.inRect(lf.i, lf.j, lf.w, lf.d).filter((o) => o.i >= lf.i && o.j >= lf.j && o.i + o.w <= lf.i + lf.w && o.j + o.d <= lf.j + lf.d).map((o) => ({ o, lf })));
+  check('small decorations also grow on the flat foot of hills and mountains', onLand.length > 20);
+  check('none of them on a slope, a creek, a boulder or a tree of the model', onLand.every(({ o, lf }) => {
+    for (let x = o.i; x < o.i + o.w; x++) for (let z = o.j; z < o.j + o.d; z++) if (map.landformCell(lf, x, z) === null) return false;
+    return true;
+  }));
+  check('they are lifted onto the ground of the hill (0.02..0.27 m)', onLand.every(({ o }) => {
+    const h = map.decorLift(o.i, o.j, o.w, o.d);
+    return h >= 0.02 && h <= 0.27;
+  }));
+  check('the top of every hill and mountain is blocked, whichever way it is turned', all.every((lf) =>
+    map.landformCell(lf, lf.i + lf.w / 2, lf.j + lf.d / 2) === null));
 }
 
 // Industrial roads (approved 2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak): every production and

@@ -11,6 +11,7 @@
 // - every straight stretch between two turns is at least RUN tiles long, except near a connection point
 //   (within NEAR cells of a port), where the road may turn more often.
 import footprints from '../config/footprints.js';
+import terrainRows from '../config/terrain.js';
 import { DEF, yawOf } from '../config/buildings.js';
 import { rng } from './decor.js';
 
@@ -557,6 +558,43 @@ export class SettlementMap {
     return out;
   }
 
+  /**
+   * Ground of a hill or mountain at a cell: null if it is a slope or something stands there, else the height (m)
+   * of its highest ground above the map's 0.3 m level. Cells outside the landform give 0.
+   * @param {Settlement} l
+   */
+  landformCell(l, i, j) {
+    const t = terrainOf(l.slug);
+    if (!t) return null;
+    const cx = (l.i + l.w / 2) * CELL, cz = (l.j + l.d / 2) * CELL;
+    const p = turn((i + 0.5) * CELL - cx, (j + 0.5) * CELL - cz, (4 - l.r) % 4);   // back into the unturned model
+    const col = Math.floor(p.x / CELL + t.w / 2), row = Math.floor(p.z / CELL + t.d / 2);
+    if (col < 0 || row < 0 || col >= t.w || row >= t.d) return 0;
+    const v = t.cells[row * t.w + col];
+    return v === 255 ? null : v / 100;
+  }
+
+  /**
+   * True if the map's small decorations (forest, lake, fields) may not go on the rectangle: a settlement, a big forest
+   * or a road is there, or a hill or mountain whose cells there are not all flat and free.
+   */
+  decorBlocked(i, j, w, d) {
+    for (const f of this.featuresIn(i, j, w, d)) {
+      if (!f.landform) return true;
+      for (let x = i; x < i + w; x++) for (let z = j; z < j + d; z++) if (this.landformCell(f, x, z) === null) return true;
+    }
+    return this.roadsIn(i, j, w, d).length > 0;
+  }
+
+  /** How high (m) a small decoration has to be lifted to sit on a hill's or mountain's flat ground there (0 off them). */
+  decorLift(i, j, w, d) {
+    let lift = 0;
+    for (const l of this.landformsIn(i, j, w, d)) {
+      for (let x = i; x < i + w; x++) for (let z = j; z < j + d; z++) lift = Math.max(lift, (this.landformCell(l, x, z) ?? 0) + 0.02);
+    }
+    return lift;
+  }
+
   /** True if a settlement, a big forest, a hill, a mountain or a road lies on any cell of the rectangle (player buildings cannot go there). */
   blockedRect(i, j, w, d) {
     if (this.featuresIn(i, j, w, d).length) return true;
@@ -569,6 +607,28 @@ export class SettlementMap {
     const s = this.featuresIn(i, j, 1, 1)[0];
     return s ? DEF[s.slug].h : 0;
   }
+}
+
+/** Decoded cell terrain of a hill or mountain model: 255 = blocked, else cm above the rim. */
+const TERRAIN = new Map();
+/** @returns {{ w: number, d: number, cells: Uint8Array } | null} */
+function terrainOf(slug) {
+  if (TERRAIN.has(slug)) return TERRAIN.get(slug);
+  const t = /** @type {Record<string, { w: number, d: number, rows: string[] }>} */ (terrainRows)[slug];
+  let out = null;
+  if (t) {
+    const cells = new Uint8Array(t.w * t.d).fill(255);
+    t.rows.forEach((row, r) => {
+      let c = 0;
+      for (const [, ch, n] of row.matchAll(/([a-z#])(\d+)/g)) {
+        const v = ch === '#' ? 255 : ch.charCodeAt(0) - 97;
+        for (let k = 0; k < Number(n); k++) cells[r * t.w + c++] = v;
+      }
+    });
+    out = { w: t.w, d: t.d, cells };
+  }
+  TERRAIN.set(slug, out);
+  return out;
 }
 
 /** Binary min-heap of state ids; ties go to the larger g (deeper nodes first), which keeps A* narrow on open ground. */

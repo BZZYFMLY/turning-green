@@ -196,7 +196,7 @@ export class Simulation {
       const s = footprintOf(p.slug, p.r);
       return i < p.i + s.w && p.i < i + w && j < p.j + s.d && p.j < j + d;
     }));
-    this.decor = new DecorMap(this.state.seed, (i, j, w, d) => this.settlements.blockedRect(i, j, w, d));
+    this.decor = new DecorMap(this.state.seed, (i, j, w, d) => this.settlements.decorBlocked(i, j, w, d));
     this.cleared = new Set(this.state.cleared);
     // Decorations under a building (the map's decorations changed with the game version) are cleared free of charge.
     for (const p of this.state.buildings) {

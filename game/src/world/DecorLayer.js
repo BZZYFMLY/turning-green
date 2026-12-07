@@ -106,7 +106,7 @@ export class DecorLayer {
         // random 0/90/180/270° turn (seeded); a non-square one only by 0/180°, so it keeps its footprint
         const turns = o.w === o.d ? o.r : (o.r & 1) * 2;
         q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turns * Math.PI / 2);
-        m.compose(p.set(c.x, 0, c.z), q, s);
+        m.compose(p.set(c.x, sim.settlements.decorLift(o.i, o.j, o.w, o.d), c.z), q, s);   // on a hill's flat foot
         (lod === 'near' ? this.batch(o.slug) : this.proxy(o.slug)).add(o.id, m);
         if (lod === 'near') fx.addDecor(o, p, DEF[o.slug].h);   // leaves, pollen, mist only near the camera
       }
