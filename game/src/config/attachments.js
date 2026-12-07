@@ -21,8 +21,9 @@ export const ATTACH_KIND = {
  * @type {Record<string, {id: string, kind: 'excavator'|'small'|'large', x: number, z?: number, rearZ?: number, frontZ?: number, rot?: number}[]>}
  */
 export const HOST_SLOTS = {
-  // Painted excavator bay on the +X strip of the coal mine: Blender x 16.0..19.6, y -5.4..3.6 (model centre x 2.5).
-  'coal-mine': [{ id: 'bay', kind: 'excavator', x: 15.3, z: 0.9 }],
+  // Painted excavator bay on the +X strip of the coal mine: Blender x 16.0..19.6, y -5.4..3.6 (model centre x 2.5,
+  // y -2.5 with the 5 m forecourt).
+  'coal-mine': [{ id: 'bay', kind: 'excavator', x: 15.3, z: -1.6 }],
   // Uranium mine: no painted bay; parked by the haul-road spur (Blender y -6.5), along the road.
   'uranium-mine': [{ id: 'yard', kind: 'excavator', x: 6.0, z: 8.3, rot: Math.PI / 2 }],
   // Small warehouse: one open roller gate at the front (Blender y -10 -> z 9.2 after centring);

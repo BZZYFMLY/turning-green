@@ -145,14 +145,16 @@ def main():
     lane = (ex - ROAD - SLOPE, ex + ROAD + SLOPE)
 
     # lot: the footprint minus the model's own box (strips around it) and minus the driveway's lane
+    fronts = [(left, front, lane[0], lo.y), (lane[1], front, right, lo.y)] if depth > 0.05 else [(left, front, right, lo.y)]
+    strips = [(x0, y0, x1, y1) for x0, y0, x1, y1 in
+              fronts + [(left, hi.y, right, back), (left, lo.y, lo.x, hi.y), (hi.x, lo.y, right, hi.y)]
+              if x1 - x0 > 0.02 and y1 - y0 > 0.02]
+
     def lot(bm):
-        fronts = [(left, front, lane[0], lo.y), (lane[1], front, right, lo.y)] if depth > 0.05 else [(left, front, right, lo.y)]
-        strips = fronts + [(left, hi.y, right, back), (left, lo.y, lo.x, hi.y), (hi.x, lo.y, right, hi.y)]
         for x0, y0, x1, y1 in strips:
-            if x1 - x0 > 0.02 and y1 - y0 > 0.02:
-                box(bm, x0, y0, 0.0, x1, y1, LOT_TOP)
+            box(bm, x0, y0, 0.0, x1, y1, LOT_TOP)
     made = []
-    if any(v > 0.02 for v in (lo.y - front, back - hi.y, lo.x - left, right - hi.x)):
+    if strips:   # none where the driveway takes the whole width of the forecourt
         made.append(mesh_object("SM_Lot", lot, [m_lot]))
 
     # driveway: from the footprint edge up to the model's box; its last RAMP m slope down to the model's floor there
@@ -220,12 +222,15 @@ def main():
     bpy.context.scene.collection.objects.link(e)
 
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
-    export = [o for o in bpy.data.objects if o.type in ("MESH", "EMPTY")]
+    export = [o for o in bpy.data.objects if o.type in ("MESH", "EMPTY", "ARMATURE")]
     for o in bpy.data.objects:
         o.select_set(o in export)
-    bpy.context.view_layer.objects.active = made[0] if made else export[0]
-    bpy.ops.export_scene.gltf(filepath=GLB_PATH, export_format="GLB", use_selection=True,
-                              export_apply=True, export_yup=True, export_extras=True)
+    rigs = [o for o in export if o.type == "ARMATURE"]
+    bpy.context.view_layer.objects.active = rigs[0] if rigs else made[0] if made else export[0]
+    # a rigged model keeps its build script's settings: skin and actions exported, modifiers not applied
+    kw = dict(export_apply=False, export_animations=True, export_animation_mode="ACTIONS", export_skins=True) if rigs         else dict(export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=GLB_PATH, export_format="GLB", use_selection=True, export_yup=True,
+                              export_extras=True, **kw)
     nlo, nhi = bounds([o for o in bpy.data.objects if o.type == "MESH"])
     print("@@JSON@@" + json.dumps({
         "slug": SLUG, "blend": BLEND_PATH, "glb": GLB_PATH, "glb_bytes": os.path.getsize(GLB_PATH),
