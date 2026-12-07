@@ -29,7 +29,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - **(javaslat)** Az irányítópultot a `Tab` billentyű és egy HUD-gomb nyitja és zárja; nyitott irányítópultnál az `Esc` bezárja.
 - **Jóváhagyva:** a játék az irányítópult mögött is fut. Szünet / lejátszás gomb van az irányítópulton és a HUD-on is; **jóváhagyva:** felirat helyett ikon (❚❚ szünet, ▶ lejátszás).
 - **Jóváhagyva:** 1 játéknap 2 valós perc; bezárt játéknál az idő nem telik.
-- **Jóváhagyva (2026-12-06):** játéksebesség **1× / 2× / 5×** (HUD-gombok a szünet mellett, billentyű: `1` / `2` / `3`). A szimuláció, a napok és az időjárás gyorsul; a sebesség nem mentődik, új vagy betöltött játék 1×-en indul.
+- **Jóváhagyva (2026-12-06):** játéksebesség **1× / 2× / 5×** (HUD-gombok a szünet mellett, billentyű: `1` / `2` / `3`). A szimuláció, a napok és az időjárás gyorsul, és **(jóváhagyva, 2026-12-07)** a közúti forgalom (személyautók, buszok, teherjárművek) és a repülők is a játékidővel mozognak (nagy lépésnél legfeljebb 0,1 s-os részlépésekben, hogy a követés és az elsőbbségadás pontos maradjon); a sebesség nem mentődik, új vagy betöltött játék 1×-en indul.
 - A termelést a játékos építéssel, rombolással és **(jóváhagyva, 2026-12-06)** az épületenkénti ki/be kapcsolással szabályozza: az épületre kattintva az infóablakban `TERMELÉS KIKAPCSOLÁSA` / `BEKAPCSOLÁSA` gomb van. A kikapcsolt épület nem fogyaszt, nem termel, nem szennyez; állapota „Kikapcsolva”.
 
 ## HUD (állandó kijelző)

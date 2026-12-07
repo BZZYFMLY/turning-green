@@ -315,15 +315,25 @@ export class TrafficLayer {
   }
 
   /**
-   * @param {number} dt seconds
+   * @param {number} dt game seconds (real time times the game speed, spec/dashboard.md)
    * @param {{ running: boolean, target: THREE.Vector3, renderDistance: number }} opts
    */
   update(dt, { running, target, renderDistance }) {
     if (!this.fleets.size) return;
+    if (running) {
+      // At 2x / 5x a frame covers more game time: it is driven in steps of at most 0.1 s, so following and giving way
+      // stay as exact as at 1x (and a long hitch is cut at 0.5 s).
+      const total = Math.min(dt, 0.5), steps = Math.ceil(total / 0.1 - 1e-9);
+      for (let n = 0; n < steps; n++) this.step(total / steps, target, renderDistance);
+    }
+    this.draw();
+  }
+
+  /** One step of the road traffic: spawning, then every vehicle drives. */
+  step(dt, target, renderDistance) {
     const R = renderDistance;
     const want = Math.min(this.cap, Math.round(R * PER_METRE));
-    if (running) {
-      dt = Math.min(dt, 0.1);
+    {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0 && this.vehicles.filter((v) => v.fadeDir > 0 && !v.truck).length < want) {
         this.spawnTimer = 0.35;
@@ -339,7 +349,6 @@ export class TrafficLayer {
       for (const v of this.vehicles) this.drive(v, dt, target, R);
       this.vehicles = this.vehicles.filter((v) => !(v.fadeDir < 0 && v.fade <= 0));
     }
-    this.draw();
   }
 
   drive(v, dt, target, R) {
@@ -706,14 +715,14 @@ export class AirTrafficLayer {
   }
 
   /**
-   * @param {number} dt seconds
+   * @param {number} dt game seconds (real time times the game speed)
    * @param {{ running: boolean, target: THREE.Vector3, renderDistance: number }} opts
    */
   update(dt, { running, target, renderDistance }) {
     if (!this.slugs.size) return;
     const R = renderDistance;
     if (running) {
-      dt = Math.min(dt, 0.1);
+      dt = Math.min(dt, 0.5);   // game seconds: up to 5x a 0.1 s frame (straight flight, no following to keep exact)
       this.timer -= dt;
       if (this.timer <= 0) {
         this.timer = 6 + this.rand() * 14;

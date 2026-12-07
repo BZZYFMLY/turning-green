@@ -287,8 +287,10 @@ export class World {
     const t = this.rig.target;
     this.settlements.sync(t, this.renderDistance);
     this.decor.sync(t, this.renderDistance);
-    this.traffic.update(dt, { running, target: t, renderDistance: this.renderDistance });
-    this.air.update(dt, { running, target: t, renderDistance: this.renderDistance });
+    // Road and air traffic run on game time: they speed up with the game (1x / 2x / 5x) like the simulation.
+    const gameDt = dt * this.sim.speed;
+    this.traffic.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
+    this.air.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
 
     // Ground follows the camera in whole cells so the grid stays put.
     this.ground.position.set(Math.round(t.x / CELL) * CELL, 0, Math.round(t.z / CELL) * CELL);
