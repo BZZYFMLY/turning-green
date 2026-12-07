@@ -1,5 +1,7 @@
 name: Deploy game to GitHub Pages
 
+# Every push to main (merges included) builds and deploys automatically; workflow_dispatch redeploys by hand.
+# In a fork GitHub runs push-triggered workflows only after they are enabled once on the repo's Actions tab.
 on:
   push:
     branches:
