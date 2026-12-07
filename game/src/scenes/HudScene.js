@@ -34,6 +34,8 @@ export class HudScene extends Phaser.Scene {
     this.markerKey = null;
     this.markerPos = new THREE.Vector3();
     this.info = null;   // { id, x, y } of the open info popup
+    this.hint = null;   // the placement hint's layout key and its changing texts
+    this.lastHint = null;
     this.debug = false;
     this.last = {};
     this.needsBuild = true;
@@ -47,11 +49,16 @@ export class HudScene extends Phaser.Scene {
     const onTracked = () => { this.markerKey = null; };
     s.on('select', onSelect).on('deselect', onDeselect).on('toast', onToast).on('tracked', onTracked);
     // A new language redraws everything.
-    this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; this.infoLayout = null; if (this.info) this.refreshInfo(); } });
+    this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; this.hint = null; this.infoLayout = null; if (this.info) this.refreshInfo(); } });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off('resize', this.onResize);
       s.off('select', onSelect).off('deselect', onDeselect).off('toast', onToast).off('tracked', onTracked);
       this.offSettings();
+      // The scene object outlives the game: let go of the session (its Simulation and World) and the destroyed objects.
+      this.session = null;
+      this.markers = [];
+      this.hint = null;
+      this.infoLayout = null;
     });
   }
 
@@ -246,14 +253,18 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ---------- placement hint ----------
+  /**
+   * The hint under the map while placing. Its panel is laid out again only when its shape changes (another building,
+   * the turn button, the CO2 line appearing, the window); while the pointer moves only the texts change, so moving
+   * the ghost creates no objects.
+   */
   updateHint() {
     const pl = this.session.placement;
     const info = pl.info;
     const key = pl.slug ? `${pl.slug}|${pl.rot}|${info?.total}|${info?.ok}|${info?.reason}|${info?.warning}|${info?.co2?.toFixed(2)}|${this.scale.width}` : '';
     if (key === this.lastHint) return;
     this.lastHint = key;
-    this.hintUi.clear();
-    if (!pl.slug) return;
+    if (!pl.slug) { this.hintUi.clear(); this.hint = null; return; }
     const W = this.scale.width, H = this.scale.height;
     let text = S.hud.placing(nameOf(pl.slug));
     if (info) {
@@ -269,16 +280,31 @@ export class HudScene extends Phaser.Scene {
       const fmtDays = (d) => (Number.isFinite(d) ? S.hud.days(d) : '∞');
       co2Line = S.hud.co2Forecast(`${info.co2 > 0 ? '+' : '−'}${fmtAmount(Math.abs(info.co2))}`, fmtDays(sim.daysToLethal(e)), fmtDays(sim.daysToLethal(Math.max(0, e + info.co2))));
     }
+    const color = info && !info.ok ? T.c.bad : info?.warning ? T.c.warn : T.c.text;
+    const co2Color = info?.co2 > 0 ? T.c.warn : T.c.good;
+    const layout = `${pl.slug}|${pl.canRotate}|${!!co2Line}|${W}x${H}`;
+    if (this.hint?.layout === layout) {
+      const h = this.hint;
+      if (h.text.text !== text) h.text.setText(text);
+      if (h.text.style.color !== color) h.text.setColor(color);
+      if (h.co2) {
+        if (h.co2.text !== co2Line) h.co2.setText(co2Line);
+        if (h.co2.style.color !== co2Color) h.co2.setColor(co2Color);
+      }
+      return;
+    }
+    this.hintUi.clear();
     const w = Math.min(W - (pl.canRotate ? 120 : 40), 860);   // room for the turn button
     const extra = co2Line ? 22 : 0;
     this.hintUi.rect((W - w) / 2, H - 86 - extra, w, 66 + extra, T.navy, 0.9, { radius: 8 });
-    this.hintUi.text(W / 2, H - 72 - extra, text, { size: 16, bold: true, color: info && !info.ok ? T.c.bad : info?.warning ? T.c.warn : T.c.text, origin: [0.5, 0] });
-    if (co2Line) this.hintUi.text(W / 2, H - 70, co2Line, { size: 14, bold: true, color: info.co2 > 0 ? T.c.warn : T.c.good, origin: [0.5, 0] });
+    const main = this.hintUi.text(W / 2, H - 72 - extra, text, { size: 16, bold: true, color, origin: [0.5, 0] });
+    const co2 = co2Line ? this.hintUi.text(W / 2, H - 70, co2Line, { size: 14, bold: true, color: co2Color, origin: [0.5, 0] }) : null;
     this.hintUi.text(W / 2, H - 46, pl.canRotate ? `${S.hud.placeHelp} · ${S.hud.rotateHelp}` : S.hud.placeHelp, { size: 13, color: T.c.dim, origin: [0.5, 0] });
     // Turn button for pointer users (buildings only), right of the hint.
     if (pl.canRotate) {
       this.hintUi.button((W + w) / 2 + 10, H - 80, 54, 54, '⟳', () => pl.rotate(1), { style: 'outline', size: 26, fit: false });
     }
+    this.hint = { layout, text: main, co2 };
   }
 
   // ---------- building info popup (opened and closed through the session: 'select' / 'deselect') ----------

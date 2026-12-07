@@ -122,7 +122,11 @@ export class CardRenderer {
   }
 
   dispose() {
-    for (const m of this.models.values()) { m.mixer?.stopAllAction(); m.smoke.dispose(); m.glow.dispose(); }
+    for (const m of this.models.values()) {
+      m.mixer?.stopAllAction();
+      m.holder.traverse((o) => /** @type {any} */ (o).skeleton?.dispose());   // the copy's own bone textures
+      m.smoke.dispose(); m.glow.dispose();
+    }
     this.models.clear();
     this.renderer.dispose();
     this.canvas.remove();

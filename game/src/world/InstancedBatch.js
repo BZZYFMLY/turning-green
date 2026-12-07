@@ -1,7 +1,9 @@
 // @ts-check
 // One InstancedMesh per merged material group of a model; instances are added and removed by key.
 import * as THREE from 'three';
-import { addSnow } from './snow.js';
+
+/** Smallest capacity; below it a batch does not shrink. */
+const MIN_CAPACITY = 8;
 
 export class InstancedBatch {
   /**
@@ -10,8 +12,7 @@ export class InstancedBatch {
    * @param {string} kind  'building' | 'decoration' (picking ignores decorations)
    */
   constructor(groups, parent, kind) {
-    // Snow cover on every instanced building and decoration, not on blob shadows (world/snow.js); shared materials are patched once.
-    if (kind !== 'blob') for (const g of groups) addSnow(g.material);
+    // The snow cover comes with the materials (ModelLibrary patches its merged materials once, world/snow.js).
     this.groups = groups;
     this.parent = parent;
     this.kind = kind;
@@ -24,14 +25,22 @@ export class InstancedBatch {
     this.matrices = new Float32Array(0);
     this.meshes = [];
     this.castShadow = false;
+    this.visible = true;
     this.dirtyBounds = false;
-    this.grow(8);
+    this.resize(MIN_CAPACITY);
   }
 
-  grow(min) {
-    const cap = Math.max(min, this.capacity * 2);
+  /** Doubles the capacity (at least to min). */
+  grow(min) { this.resize(Math.max(min, this.capacity * 2)); }
+
+  /**
+   * New instanced meshes of capacity cap (at least the current count); the old ones are freed. Used to grow, and to
+   * shrink after most instances left, so a batch does not keep its peak GPU buffer for the rest of the session.
+   */
+  resize(cap) {
+    cap = Math.max(cap, this.count, MIN_CAPACITY);
     const m = new Float32Array(cap * 16);
-    m.set(this.matrices);
+    m.set(this.matrices.subarray(0, Math.min(this.matrices.length, cap * 16)));
     this.matrices = m;
     for (const mesh of this.meshes) { this.parent.remove(mesh); mesh.dispose(); }
     this.meshes = this.groups.map(({ geometry, material }) => {
@@ -39,6 +48,7 @@ export class InstancedBatch {
       mesh.instanceMatrix.array.set(m.subarray(0, mesh.instanceMatrix.array.length));
       mesh.count = this.count;
       mesh.castShadow = this.castShadow;
+      mesh.visible = this.visible;   // kept across a resize (blob shadows hidden by the shadow setting)
       mesh.receiveShadow = false;
       mesh.userData.batch = this;
       this.parent.add(mesh);
@@ -72,6 +82,8 @@ export class InstancedBatch {
     this.index.delete(key);
     for (const mesh of this.meshes) mesh.count = this.count;
     this.dirtyBounds = true;
+    // A quarter full: halve it (the gap to the growth point keeps add/remove near the border from thrashing).
+    if (this.capacity > MIN_CAPACITY && this.count <= this.capacity / 4) this.resize(this.capacity / 2);
   }
 
   sync(i) {
@@ -88,6 +100,11 @@ export class InstancedBatch {
     if (!this.dirtyBounds) return;
     for (const mesh of this.meshes) { mesh.boundingSphere = null; mesh.boundingBox = null; if (this.count) mesh.computeBoundingSphere(); }
     this.dirtyBounds = false;
+  }
+
+  setVisible(on) {
+    this.visible = on;
+    for (const mesh of this.meshes) mesh.visible = on;
   }
 
   setCastShadow(on) {
