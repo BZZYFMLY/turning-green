@@ -13,8 +13,9 @@ flush with the map at its square edge. Static, no animation. Style: chunky flat-
 a faceted height grid coloured per face by height and slope (meadow, grass, dark grass, rock, scree, snow on the
 mountain tops), with seeded clumps of pines and broadleaf trees on the gentle slopes. Every tree base starts below the
 ground and every crown is turned randomly, so no two faces are coplanar.
-Shapes (seeded): hill-500-a one round dome with a shoulder; hill-500-b a long double-humped ridge;
-mountain-1000-a one main peak with ridges; mountain-1000-b two peaks joined by a saddle.
+Shapes (seeded): hill-500-a one round dome with a shoulder, wooded all over (with clearings); hill-500-b a long double-humped ridge;
+mountain-1000-a one main peak with ridges; mountain-1000-b two peaks joined by a saddle. hill-500-a and the mountains
+also have dense thickets (trees and undergrowth) here and there at the foot of their slopes.
 """
 import math
 import random
@@ -32,16 +33,18 @@ except NameError:
     ROOT = Path(r"C:/Projects/turning-green-bf/assets/models") / SLUG
 
 RIM = 0.3   # ground level of the map's settlements and roads
-# size m, peak m, grid step m, seed, bumps (x, y, radius, height share), ridge sharpness, trees, snow line (m or None)
+# size m, peak m, grid step m, seed, bumps (x, y, radius, height share), ridge sharpness, trees, snow line (m or None);
+# optional: forest = trees covering the whole hill (with clearings), foot = (thickets, trees each, radius m) of dense
+# growth here and there at the foot of the slopes. Both use their own random streams, so the rest stays the same.
 PRESETS = {
     "hill-500-a": dict(size=500, peak=40.0, step=10.0, seed=501, ridged=0.0, trees=170, snow=None,
-                       bumps=[(-20, 15, 150, 1.0), (90, -60, 90, 0.45)]),
+                       bumps=[(-20, 15, 150, 1.0), (90, -60, 90, 0.45)], forest=3200, foot=(9, 30, 12.0)),
     "hill-500-b": dict(size=500, peak=38.0, step=10.0, seed=502, ridged=0.0, trees=190, snow=None,
                        bumps=[(-80, -40, 110, 0.9), (70, 50, 115, 1.0), (0, 5, 90, 0.6)]),
     "mountain-1000-a": dict(size=1000, peak=200.0, step=16.0, seed=1001, ridged=0.45, trees=320, snow=135.0,
-                            bumps=[(20, -10, 330, 1.0), (-220, 180, 160, 0.35), (230, 140, 150, 0.3)]),
+                            bumps=[(20, -10, 330, 1.0), (-220, 180, 160, 0.35), (230, 140, 150, 0.3)], foot=(14, 55, 22.0)),
     "mountain-1000-b": dict(size=1000, peak=195.0, step=16.0, seed=1002, ridged=0.45, trees=340, snow=135.0,
-                            bumps=[(-170, -120, 250, 1.0), (180, 150, 240, 0.9), (0, 10, 200, 0.55)]),
+                            bumps=[(-170, -120, 250, 1.0), (180, 150, 240, 0.9), (0, 10, 200, 0.55)], foot=(14, 55, 22.0)),
 }
 P = PRESETS[SLUG]
 S = P["size"]
@@ -193,8 +196,10 @@ def cone(part, x, y, z0, r, h, sides, rot, mat, cap=False):
     mi = part.mi(mat)
     for k in range(sides):
         part.bm.faces.new((base[k], base[(k + 1) % sides], tip)).material_index = mi
-    if cap:   # trunks stand in the ground: no bottom; the crown cones of a pine need theirs
-        part.bm.faces.new(list(reversed(base))).material_index = mi
+    if cap:   # trunks stand in the ground: no bottom; the crown cones of a pine need theirs (a triangle fan)
+        mid = part.bm.verts.new((x, y, z0))
+        for k in range(sides):
+            part.bm.faces.new((base[(k + 1) % sides], base[k], mid)).material_index = mi
 
 
 def bipyramid(part, x, y, z, r, up, down, sides, rot, mat):
@@ -214,6 +219,33 @@ def slope_at(x, y):
     return math.degrees(math.atan(math.hypot(dx, dy)))
 
 
+TAKEN = set()   # 1.6 m grid cells already holding a tree or bush of the forest / thickets (no two on one spot)
+
+
+def free(x, y):
+    k = (round(x / 1.6), round(y / 1.6))
+    if any((k[0] + a, k[1] + b) in TAKEN for a in (-1, 0, 1) for b in (-1, 0, 1)):
+        return False
+    TAKEN.add(k)
+    return True
+
+
+def plant(r_, x, y, z, big=1.0):
+    """One tree standing at ground height z: a pine (trunk and two stacked cones) or a broadleaf."""
+    sink = r_.uniform(0.6, 1.4)   # the trunk starts below the ground, deeper on slopes
+    zb = max(0.0, z - sink)   # never below the model's floor (z 0)
+    s = r_.uniform(0.8, 1.35) * (1.6 if S > 600 else 1.0) * big
+    rot = r_.uniform(0, 6.3)
+    if r_.random() < (0.75 if P["snow"] else 0.5):   # pine: trunk and two stacked cones
+        cone(T, x, y, zb, 0.35 * s, 2.5 * s + sink, 5, rot, "bark")
+        cone(T, x, y, z + 1.4 * s, 2.6 * s, 5.0 * s, 6, rot, r_.choice(("pine", "pine_light")), cap=True)
+        cone(T, x, y, z + 4.2 * s, 1.8 * s, 4.0 * s, 6, rot + 0.5, r_.choice(("pine", "pine_light")), cap=True)
+    else:   # broadleaf: trunk and a squashed double pyramid, some in autumn colours
+        cone(T, x, y, zb, 0.4 * s, 3.0 * s + sink, 5, rot, "bark")
+        bipyramid(T, x, y, z + 4.2 * s, 2.9 * s, 2.6 * s, 1.6 * s, 6, rot,
+                  "leaf_autumn" if r_.random() < 0.18 else "leaf")
+
+
 placed, tries = 0, 0
 tree_top = (P["snow"] * 0.65) if P["snow"] else 1e9
 clumps = [(rng.uniform(-H * 0.75, H * 0.75), rng.uniform(-H * 0.75, H * 0.75)) for _ in range(max(6, P["trees"] // 14))]
@@ -226,19 +258,68 @@ while placed < P["trees"] and tries < P["trees"] * 30:
     z = height_at(x, y)
     if z > tree_top or z < RIM + 0.5 or slope_at(x, y) > 26:
         continue
-    sink = rng.uniform(0.6, 1.4)   # the trunk starts below the ground, deeper on slopes
-    zb = max(0.0, z - sink)   # never below the model's floor (z 0)
-    s = rng.uniform(0.8, 1.35) * (1.6 if S > 600 else 1.0)
-    rot = rng.uniform(0, 6.3)
-    if rng.random() < (0.75 if P["snow"] else 0.5):   # pine: trunk and two stacked cones
-        cone(T, x, y, zb, 0.35 * s, 2.5 * s + sink, 5, rot, "bark")
-        cone(T, x, y, z + 1.4 * s, 2.6 * s, 5.0 * s, 6, rot, rng.choice(("pine", "pine_light")), cap=True)
-        cone(T, x, y, z + 4.2 * s, 1.8 * s, 4.0 * s, 6, rot + 0.5, rng.choice(("pine", "pine_light")), cap=True)
-    else:   # broadleaf: trunk and a squashed double pyramid, some in autumn colours
-        cone(T, x, y, zb, 0.4 * s, 3.0 * s + sink, 5, rot, "bark")
-        bipyramid(T, x, y, z + 4.2 * s, 2.9 * s, 2.6 * s, 1.6 * s, 6, rot,
-                  "leaf_autumn" if rng.random() < 0.18 else "leaf")
+    plant(rng, x, y, z)
+    free(x, y)   # only marks the spot (the forest and the thickets keep off it); the clumps above stay as they were
     placed += 1
+
+
+def bush(r_, x, y, z):
+    """A low squashed double pyramid sitting in the ground (undergrowth of the thickets)."""
+    r = r_.uniform(0.9, 1.8) * (1.4 if S > 600 else 1.0)
+    bipyramid(T, x, y, max(z + r * 0.25, r * 0.5 + 0.01), r, r * 0.75, r * 0.5, 5, r_.uniform(0, 6.3),
+              r_.choice(("leaf", "pine_light", "pine")))
+
+
+def ok_spot(x, y, z_min, slope_max):
+    if abs(x) > H - 12 or abs(y) > H - 12:
+        return None
+    z = height_at(x, y)
+    if z > tree_top or z < z_min or slope_at(x, y) > slope_max:
+        return None
+    return z
+
+
+extra = 0
+if P.get("forest"):   # the whole hill under forest, with a few round clearings (noise) and the meadow rim left open
+    frng = random.Random(P["seed"] * 7 + 3)
+    n_ok, tries = 0, 0
+    while n_ok < P["forest"] and tries < P["forest"] * 20:
+        tries += 1
+        x, y = frng.uniform(-H, H), frng.uniform(-H, H)
+        if noise.noise(Vector((x / 55.0, y / 55.0, 4.2)) + OFF) > 0.38:
+            continue
+        z = ok_spot(x, y, RIM + 1.2, 32)
+        if z is None or not free(x, y):
+            continue
+        plant(frng, x, y, z, 1.3)
+        n_ok += 1
+    extra += n_ok
+if P.get("foot"):   # dense thickets here and there where the slope meets the plain
+    count, each, rad = P["foot"]
+    trng = random.Random(P["seed"] * 13 + 5)
+    band = (RIM + 0.3, RIM + P["peak"] * 0.14)
+    centres, tries = [], 0
+    while len(centres) < count and tries < 5000:
+        tries += 1
+        x, y = trng.uniform(-H * 0.9, H * 0.9), trng.uniform(-H * 0.9, H * 0.9)
+        z = ok_spot(x, y, band[0], 22)
+        if z is None or z > band[1] or any(math.hypot(x - a, y - b) < rad * 4 for a, b in centres):
+            continue
+        centres.append((x, y))
+    for cx, cy in centres:
+        for k in range(each):
+            x, y = cx + trng.gauss(0, rad * 0.6), cy + trng.gauss(0, rad * 0.6)
+            z = ok_spot(x, y, RIM, 28)
+            if z is None or not free(x, y):
+                continue
+            plant(trng, x, y, z)
+            extra += 1
+        for k in range(each // 2):
+            x, y = cx + trng.gauss(0, rad * 0.8), cy + trng.gauss(0, rad * 0.8)
+            z = ok_spot(x, y, RIM, 30)
+            if z is not None and free(x, y):
+                bush(trng, x, y, z)
+placed += extra
 trees = T.finish()
 
 # ----------------------------------------------------------------------------- save and export

@@ -19,7 +19,7 @@ export default {
     'forest-100': { w: 20, d: 20, h: 13.3 },
     'forest-200': { w: 40, d: 40, h: 13.3 },
     'gas-drilling-rig': { w: 1, d: 2, h: 16.1 },
-    'hill-500-a': { w: 100, d: 100, h: 43.1 },
+    'hill-500-a': { w: 100, d: 100, h: 53.5 },
     'hill-500-b': { w: 100, d: 100, h: 38 },
     'lake': { w: 2, d: 2, h: 0.7 },
     'loading-warehouse': { w: 5, d: 5, h: 8.3 },
