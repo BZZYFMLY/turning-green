@@ -447,6 +447,38 @@ const place = (sim, slug, i, j, host) => {
   check('events are subscribed by name; an unknown name fails', threw && events.join() === 'unlock');
 }
 
+// Hills and mountains (2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak): one per 2 000 m block, placed
+// before the settlements; no settlement, road or big forest on them, and nothing can be built there.
+{
+  const sim = new Simulation(newGameState(3));
+  const map = sim.settlements;
+  const B = 400, list = [];
+  for (let bx = -2; bx < 2; bx++) for (let bz = -2; bz < 2; bz++) list.push(map.landform(bx, bz));
+  check('every 2 000 m block holds one hill or mountain, inside the block',
+    list.every((l, k) => l && /^(hill-500|mountain-1000)-[ab]$/.test(l.slug) && Math.floor(l.i / B) === Math.floor(k / 4) - 2 && Math.floor((l.i + l.w - 1) / B) === Math.floor(k / 4) - 2));
+  check('both sizes and all four models spawn', new Set([1, 2, 3, 4, 5, 6].flatMap((seed) => {
+    const m = new Simulation(newGameState(seed)).settlements;
+    return [-2, -1, 0, 1].flatMap((bx) => [-2, -1, 0, 1].map((bz) => m.landform(bx, bz)?.slug));
+  })).size === 4);
+  map.ensureArea(-400, -400, 800, 800);
+  const all = /** @type {any[]} */ (list);
+  const touch = (a, b, g = 0) => a.i < b.i + b.w + g && b.i < a.i + a.w + g && a.j < b.j + b.d + g && b.j < a.j + a.d + g;
+  check('no settlement on a hill or mountain or within 14 cells of it', all.every((l) => map.settlementsIn(l.i - 14, l.j - 14, l.w + 28, l.d + 28).length === 0));
+  check('no road crosses a hill or mountain', [...map.roads.keys()].every((k) => {
+    const [i, j] = k.split(',').map(Number);
+    return !map.landformsIn(i, j, 1, 1).length;
+  }));
+  check('no big forest on a hill or mountain', all.every((l) => {
+    for (let rx = Math.floor(l.i / 200); rx <= Math.floor((l.i + l.w) / 200); rx++) {
+      for (let rz = Math.floor(l.j / 200); rz <= Math.floor((l.j + l.d) / 200); rz++) if (map.forestsOf(rx, rz).some((f) => touch(f, l))) return false;
+    }
+    return true;
+  }));
+  const l = all[0];
+  check('nothing can be built on a hill or mountain', sim.canPlace('solar-park', l.i + 10, l.j + 10).reason === 'settlement');
+  check('the start area stays free of hills and mountains', !map.landformsIn(-54, -54, 108, 108).length);
+}
+
 // Industrial roads (approved 2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak): every production and
 // storage building gets a road from its RoadPort, to the earlier ones and to a settlement road; roads block building.
 {

@@ -72,6 +72,9 @@ export const BUILDINGS = [
   // (spec/buildings-and-tech-tree.md#települések-és-utak), not scattered by the DecorMap.
   B('forest-100', { kind: 'decoration', category: 'Decoration', tier: 0 }),
   B('forest-200', { kind: 'decoration', category: 'Decoration', tier: 0 }),
+  // Hills (500 m) and mountains (1 000 m): placed by the settlement map too, one per 2 000 m block.
+  ...['hill-500-a', 'hill-500-b', 'mountain-1000-a', 'mountain-1000-b']
+    .map((slug) => B(slug, { kind: 'decoration', category: 'Decoration', tier: 0 })),
   ...['car-sedan', 'car-hatchback', 'car-suv', 'car-pickup', 'car-van', 'bus-city', 'bus-coach',
     'plane-small', 'plane-medium', 'plane-large']
     .map((slug) => B(slug, { kind: 'decoration', category: 'Decoration', tier: 0 })),

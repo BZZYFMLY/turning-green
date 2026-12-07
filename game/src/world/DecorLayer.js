@@ -103,7 +103,8 @@ export class DecorLayer {
         if (sim.cleared.has(o.id) || !lib.get(o.slug)) continue;
         if (sim.industry.blockedRect(o.i, o.j, o.w, o.d)) continue;   // an industrial road runs across it
         const c = footprintCenter(o.i, o.j, o.w, o.d);
-        const turns = o.w === o.d ? (o.i * 7 + o.j * 13) & 3 : ((o.i + o.j) & 1) * 2;
+        // random 0/90/180/270° turn (seeded); a non-square one only by 0/180°, so it keeps its footprint
+        const turns = o.w === o.d ? o.r : (o.r & 1) * 2;
         q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turns * Math.PI / 2);
         m.compose(p.set(c.x, 0, c.z), q, s);
         (lod === 'near' ? this.batch(o.slug) : this.proxy(o.slug)).add(o.id, m);
@@ -137,7 +138,7 @@ function proxyGeometry(def, cfg) {
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
     parts.push(g);
   };
-  paint(new THREE.BoxGeometry(W * 0.96, 0.25, D * 0.96).translate(0, 0.125, 0), 0x8fb86a);
+  paint(new THREE.BoxGeometry(W * 0.96, 0.25, D * 0.96).translate(0, 0.125, 0), 0x7fa35a);   // the map ground's colour (World.makeGround)
   let seed = def.w * 31 + def.d * 17 + (cfg.trees ?? 0) * 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed % 1000) / 1000; };
   if (cfg.water) paint(new THREE.BoxGeometry(W * 0.62, 0.3, D * 0.5).translate(0, 0.16, 0), 0x4f8fc0);

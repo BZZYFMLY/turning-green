@@ -45,6 +45,11 @@ const FOREST_CHANCE = 0.55;
 const FOREST_WEIGHTS = { 'forest-100': 2, 'forest-200': 1 };
 /** Free cells around a settlement (its streets leave through here) and between two forests. */
 const FOREST_GAP_SETTLEMENT = 14, FOREST_GAP = 4;
+/** Landforms (hills 500 m, mountains 1 000 m): one per block of LANDFORM_BLOCK cells (2 000 m), with their weights and
+ * the positions tried inside the block (only the start area and older saves' buildings can be in the way). */
+export const LANDFORM_BLOCK = 400;
+const LANDFORM_TRIES = 40;
+const LANDFORM_WEIGHTS = { 'hill-500-a': 1, 'hill-500-b': 1, 'mountain-1000-a': 1, 'mountain-1000-b': 1 };
 
 /** Directions: 0 N (-z), 1 E (+x), 2 S (+z), 3 W (-x); bit = 1 << dir. */
 export const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
@@ -78,7 +83,8 @@ const hash = (seed, x, z, salt) => (Math.imul(seed ^ salt, 73856093) ^ Math.imul
  * @typedef {{ i: number, j: number, dir: number, x: number, z: number }} Port   cell just outside the settlement,
  *   outward direction, and the road end on the settlement's edge (world metres)
  * @typedef {{ id: string, slug: string, i: number, j: number, w: number, d: number, r: number, rx: number, rz: number,
- *   ports: Port[], forest?: boolean }} Settlement   a big forest is a Settlement with forest: true and no ports
+ *   ports: Port[], forest?: boolean, landform?: boolean }} Settlement   a big forest (forest: true) or a hill or
+ *   mountain (landform: true) is a Settlement without ports
  * @typedef {{ id: string, a: Settlement, b: Settlement, pa: Port, pb: Port, path: { i: number, j: number }[] }} Link
  *   a routed road from port pa of a to port pb of b, cell by cell
  * @typedef {{ nodes: { x: number, z: number }[], adj: number[][], portNode: number[], centre: number }} Streets
@@ -95,10 +101,14 @@ export class SettlementMap {
     this.veto = veto;
     /** @type {Map<string, Settlement | null>} */
     this.regions = new Map();
+    /** settlements before the hills and mountains: "rx,rz" -> Settlement | null */
+    this.candidates = new Map();
     /** routed links: "rx,rz,axis" -> Link, or null (no road there) */
     this.links = new Map();
     /** big forests per region: "rx,rz" -> Settlement[] */
     this.forests = new Map();
+    /** hills and mountains per block: "bx,bz" -> Settlement | null */
+    this.landforms = new Map();
     /** street graphs of the settlements, by id */
     this.streetCache = new Map();
     /** road cells: "i,j" -> connection mask */
@@ -111,10 +121,21 @@ export class SettlementMap {
   }
 
   // ---------- settlements ----------
-  /** The settlement of a region, or null. @returns {Settlement | null} */
+  /** The settlement of a region, or null (none drawn, or a hill or mountain is there). @returns {Settlement | null} */
   region(rx, rz) {
     const key = `${rx},${rz}`;
     if (this.regions.has(key)) return /** @type {Settlement | null} */ (this.regions.get(key));
+    let s = this.candidate(rx, rz);
+    const g = FOREST_GAP_SETTLEMENT;
+    if (s && this.landformsIn(s.i - g, s.j - g, s.w + 2 * g, s.d + 2 * g).length) s = null;
+    this.regions.set(key, s);
+    return s;
+  }
+
+  /** The settlement a region would have without hills and mountains (they are placed around these). */
+  candidate(rx, rz) {
+    const key = `${rx},${rz}`;
+    if (this.candidates.has(key)) return /** @type {Settlement | null} */ (this.candidates.get(key));
     let s = null;
     const r = rng(hash(this.seed, rx, rz, 0x5e771e));
     if (r() < SPAWN_CHANCE) {
@@ -134,7 +155,7 @@ export class SettlementMap {
         if (!nearStart && !this.veto(i, j, w, d)) s = { id: `s${key}`, slug, i, j, w, d, r: rot, rx, rz, ports: this.portsOf(slug, i, j, w, d, rot) };
       }
     }
-    this.regions.set(key, s);
+    this.candidates.set(key, s);
     return s;
   }
 
@@ -185,10 +206,63 @@ export class SettlementMap {
       if (hit({ i: -START_CLEAR, j: -START_CLEAR, w: 2 * START_CLEAR, d: 2 * START_CLEAR }, 0)) continue;
       if (list.some((o) => hit(o, FOREST_GAP)) || this.veto(i, j, w, d)) continue;
       if (this.corridors(rx, rz).some((c) => hit(c, 0))) continue;
+      if (this.landformsIn(i - FOREST_GAP, j - FOREST_GAP, w + 2 * FOREST_GAP, d + 2 * FOREST_GAP).length) continue;
       list.push({ id: `f${key},${k}`, slug, i, j, w, d, r: rot, rx, rz, ports: [], forest: true });
     }
     this.forests.set(key, list);
     return list;
+  }
+
+  /**
+   * The hill or mountain of a block (LANDFORM_BLOCK cells), or null. It is placed before the settlements: of
+   * LANDFORM_TRIES seeded positions it takes the one that covers the fewest candidate settlements (with the
+   * FOREST_GAP_SETTLEMENT gap); those do not spawn, and two settlements whose road would cross it are not joined
+   * (see neighbour). Clear of the start area and of older saves' buildings.
+   * @returns {Settlement | null}
+   */
+  landform(bx, bz) {
+    const key = `${bx},${bz}`;
+    if (this.landforms.has(key)) return /** @type {Settlement | null} */ (this.landforms.get(key));
+    const r = rng(hash(this.seed, bx, bz, 0x1a9df0));
+    const total = Object.values(LANDFORM_WEIGHTS).reduce((a, b) => a + b, 0);
+    let pick = r() * total, first = 'hill-500-a';
+    for (const [n, w] of Object.entries(LANDFORM_WEIGHTS)) { pick -= w; if (pick <= 0) { first = n; break; } }
+    const rot = Math.floor(r() * 4);
+    let found = null, best = Infinity;
+    for (const slug of [first]) {
+      const w = DEF[slug].w, d = DEF[slug].d;
+      for (let k = 0; k < LANDFORM_TRIES && best > 0; k++) {
+        const i = bx * LANDFORM_BLOCK + 2 + Math.floor(r() * (LANDFORM_BLOCK - 4 - w));
+        const j = bz * LANDFORM_BLOCK + 2 + Math.floor(r() * (LANDFORM_BLOCK - 4 - d));
+        const hit = (o, g) => i < o.i + o.w + g && o.i < i + w + g && j < o.j + o.d + g && o.j < j + d + g;
+        const clear = START_CLEAR + FOREST_GAP_SETTLEMENT;
+        if (hit({ i: -clear, j: -clear, w: 2 * clear, d: 2 * clear }, 0) || this.veto(i, j, w, d)) continue;
+        let lost = 0;
+        for (let rx = Math.floor((i - FOREST_GAP_SETTLEMENT) / REGION); rx <= Math.floor((i + w + FOREST_GAP_SETTLEMENT) / REGION); rx++) {
+          for (let rz = Math.floor((j - FOREST_GAP_SETTLEMENT) / REGION); rz <= Math.floor((j + d + FOREST_GAP_SETTLEMENT) / REGION); rz++) {
+            const c = this.candidate(rx, rz);
+            if (c && hit(c, FOREST_GAP_SETTLEMENT)) lost++;
+          }
+        }
+        if (lost >= best) continue;
+        best = lost;
+        found = { id: `l${key}`, slug, i, j, w, d, r: rot, rx: Math.floor(i / REGION), rz: Math.floor(j / REGION), ports: [], landform: true };
+      }
+    }
+    this.landforms.set(key, found);
+    return found;
+  }
+
+  /** Hills and mountains overlapping a cell rectangle. @returns {Settlement[]} */
+  landformsIn(i, j, w, d) {
+    const out = [];
+    for (let bx = Math.floor(i / LANDFORM_BLOCK); bx <= Math.floor((i + w - 1) / LANDFORM_BLOCK); bx++) {
+      for (let bz = Math.floor(j / LANDFORM_BLOCK); bz <= Math.floor((j + d - 1) / LANDFORM_BLOCK); bz++) {
+        const l = this.landform(bx, bz);
+        if (l && i < l.i + l.w && l.i < i + w && j < l.j + l.d && l.j < j + d) out.push(l);
+      }
+    }
+    return out;
   }
 
   /**
@@ -212,9 +286,9 @@ export class SettlementMap {
     return out;
   }
 
-  /** Settlements and big forests overlapping a cell rectangle. @returns {Settlement[]} */
+  /** Settlements, big forests, hills and mountains overlapping a cell rectangle. @returns {Settlement[]} */
   featuresIn(i, j, w, d) {
-    const out = this.settlementsIn(i, j, w, d);
+    const out = [...this.settlementsIn(i, j, w, d), ...this.landformsIn(i, j, w, d)];
     for (let rx = Math.floor(i / REGION); rx <= Math.floor((i + w - 1) / REGION); rx++) {
       for (let rz = Math.floor(j / REGION); rz <= Math.floor((j + d - 1) / REGION); rz++) {
         for (const f of this.forestsOf(rx, rz)) if (i < f.i + f.w && f.i < i + w && j < f.j + f.d && f.j < j + d) out.push(f);
@@ -229,7 +303,18 @@ export class SettlementMap {
     if ((hash(this.seed, rx, rz, axis ? 0x50a7 : 0xea57) % 1000) / 1000 >= LINK_CHANCE) return null;
     for (let k = 1; k <= 2; k++) {
       const s = axis ? this.region(rx, rz + k) : this.region(rx + k, rz);
-      if (s) return s;
+      if (!s) continue;
+      // no road across a hill or mountain: one of the two L-shaped (one turn) ways between the ports must be clear
+      const a = this.region(rx, rz), pair = a && this.portPair(a, s);
+      if (pair) {
+        const [pa, pb] = pair, m = 3;
+        const blocked = (i1, j1, i2, j2) => this.landformsIn(Math.min(i1, i2) - m, Math.min(j1, j2) - m,
+          Math.abs(i2 - i1) + 2 * m + 1, Math.abs(j2 - j1) + 2 * m + 1).length > 0;
+        const viaX = blocked(pa.i, pa.j, pb.i, pa.j) || blocked(pb.i, pa.j, pb.i, pb.j);
+        const viaZ = blocked(pa.i, pa.j, pa.i, pb.j) || blocked(pa.i, pb.j, pb.i, pb.j);
+        if (viaX && viaZ) return null;
+      }
+      return s;
     }
     return null;
   }
@@ -472,7 +557,7 @@ export class SettlementMap {
     return out;
   }
 
-  /** True if a settlement, a big forest or a road lies on any cell of the rectangle (player buildings cannot go there). */
+  /** True if a settlement, a big forest, a hill, a mountain or a road lies on any cell of the rectangle (player buildings cannot go there). */
   blockedRect(i, j, w, d) {
     if (this.featuresIn(i, j, w, d).length) return true;
     return this.roadsIn(i, j, w, d).length > 0;
