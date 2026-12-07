@@ -217,7 +217,7 @@ for sx in (-1, 1):
     T.box((sx * 0.5 - 0.08, sx * 0.5 + 0.08), (-8.1, -6.4), (1.05, 1.4), "steel")
 T.box((-1.25, 1.25), (CAB_Y0, CAB_Y1), (1.35, 3.4), "paint")                         # cab body
 T.box((-1.2, 1.2), (CAB_Y0 + 0.1, CAB_Y1), (3.4, 3.55), "paint")                    # roof
-T.wedge((-1.15, 1.15), (-7.5, CAB_Y1 - 0.0), 3.55, 3.55, 4.0, "paint")             # roof air deflector
+T.wedge((-1.15, 1.15), (-7.5, CAB_Y1 - 0.0), 3.55, 3.57, 4.0, "paint")             # roof air deflector (2 cm front lip: no flat face)
 T.box((-1.1, 1.1), (CAB_Y0 - 0.04, CAB_Y0 + 0.02), (2.0, 3.2), "glass")             # windscreen
 T.box((-0.8, 0.8), (CAB_Y0 - 0.04, CAB_Y0 + 0.02), (1.45, 1.95), "dark")            # grille
 for z in (1.55, 1.72, 1.89):
@@ -231,7 +231,7 @@ for sx in (-1, 1):
     # steps + brackets (behind the steer wheel)
     T.box((sx * 1.28 - 0.14, sx * 1.28 + 0.14), (-6.8, -6.1), (0.62, 0.72), "steel")
     T.box((sx * 1.28 - 0.14, sx * 1.28 + 0.14), (-6.8, -6.1), (0.98, 1.08), "steel")
-    T.box((sx * 1.22 - 0.05, sx * 1.22 + 0.05), (-6.5, -6.4), (0.62, 1.4), "steel")
+    T.box((sx * 1.22 - 0.05, sx * 1.22 + 0.05), (-6.5, -6.4), (0.63, 1.4), "steel")   # bracket (bottom off the step's)
     # mirrors
     T.box((sx * 1.4 - 0.2, sx * 1.4 + 0.2), (-8.45, -8.38), (2.7, 2.76), "steel")
     T.box((sx * 1.58 - 0.04, sx * 1.58 + 0.04), (-8.5, -8.3), (2.2, 3.0), "dark")
@@ -242,13 +242,13 @@ for sx in (-1, 1):
     T.box((sx * 1.0 - 0.3, sx * 1.0 + 0.3), (-1.4, -1.34), (0.25, 1.18), "dark")
 # bumper
 T.box((-1.25, 1.25), (Y_FRONT, CAB_Y0 + 0.05), (0.78, 1.2), "steel")
-T.box((-1.2, 1.2), (Y_FRONT + 0.0, Y_FRONT + 0.05), (0.9, 1.0), "yellow")
+T.box((-1.2, 1.2), (Y_FRONT - 0.01, Y_FRONT + 0.05), (0.9, 1.0), "yellow")   # stands 1 cm proud of the bumper
 # fuel tank (right), battery box (left), exhaust stack
 T.cyl((1.0, -5.0, 0.85), "Y", 0.4, -0.65, 0.65, "chrome", segs=14)
 T.box((0.5, 1.0), (-5.1, -4.9), (0.75, 0.95), "steel")
 T.box((-1.0, -0.5), (-5.5, -4.8), (0.5, 1.0), "dark")
 T.box((EXH_X - 0.07, EXH_X + 0.07), (-5.88, -5.68), (0.95, 1.1), "steel")
-T.box((0.5, EXH_X), (-5.85, -5.67), (0.95, 1.08), "steel")
+T.box((0.5, EXH_X), (-5.85, -5.67), (0.96, 1.08), "steel")
 T.cyl((EXH_X, EXH_Y, 0), "Z", 0.09, 1.0, 3.7, "chrome", segs=10)
 T.cyl((EXH_X, EXH_Y, 0), "Z", 0.13, 3.55, 3.68, "steel", segs=10)
 T.box((EXH_X - 0.15, EXH_X + 0.15), (-5.92, -5.88), (1.6, 1.7), "steel")
@@ -262,7 +262,7 @@ objs.append(tractor)
 R = Builder()
 TY0 = -3.9
 # kingpin plate, main beams, floor
-R.box((-0.6, 0.6), (TY0, FIFTH_Y + 0.9), (1.15, 1.22), "steel")
+R.box((-0.6, 0.6), (TY0 + 0.05, FIFTH_Y + 0.9), (1.14, 1.22), "steel")   # kingpin plate just under the floor
 for sx in (-1, 1):
     R.box((sx * 0.55 - 0.08, sx * 0.55 + 0.08), (-3.4, 8.6), (0.95, 1.16), "steel")
 for y in (-2.2, 0.5, 3.2, 5.9, 8.3):
@@ -271,7 +271,7 @@ R.box((-1.27, 1.27), (TY0, Y_REAR), (1.15, 1.3 if VARIANT == "container" else 1.
 # landing gear (retracted) with cross brace and crank
 for sx in (-1, 1):
     R.box((sx * 1.0 - 0.07, sx * 1.0 + 0.07), (-1.27, -1.13), (0.3, 1.16), "steel")
-    R.box((sx * 1.0 - 0.14, sx * 1.0 + 0.14), (-1.4, -1.0), (0.26, 0.32), "steel")
+    R.box((sx * 1.0 - 0.14, sx * 1.0 + 0.14), (-1.39, -1.0), (0.26, 0.32), "steel")   # foot (off the tractor's mud flap)
 R.box((-1.0, 1.0), (-1.23, -1.17), (0.7, 0.76), "steel")
 R.cyl((1.0, -1.2, 0.9), "X", 0.03, 0.0, 0.45, "steel", segs=6)
 # axles, hangers, mud flaps, under-run bar, side skirts
@@ -281,12 +281,12 @@ for ay in TRAILER_AX:
         R.box((sx * 0.55 - 0.1, sx * 0.55 + 0.1), (ay - 0.06, ay + 0.06), (WHEEL_R, 0.98), "steel")
 for sx in (-1, 1):
     R.box((sx * 1.0 - 0.28, sx * 1.0 + 0.28), (8.25, 8.3), (0.3, 1.18), "dark")
-    R.box((sx * 1.05 - 0.05, sx * 1.05 + 0.05), (8.35, 8.45), (0.5, 1.2), "steel")
+    R.box((sx * 1.05 - 0.045, sx * 1.05 + 0.045), (8.35, 8.45), (0.51, 1.2), "steel")
     R.box((sx * 1.24 - 0.02, sx * 1.24 + 0.02), (-0.8, 4.2), (0.55, 1.16), "dark")           # aero skirt
 R.box((-1.1, 1.1), (8.3, 8.5), (0.5, 0.68), "steel")
 for z, mat in ((0.6, "red_light"),):
-    R.box((-1.1, -0.7), (8.3, 8.5), (0.52, 0.66), mat)
-    R.box((0.7, 1.1), (8.3, 8.5), (0.52, 0.66), mat)
+    R.box((-1.12, -0.7), (8.28, 8.52), (0.52, 0.66), mat)   # lamps stand proud of the under-run bar
+    R.box((0.7, 1.12), (8.28, 8.52), (0.52, 0.66), mat)
 if VARIANT == "box":
     # --- box-van body
     R.box((-1.27, 1.27), (TY0, Y_REAR), (1.25, 3.95), "body")
@@ -298,18 +298,19 @@ if VARIANT == "box":
             R.box((sx * 1.27 - 0.01, sx * 1.27 + 0.04), (y - 0.04, y + 0.04), (1.35, 3.9), "steel")
     for z in (1.55, 3.7):
         for sx in (-1, 1):
-            R.box((sx * 1.27 - 0.01, sx * 1.27 + 0.04), (TY0 + 0.1, Y_REAR - 0.1), (z, z + 0.05), "steel")
+            R.box((sx * 1.27 - 0.012, sx * 1.27 + 0.045), (TY0 + 0.1, Y_REAR - 0.1), (z, z + 0.05), "steel")   # proud of the ribs
     # front wall (cab side) + rear doors
     R.box((-1.2, 1.2), (TY0 - 0.04, TY0 + 0.01), (1.4, 3.9), "stripe")
-    R.box((-0.02, 0.02), (Y_REAR - 0.01, Y_REAR + 0.04), (1.35, 3.9), "dark")                # door seam
+    # rear details: each starts at its own depth inside the body, so their hidden back faces never share a plane
+    R.box((-0.02, 0.02), (Y_REAR - 0.012, Y_REAR + 0.04), (1.35, 3.9), "dark")                # door seam
     for x in (-1.0, -0.5, 0.5, 1.0):
-        R.box((x - 0.03, x + 0.03), (Y_REAR - 0.01, Y_REAR + 0.06), (1.4, 3.9), "steel")     # locking bars
+        R.box((x - 0.03, x + 0.03), (Y_REAR - 0.014, Y_REAR + 0.06), (1.4, 3.9), "steel")    # locking bars
     for x in (-0.55, 0.55):
         R.box((x - 0.06, x + 0.06), (Y_REAR + 0.02, Y_REAR + 0.1), (2.3, 2.5), "chrome")      # handles
-    R.box((-0.9, 0.9), (Y_REAR - 0.01, Y_REAR + 0.02), (3.1, 3.6), "stripe")                 # rear logo plate
+    R.box((-0.9, 0.9), (Y_REAR - 0.016, Y_REAR + 0.02), (3.1, 3.6), "stripe")                # rear logo plate
     for sx in (-1, 1):
-        R.box((sx * 1.1 - 0.11, sx * 1.1 + 0.11), (Y_REAR - 0.01, Y_REAR + 0.07), (1.3, 1.65), "red_light")
-        R.box((sx * 1.1 - 0.11, sx * 1.1 + 0.11), (Y_REAR - 0.01, Y_REAR + 0.07), (3.7, 3.85), "amber")
+        R.box((sx * 1.1 - 0.11, sx * 1.1 + 0.11), (Y_REAR - 0.018, Y_REAR + 0.07), (1.3, 1.65), "red_light")
+        R.box((sx * 1.1 - 0.11, sx * 1.1 + 0.11), (Y_REAR - 0.02, Y_REAR + 0.07), (3.7, 3.85), "amber")
 else:
     # --- 40 ft container on a flat-bed
     CY0, CY1 = -3.55, 8.65
@@ -337,7 +338,7 @@ else:
         R.box((sx * 1.1 - 0.1, sx * 1.1 + 0.1), (Y_REAR - 0.11, Y_REAR - 0.04), (1.18, 1.28), "red_light")
 for sx in (-1, 1):                                                       # side marker lights
     for y in (-2.0, 1.5, 5.0):
-        R.box((sx * 1.27 - 0.01, sx * 1.27 + 0.05), (y - 0.1, y + 0.1), (1.18, 1.25), "amber")
+        R.box((sx * 1.27 - 0.01, sx * 1.27 + 0.05), (y - 0.1, y + 0.1), (1.18, 1.24), "amber")   # below the floor top
 trailer = R.finish("SemiTruck_Trailer")
 objs.append(trailer)
 

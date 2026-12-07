@@ -170,7 +170,7 @@ objs.append(P.finish("Rig_Pad"))
 S = Builder()
 for sx in (-3.0, 3.0):
     for sy in (-1.6, 4.6):
-        S.box((sx - 0.25, sx + 0.25), (sy - 0.25, sy + 0.25), (Z, DECK - 0.3), "rig_red")
+        S.box((sx - 0.25, sx + 0.25), (sy - 0.25, sy + 0.25), (Z + 0.02, DECK - 0.3), "rig_red")   # stands on its plate
         S.box((sx - 0.4, sx + 0.4), (sy - 0.4, sy + 0.4), (Z, Z + 0.15), "steel")
 for sy in (-1.6, 4.6):
     S.beam((-3.0, sy, Z + 0.2), (3.0, sy, DECK - 0.5), 0.05, "steel")
@@ -179,15 +179,22 @@ for sx in (-3.0, 3.0):
     S.beam((sx, -1.6, Z + 0.2), (sx, 4.6, DECK - 0.5), 0.05, "steel")
     S.beam((sx, 4.6, Z + 0.2), (sx, -1.6, DECK - 0.5), 0.05, "steel")
 S.box((-3.6, 3.6), (-2.2, 5.2), (DECK - 0.3, DECK), "steel")                       # drill floor
-# railings (front opening for the V-door ramp)
+# railings (front opening for the V-door ramp). The rails along y are a little thicker and higher than those along x,
+# so where two rails meet at a corner no faces share a plane; a corner post is built once, ending inside the top rail.
+posts = set()
 for (x0, x1, y0, y1) in [(-3.6, -0.9, -2.2, -2.2), (0.9, 3.6, -2.2, -2.2), (-3.6, 3.6, 5.2, 5.2), (-3.6, -3.6, -2.2, 5.2), (3.6, 3.6, -2.2, 5.2)]:
+    along_y = x0 == x1
+    e, dz = (0.025, 0.01) if along_y else (0.02, 0.0)
     for h in (0.55, 1.1):
-        S.box((x0 - 0.02, x1 + 0.02), (y0 - 0.02, y1 + 0.02), (DECK + h, DECK + h + 0.05), "white_panel")
+        S.box((x0 - e, x1 + e), (y0 - e, y1 + e), (DECK + h + dz, DECK + h + 0.05 + dz), "white_panel")
     nposts = max(2, int(max(abs(x1 - x0), abs(y1 - y0)) / 1.2) + 1)
     for i in range(nposts):
         t = i / (nposts - 1)
         px, py = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
-        S.box((px - 0.03, px + 0.03), (py - 0.03, py + 0.03), (DECK, DECK + 1.15), "white_panel")
+        if (round(px, 2), round(py, 2)) in posts:
+            continue
+        posts.add((round(px, 2), round(py, 2)))
+        S.box((px - 0.03, px + 0.03), (py - 0.03, py + 0.03), (DECK + 0.01, DECK + 1.13), "white_panel")
 # V-door ramp from the pad to the floor, with side rails
 S.hexa([(-0.7, -6.0, Z), (0.7, -6.0, Z), (0.7, -2.2, DECK - 0.3), (-0.7, -2.2, DECK - 0.3)],
        [(-0.7, -6.0, Z + 0.12), (0.7, -6.0, Z + 0.12), (0.7, -2.2, DECK - 0.18), (-0.7, -2.2, DECK - 0.18)], "steel")
@@ -247,8 +254,8 @@ for i in range(9):
 ht = half(1.0)
 D.box((cx0 - ht - 0.5, cx0 + ht + 0.5), (cy0 - ht - 0.5, cy0 + ht + 0.5), (ztop, ztop + 0.18), "navy")
 D.box((cx0 - 0.9, cx0 + 0.9), (cy0 - 0.6, cy0 + 0.6), (ztop + 0.18, ztop + 1.3), "rig_red")
-for sx in (-0.5, 0.0, 0.5):
-    D.cyl((sx + cx0, cy0, ztop + 1.0), "Y", 0.34, -0.7, 0.7, "dark_grey", segs=16)
+for k, sx in enumerate((-0.5, 0.0, 0.5)):   # overlapping sheaves: each a little narrower, so their sides never share a plane
+    D.cyl((sx + cx0, cy0, ztop + 1.0), "Y", 0.34, -0.7 + 0.03 * k, 0.7 - 0.03 * k, "dark_grey", segs=16)
 for sx in (-0.9, 0.9):
     D.box((cx0 + sx - 0.04, cx0 + sx + 0.04), (cy0 - 0.5, cy0 + 0.5), (ztop + 1.3, ztop + 1.45), "steel")
 D.cyl((cx0, cy0, 0), "Z", 0.05, ztop + 1.3, ztop + 2.4, "steel", segs=6)
@@ -259,8 +266,8 @@ D.box((cx0 - 0.5, cx0 + 0.5), (cy0 - 0.35, cy0 + 0.35), (zt, zt + 1.4), "navy")
 D.cyl((cx0, cy0, 0), "Z", 0.04, zt + 1.4, ztop + 1.0, "dark_grey", segs=6)                  # drill line
 D.beam((cx0 - 0.3, cy0 + 0.5, zt + 1.4), (cx0 - 0.3, cy0 + 0.5, ztop + 1.0), 0.03, "dark_grey")
 D.beam((cx0 + 0.3, cy0 + 0.5, zt + 1.4), (cx0 + 0.3, cy0 + 0.5, ztop + 1.0), 0.03, "dark_grey")
-# derrick ladder rungs on the back face
-for i in range(int(MAST_H / 0.5)):
+# derrick ladder rungs on the back face (from 0.5 m: the side rails start on the deck)
+for i in range(1, int(MAST_H / 0.5)):
     t = (i * 0.5) / MAST_H
     h = half(t) + 0.2
     D.box((cx0 - 0.3, cx0 + 0.3), (cy0 + h, cy0 + h + 0.03), (DECK + t * MAST_H, DECK + t * MAST_H + 0.03), "steel")

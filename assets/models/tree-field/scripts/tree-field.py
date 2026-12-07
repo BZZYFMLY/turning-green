@@ -209,7 +209,8 @@ for _ in range(5):  # bushes
     for _t in range(50):
         p = (rng.uniform(-H, H), rng.uniform(-H, H))
         if free(p, 1.6):
-            blob((p[0], p[1], ground_h(*p) + 0.28), rng.uniform(0.35, 0.5), rng.choice(["leaf_a", "leaf_b"]), squash=0.7, jitter=0.2)
+            # centre low enough that the squashed, jittered blob always sinks into the ground (no floating bush)
+            blob((p[0], p[1], ground_h(*p) + 0.16), rng.uniform(0.35, 0.5), rng.choice(["leaf_a", "leaf_b"]), squash=0.7, jitter=0.2)
             pts.append(p)
             break
 for _ in range(5):  # rocks
