@@ -4,6 +4,9 @@
 // the placement ghost and picking, and puts together three parts it owns:
 //   UnitViews  - the placed buildings (instanced or animated), their smoke outlets and blob shadows
 //   DecorLayer - decorations around the camera, full models near and stand-ins far
+//   SettlementLayer - villages, towns, cities, big forests and the road tiles between them, chimney smoke near the camera
+//   TrafficLayer - cars and buses driving between the settlements near the camera
+//   AirTrafficLayer - aeroplanes crossing the view 45 m above the ground (climbing over the cities)
 //   Atmosphere - lights, sky, emission fog and the sun's shadow map
 // It only shows the simulation; it never changes it.
 import * as THREE from 'three';
@@ -12,6 +15,8 @@ import { CELL, footprintCenter, anchorAt } from './grid.js';
 import { CameraRig } from './CameraRig.js';
 import { UnitViews } from './UnitViews.js';
 import { DecorLayer } from './DecorLayer.js';
+import { SettlementLayer } from './SettlementLayer.js';
+import { AirTrafficLayer, TrafficLayer } from './TrafficLayer.js';
 import { Atmosphere } from './Atmosphere.js';
 import { SmokeSystem } from '../fx/SmokeSystem.js';
 import { WorldEffects } from '../fx/WorldEffects.js';
@@ -70,6 +75,9 @@ export class World {
 
     this.units = new UnitViews({ lib, scene: this.scene, root: this.root, smoke: this.smoke, fx: this.fx, onChanged: () => this.atmosphere.invalidateShadow() });
     this.decor = new DecorLayer({ lib, sim, root: this.root, fx: this.fx });
+    this.settlements = new SettlementLayer({ lib, sim, root: this.root, smoke: this.smoke });
+    this.traffic = new TrafficLayer({ lib, sim, root: this.root });
+    this.air = new AirTrafficLayer({ lib, root: this.root, heightAt: (x, z) => sim.settlements.heightAt(x, z) });
 
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
@@ -96,6 +104,7 @@ export class World {
     this.applySettings();
     this.offSettings = settings.on((k) => { if (WORLD_SETTINGS.has(k)) this.applySettings(); });
     this.resize(innerWidth, innerHeight);
+    this.settlements.sync(this.rig.target, this.renderDistance, true);
     this.decor.sync(this.rig.target, this.renderDistance, true);
     this.smoke.prewarm(6, {});
     this.canvas.style.display = 'block';
@@ -140,6 +149,7 @@ export class World {
     this.atmosphere.setShadows(sh);
     this.units.setShadows(sh);
     this.decor.sync(this.rig.target, R);   // reloads only if the render distance changed
+    this.settlements?.sync(this.rig.target, R);
   }
 
   /** The camera follows the window; the renderer itself is resized by main.js, like every canvas. */
@@ -161,7 +171,7 @@ export class World {
   /** Roof height under a world point (buildings and vehicles only). */
   roofAt(x, z) {
     const i = Math.floor(x / CELL), j = Math.floor(z / CELL);
-    let h = 0;
+    let h = this.sim.settlements.heightAt(x, z);
     for (const u of this.sim.occupiedBy(i, j)) h = Math.max(h, u.def.h);
     return h;
   }
@@ -275,7 +285,10 @@ export class World {
     this.projScreen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const t = this.rig.target;
+    this.settlements.sync(t, this.renderDistance);
     this.decor.sync(t, this.renderDistance);
+    this.traffic.update(dt, { running, target: t, renderDistance: this.renderDistance });
+    this.air.update(dt, { running, target: t, renderDistance: this.renderDistance });
 
     // Ground follows the camera in whole cells so the grid stays put.
     this.ground.position.set(Math.round(t.x / CELL) * CELL, 0, Math.round(t.z / CELL) * CELL);
@@ -302,6 +315,7 @@ export class World {
 
     this.units.updateBounds();
     this.decor.updateBounds();
+    this.settlements.updateBounds();
   }
 
   render() {
@@ -319,6 +333,9 @@ export class World {
     this.offSettings?.();
     this.units.dispose();
     this.decor.dispose();
+    this.settlements.dispose();
+    this.traffic.dispose();
+    this.air.dispose();
     this.setGhost(null);
     this.smoke.dispose();
     this.fx.dispose();

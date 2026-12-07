@@ -7,7 +7,7 @@ import footprints from './footprints.js';
 /**
  * @typedef {object} BuildingDef
  * @property {string} slug
- * @property {'building'|'vehicle'|'decoration'} kind
+ * @property {'building'|'vehicle'|'decoration'|'settlement'|'road'} kind
  * @property {string} category        production class shown on the cards
  * @property {number} tier
  * @property {Record<string, number>} needs     inputs per minute (energy included)
@@ -68,10 +68,24 @@ export const BUILDINGS = [
   B('lake', { kind: 'decoration', category: 'Decoration', tier: 0 }),
   B('tree-field', { kind: 'decoration', category: 'Decoration', tier: 0 }),
   B('bush-field', { kind: 'decoration', category: 'Decoration', tier: 0 }),
+  // Big forests (100 / 200 m) and road traffic: decorations too, placed and moved by the settlement map
+  // (spec/buildings-and-tech-tree.md#települések-és-utak), not scattered by the DecorMap.
+  B('forest-100', { kind: 'decoration', category: 'Decoration', tier: 0 }),
+  B('forest-200', { kind: 'decoration', category: 'Decoration', tier: 0 }),
+  ...['car-sedan', 'car-hatchback', 'car-suv', 'car-pickup', 'car-van', 'bus-city', 'bus-coach',
+    'plane-small', 'plane-medium', 'plane-large']
+    .map((slug) => B(slug, { kind: 'decoration', category: 'Decoration', tier: 0 })),
+  // Settlements and roads (spec/buildings-and-tech-tree.md#települések-és-utak): map elements spawned from the seed,
+  // never built, sold or unlocked by the player.
+  ...['village', 'town'].flatMap((k) => [50, 100].flatMap((s) => ['a', 'b'].map((v) =>
+    B(`${k}-${s}-${v}`, { kind: 'settlement', category: 'Settlement', tier: 0 })))),
+  B('city-300-a', { kind: 'settlement', category: 'Settlement', tier: 0 }),
+  B('city-300-b', { kind: 'settlement', category: 'Settlement', tier: 0 }),
+  ...['road-straight', 'road-curve', 'road-t', 'road-cross', 'road-end'].map((slug) => B(slug, { kind: 'road', category: 'Road', tier: 0 })),
 ];
 
 export const DEF = Object.fromEntries(BUILDINGS.map((b) => [b.slug, b]));
-export const TECHS = BUILDINGS.filter((b) => b.kind !== 'decoration');
+export const TECHS = BUILDINGS.filter((b) => b.kind === 'building' || b.kind === 'vehicle');
 export const DECORATIONS = BUILDINGS.filter((b) => b.kind === 'decoration');
 
 /**

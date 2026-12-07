@@ -5,6 +5,7 @@ import { BUILDINGS, DEF, TECHS, ENERGY_PRODUCERS, POLLUTERS, validateBuildings, 
 import { PRODUCTS, PRODUCT, SELLABLE, spaceOf } from '../config/products.js';
 import { BALANCE } from '../config/balance.js';
 import { DecorMap } from './decor.js';
+import { SettlementMap } from './settlements.js';
 import { HOST_SLOTS, ATTACH_KIND, isAttachment } from '../config/attachments.js';
 import { Emitter } from './events.js';
 import { weatherAt } from './weather.js';
@@ -187,7 +188,14 @@ export class Simulation {
   constructor(state) {
     validateBuildings();
     this.state = migrateState(state);
-    this.decor = new DecorMap(this.state.seed);
+    // Settlements and roads come from the seed; one never spawns on a building of an older save, and the map's
+    // decorations leave their cells free (spec/buildings-and-tech-tree.md#települések-és-utak).
+    this.settlements = new SettlementMap(this.state.seed, (i, j, w, d) => this.state.buildings.some((p) => {
+      if (isAttachment(p.slug)) return false;
+      const s = footprintOf(p.slug, p.r);
+      return i < p.i + s.w && p.i < i + w && j < p.j + s.d && p.j < j + d;
+    }));
+    this.decor = new DecorMap(this.state.seed, (i, j, w, d) => this.settlements.blockedRect(i, j, w, d));
     this.cleared = new Set(this.state.cleared);
     // Decorations under a building (the map's decorations changed with the game version) are cleared free of charge.
     for (const p of this.state.buildings) {
@@ -371,6 +379,7 @@ export class Simulation {
     const res = { ok: true, price, fine, total };
     if (!this.isUnlocked(slug)) return { ...res, ok: false, reason: 'notUnlocked' };
     if (this.occupiedBy(i, j, size.w, size.d).length) return { ...res, ok: false, reason: 'occupied' };
+    if (this.settlements.blockedRect(i, j, size.w, size.d)) return { ...res, ok: false, reason: 'settlement' };
     if (this.tooCloseTo(i, j, size.w, size.d).length) return { ...res, ok: false, reason: 'tooClose' };
     if (this.state.money < total) return { ...res, ok: false, reason: 'noMoney' };
     return res;
