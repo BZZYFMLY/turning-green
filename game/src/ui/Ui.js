@@ -36,9 +36,9 @@ export class Ui {
     this.objects = [];
   }
 
-  text(x, y, str, { size = 16, color = T.c.text, bold = false, align = 'left', wrap = 0, origin = [0, 0] } = {}) {
+  text(x, y, str, { size = 16, color = T.c.text, bold = false, align = 'left', wrap = 0, origin = [0, 0], lineSpacing = 0 } = {}) {
     const t = this.scene.add.text(Math.round(x), Math.round(y), str, {
-      fontFamily: T.font, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', align,
+      fontFamily: T.font, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', align, lineSpacing,
       wordWrap: wrap ? { width: wrap } : undefined,
       resolution: uiResolution(),   // text texture at the canvas pixel ratio, so it stays sharp
     });

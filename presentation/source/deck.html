@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Turnin' Green – prezentáció</title>
+<style>
+:root{
+  --navy:#0b1d33; --deep:#061222; --panel:#10243d; --panel2:#173352; --panel3:#1f4168; --line:#2d4c72;
+  --accent:#8fd3ff; --good:#7cf29c; --bad:#ff6b6b; --warn:#ffc857; --text:#e8f1fb; --dim:#8fa9c7;
+  --head:'Bahnschrift','Segoe UI',sans-serif; --body:'Segoe UI',sans-serif; --mono:'Consolas','Cascadia Mono',monospace;
+}
+@page{size:1280px 720px;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000}
+body{font-family:var(--body);color:var(--text);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.slide{width:1280px;height:720px;position:relative;overflow:hidden;break-after:page;
+  background:
+    radial-gradient(900px 520px at 85% -10%, rgba(143,211,255,.13), transparent 60%),
+    radial-gradient(700px 500px at -10% 110%, rgba(124,242,156,.08), transparent 60%),
+    linear-gradient(rgba(143,211,255,.045) 1px, transparent 1px) 0 0/32px 32px,
+    linear-gradient(90deg, rgba(143,211,255,.045) 1px, transparent 1px) 0 0/32px 32px,
+    linear-gradient(160deg, #0d2340 0%, var(--navy) 45%, var(--deep) 100%);
+}
+.slide:last-child{break-after:auto}
+/* chrome */
+.top{position:absolute;left:56px;right:56px;top:34px;display:flex;justify-content:space-between;align-items:flex-start}
+.tag{font-family:var(--mono);font-size:13px;letter-spacing:.2em;color:var(--accent);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.tag::before{content:"";width:9px;height:9px;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.tag b{color:var(--text);font-weight:400}
+h2{font-family:var(--head);font-weight:600;font-size:40px;line-height:1.08;margin-top:10px;letter-spacing:.005em}
+h2 .hl{color:var(--accent)}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;color:var(--dim);letter-spacing:.08em}
+.brand img{width:42px;height:42px;border-radius:50%;box-shadow:0 0 16px rgba(143,150,255,.45)}
+.foot{position:absolute;left:56px;right:56px;bottom:22px;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:#5f7da0}
+.foot::before{content:"";position:absolute;left:0;right:0;top:-12px;height:1px;background:linear-gradient(90deg,var(--line),rgba(45,76,114,0))}
+.prog{display:flex;gap:4px}
+.prog i{width:22px;height:4px;background:#1d3656;display:block}
+.prog i.on{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.prog i.done{background:#3f6c99}
+.body{position:absolute;left:56px;right:56px;top:150px;bottom:62px}
+/* components */
+.card{background:linear-gradient(180deg,rgba(23,51,82,.78),rgba(16,36,61,.78));border:1px solid var(--line);
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.hud{position:relative}
+.hud::after{content:"";position:absolute;inset:-7px;pointer-events:none;background:
+  linear-gradient(var(--accent),var(--accent)) left top/20px 2px no-repeat,
+  linear-gradient(var(--accent),var(--accent)) left top/2px 20px no-repeat,
+  linear-gradient(var(--accent),var(--accent)) right top/20px 2px no-repeat,
+  linear-gradient(var(--accent),var(--accent)) right top/2px 20px no-repeat,
+  linear-gradient(var(--accent),var(--accent)) left bottom/20px 2px no-repeat,
+  linear-gradient(var(--accent),var(--accent)) left bottom/2px 20px no-repeat,
+  linear-gradient(var(--accent),var(--accent)) right bottom/20px 2px no-repeat,
+  linear-gradient(var(--accent),var(--accent)) right bottom/2px 20px no-repeat}
+.shot{display:block;width:100%;height:100%;object-fit:cover;border:1px solid rgba(143,211,255,.35)}
+.lbl{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--accent);text-transform:uppercase}
+.mono{font-family:var(--mono)}
+.dim{color:var(--dim)}
+.good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)} .acc{color:var(--accent)}
+ul.pts{list-style:none;display:flex;flex-direction:column;gap:12px}
+ul.pts li{position:relative;padding-left:24px;font-size:17px;line-height:1.38;color:#d4e3f3}
+ul.pts li::before{content:"";position:absolute;left:2px;top:9px;width:9px;height:9px;border:2px solid var(--accent);transform:rotate(45deg)}
+ul.pts li b{color:var(--text);font-weight:600}
+.big{font-family:var(--head);font-weight:700;line-height:1}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--line);background:rgba(16,36,61,.85);font-size:14px;color:#d4e3f3}
+.chip b{font-family:var(--head);font-size:20px;color:var(--accent);font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ============ 1. MIRŐL SZÓL ============ -->
+<section class="slide" id="s1">
+  <div style="position:absolute;right:0;top:0;width:860px;height:720px;background:url(img/og.jpg) 100% center/cover;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 18%,#000 48%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 18%,#000 48%)"></div>
+  <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,18,34,.0) 55%,rgba(6,18,34,.85) 100%)"></div>
+  <div class="top">
+    <div class="tag">01 / 10 · <b>A játék</b></div>
+  </div>
+  <div style="position:absolute;left:56px;top:84px;width:600px">
+        <div class="big" style="font-size:92px;letter-spacing:-.01em;background:linear-gradient(90deg,var(--good),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 22px rgba(124,242,156,.25))">Turnin'<br>Green</div>
+    <div class="mono" style="font-size:14px;letter-spacing:.3em;color:var(--dim);margin:12px 0 20px">BUILD · BALANCE · THRIVE</div>
+    <p style="font-size:22px;line-height:1.35;font-family:var(--head);font-weight:400;margin-bottom:22px;max-width:560px">
+      Ipari tycoon a böngészőben: <span class="good">gazdasági növekedés</span> kontra <span class="bad">a természet terhelése</span>.</p>
+    <ul class="pts" style="max-width:540px">
+      <li>Bányákat, kutakat, erőműveket és gyárakat építesz, a termékeiket eladod.</li>
+      <li>Minden épület energiát kér, és a legtöbb CO₂-t bocsát ki.</li>
+      <li>A HUD-on egyetlen szám: a <b>CO₂</b>. 15%-tól villog, <b class="bad">20%-nál vége a játéknak.</b></li>
+    </ul>
+  </div>
+  <div class="hud" style="position:absolute;right:56px;bottom:78px;width:400px;height:225px">
+    <img class="shot" src="img/world-close.jpg" alt="">
+    <div class="lbl" style="position:absolute;left:0;top:-24px">● Játékkép</div>
+  </div>
+  <div style="position:absolute;left:56px;bottom:66px;display:flex;gap:10px">
+    <span class="chip"><b>23</b> technológia</span>
+    <span class="chip"><b>3</b> energiaág</span>
+    <span class="chip"><b>58</b> saját 3D modell</span>
+    <span class="chip"><b>HU/EN</b></span>
+  </div>
+  <div class="foot"><span>TURNIN' GREEN · 0xd15ea5ed</span><span class="prog" data-n="1"></span></div>
+</section>
+
+<!-- ============ 2. KÉSZÍTÉS 1: PAPÍRTÓL A JÁTÉKIG ============ -->
+<section class="slide" id="s2">
+  <div class="top">
+    <div><div class="tag">02 / 10 · <b>Hogyan készült</b></div><h2>Papírvázlattól a <span class="hl">játszható játékig</span></h2></div>
+    <div class="brand"><img src="img/logo.jpg" alt=""></div>
+  </div>
+  <div class="body">
+    <div style="display:flex;gap:18px;align-items:stretch;height:388px">
+      <!-- step -->
+      <div class="card" style="flex:1;padding:14px;display:flex;flex-direction:column">
+        <div class="lbl">01 · Papírvázlat</div>
+        <div class="hud" style="height:196px;margin:16px 6px 14px"><img class="shot" src="img/sketch.jpg" style="object-position:center 40%"></div>
+        <div style="font-family:var(--head);font-size:20px">Ötlet a füzetben</div>
+        <div class="dim" style="font-size:14.5px;line-height:1.4;margin-top:6px">Az irányítópult első terve kockás papíron: termelés, tech tree, építés, beállítások.</div>
+      </div>
+      <div class="mono acc" style="align-self:center;font-size:26px">›</div>
+      <div class="card" style="flex:1;padding:14px;display:flex;flex-direction:column">
+        <div class="lbl">02 · Képernyőterv</div>
+        <div class="hud" style="height:196px;margin:16px 6px 14px;background:#fff"><img class="shot" src="img/wireframe.jpg" style="object-fit:contain;background:#fff"></div>
+        <div style="font-family:var(--head);font-size:20px">Drótváz</div>
+        <div class="dim" style="font-size:14.5px;line-height:1.4;margin-top:6px">Menük és a piac elrendezése (Base44), még színek nélkül.</div>
+      </div>
+      <div class="mono acc" style="align-self:center;font-size:26px">›</div>
+      <div class="card" style="flex:1;padding:14px;display:flex;flex-direction:column">
+        <div class="lbl">03 · Specifikáció</div>
+        <div class="hud" style="height:196px;margin:16px 6px 14px">
+          <div class="mono" style="height:100%;border:1px solid rgba(143,211,255,.35);background:#071526;padding:14px 14px;font-size:12.5px;line-height:1.75;color:#b9d3ee">
+            <span class="acc">spec/</span><br>
+            ├ game-dilemma.md<br>├ economy.md<br>├ buildings-and-tech-tree.md<br>├ dashboard.md<br>├ tech-stack.md<br>└ <span class="good">… 14 dokumentum</span>
+          </div>
+        </div>
+        <div style="font-family:var(--head);font-size:20px">Minden szabály leírva</div>
+        <div class="dim" style="font-size:14.5px;line-height:1.4;margin-top:6px">A spec a játék „forráskódja” emberi nyelven: az AI ebből dolgozik.</div>
+      </div>
+      <div class="mono acc" style="align-self:center;font-size:26px">›</div>
+      <div class="card" style="flex:1;padding:14px;display:flex;flex-direction:column">
+        <div class="lbl">04 · Kész játék</div>
+        <div class="hud" style="height:196px;margin:16px 6px 14px"><img class="shot" src="img/dash-market.jpg" style="object-position:0 0"></div>
+        <div style="font-family:var(--head);font-size:20px">Böngészőben fut</div>
+        <div class="dim" style="font-size:14.5px;line-height:1.4;margin-top:6px">Ugyanaz az irányítópult, ami a papíron kezdődött.</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:18px;margin-top:22px">
+      <div class="card" style="flex:1;padding:14px 18px;display:flex;align-items:baseline;gap:14px"><span class="big acc" style="font-size:38px">9</span><span style="font-size:15px">nap fejlesztés<br><span class="dim mono" style="font-size:12px">2026. NOV. 29. – DEC. 7.</span></span></div>
+      <div class="card" style="flex:1;padding:14px 18px;display:flex;align-items:baseline;gap:14px"><span class="big acc" style="font-size:38px">85</span><span style="font-size:15px">commit<br><span class="dim mono" style="font-size:12px">GIT + GITHUB, PULL REQUESTEK</span></span></div>
+      <div class="card" style="flex:1;padding:14px 18px;display:flex;align-items:baseline;gap:14px"><span class="big acc" style="font-size:38px">~8 600</span><span style="font-size:15px">sor JavaScript<br><span class="dim mono" style="font-size:12px">GAME/SRC</span></span></div>
+    </div>
+  </div>
+  <div class="foot"><span>HOGYAN KÉSZÜLT · 1/3</span><span class="prog" data-n="2"></span></div>
+</section>
+
+<!-- ============ 3. KÉSZÍTÉS 2: TECHNOLÓGIA ÉS AI ============ -->
+<section class="slide" id="s3">
+  <div class="top">
+    <div><div class="tag">03 / 10 · <b>Hogyan készült</b></div><h2>Technológia és <span class="hl">AI-csapattársak</span></h2></div>
+    <div class="brand"><img src="img/logo.jpg" alt=""></div>
+  </div>
+  <div class="body" style="display:flex;gap:34px">
+    <!-- stack -->
+    <div style="width:560px">
+      <div class="lbl" style="margin-bottom:14px">Három réteg egy képernyőn</div>
+      <div style="position:relative;height:250px">
+        <div class="card" style="position:absolute;left:60px;top:0;width:480px;height:78px;padding:12px 18px;border-color:#5f8fbf">
+          <div class="mono acc" style="font-size:12px;letter-spacing:.14em">FELSŐ · THREE.JS</div>
+          <div style="font-family:var(--head);font-size:20px;margin-top:4px">Kártyák <span class="dim" style="font-family:var(--body);font-size:14.5px">élő 3D modellek az építőlapon és a wikiben</span></div>
+        </div>
+        <div class="card" style="position:absolute;left:30px;top:86px;width:480px;height:78px;padding:12px 18px;border-color:#5f8fbf">
+          <div class="mono acc" style="font-size:12px;letter-spacing:.14em">KÖZÉPSŐ · PHASER 4</div>
+          <div style="font-family:var(--head);font-size:20px;margin-top:4px">Felület <span class="dim" style="font-family:var(--body);font-size:14.5px">HUD, irányítópult, menük, hangok</span></div>
+        </div>
+        <div class="card" style="position:absolute;left:0;top:172px;width:480px;height:78px;padding:12px 18px;border-color:#5f8fbf">
+          <div class="mono acc" style="font-size:12px;letter-spacing:.14em">ALSÓ · THREE.JS</div>
+          <div style="font-family:var(--head);font-size:20px;margin-top:4px">3D világ <span class="dim" style="font-family:var(--body);font-size:14.5px">pálya, épületek, füst, köd, hó</span></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px;padding:12px 18px;border-color:rgba(124,242,156,.5)">
+        <div class="mono good" style="font-size:12px;letter-spacing:.14em">JÁTÉKLOGIKA · SIMA JAVASCRIPT</div>
+        <div style="font-size:15px;margin-top:5px;color:#d4e3f3">Független a kirajzolástól, ezért böngésző nélkül is fut: ezen mérjük a gazdaságot.</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:18px;font-family:var(--mono);font-size:13px">
+        <span class="chip" style="font-family:var(--mono)">VITE BUILD</span><span class="acc">→</span>
+        <span class="chip" style="font-family:var(--mono)">GITHUB ACTIONS</span><span class="acc">→</span>
+        <span class="chip" style="font-family:var(--mono)">GITHUB PAGES</span>
+      </div>
+      <div class="dim" style="font-size:13px;margin-top:8px">Feltöltés előtt automatikus szabály- és típusellenőrzés: hibás verzió nem kerül ki.</div>
+    </div>
+    <!-- AI tools -->
+    <div style="flex:1">
+      <div class="lbl" style="margin-bottom:14px">Mit melyik AI-eszközzel</div>
+      <div class="card" style="padding:6px 20px">
+        <table style="width:100%;border-collapse:collapse;font-size:16px">
+          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em;width:150px">KÓD</td><td>Antigravity IDE · Claude Opus 4.6</td></tr>
+          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em">3D MODELLEK</td><td>Blender + Blender MCP · Claude</td></tr>
+          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em">ZENE</td><td>Suno AI v4</td></tr>
+          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em">SPEC, TERVEZÉS</td><td>VS Code · GitHub Copilot Chat · Codex</td></tr>
+          <tr><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em">KÉPERNYŐTERV</td><td>Base44</td></tr>
+        </table>
+      </div>
+      <div class="card" style="margin-top:16px;padding:16px 20px;border-color:rgba(255,200,87,.45)">
+        <div class="mono warn" style="font-size:12px;letter-spacing:.14em">AGENTS.MD · KÖZÖS SZABÁLYKÖNYV</div>
+        <div style="font-size:15.5px;line-height:1.45;margin-top:6px;color:#d4e3f3">Több AI-ügynök dolgozott egy kódon. Minden döntés fájlban van, nem egy beszélgetésben, így bármelyik ügynök ugyanonnan folytatja.</div>
+      </div>
+      <div class="hud" style="height:118px;margin-top:20px"><img class="shot" src="img/world-close.jpg" style="object-position:center 62%"></div>
+    </div>
+  </div>
+  <div class="foot"><span>HOGYAN KÉSZÜLT · 2/3</span><span class="prog" data-n="3"></span></div>
+</section>
+
+<!-- ============ 4. KÉSZÍTÉS 3: 3D MODELLEK ============ -->
+<section class="slide" id="s4">
+  <div class="top">
+    <div><div class="tag">04 / 10 · <b>Hogyan készült</b></div><h2>3D modellek <span class="hl">kódból</span>, Blenderben</h2></div>
+    <div class="brand"><img src="img/logo.jpg" alt=""></div>
+  </div>
+  <div class="body" style="display:flex;gap:40px">
+    <div style="width:600px;padding-top:6px">
+      <div class="hud"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px" id="models"></div></div>
+      <div class="dim mono" style="font-size:11.5px;letter-spacing:.12em;margin-top:12px">A JÁTÉK WIKIJÉBŐL · FINOMÍTÓ, SZÉNBÁNYA, ATOMERŐMŰ, SZÉLERŐMŰ, GYÁR …</div>
+    </div>
+    <div style="flex:1">
+      <div style="display:flex;gap:12px;margin-bottom:24px">
+        <div class="card" style="flex:1;padding:14px 16px"><div class="big acc" style="font-size:40px">58</div><div class="dim" style="font-size:13.5px;margin-top:4px">saját 3D modell</div></div>
+        <div class="card" style="flex:1;padding:14px 16px"><div class="big good" style="font-size:40px">−51%</div><div class="dim" style="font-size:13.5px;margin-top:4px">letöltési méret<br>16,8 → 8,2 MB</div></div>
+        <div class="card" style="flex:1;padding:14px 16px"><div class="big warn" style="font-size:40px">30+</div><div class="dim" style="font-size:13.5px;margin-top:4px">fps integrált<br>videokártyán</div></div>
+      </div>
+      <ul class="pts">
+        <li><b>Blender MCP:</b> az AI közvetlenül vezérli a Blendert.</li>
+        <li>Minden modellt egy <b>Python-szkript</b> épít fel, így bármikor újragyártható és javítható.</li>
+        <li>Kötelező <b>minőségellenőrzés</b>: egymásba csúszó lapok, lebegő részek, rossz normálok.</li>
+        <li><b>Méretösszehasonlító oldal:</b> minden modell egymás mellett, hogy az arányok stimmeljenek.</li>
+        <li>Optimalizálás: egyszerűbb anyagok, élsimítás nélkül: Intel UHD-n <b>17–29 → 31–39 fps</b>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>HOGYAN KÉSZÜLT · 3/3</span><span class="prog" data-n="4"></span></div>
+</section>
+
+<!-- ============ 5. MOTOR 1: TERMELÉSI LÁNCOK ============ -->
+<section class="slide" id="s5">
+  <div class="top">
+    <div><div class="tag">05 / 10 · <b>Gazdasági motor</b></div><h2>Termelési láncok és <span class="hl">közös raktár</span></h2></div>
+    <div class="brand"><img src="img/logo.jpg" alt=""></div>
+  </div>
+  <style>
+    .chain{display:grid;grid-template-columns:100px repeat(11,auto);align-items:center;justify-content:start;column-gap:8px;row-gap:12px}
+    .br{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--dim)}
+    .b{border:1px solid #4e7aa8;background:rgba(23,51,82,.9);padding:7px 11px;font-size:14px;font-family:var(--head);white-space:nowrap}
+    .p{display:inline-flex;align-items:center;gap:7px;font-size:14px;white-space:nowrap;padding:5px 11px;border-radius:999px;background:rgba(6,18,34,.75);border:1px solid #27466a}
+    .p i{width:10px;height:10px;border-radius:50%;display:block}
+    .p em{font-style:normal;font-family:var(--mono);font-size:12.5px;color:var(--dim)}
+    .ar{color:var(--accent);font-family:var(--mono);font-size:16px}
+  </style>
+  <div class="body" style="top:146px">
+    <div class="card" style="padding:20px 24px">
+      <div class="chain">
+        <span class="br">FOSSZILIS</span>
+        <span class="b">Szénbánya</span><span class="ar">→</span><span class="p"><i style="background:#8b5a3c"></i>szén <em>$10</em></span><span class="ar">→</span><span class="b">Erőmű · Hőerőmű</span><span class="ar">→</span><span class="p"><i style="background:#4caf50"></i>energia <em>$3</em></span><span></span><span></span><span></span><span></span>
+
+        <span class="br"></span>
+        <span class="p" style="justify-self:end"><i style="background:#8b5a3c"></i>szén + energia</span><span class="ar">→</span><span class="b">Gyár</span><span class="ar">→</span><span class="p"><i style="background:#f08a24"></i>áru <em>$45</em></span><span></span><span></span><span></span><span></span><span></span><span></span>
+
+        <span class="br"></span>
+        <span class="b">Pumpjack · Olajkút</span><span class="ar">→</span><span class="p"><i style="background:#c0392b"></i>olaj <em>$15</em></span><span class="ar">→</span><span class="b">Finomító</span><span class="ar">→</span><span class="p"><i style="background:#f4c430"></i>üzemanyag <em>$30</em></span><span></span><span></span><span></span><span></span>
+
+        <span class="br"></span>
+        <span class="b">Gázfúrótorony</span><span class="ar">→</span><span class="p"><i style="background:#9aa5b1"></i>gáz <em>$11</em></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+
+        <span class="br">NUKLEÁRIS</span>
+        <span class="b">Uránbánya</span><span class="ar">→</span><span class="p"><i style="background:#7cf29c"></i>uránérc <em>$14</em></span><span class="ar">→</span><span class="b">Urándúsító</span><span class="ar">→</span><span class="p"><i style="background:#29c5e6"></i>fűtőanyag <em>$450</em></span><span class="ar">→</span><span class="b">Atomerőmű</span><span class="ar">→</span><span class="p"><i style="background:#4caf50"></i>energia</span>
+
+        <span class="br">TISZTA</span>
+        <span class="b">Szél · Napelemek</span><span class="ar">→</span><span class="p"><i style="background:#4caf50"></i>energia <em>időjárásfüggő</em></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="dim" style="font-size:13px;margin:12px 0 0 108px">Az atomerőmű melléktermése a <b style="color:var(--text)">kiégett fűtőelem</b>: 10 raktárhelyet foglal, elszállítása 30 $/db.</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:20px">
+      <span class="lbl" style="width:110px">A KÖR</span>
+      <span class="chip">Közös raktár</span><span class="ar">→</span>
+      <span class="chip">Piac: kézi eladás</span><span class="ar">→</span>
+      <span class="chip"><b style="font-size:16px">$</b></span><span class="ar">→</span>
+      <span class="chip">Építés · tech feloldás</span><span class="ar">→</span>
+      <span class="chip">több termelés</span><span class="ar" style="color:var(--bad)">→</span>
+      <span class="chip" style="border-color:rgba(255,107,107,.6)"><b style="font-size:16px;color:var(--bad)">CO₂ ↑</b></span>
+    </div>
+    <div style="display:flex;gap:14px;margin-top:20px">
+      <div class="card" style="flex:1;padding:12px 16px;font-size:14.5px"><div class="lbl" style="margin-bottom:4px">IDŐ</div>1 játéknap = 2 valós perc</div>
+      <div class="card" style="flex:1;padding:12px 16px;font-size:14.5px"><div class="lbl" style="margin-bottom:4px">ENERGIA</div>Ha elfogy, az épületek leállnak</div>
+      <div class="card" style="flex:1;padding:12px 16px;font-size:14.5px"><div class="lbl" style="margin-bottom:4px">HÁLÓZAT</div>Transzformátor nélkül 10% elvész</div>
+      <div class="card" style="flex:1;padding:12px 16px;font-size:14.5px"><div class="lbl" style="margin-bottom:4px">RAKTÁR</div>Véges: ami nem fér el, elvész</div>
+    </div>
+  </div>
+  <div class="foot"><span>GAZDASÁGI MOTOR · 1/3</span><span class="prog" data-n="5"></span></div>
+</section>
+
+<!-- ============ 6. MOTOR 2: SZÉN-KERET ============ -->
+<section class="slide" id="s6">
+  <div class="top">
+    <div><div class="tag">06 / 10 · <b>Gazdasági motor</b></div><h2>A CO₂: egy <span class="hl">véges keret</span> az egész játékra</h2></div>
+    <div class="brand"><img src="img/logo.jpg" alt=""></div>
+  </div>
+  <div class="body" style="display:flex;gap:40px">
+    <div style="width:560px">
+      <div class="lbl">Szén-keret (20%)</div>
+      <div style="display:flex;align-items:baseline;gap:16px;margin-top:6px">
+        <span class="big" style="font-size:108px;color:var(--bad);text-shadow:0 0 30px rgba(255,107,107,.35)">1 248</span>
+        <span style="font-size:20px;font-family:var(--head)">CO₂-pont<br><span class="dim" style="font-size:15px;font-family:var(--body)">és soha nem csökken</span></span>
+      </div>
+      <!-- gauge -->
+      <div style="margin-top:26px;position:relative;height:74px">
+        <div style="position:absolute;left:0;right:0;top:18px;height:16px;background:linear-gradient(90deg,#2c5d8a 0%,#2c5d8a 50%,var(--warn) 50%,var(--warn) 75%,var(--bad) 75%,var(--bad) 100%);opacity:.9"></div>
+        <div style="position:absolute;left:0;right:0;top:18px;height:16px;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(6,18,34,.6) 22px 24px)"></div>
+        <div class="mono" style="position:absolute;left:0;top:0;font-size:12px" >0%</div>
+        <div class="mono warn" style="position:absolute;left:50%;top:0;font-size:12px;transform:translateX(-50%)">10%</div>
+        <div class="mono bad" style="position:absolute;left:75%;top:0;font-size:12px;transform:translateX(-50%)">15%</div>
+        <div class="mono bad" style="position:absolute;right:0;top:0;font-size:12px">20%</div>
+        <div style="position:absolute;left:0;top:42px;font-size:13px" class="dim">nyugodt</div>
+        <div style="position:absolute;left:50%;top:42px;font-size:13px" class="warn">&nbsp;sárga</div>
+        <div style="position:absolute;left:75%;top:42px;font-size:13px" class="bad">&nbsp;villog</div>
+        <div style="position:absolute;right:0;top:42px;font-size:13px;font-weight:700" class="bad">GAME OVER</div>
+      </div>
+      <div class="lbl" style="margin-top:24px;margin-bottom:10px">A HUD előre szól: hány nap van hátra</div>
+      <div class="hud" style="height:52px"><img class="shot" src="img/hud-co2.jpg" style="object-fit:cover;object-position:left center"></div>
+      <div class="card" style="margin-top:24px;padding:12px 16px;font-size:14px;line-height:1.45;color:#c9dbef;border-color:rgba(143,211,255,.45)">
+        <span class="mono acc" style="font-size:11.5px;letter-spacing:.14em">VALÓS PÁRHUZAM · IPCC AR6</span><br>
+        A felmelegedés a <b>összesített</b> kibocsátástól függ: 2020-tól kb. 500 milliárd tonna CO₂ fér bele az 1,5 °C-ba (50% eséllyel).
+      </div>
+    </div>
+    <div style="flex:1;padding-top:6px">
+      <ul class="pts" style="gap:16px">
+        <li>Minden szennyező épület <b>percenként</b> pontot ad a kerethez.</li>
+        <li>Lerakás előtt látszik, mennyivel kerül közelebb a 20%. A gáztisztítónál: mennyivel távolabb.</li>
+        <li><b>Emelkedő szén-díj:</b> minden pontért fizetni kell, naponta +0,25 $/pont, legfeljebb 20 $.</li>
+        <li><b>Gáztisztító:</b> a CO₂-t csak −40% / −20%-kal csökkenti, a szmogot −80% / −50%-kal. A szűrő nem oldja meg a klímát.</li>
+        <li>A <b>köd</b> a pályán az utolsó 5 nap kibocsátását mutatja.</li>
+        <li>A kérdés így nem az, hogy szennyezel-e, hanem hogy <b class="acc">mire költöd a keretet.</b></li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>GAZDASÁGI MOTOR · 2/3</span><span class="prog" data-n="6"></span></div>
+</section>
+
+<!-- ============ 7. MOTOR 3: PIAC, ZÖLD ÁR, IDŐJÁRÁS ============ -->
+<section class="slide" id="s7">
+  <div class="top">
+    <div><div class="tag">07 / 10 · <b>Gazdasági motor</b></div><h2>Piac, olcsóbbodó zöld, <span class="hl">időjárás</span></h2></div>
+    <div class="brand"><img src="img/logo.jpg" alt=""></div>
+  </div>
+  <div class="body" style="display:flex;gap:20px">
+    <div class="card" style="flex:1;padding:18px 20px;display:flex;flex-direction:column">
+      <div class="lbl">01 · Telítődő piac</div>
+      <div style="font-family:var(--head);font-size:21px;margin:8px 0 4px">Aki mindig ugyanazt adja el, egyre kevesebbet kap</div>
+      <div class="dim" style="font-size:13px;margin-bottom:6px">Olaj ára az eladott mennyiség szerint ($)</div>
+      <svg id="c1" width="340" height="196"></svg>
+      <div class="mono" style="font-size:13px;color:#c9dbef;margin-top:8px;background:rgba(6,18,34,.7);padding:8px 10px;border:1px solid var(--line)">ár = alapár / (1 + eladott / K)</div>
+      <div class="dim" style="font-size:13.5px;line-height:1.45;margin-top:10px">Kb. 2 nap alatt felére áll vissza. Az energia piaca 40%-kal szűkebb.</div>
+    </div>
+    <div class="card" style="flex:1;padding:18px 20px;display:flex;flex-direction:column">
+      <div class="lbl">02 · Tanulási görbe</div>
+      <div style="font-family:var(--head);font-size:21px;margin:8px 0 4px">A zöld drágán indul, de egyre olcsóbb</div>
+      <div class="dim" style="font-size:13px;margin-bottom:6px">Szél- és napenergia ára a listaár %-ában</div>
+      <svg id="c2" width="340" height="196"></svg>
+      <div style="font-size:13.5px;line-height:1.45;margin-top:8px;color:#c9dbef">Naponta −1,5%, minden tiszta erőművel −0,5%, legfeljebb a listaár feléig.</div>
+      <div class="dim" style="font-size:13px;line-height:1.45;margin-top:8px">Valóságban: a napelemes áram ára 2010 és 2023 között 90%-kal csökkent (IRENA).</div>
+    </div>
+    <div class="card" style="flex:1;padding:18px 20px;display:flex;flex-direction:column">
+      <div class="lbl">03 · Időjárás</div>
+      <div style="font-family:var(--head);font-size:21px;margin:8px 0 10px">A zöld energia valódi hátránya: a megbízhatóság</div>
+      <div class="hud" style="height:170px;margin:4px 4px 0"><img class="shot" src="img/world-snow.jpg" style="object-position:center 45%"></div>
+      <div style="margin:16px 4px 0;display:flex;align-items:center;gap:10px"><img src="img/hud-snow.jpg" style="height:44px;border:1px solid rgba(143,211,255,.35)"><span class="dim" style="font-size:12.5px">a HUD havazáskor</span></div>
+      <ul class="pts" style="gap:6px;margin-top:14px">
+        <li style="font-size:14.5px">Esőben a <b>szélerőmű</b> áll.</li>
+        <li style="font-size:14.5px">Hó alatt a <b>napelem</b> áll.</li>
+        <li style="font-size:14.5px">A HUD előre jelzi a változást.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>GAZDASÁGI MOTOR · 3/3</span><span class="prog" data-n="7"></span></div>
+</section>
+
+<!-- ============ 8. KIEGYENSÚLYOZÁS 1 ============ -->
+<section class="slide" id="s8">
+  <div class="top">
+    <div><div class="tag">08 / 10 · <b>Kiegyensúlyozás</b></div><h2>Mérés a játék <span class="hl">saját motorjával</span></h2></div>
+    <div class="brand"><img src="img/logo.jpg" alt=""></div>
+  </div>
+  <div class="body" style="display:flex;gap:34px">
+    <div style="width:440px">
+      <div class="mono" style="background:#050f1c;border:1px solid var(--line);padding:14px 16px;font-size:14px;line-height:1.7">
+        <span class="dim">$</span> <span class="good">npm run economy</span> <span class="acc">-- strategies 360</span><br>
+        <span class="dim">› 15 automata játékos (bot)</span><br>
+        <span class="dim">› rögzített seed, 360 játékperc</span><br>
+        <span class="dim">› böngésző nélkül, percek alatt</span>
+      </div>
+      <div class="lbl" style="margin:22px 0 12px">A hangolás köre</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="card" style="padding:10px 14px;font-size:14.5px"><span class="mono acc">01</span> Játékteszt, visszajelzés</div>
+        <div class="card" style="padding:10px 14px;font-size:14.5px"><span class="mono acc">02</span> Mérés: megtérülés, CO₂/$</div>
+        <div class="card" style="padding:10px 14px;font-size:14.5px"><span class="mono acc">03</span> Javaslatok (J1–J10)</div>
+        <div class="card" style="padding:10px 14px;font-size:14.5px"><span class="mono acc">04</span> Döntés: elfogad / elvet</div>
+      </div>
+      <div class="dim" style="font-size:13.5px;margin-top:10px">…majd újramérés, amíg a dilemma valódi nem lesz.</div>
+      <div class="card" style="margin-top:18px;padding:12px 16px;font-size:14.5px;line-height:1.45;border-color:rgba(255,200,87,.45)">
+        <span class="mono warn" style="font-size:11.5px;letter-spacing:.14em">A KIINDULÓ KÉRDÉS</span><br>Tényleg drágább és lassabb a zöld? <b>Igen:</b> a fosszilis kitermelés ~2,5× gyorsabban hozza vissza a pénzt.</div>
+    </div>
+    <div style="flex:1">
+      <div class="lbl" style="margin-bottom:12px">Mit találtunk, és mit javítottunk</div>
+      <table style="width:100%;border-collapse:collapse;font-size:15px" class="bt">
+        <thead><tr class="mono dim" style="font-size:11.5px;letter-spacing:.12em;text-align:left">
+          <th style="padding:0 0 8px;font-weight:400">PROBLÉMA</th><th style="font-weight:400;padding-bottom:8px">MÉRŐSZÁM</th><th style="font-weight:400;text-align:right;padding-bottom:8px">ELŐTTE</th><th></th><th style="font-weight:400;text-align:right;padding-bottom:8px">UTÁNA</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <style>
+    .bt td{padding:14px 0;border-top:1px solid var(--line);vertical-align:top}
+    .bt td.v{text-align:right;font-family:var(--mono);font-size:16px;white-space:nowrap}
+    .bt td.a{text-align:center;color:var(--accent);width:28px}
+  </style>
+  <div class="foot"><span>KIEGYENSÚLYOZÁS · 1/2</span><span class="prog" data-n="8"></span></div>
+</section>
+
+<!-- ============ 9. KIEGYENSÚLYOZÁS 2 ============ -->
+<section class="slide" id="s9">
+  <div class="top">
+    <div><div class="tag">09 / 10 · <b>Kiegyensúlyozás</b></div><h2>Melyik stratégia nyer? <span class="hl">Az időben váltó.</span></h2></div>
+    <div class="brand"><img src="img/logo.jpg" alt=""></div>
+  </div>
+  <div class="body" style="display:flex;gap:34px">
+    <div style="width:720px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div style="font-family:var(--head);font-size:18px">Vagyon a játék végén <span class="dim" style="font-size:14px;font-family:var(--body)">(ezer $; pénz + épületek fél értéke)</span></div>
+        <div style="display:flex;gap:16px;font-size:13px">
+          <span style="display:flex;align-items:center;gap:6px"><i style="width:12px;height:12px;background:var(--good);display:block;border-radius:2px"></i>✓ túléli a 360 percet</span>
+          <span style="display:flex;align-items:center;gap:6px"><i style="width:12px;height:12px;background:var(--bad);display:block;border-radius:2px"></i>✕ game over</span>
+        </div>
+      </div>
+      <div id="bars" style="margin-top:16px"></div>
+      <div class="dim" style="font-size:12px;margin-top:10px">Automata botok, seed 7, 2026-12-07-i értékek. Irányt mutatnak, nem optimális játékot.</div>
+    </div>
+    <div style="flex:1">
+      <div class="card" style="padding:16px 18px;border-color:rgba(124,242,156,.5)">
+        <div class="big good" style="font-size:44px">+17%</div>
+        <div style="font-size:15px;line-height:1.4;margin-top:6px">A fosszilis indulás és <b>időben</b> (8%-nál) váltás többet hoz, mint a kezdettől teljes zöld.</div>
+      </div>
+      <div class="card" style="padding:16px 18px;margin-top:14px;border-color:rgba(255,107,107,.5)">
+        <div class="mono bad" style="font-size:11.5px;letter-spacing:.14em">LOCK-IN</div>
+        <div style="font-size:15px;line-height:1.4;margin-top:6px">Aki későn vált, belebukik: a már megépült szennyezők tovább termelik a CO₂-t.</div>
+      </div>
+      <div class="card" style="padding:16px 18px;margin-top:14px">
+        <div class="mono warn" style="font-size:11.5px;letter-spacing:.14em">MEGLEPETÉS</div>
+        <div style="font-size:15px;line-height:1.4;margin-top:6px">Egyetlen meghagyott kezdő olajkút is elég a bukáshoz: a „csak tiszta” stratégia így is a 312. percben véget ér.</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>KIEGYENSÚLYOZÁS · 2/2</span><span class="prog" data-n="9"></span></div>
+</section>
+
+<!-- ============ 10. ÖSSZEFOGLALÁS ============ -->
+<section class="slide" id="s10">
+  <div style="position:absolute;right:-40px;top:0;width:720px;height:720px;opacity:.32;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 40%);mask-image:linear-gradient(90deg,transparent 0,#000 40%)">
+    <div style="width:100%;height:100%;background:url(img/world-wide.jpg) 48% 60%/cover;-webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 9%,#000 30%);mask-image:linear-gradient(180deg,transparent 0,transparent 9%,#000 30%)"></div></div>
+  <div class="top">
+    <div><div class="tag">10 / 10 · <b>Összefoglalás</b></div><h2>Növekedés vagy természet? <span class="hl">Időzítés.</span></h2></div>
+    <div class="brand"><img src="img/logo.jpg" alt=""></div>
+  </div>
+  <div class="body" style="display:flex;gap:36px;top:148px">
+    <div style="width:600px">
+      <div style="border-left:3px solid var(--good);padding:4px 0 4px 22px;font-family:var(--head);font-size:27px;line-height:1.3">
+        „Nem az a kérdés, hogy szennyezel-e, hanem hogy <span class="good">mire költöd a keretet</span>, és <span class="acc">mikor váltasz</span>.”
+      </div>
+      <ul class="pts" style="margin-top:26px;gap:14px">
+        <li><b>A dilemma:</b> a fosszilis gyors pénzt hoz, a zöld drágább és szeszélyes, de a CO₂-keret véges.</li>
+        <li><b>A gondolat:</b> a zöld annál olcsóbb, minél többen építik. Aki időben vált, többet nyer; aki halogat, azt a saját múltja buktatja el.</li>
+        <li>Nincs győztes épület, csak jó és rossz időzítés.</li>
+      </ul>
+    </div>
+    <div style="flex:1">
+      <div class="card" style="padding:18px 22px">
+        <div class="lbl" style="margin-bottom:12px">Jövőbeli tervek</div>
+        <ul class="pts" style="gap:10px">
+          <li style="font-size:15.5px"><b>„Nettó nulla”</b> kihívás győzelmi céllal</li>
+          <li style="font-size:15.5px"><b>CO₂-leválasztó</b> és <b>akkumulátoros</b> energiatárolás</li>
+          <li style="font-size:15.5px">Állatvilág, havas modellek, több zeneszám</li>
+          <li style="font-size:15.5px">Napszakok és fiókhoz kötött mentés</li>
+          <li style="font-size:15.5px">Okosabb botok az atomág kiméréséhez</li>
+        </ul>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;margin-top:26px">
+        <img src="img/logo.jpg" style="width:86px;height:86px;border-radius:50%;box-shadow:0 0 26px rgba(143,150,255,.55)">
+        <div>
+          <div class="big" style="font-size:30px">Köszönjük a figyelmet!</div>
+          <div class="mono acc" style="font-size:13.5px;margin-top:6px">mathias-rex.github.io/turning-green</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>TURNIN' GREEN · 0xd15ea5ed · 8. OSZTÁLY</span><span class="prog" data-n="10"></span></div>
+</section>
+
+<script>
+// progress bars
+document.querySelectorAll('.prog').forEach((p) => {
+  const n = +p.dataset.n;
+  for (let k = 1; k <= 10; k++) { const i = document.createElement('i'); if (k < n) i.className = 'done'; if (k === n) i.className = 'on'; p.appendChild(i); }
+  const s = document.createElement('span'); s.textContent = String(n).padStart(2, '0') + ' / 10'; s.style.marginLeft = '10px'; p.appendChild(s);
+});
+// model grid
+const models = ['oil-refinery','coal-mine','nuclear-plant','wind-turbine','factory','oil-drilling-rig','uranium-enrichment-plant','solar-farm','uranium-mine','power-station','tanker-truck','scrubbers'];
+document.getElementById('models').innerHTML = models.map((m) =>
+  `<div style="aspect-ratio:1;border:1px solid #2d4c72;background:#173352;overflow:hidden"><img src="img/m-${m}.jpg" style="width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.12)"></div>`).join('');
+
+// line chart helper (single series: title names it, no legend)
+function line(svgId, pts, { xMax, yMin, yMax, xTicks, yTicks, xFmt, yFmt, xLabel, floor }) {
+  const svg = document.getElementById(svgId); const W = +svg.getAttribute('width'), H = +svg.getAttribute('height');
+  const L = 40, R = 10, T = 8, B = 40;
+  const x = (v) => L + (v / xMax) * (W - L - R), y = (v) => T + (1 - (v - yMin) / (yMax - yMin)) * (H - T - B);
+  let s = '';
+  for (const t of yTicks) s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#23405f" stroke-width="1"/><text x="${L - 8}" y="${y(t) + 4}" fill="#8fa9c7" font-size="11" font-family="Consolas" text-anchor="end">${yFmt(t)}</text>`;
+  for (const t of xTicks) s += `<text x="${x(t)}" y="${H - 22}" fill="#8fa9c7" font-size="11" font-family="Consolas" text-anchor="middle">${xFmt(t)}</text>`;
+  s += `<text x="${W - R}" y="${H - 1}" fill="#5f7da0" font-size="10.5" font-family="Consolas" text-anchor="end">${xLabel} →</text>`;
+  if (floor !== undefined) s += `<line x1="${L}" x2="${W - R}" y1="${y(floor)}" y2="${y(floor)}" stroke="#ffc857" stroke-width="1" stroke-dasharray="4 4"/><text x="${W - R}" y="${y(floor) - 6}" fill="#ffc857" font-size="11" font-family="Consolas" text-anchor="end">alsó korlát 50%</text>`;
+  const d = pts.map((p, k) => `${k ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
+  const area = d + `L${x(pts.at(-1)[0])},${y(yMin)}L${x(pts[0][0])},${y(yMin)}Z`;
+  s += `<defs><linearGradient id="g${svgId}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".28"/><stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></linearGradient></defs>`;
+  s += `<path d="${area}" fill="url(#g${svgId})"/><path d="${d}" fill="none" stroke="#8fd3ff" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(yMin)}" y2="${y(yMin)}" stroke="#3a5d85" stroke-width="1"/>`;
+  svg.innerHTML = s;
+  return { x, y, svg };
+}
+// 1: oil price vs units sold: K = 30000 / 15 = 2000 units
+{
+  const pts = []; for (let u = 0; u <= 8000; u += 100) pts.push([u, 15 / (1 + u / 2000)]);
+  const c = line('c1', pts, { xMax: 8000, yMin: 0, yMax: 16, xTicks: [0, 2000, 4000, 6000, 8000], yTicks: [0, 5, 10, 15],
+    xFmt: (v) => v ? (v / 1000) + 'e' : '0', yFmt: (v) => '$' + v, xLabel: 'eladott olaj (ezer egység)' });
+  const mk = (u, txt, dx) => { const v = 15 / (1 + u / 2000); c.svg.innerHTML += `<circle cx="${c.x(u)}" cy="${c.y(v)}" r="4.5" fill="#8fd3ff" stroke="#10243d" stroke-width="2"/><text x="${c.x(u) + dx}" y="${c.y(v) - 9 + (u === 0 ? 14 : 0)}" fill="#e8f1fb" font-size="12" font-family="Segoe UI">${txt}</text>`; };
+  mk(0, '$15', 10); mk(2000, '$7,50 – a fele', 6); mk(6000, '$3,75', -8);
+}
+// 2: green price factor over days (no builds): max(0.5, 0.985^d)
+{
+  const pts = []; for (let d = 0; d <= 70; d++) pts.push([d, Math.max(50, 100 * Math.pow(0.985, d))]);
+  line('c2', pts, { xMax: 70, yMin: 40, yMax: 100, xTicks: [0, 20, 40, 60], yTicks: [40, 60, 80, 100],
+    xFmt: (v) => v, yFmt: (v) => v + '%', xLabel: 'játéknap', floor: 50 });
+}
+// slide 8 table
+const rows = [
+  ['Gáztisztító túl erős', 'olajfúró + nedves tisztító, $/CO₂-pont', '399', '133'],
+  ['Végtelen piac', 'csak zöld bot eladása 240 percig', '1,08 M$', '0,28 M$'],
+  ['Szénerőmű: rossz üzlet', '$/CO₂-pont', '6,7', '12'],
+  ['Atomenergia nem opció', 'építési ár $ / (energia/perc)', '204,7', '72,4'],
+  ['Túl gyorsan fogyott a pénz', 'szén-díj, $/pont/nap', '0,5', '0,25'],
+  ['A zöld túl könnyű lett', 'csak zöld bot pénze 360 percnél', '375e $', '156e $'],
+];
+document.querySelector('#s8 .bt tbody').innerHTML = rows.map(([a, b, c, d]) =>
+  `<tr><td style="font-family:var(--head);font-size:16.5px;padding-right:14px">${a}</td><td class="dim" style="font-size:14px;padding-right:12px">${b}</td><td class="v dim">${c}</td><td class="a">→</td><td class="v" style="color:var(--text);font-weight:700">${d}</td></tr>`).join('');
+
+// slide 9 bars
+const strat = [
+  { k: 'J', name: 'Fosszilis indulás, váltás 8% CO₂-nál', v: 335, co2: '11,8%', ok: true },
+  { k: 'K', name: 'Fosszilis indulás, váltás 14% CO₂-nál', v: 331, co2: '16,3%', ok: true },
+  { k: 'Q', name: 'Atomlánc, kezdő olajkút lebontva', v: 290, co2: '5,8%', ok: true },
+  { k: 'F', name: 'Csak tiszta, de a kezdő olajkút marad', v: 288, co2: '20%', ok: false, end: '312. perc' },
+  { k: 'L', name: 'Teljes zöld, kezdő olajkút lebontva', v: 287, co2: '5,8%', ok: true },
+  { k: 'A', name: 'Fosszilis mohóság', v: 272, co2: '20%', ok: false, end: '312. perc' },
+];
+const maxV = 360;
+document.getElementById('bars').innerHTML = strat.map((s) => `
+  <div style="display:grid;grid-template-columns:262px 1fr 86px;align-items:center;gap:12px;margin-bottom:13px">
+    <div style="font-size:14.5px;line-height:1.25"><span class="mono acc" style="margin-right:6px">${s.k}</span>${s.name}</div>
+    <div style="position:relative;height:30px;background:rgba(6,18,34,.55)">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:${(s.v / maxV * 100).toFixed(1)}%;background:${s.ok ? 'var(--good)' : 'var(--bad)'};opacity:${s.ok ? .85 : .8};border-radius:0 4px 4px 0"></div>
+      <div class="mono" style="position:absolute;left:calc(${(s.v / maxV * 100).toFixed(1)}% + 8px);top:6px;font-size:14px;color:var(--text)">${s.v}e</div>
+    </div>
+    <div style="font-size:12.5px;line-height:1.25;text-align:right">${s.ok ? '<span class="good">✓ túlél</span>' : `<span class="bad">✕ ${s.end}</span>`}<br><span class="dim mono">CO₂ ${s.co2}</span></div>
+  </div>`).join('');
+</script>
+</body>
+</html>

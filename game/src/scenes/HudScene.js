@@ -68,8 +68,10 @@ export class HudScene extends Phaser.Scene {
       [H.storage, 'storage'], [H.camera, 'camera']];
     const speeds = BALANCE.speeds, sw = 42;
     const speedX = W - 244 - speeds.length * (sw + 4);
-    // The weather field gets more room: its label carries the forecast ("WEATHER · rain in 2 d").
-    const weight = (key) => (key === 'weather' ? 1.8 : key === 'co2' ? 1.2 : 1);
+    // The weather field gets more room: its label carries the forecast ("WEATHER · rain in 2 d"); energy and CO2
+    // values grow long in a long game ("+123.4 /min · 12345", "12.34% · 999+ days"), money and day stay short.
+    const WEIGHTS = { money: 0.85, energy: 1.3, co2: 1.6, day: 0.6, weather: 1.8, storage: 1, camera: 0.85 };
+    const weight = (key) => WEIGHTS[key] ?? 1;
     const units = cells.reduce((a, [, key]) => a + weight(key), 0);
     const cw = Math.min(180, (speedX - 24) / units);
     this.fields = {};
@@ -84,7 +86,10 @@ export class HudScene extends Phaser.Scene {
       this.labels[key] = ui.text(cx, 6, label, { size: 11, bold: true, color: T.c.dim });
       // Seven fields: the font follows the field width so the values never run into each other.
       const fs = cw >= 150 ? 18 : cw >= 125 ? 15 : 13;
-      this.fields[key] = ui.text(cx, 22, '', { size: key === 'weather' ? Math.min(15, fs) : fs, bold: true });
+      const size = key === 'weather' ? Math.min(15, fs) : fs;
+      const f = ui.text(cx, 22, '', { size, bold: true });
+      f.baseSize = size; f.maxW = cellW - 12;   // a value wider than its cell gets a smaller font (fit)
+      this.fields[key] = f;
     });
     // Game speed: 1x / 2x / 5x (keys 1 / 2 / 3).
     speeds.forEach((v, k) => ui.button(speedX + k * (sw + 4), 9, sw, 34, `${v}×`, () => this.sim.setSpeed(v),
@@ -100,8 +105,18 @@ export class HudScene extends Phaser.Scene {
 
   set(key, value, color) {
     const f = this.fields[key];
-    if (this.last[key] !== value) { f.setText(value); this.last[key] = value; }
+    if (this.last[key] !== value) { f.setText(value); this.last[key] = value; this.fit(f); }
     if (color && this.last[`${key}-c`] !== color) { f.setColor(color); this.last[`${key}-c`] = color; }
+  }
+
+  /** Shrinks a HUD value's font until it fits its cell, so long values never run into the next field. */
+  fit(f) {
+    const cur = f.fitSize ?? f.baseSize;
+    // Back to the full size when the value got short again.
+    let size = cur < f.baseSize && f.width * (f.baseSize / cur) <= f.maxW ? f.baseSize : cur;
+    if (size !== cur) f.setFontSize(size);
+    while (f.width > f.maxW && size > 9) f.setFontSize(--size);
+    f.fitSize = size;
   }
 
   update(time, delta) {
@@ -299,11 +314,13 @@ export class HudScene extends Phaser.Scene {
     // The switch label follows the state, and whether an energy shutdown may be switched on again.
     const rows = `${lines.map(([k]) => k).join('|')}|${u.off}|${u.off && this.sim.canSwitchOn(u.id).ok}`;
     if (!layout || layout.id !== u.id || layout.rows !== rows) { this.drawInfo(u, lines, rows); return; }
-    lines.forEach(([, v, c], n) => {
+    for (const [n, [, v, c]] of lines.entries()) {
       const t = layout.values[n];
       if (t.text !== v) t.setText(v);
+      // A value that wraps onto more or fewer lines moves the rows below it: lay the popup out again.
+      if (t.height !== layout.heights[n]) { this.drawInfo(u, lines, rows); return; }
       if (t.style.color !== (c ?? T.c.text)) t.setColor(c ?? T.c.text);
-    });
+    }
   }
 
   closeInfo() {
@@ -319,19 +336,28 @@ export class HudScene extends Phaser.Scene {
     const ui = this.infoUi;
     ui.clear();
     const I = S.info;
-    const w = 380, lineH = 24;
+    const w = 380, lineH = 24, rowGap = 6;
     const sw = u.switchable;   // production switch above DESTROY (not for vehicles)
-    const h = 64 + lines.length * lineH + 56 + (sw ? 44 : 0);
+    // Values are made first, so a value wrapping onto several lines pushes the rows below it down.
+    const values = lines.map(([, v, c]) => ui.text(0, 0, v, { size: 14, color: c ?? T.c.text, wrap: w - 134, lineSpacing: 4 }));
+    const heights = values.map((t) => t.height);
+    const rowH = heights.map((th) => Math.max(lineH, th + rowGap));
+    const rowsH = rowH.reduce((a, b) => a + b, 0);
+    const h = 64 + rowsH + 56 + (sw ? 44 : 0);
     const x = Phaser.Math.Clamp(this.info.x + 18, 8, this.scale.width - w - 8);
     const y = Phaser.Math.Clamp(this.info.y - 20, BAR_H + 8, this.scale.height - h - 8);
-    ui.rect(x, y, w, h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 8 });
+    // The panel sits under the values made above (same Ui depth, so a lower depth for the background).
+    const bg = ui.rect(x, y, w, h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 8 });
+    bg.setDepth(ui.depth - 0.5);
     ui.blocker(x, y, w, h);
     ui.text(x + 16, y + 12, nameOf(d.slug).toUpperCase(), { size: 18, bold: true, color: T.c.accent });
     ui.text(x + 16, y + 36, `${categoryName(d.category)}${u.p.starter ? ` · ${I.starting}` : ''}`, { size: 12, color: T.c.dim });
     ui.button(x + w - 40, y + 10, 28, 28, 'X', () => this.time.delayedCall(0, () => this.session.deselect()), { style: 'plain', size: 15 });
-    const values = lines.map(([k, v, c], n) => {
-      ui.text(x + 16, y + 62 + n * lineH, k.toUpperCase(), { size: 11, bold: true, color: T.c.dim });
-      return ui.text(x + 118, y + 59 + n * lineH, v, { size: 14, color: c ?? T.c.text, wrap: w - 134 });
+    let rowY = y + 59;
+    lines.forEach(([k], n) => {
+      ui.text(x + 16, rowY + 3, k.toUpperCase(), { size: 11, bold: true, color: T.c.dim });
+      values[n].setPosition(x + 118, rowY);
+      rowY += rowH[n];
     });
     if (sw) {
       // A consumer the energy rule switched off goes back on only if the production can sustain it.
@@ -349,7 +375,7 @@ export class HudScene extends Phaser.Scene {
     ui.button(x + 16, y + h - 48, w - 32, 36, `${S.destroy}  (+${money(refund)})`, () => {
       this.time.delayedCall(0, () => { sim.destroy(u.id); this.session.deselect(); });
     }, { style: 'danger', size: 15 });
-    this.infoLayout = { id: u.id, rows, values };
+    this.infoLayout = { id: u.id, rows, values, heights };
   }
 
   // ---------- toasts ----------
