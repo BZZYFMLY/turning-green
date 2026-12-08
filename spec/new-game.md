@@ -1,6 +1,6 @@
 # Új játék képernyő
 
-> **Állapot:** a projekt gazdája 2026-12-08-án jóváhagyta a képernyő felépítését. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket még nem hagyott jóvá. Az `EGYJÁTÉKOS` fül a seeddel és a helyi mentésekkel elkészült. A `TÖBBJÁTÉKOS` fül és a lobby alapváltozata is elkészült (2026-12-08): szoba létrehozása nyilvánosan vagy privátan, csatlakozás kóddal, a nyilvános szobák listája, lobby és közös indítás ([megvalósított rész](#megvalósítva-2026-12-08)). Egyelőre a helyi Firebase-emulátoron fut, névtelen azonosítással. A Google-belépés és a felhős mentések a [C terv](../plans/multiplayer-plan-firebase-only.md) 5. fázisában, a gyors játék, a meghívók, a szobanév és a lobby többi része a 6. fázisban készül el.
+> **Állapot:** a projekt gazdája 2026-12-08-án jóváhagyta a képernyő felépítését. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket még nem hagyott jóvá. Az `EGYJÁTÉKOS` fül a seeddel és a helyi mentésekkel elkészült. A `TÖBBJÁTÉKOS` fül és a lobby alapváltozata is elkészült (2026-12-08): szoba létrehozása nyilvánosan vagy privátan, csatlakozás kóddal, a nyilvános szobák listája, lobby és közös indítás ([megvalósított rész](#megvalósítva-2026-12-08)). Helyben a Firebase-emulátoron, élesben a GitHub Pages változatban fut, átmenetileg névtelen belépéssel. A Google-belépés és a felhős mentések a [C terv](../plans/multiplayer-plan-firebase-only.md) 5. fázisában, a gyors játék, a meghívók, a szobanév és a lobby többi része a 6. fázisban készül el.
 
 A felület szövegei angolul és magyarul jelennek meg (a nyelv a [beállításokban](./pause-menu.md#settings) választható).
 
@@ -129,7 +129,7 @@ A fül csak akkor jelenik meg, ha a Firebase be van állítva (`game/.env.local`
 
 ### Megvalósítva (2026-12-08)
 
-Ez a helyi tesztváltozat. A Firebase-emulátoron fut (`npm run mp` a `game/` mappában), Google-belépés helyett névtelen azonosítással: minden böngészőlap külön játékos.
+Helyben a Firebase-emulátoron fut (`npm run mp` a `game/` mappában), élesben a GitHub Pages változatban ([éles változat](./multiplayer.md#éles-változat)). Google-belépés helyett átmenetileg névtelen belépés van: minden böngészőlap külön játékos.
 
 ```
    ÚJ JÁTÉK

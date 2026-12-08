@@ -508,8 +508,6 @@ export class Simulation {
     this.weatherOverride = { kind: storm ? 'rain' : kind, storm, until: this.state.elapsed + seconds };
     this.weatherNow = this.weatherAt(this.state.elapsed);
   }
-  /** Debug panel: rain, snow or a clear sky (null) for some seconds of game time (not in multiplayer). */
-  forceWeather(kind, seconds = 120) { this.weatherOverride = { kind, until: this.state.elapsed + seconds }; this.weatherNow = this.weatherAt(this.state.elapsed); }
   /** Share of its output a weather-dependent producer gives now (1 = all). */
   weatherFactor(def) {
     const w = this.weatherNow;

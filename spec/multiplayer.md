@@ -2,7 +2,7 @@
 
 > **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/multiplayer-plan.md).
 >
-> **Megvalósítva (2026-12-08):** a közös parancsnapló első része helyben, a Firebase-emulátoron játszható: szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán 2–4 cég, napi hash-összevetés. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. Hátra van: Google-belépés és profilok, szavazások (sebesség, szünet, kiesés), ellenőrzőpontok, a többség állapotára való visszaállás, visszatérés egy félbehagyott játékba, chat, barátok. Lásd [Helyi tesztelés](#helyi-tesztelés).
+> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is, névtelen belépéssel: szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán 2–4 cég, napi hash-összevetés. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. Hátra van: Google-belépés és profilok, szavazások (sebesség, szünet, kiesés), ellenőrzőpontok, a többség állapotára való visszaállás, visszatérés egy félbehagyott játékba, chat, barátok. Lásd [Helyi tesztelés](#helyi-tesztelés).
 
 Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Technológiai stack](./tech-stack.md) · [Főmenü](./main-menu.md) · [Pause menü](./pause-menu.md) · [Irányítópult](./dashboard.md)
 
@@ -11,7 +11,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - A többjátékos mód **kiegészíti** az egyjátékos módot, nem váltja ki. Az egyjátékos mód továbbra is szerver nélkül, a GitHub Pagesről működik.
 - 2–4 játékos játszik **egy közös pályán**, valós időben. Mindenki a saját **cégét** építi.
 - Belépés **csak Google-fiókkal**. Vendég és e-mail/jelszó belépés nincs. Korhatár-nyilatkozat nincs; a Google-fiók saját szabályai érvényesek.
-  - **Most:** csak a helyi emulátoron lehet játszani, névtelen azonosítással (böngészőlaponként új játékos). A Google-belépés az 5. fázisban jön.
+  - **Most (jóváhagyva, 2026-12-08, átmenetileg):** névtelen belépés (Firebase Anonymous Authentication), helyben az emulátoron és élesben is. Minden böngészőlap új játékos; a lap újratöltése után a játékos ugyanaz marad, de egy elkezdett játékba még nem lehet visszatérni. A Google-belépés az 5. fázisban jön, és felváltja a névtelent.
 - A háttérszolgáltatás a **Firebase** (Authentication + Realtime Database); saját játékszerver nincs.
 
 ## Mi saját és mi közös
@@ -88,7 +88,13 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - Külön is indítható: `npm run emulators`, majd `npm run dev`.
 - Két böngészőlapban: `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` → az egyikben `SZOBA LÉTREHOZÁSA`, a másikban csatlakozás a listából vagy a kóddal, aztán `JÁTÉK INDÍTÁSA`.
 - **`npm run nettest`** (futó emulátor mellett): két-három kliens a szobákat, a nyilvános listát, a láthatóságot, a parancsnaplót és a jogosultsági szabályokat ellenőrzi, és hogy a két kliens állapota ugyanannál a ticknél ugyanazt a hash-t adja.
-- A Firebase-beállítások helye `game/.env.local` (minta: `game/.env.example`); a `VITE_FIREBASE_EMULATOR=1` az emulátorra kapcsol. A jogosultsági szabályok a gyökér `database.rules.json`-jában vannak; az emulátor ezeket használja. Az éles projektre (`turning-green-game`) csak kérésre kerülnek ki; addig ott minden tiltva van.
+- A Firebase-beállítások helye `game/.env.local` (minta: `game/.env.example`); a `VITE_FIREBASE_EMULATOR=1` az emulátorra kapcsol. A jogosultsági szabályok a gyökér `database.rules.json`-jában vannak; az emulátor ezeket használja.
+
+## Éles változat
+
+- A GitHub Pages build a repó **változóiból** (Settings → Secrets and variables → Actions → Variables: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`) kapja a Firebase-beállításokat. Ezek nem titkok: a projektet azonosítják, a hozzáférést a szabályok védik. Ahol nincsenek beállítva (pl. egy másik fork), a játék egyjátékos marad.
+- Projekt: `turning-green-game`, Realtime Database `europe-west1`. A szabályokat (`database.rules.json`) a `firebase deploy --only database` teszi ki; csak a projekt gazdájának kérésére.
+- **Ismert korlátok (2026-12-08):** fix 1× sebesség szünet nélkül; eltérésnél nincs visszaállás; egy elkezdett játékba nem lehet visszatérni; a régi szobák és naplók nem törlődnek; az ingyenes (Spark) csomag legfeljebb 100 egyidejű kapcsolatot enged.
 
 ## Elfogadási feltételek
 

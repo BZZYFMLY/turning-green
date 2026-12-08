@@ -26,7 +26,7 @@ const en = {
     errors: {
       noRoom: 'There is no room with this code.', started: 'This game has already started.', full: 'The room is full (4 players).',
       failed: 'Could not create a room. Try again.', badCode: 'A room code is 6 letters and digits.',
-      offline: (m) => `No connection to the server (${m}). Is the emulator running (npm run emulators)?`,
+      offline: (m, emulator) => `No connection to the server (${m}).${emulator ? ' Is the emulator running (npm run mp)?' : ' Try again later.'}`,
     },
   },
   lobby: {
@@ -352,7 +352,7 @@ const hu = {
     errors: {
       noRoom: 'Nincs szoba ezzel a kóddal.', started: 'Ez a játék már elindult.', full: 'A szoba megtelt (4 játékos).',
       failed: 'Nem sikerült szobát létrehozni. Próbáld újra.', badCode: 'A szobakód 6 betű és számjegy.',
-      offline: (m) => `Nincs kapcsolat a szerverrel (${m}). Fut az emulátor (npm run emulators)?`,
+      offline: (m, emulator) => `Nincs kapcsolat a szerverrel (${m}).${emulator ? ' Fut az emulátor (npm run mp)?' : ' Próbáld újra később.'}`,
     },
   },
   lobby: {

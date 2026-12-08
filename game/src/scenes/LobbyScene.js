@@ -11,6 +11,7 @@ import { copyText } from '../ui/domInput.js';
 import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 import { PLAYER_COLORS } from '../config/players.js';
+import { useEmulator } from '../net/config.js';
 import { MAX_PLAYERS } from '../sim/simulation.js';
 import { watchRoom, leaveRoom, startRoom, playerOrder, leaveOnDisconnect, setVisibility } from '../net/rooms.js';
 
@@ -168,7 +169,7 @@ export class LobbyScene extends Phaser.Scene {
     this.startWrite = startRoom(this.conn, this.code, playerOrder(this.meta, this.players));
     this.startWrite.catch((e) => {
       this.starting = false;
-      this.error = S.newGameScreen.errors.offline(e?.message ?? e);
+      this.error = S.newGameScreen.errors.offline(e?.message ?? e, useEmulator);
       this.needsBuild = true;
     });
   }
@@ -178,7 +179,7 @@ export class LobbyScene extends Phaser.Scene {
     this.switching = true;
     this.needsBuild = true;
     setVisibility(this.conn, this.code, this.meta.visibility === 'public' ? 'private' : 'public', this.meta.seed)
-      .catch((e) => { this.error = S.newGameScreen.errors.offline(e?.message ?? e); })
+      .catch((e) => { this.error = S.newGameScreen.errors.offline(e?.message ?? e, useEmulator); })
       .finally(() => { this.switching = false; this.needsBuild = true; });
   }
 

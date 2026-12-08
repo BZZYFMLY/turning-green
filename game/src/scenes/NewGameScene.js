@@ -254,7 +254,7 @@ export class NewGameScene extends Phaser.Scene {
       });
     } catch (e) {
       if (!this.sys.isActive()) return;
-      this.netError = S.newGameScreen.errors.offline(e?.message ?? String(e));
+      this.netError = S.newGameScreen.errors.offline(e?.message ?? String(e), useEmulator);
       this.needsBuild = true;
     } finally {
       this.watching = false;
@@ -273,7 +273,7 @@ export class NewGameScene extends Phaser.Scene {
     } catch (e) {
       if (!this.sys.isActive()) return;
       const E = S.newGameScreen.errors;
-      this.netError = e?.code && E[e.code] ? E[e.code] : E.offline(e?.message ?? String(e));
+      this.netError = e?.code && E[e.code] ? E[e.code] : E.offline(e?.message ?? String(e), useEmulator);
       this.busy = false;
       this.needsBuild = true;
     }
