@@ -29,7 +29,7 @@ const isInt = (v) => Number.isInteger(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isSlug = (v) => typeof v === 'string' && !!DEF[v];
 const isProduct = (v) => typeof v === 'string' && !!PRODUCT[v];
-/** A cell coordinate: whole number in a generous range (the map is endless, players start 3000 cells apart). */
+/** A cell coordinate: whole number in a generous range (the map is endless, players start BALANCE.homeSpacing cells apart). */
 const isCell = (v) => isInt(v) && Math.abs(v) <= 1e6;
 const isId = (v) => isInt(v) && v > 0;
 /** Amounts: Infinity is allowed (sell everything above the reserve). */

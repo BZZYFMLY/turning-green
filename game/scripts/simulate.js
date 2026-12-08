@@ -552,7 +552,7 @@ const place = (sim, slug, i, j, host) => {
     const di = homes[a].i - homes[b].i, dj = homes[a].j - homes[b].j;
     gap = Math.min(gap, Math.sqrt(di * di + dj * dj));
   }
-  check('4 players start at least 3000 cells apart', gap >= HOME_GAP, `${Math.round(gap)} cells`);
+  check(`4 players start at least ${HOME_GAP} cells apart`, gap >= HOME_GAP, `${Math.round(gap)} cells`);
   check('the first player starts at the origin (single player is unchanged)', homes[0].i === 0 && homes[0].j === 0);
   check('every player starts with an own pumpjack and warehouse at the own home', sim.companies.every((c) =>
     c.units.length === 2 && c.units.every((u) => u.owner === c.id && Math.abs(u.p.i - c.p.home.i) < 10 && Math.abs(u.p.j - c.p.home.j) < 10)));
@@ -663,6 +663,20 @@ const place = (sim, slug, i, j, host) => {
   let rows = rankingRows(sim);
   check('ranking: money first, then more days survived', rows.map((x) => x.id).join() === 'p2,p1,p3', rows.map((x) => x.id).join());
   check('ranking: buildings counted per chain', rows.find((x) => x.id === 'p1').chains.oil === 1 && rows.find((x) => x.id === 'p1').chains.other === 1);
+}
+
+// 35. Every player's start is linked to a settlement road (industry.js START_ROAD_MAX), also where the seed put
+//     no settlement within 600 m of it (seeds 77 and 424242 left the 2nd and 3rd start without a road before).
+{
+  console.log('\n35. start roads');
+  for (const seed of [77, 424242]) {
+    const sim = new Simulation(newGameState(seed, ['p1', 'p2', 'p3']));
+    const unlinked = sim.companies.filter((c) => {
+      const ids = sim.units.filter((u) => u.owner === c.id).map((u) => u.id);
+      return !sim.industry.links.some((l) => ids.includes(l.unit) && l.to.road);
+    }).map((c) => c.id);
+    check(`seed ${seed}: every start has a road to a settlement`, unlinked.length === 0, unlinked.join());
+  }
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

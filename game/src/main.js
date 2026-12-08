@@ -12,6 +12,7 @@ import { S } from './strings.js';
 import { BootScene } from './scenes/BootScene.js';
 import { MainMenuScene } from './scenes/MainMenuScene.js';
 import { NewGameScene } from './scenes/NewGameScene.js';
+import { LobbyScene } from './scenes/LobbyScene.js';
 import { WikiScene } from './scenes/WikiScene.js';
 import { TutorialScene } from './scenes/TutorialScene.js';
 import { GameScene } from './scenes/GameScene.js';
@@ -33,7 +34,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
   input: { mouse: { preventDefaultWheel: true } },
   disableContextMenu: true,
-  scene: [BootScene, MainMenuScene, NewGameScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
+  scene: [BootScene, MainMenuScene, NewGameScene, LobbyScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
 });
 
 // Sharp UI on high-DPI screens: the Phaser canvas renders at CSS size × devicePixelRatio (see ui/hidpi.js).

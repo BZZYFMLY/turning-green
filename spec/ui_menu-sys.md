@@ -12,7 +12,7 @@ Main Menu
 ├── PLAY (NEW GAME) ───► Új játék képernyő (seed, belépés, mentések)
 │                        ├── EGYJÁTÉKOS: START ─► Game 3D (új mentés)
 │                        ├── EGYJÁTÉKOS: mentés kiválasztása + FOLYTATÁS ─► Game 3D (betöltött mentés)
-│                        ├── TÖBBJÁTÉKOS: szoba létrehozása / kód / gyors játék / meghívó
+│                        ├── TÖBBJÁTÉKOS: szoba létrehozása (nyilvános / privát) / kód / nyilvános szobák listája / gyors játék / meghívó
 │                        │     └──► Lobby ── INDÍTÁS (létrehozó) ─► Game 3D (többjátékos)
 │                        └── VISSZA / Esc ─► Main Menu
 
@@ -42,7 +42,7 @@ Game 3D (HUD mindig látszik)
 | Képernyő | Spec |
 |---|---|
 | Main Menu, mobil képernyő | [main-menu.md](./main-menu.md) |
-| Új játék képernyő, Lobby | [new-game.md](./new-game.md) (a többjátékos rész egyelőre csak spec) |
+| Új játék képernyő, Lobby | [new-game.md](./new-game.md) (a többjátékos fül és a lobby alapváltozata kész, a Google-belépés, a gyors játék és a meghívók még csak spec) |
 | Asset Wiki | [Wiki_page.md](./Wiki_page.md) |
 | Tutorial (útmutató) | [tutorial.md](./tutorial.md) |
 | Settings | [pause-menu.md#settings](./pause-menu.md#settings) (a főmenüben ugyanezek) |

@@ -4,6 +4,8 @@
 
 export const BALANCE = {
   startMoney: 1000,                 // (javaslat)
+  homeSpacing: 1000,                // multiplayer: cells (5 m) at least between two players' starts (2026-12-08)
+  homeJitter: 100,                  // up to this many cells more, per axis, from the seed (so the starts vary)
   startStock: { energy: 150 },      // approved; 0 coal is a proposal
   energyLoss: 0.1,                  // lost without a transformer
   spentFuelRemovalFee: 30,          // $ per unit, taken away only by hand on the MARKET page (economy review J8, 2026-12-06)

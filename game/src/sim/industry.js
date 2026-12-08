@@ -21,6 +21,14 @@ export const INDUSTRIAL = new Set([
 export const LINK_RANGE = 60;
 /** Farthest connection of an industrial network to a settlement road, in cells (600 m). */
 export const ROAD_RANGE = 120;
+/**
+ * A starter building (state.buildings[].starter) with no settlement road within ROAD_RANGE looks up to this far
+ * (2 km): every player's start is linked to the road network, wherever the seed put the settlements (2026-12-08:
+ * in multiplayer the other starts were often left without a road). The search area is fitted to the nearest road
+ * (+ START_ROAD_MARGIN for detours), so a far road costs one search, not several growing ones.
+ */
+export const START_ROAD_MAX = 400;
+const START_ROAD_MARGIN = 40;
 /** Route costs: a step, a turn on top of it, a decoration cell on top of it. */
 const STEP = 1, TURN = 2, DECOR = 6;
 const key = (i, j) => `${i},${j}`;
@@ -62,7 +70,7 @@ export class IndustryRoads {
 
   /**
    * Recomputes every industrial road from the placed buildings.
-   * @param {{ id: number, slug: string, i: number, j: number, r?: number }[]} buildings in placement order
+   * @param {{ id: number, slug: string, i: number, j: number, r?: number, starter?: boolean }[]} buildings in placement order
    */
   rebuild(buildings) {
     this.roads = new Map();
@@ -126,16 +134,35 @@ export class IndustryRoads {
       portAt.set(k, q);
       this.portCell.set(k, p.id);
     }
-    // 2. the network to the nearest settlement road, once
+    // 2. the network to the nearest settlement road, once (a starter building looks farther if it must)
     if (!linked.has(find(p.id))) {
-      const area = boxOf(usable, ROAD_RANGE);
-      const towns = new Set(this.map.roadsIn(area.i, area.j, area.w, area.d).map((r) => key(r.i, r.j)));
-      const hit = towns.size ? this.route(usable, before, (k) => towns.has(k), ROAD_RANGE) : null;
-      if (hit) {
+      const linkWithin = (range) => {
+        const area = boxOf(usable, range);
+        const towns = new Set(this.map.roadsIn(area.i, area.j, area.w, area.d).map((r) => key(r.i, r.j)));
+        const hit = towns.size ? this.route(usable, before, (k) => towns.has(k), range) : null;
+        if (!hit) return false;
         this.add(hit, p.id, { road: true }, undefined, net);
         linked.add(find(p.id));
-      }
+        return true;
+      };
+      if (!linkWithin(ROAD_RANGE) && p.starter) this.farRanges(usable).some(linkWithin);
     }
+  }
+
+  /**
+   * Search ranges of a starter building that found no settlement road within ROAD_RANGE: one fitted to the nearest
+   * settlement road, then START_ROAD_MAX ([] if there is none that close).
+   * @param {Port[]} ports @returns {number[]}
+   */
+  farRanges(ports) {
+    const area = boxOf(ports, START_ROAD_MAX);
+    let nearest = Infinity;
+    for (const r of this.map.roadsIn(area.i, area.j, area.w, area.d)) {
+      for (const q of ports) nearest = Math.min(nearest, Math.max(Math.abs(r.i - q.i), Math.abs(r.j - q.j)));
+    }
+    if (nearest === Infinity) return [];
+    const fitted = Math.min(START_ROAD_MAX, nearest + START_ROAD_MARGIN);
+    return fitted < START_ROAD_MAX ? [fitted, START_ROAD_MAX] : [START_ROAD_MAX];
   }
 
   /**

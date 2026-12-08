@@ -1,0 +1,19 @@
+// @ts-check
+// Firebase settings of the multiplayer (plan C, plans/multiplayer-plan-firebase-only.md) from the Vite environment:
+// game/.env.local in development (see game/.env.example), the repository's secrets in the Pages build.
+// Without them the game is single player only: no MULTIPLAYER tab, and the Firebase SDK is never loaded.
+const env = /** @type {Record<string, string | undefined>} */ (import.meta.env ?? {});   // {} outside Vite (Node test scripts)
+
+export const firebaseConfig = {
+  apiKey: env.VITE_FIREBASE_API_KEY,
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+  databaseURL: env.VITE_FIREBASE_DATABASE_URL,
+  projectId: env.VITE_FIREBASE_PROJECT_ID,
+  appId: env.VITE_FIREBASE_APP_ID,
+};
+
+/** The multiplayer can be offered: the Firebase project is set. */
+export const firebaseConfigured = () => !!(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId);
+
+/** Local testing against the Firebase emulators (`npm run emulators`): anonymous sign-in, one player per tab. */
+export const useEmulator = env.VITE_FIREBASE_EMULATOR === '1';

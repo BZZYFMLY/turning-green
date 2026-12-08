@@ -1,6 +1,6 @@
 # Új játék képernyő
 
-> **Állapot:** a projekt gazdája 2026-12-08-án jóváhagyta a képernyő felépítését. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket még nem hagyott jóvá. Az `EGYJÁTÉKOS` fül a seeddel és a helyi mentésekkel most megvalósítható. A Google-belépés és a felhős mentések a [C terv](../plans/multiplayer-plan-firebase-only.md) 5. fázisában, a `TÖBBJÁTÉKOS` fül és a lobby a 6. fázisban készül el; ezek egyelőre **csak specifikáció**.
+> **Állapot:** a projekt gazdája 2026-12-08-án jóváhagyta a képernyő felépítését. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket még nem hagyott jóvá. Az `EGYJÁTÉKOS` fül a seeddel és a helyi mentésekkel elkészült. A `TÖBBJÁTÉKOS` fül és a lobby alapváltozata is elkészült (2026-12-08): szoba létrehozása nyilvánosan vagy privátan, csatlakozás kóddal, a nyilvános szobák listája, lobby és közös indítás ([megvalósított rész](#megvalósítva-2026-12-08)). Egyelőre a helyi Firebase-emulátoron fut, névtelen azonosítással. A Google-belépés és a felhős mentések a [C terv](../plans/multiplayer-plan-firebase-only.md) 5. fázisában, a gyors játék, a meghívók, a szobanév és a lobby többi része a 6. fázisban készül el.
 
 A felület szövegei angolul és magyarul jelennek meg (a nyelv a [beállításokban](./pause-menu.md#settings) választható).
 
@@ -123,13 +123,55 @@ Belépve (két külön rész, jóváhagyva):
 
 A [pause menü](./pause-menu.md#create-save) mentési ablaka ugyanezt a két részt mutatja: belépve a felhős listát (új mentés névvel, vagy egy meglévő felülírása) és a három helyi kártyát; kilépve csak a helyi kártyákat.
 
-## Többjátékos fül (csak specifikáció)
+## Többjátékos fül
 
-### Kilépve
+A fül csak akkor jelenik meg, ha a Firebase be van állítva (`game/.env.local`, minta: `game/.env.example`). Nélküle az új játék képernyőn nincs fül, csak az egyjátékos tartalom.
+
+### Megvalósítva (2026-12-08)
+
+Ez a helyi tesztváltozat. A Firebase-emulátoron fut (`npm run mp` a `game/` mappában), Google-belépés helyett névtelen azonosítással: minden böngészőlap külön játékos.
+
+```
+   ÚJ JÁTÉK
+   [ EGYJÁTÉKOS ] [ TÖBBJÁTÉKOS ]
+
+   AZ ÚJ SZOBA PÁLYÁJÁNAK SEEDJE         NYILVÁNOS SZOBÁK (9)                 [▲][▼]
+   [ 747197464 ] [🎲]                    +------------------------------------------+
+   AZ ÚJ SZOBA LÁTHATÓSÁGA               | X7B7MK  1 / 4 JÁTÉKOS          [CSATLAKOZÁS] |
+   [ NYILVÁNOS ] [ PRIVÁT ]              |         SEED: 1008 · épp most               |
+   [        SZOBA LÉTREHOZÁSA >       ]  | TTU2KE  2 / 4 JÁTÉKOS          [CSATLAKOZÁS] |
+   --------------------------------      |  ...                                        |
+   CSATLAKOZÁS SZOBAKÓDDAL               +------------------------------------------+
+   [ ______ ] [ CSATLAKOZÁS ]
+
+   [ VISSZA ]
+```
+
+- **Két oszlop.** Bal oldalon a létrehozás és a csatlakozás kóddal, jobb oldalon a nyilvános szobák listája.
+- **Seed:** ugyanaz a mező kockával, mint egyjátékos módban; az új szoba pályája ebből készül.
+- **Láthatóság (jóváhagyva, 2026-12-08):** `PUBLIC` / `PRIVATE` (`NYILVÁNOS` / `PRIVÁT`).
+  - A nyilvános szoba a listában látszik, bárki csatlakozhat hozzá.
+  - A privát szoba nem látszik a listában; csak az csatlakozhat, aki megkapja a szobakódot.
+  - **(javaslat)** Alapból nyilvános.
+- **Csatlakozás kóddal (jóváhagyva, 2026-12-08):** a 6 karakteres szobakóddal **nyilvános és privát** szobához is lehet csatlakozni. A kód betűkből és számjegyekből áll, a könnyen összetéveszthetők (0/O, 1/I/L) nélkül; kis- és nagybetű mindegy.
+- **Nyilvános szobák listája (jóváhagyva, 2026-12-08):**
+  - Görgethető lista (egérgörgő, vagy ▲ ▼ gomb, ha nem fér ki); a legújabb szoba felül.
+  - Soronként: szobakód, létszám (`2 / 4 JÁTÉKOS`), seed, mióta vár (`épp most`, `3 perce`), `JOIN` (`CSATLAKOZÁS`) gomb.
+  - Élőben frissül. Egy szoba eltűnik belőle, ha a játék elindult, a szoba betelt (4 játékos), privát lett, vagy a létrehozó bezárta.
+  - A lista legfeljebb az 50 legújabb nyilvános szobát mutatja.
+  - A szoba neve és a létrehozó neve a profilokkal (5. fázis) kerül a listába; addig a szobakód azonosítja a szobát.
+- **Hibák** a csatlakozás alatt, piros szöveggel: nincs ilyen szoba (vagy bezárták), a játék már elindult, a szoba megtelt, hibás kód, nincs kapcsolat a szerverrel (fut-e az emulátor).
+- Az emulátoros változatban alul halvány megjegyzés: `HELYI TESZT: FIREBASE-EMULÁTOR … MINDEN BÖNGÉSZŐLAP ÚJ JÁTÉKOS.`
+
+### A teljes változat (Google-belépéssel, C terv 5–6. fázis)
+
+Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors játék. A fenti megvalósított rész ebből a szoba létrehozását (seeddel és láthatósággal), a csatlakozást kóddal és a nyilvános szobák listáját tartalmazza.
+
+#### Kilépve
 
 - **Jóváhagyva:** a fül közepén rövid szöveg: `MULTIPLAYER NEEDS A GOOGLE ACCOUNT.` (`A TÖBBJÁTÉKOS JÁTÉKHOZ GOOGLE-FIÓKKAL KELL BELÉPNI.`), alatta nagy `SIGN IN WITH GOOGLE` gomb (ugyanaz, mint a jobb felső sarokban).
 
-### Belépve
+#### Belépve
 
 **Jóváhagyva:** szoba létrehozása, csatlakozás kóddal, gyors játék, a nyilvános szobák listája és a kapott meghívók.
 
@@ -162,6 +204,17 @@ A [pause menü](./pause-menu.md#create-save) mentési ablaka ugyanezt a két ré
 
 **Jóváhagyva:** külön képernyő (külön Phaser scene), ahol a játékosok az indításra várnak.
 
+**Megvalósítva (2026-12-08):**
+
+- Felül a szobakód nagy betűkkel, `MÁSOLÁS` gombbal; alatta a seed és a láthatóság (`NYILVÁNOS SZOBA: LÁTSZIK A NYITOTT SZOBÁK LISTÁJÁBAN` / `PRIVÁT SZOBA: CSAK KÓDDAL LEHET CSATLAKOZNI`).
+- A létrehozó a láthatóságot a lobbyban átállíthatja (`LEGYEN PRIVÁT` / `LEGYEN NYILVÁNOS`); a lista azonnal követi.
+- Játékoslista a játék sorrendjében (a létrehozó az első, utána a csatlakozás sorrendje), a játékos színével, `N. JÁTÉKOS` névvel, `(LÉTREHOZÓ)` és `(TE)` jelöléssel; a cím `JÁTÉKOSOK n / 4`.
+- A létrehozónál `JÁTÉK INDÍTÁSA` gomb, a többieknél `Várakozás, hogy a létrehozó elindítsa a játékot…`. A gomb egyelőre egy játékossal is indít (a `KÉSZ` jelzés és a legalább 2 játékos feltétel később jön).
+- Indításkor a játék **3 mp múlva** mindenkinél egyszerre indul, a lobby sorrendjével és a szoba seedjével.
+- `KILÉPÉS` (és `Esc`): vissza a `TÖBBJÁTÉKOS` fülre. Ha **a létrehozó** lép ki, a szoba megszűnik, lekerül a listáról, a többiek `A létrehozó bezárta a szobát.` üzenettel visszakerülnek a fülre (a lenti javaslat szerint).
+- Ha egy játékos bezárja a böngészőlapját vagy elveszti a kapcsolatot a lobbyban, kikerül a szobából; a létrehozó lapjának bezárása a szobát is bezárja. A játék indulása után ez már nem érvényes: a cég tovább fut.
+- A chat, a `KÉSZ` jelzés, a barát meghívása, a link másolása, a seed módosítása a lobbyban és a kirúgás még nincs meg.
+
 ```
    „Zöld völgy”      Kód: K7Q2MD [MÁSOL]  [LINK MÁSOLÁSA]        Seed: 991204 [🎲]
    ------------------------------------------------------------------------------
@@ -193,13 +246,20 @@ Most (egyjátékos fül):
 5. A futó játék seedje a pause menüben és az irányítópulton látszik és másolható; a mentési kártya a napok alatt mutatja.
 6. A három helyi mentési kártya és a `FOLYTATÁS` az `EGYJÁTÉKOS` fülön van (a főmenüben nincsenek); kiválasztott kártya után a `FOLYTATÁS` a mentést tölti be.
 
+Többjátékos fül, helyi tesztváltozat (kész, 2026-12-08):
+
+7. A `TÖBBJÁTÉKOS` fül csak beállított Firebase mellett látszik; nélküle az egyjátékos mód változatlan.
+8. Nyilvános szoba létrehozása után a szoba a többi böngészőlap `NYILVÁNOS SZOBÁK` listájában megjelenik, a `CSATLAKOZÁS` gombbal a lobbyjába lehet lépni; privát szoba nem jelenik meg a listában, de a kódjával csatlakozni lehet.
+9. A lista élőben frissül: a szoba eltűnik, ha elindult, betelt, privátra állították, vagy a létrehozó kilépett vagy bezárta a lapját; sok szobánál görgethető.
+10. A létrehozó indítására minden lobbyban lévő lap ugyanabba a játékba kerül; az `npm run nettest` (futó emulátor mellett) zöld.
+
 Később (C terv 5–6. fázis):
 
-7. Belépve a helyi kártyák felett a fiók mentéseinek listája látszik (legfeljebb 10, névvel, napokkal, pénzzel, CO₂-vel, seeddel és mentési idővel); egy felhős mentés kiválasztva a `FOLYTATÁS`-sal betölthető, másik gépen is; játék közben a pause menüből névvel menthető a fiókba.
-8. Kilépve a `TÖBBJÁTÉKOS` fül csak a belépésre hívó szöveget és a Google-belépés gombot mutatja; belépés után a jobb felső sarokban a választott név és szín látszik.
-9. Szobát lehet létrehozni, kóddal és meghívóval belépni, gyors játékkal szobába kerülni; a lobbyban a létrehozó akkor indíthat, ha mindenki kész.
+11. Belépve a helyi kártyák felett a fiók mentéseinek listája látszik (legfeljebb 10, névvel, napokkal, pénzzel, CO₂-vel, seeddel és mentési idővel); egy felhős mentés kiválasztva a `FOLYTATÁS`-sal betölthető, másik gépen is; játék közben a pause menüből névvel menthető a fiókba.
+12. Kilépve a `TÖBBJÁTÉKOS` fül csak a belépésre hívó szöveget és a Google-belépés gombot mutatja; belépés után a jobb felső sarokban a választott név és szín látszik.
+13. Meghívóval belépni, gyors játékkal szobába kerülni is lehet; a lobbyban a létrehozó akkor indíthat, ha legalább 2 játékos van, és mindenki kész.
 
 ## Nyitott kérdések
 
-- A javaslatok jóváhagyása: a `PLAY` felirat, seed tartománya és hibajelzése, a felhős mentések törlése és kapcsolat nélküli állapota, a legutóbbi mentés előválasztása, a `BACK` / `Esc`, a gyors játék szabálya, a kirúgás, a létrehozó kilépése, egyszerre egy szoba.
+- A javaslatok jóváhagyása: az új szoba alapból nyilvános; a létrehozó kilépése bezárja a szobát (már így működik); a `PLAY` felirat, seed tartománya és hibajelzése, a felhős mentések törlése és kapcsolat nélküli állapota, a legutóbbi mentés előválasztása, a `BACK` / `Esc`, a gyors játék szabálya, a kirúgás, a létrehozó kilépése, egyszerre egy szoba.
 - Kapjon-e a többjátékos szoba is nevet a játék közben (pl. a HUD-on vagy a ranglista fejlécén)?

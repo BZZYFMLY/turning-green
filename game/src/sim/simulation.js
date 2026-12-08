@@ -23,7 +23,8 @@ export const SOLO_PLAYER = 'p1';
 /** At most this many players share a map (spec/multiplayer.md). */
 export const MAX_PLAYERS = 4;
 /** Minimum distance between two players' homes, in cells (spec/multiplayer.md#kezdés-és-hely-a-pályán). */
-export const HOME_GAP = 3000;
+/** Least distance between two players' homes, in cells (BALANCE.homeSpacing). */
+export const HOME_GAP = BALANCE.homeSpacing;
 
 /**
  * Events of the Simulation (subscribe with `sim.on(name, fn)`). Every player's actions are sent; the player id is
@@ -82,16 +83,19 @@ export { CO2_BUDGET };
 const PLAYER_KEYS = ['money', 'stock', 'co2', 'unlocked', 'reserves', 'fogBuckets', 'fogIndex', 'fogAcc', 'cleanBuilt', 'carbonFees'];
 
 /**
- * Homes of the players: the first at the origin (single player is unchanged), the others on a 3200-cell square
- * around it, moved by up to 100 cells from the seed, so every two homes are at least HOME_GAP cells apart.
+ * Homes of the players: the first at the origin (single player is unchanged), the others on the corners of a
+ * square of BALANCE.homeSpacing cells around it. Each is moved by up to BALANCE.homeJitter cells per axis from the
+ * seed, always outward (away from the other corners), so every two homes are at least HOME_GAP cells apart.
  * @param {number} seed @param {number} n number of players (1..MAX_PLAYERS)
  * @returns {{ i: number, j: number }[]}
  */
 export function homesFor(seed, n) {
   const r = rng(seed ^ 0x40e5);
-  const corners = [[0, 0], [3200, 0], [0, 3200], [3200, 3200]];
-  return corners.slice(0, n).map(([i, j], k) => k === 0 ? { i: 0, j: 0 }
-    : { i: i + Math.floor(r() * 201) - 100, j: j + Math.floor(r() * 201) - 100 });
+  const S = BALANCE.homeSpacing, J = BALANCE.homeJitter;
+  const away = (side) => Math.floor(r() * (J + 1)) * (side ? 1 : -1);   // outward on this axis
+  const corners = [[0, 0], [1, 0], [0, 1], [1, 1]];
+  return corners.slice(0, n).map(([ci, cj], k) => k === 0 ? { i: 0, j: 0 }
+    : { i: ci * S + away(ci), j: cj * S + away(cj) });
 }
 
 /**

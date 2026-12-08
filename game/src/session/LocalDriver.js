@@ -17,4 +17,6 @@ export class LocalDriver {
     if (!c) return { ok: false, reason: 'invalidCommand' };
     return applyCommand(this.sim, c);
   }
+
+  dispose() {}
 }

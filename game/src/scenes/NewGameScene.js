@@ -1,7 +1,10 @@
 // New game screen (spec/new-game.md), opened by NEW GAME in the main menu.
-// Single player only for now: the map seed with a dice button and START, then the three save cards of this
-// computer with CONTINUE (moved here from the main menu). The account corner, cloud saves and the MULTIPLAYER tab
-// come with Firebase (plan C, phases 5–6); without it this screen has no tabs.
+// SINGLE PLAYER: the map seed with a dice button and START, then the three save cards of this computer with
+// CONTINUE (moved here from the main menu).
+// MULTIPLAYER (only when Firebase is set, src/net/config.js): on the left, create a room (seed, public or private)
+// or join any room by its code; on the right, the scrolling, live list of open public rooms with a JOIN button
+// each. All of them go to the lobby (LobbyScene). Local testing runs on the Firebase emulator. The account corner, cloud saves,
+// quick match and public rooms come with phases 5–6. Without Firebase this screen has no tabs.
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
@@ -11,12 +14,41 @@ import { slotInfo, loadSlot } from '../state/saveStore.js';
 import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 import { parseSeed, randomSeed } from '../state/seed.js';
+import { firebaseConfigured, useEmulator } from '../net/config.js';
+import { MAX_PLAYERS } from '../sim/simulation.js';
 
 export class NewGameScene extends Phaser.Scene {
   constructor() { super('NewGame'); }
 
+  /** @param {{ tab?: 'single' | 'multi', notice?: string }} [data] */
+  init(data) {
+    /** @type {'single' | 'multi'} */
+    this.tab = firebaseConfigured() && data?.tab === 'multi' ? 'multi' : 'single';
+    /** a message from the lobby (e.g. the creator closed the room) */
+    this.notice = data?.notice ?? '';
+  }
+
   create() {
     this.ui = new Ui(this);
+    this.codeText = '';
+    this.codeField = null;
+    this.busy = false;
+    this.netError = this.notice;
+    /** @type {import('../net/rooms.js').Visibility} visibility of a room created here */
+    this.visibility = 'public';
+    /** @type {import('../net/rooms.js').PublicRoom[] | null} the open public rooms (null: loading) */
+    this.rooms = null;
+    this.roomScroll = 0;
+    this.conn = null;
+    this.offRooms = null;
+    /** the room list is drawn on its own layer, so a live update does not rebuild the text fields */
+    this.listUi = new Ui(this, 1);
+    this.listRect = null;
+    this.input.on('wheel', (p, _over, _dx, dy) => {
+      const r = this.listRect;
+      if (this.tab !== 'multi' || !r || p.x < r.x || p.x > r.x + r.w || p.y < r.y || p.y > r.y + r.h) return;
+      this.scrollRooms(Math.sign(dy));
+    });
     this.seedText = String(randomSeed());
     this.selected = null;
     this.error = '';
@@ -31,6 +63,10 @@ export class NewGameScene extends Phaser.Scene {
       this.scale.off('resize', this.onResize);
       this.field?.remove();
       this.field = null;
+      this.codeField?.remove();
+      this.codeField = null;
+      this.offRooms?.();
+      this.offRooms = null;
     });
   }
 
@@ -42,8 +78,15 @@ export class NewGameScene extends Phaser.Scene {
     const ui = this.ui;
     const N = S.newGameScreen;
     const hadFocus = this.field && document.activeElement === this.field.el;
+    const codeFocus = this.codeField && document.activeElement === this.codeField.el;
     this.field?.remove();
+    this.codeField?.remove();
+    this.codeField = null;
+    this.startBtn = null;
     ui.clear();
+    this.listUi.clear();
+    this.listRect = null;
+    if (this.tab !== 'multi' && this.offRooms) { this.offRooms(); this.offRooms = null; this.rooms = null; }
     const W = this.scale.width, H = this.scale.height;
     gridBackground(ui, W, H);
     const left = Math.max(32, Math.round(W * 0.08));
@@ -54,18 +97,34 @@ export class NewGameScene extends Phaser.Scene {
     ui.text(left, y, N.title, { size: 44, bold: true, color: T.c.accent });
     y += 90;
 
+    // Tabs (only with Firebase): SINGLE PLAYER | MULTIPLAYER.
+    if (firebaseConfigured()) {
+      const tabW = 220;
+      [['single', N.single], ['multi', N.multi]].forEach(([key, label], k) => {
+        ui.button(left + k * (tabW + 10), y - 30, tabW, 42, label, () => { if (this.tab !== key && !this.busy) { this.tab = /** @type {any} */ (key); this.needsBuild = true; } },
+          { style: this.tab === key ? 'filled' : 'outline', size: 15 });
+      });
+      y += 40;
+    }
+
     // Seed: whole number, random by default, the dice draws a new one (spec/new-game.md#seed).
-    ui.text(left, y, N.seed, { size: 15, bold: true, color: T.c.accent });
+    ui.text(left, y, this.tab === 'multi' ? N.roomSeed : N.seed, { size: 15, bold: true, color: T.c.accent });
     y += 28;
     const fieldW = 280, rowH = 50;
     this.field = textField(left, y, fieldW, rowH, {
       value: this.seedText, size: 20, inputMode: 'numeric', maxLength: 16,
       onInput: (v) => { this.seedText = v; this.refreshSeed(); },
-      onEnter: () => this.start(),
+      onEnter: () => (this.tab === 'multi' ? this.createRoom() : this.start()),
     });
     if (hadFocus) this.field.el.focus();
     const dice = ui.button(left + fieldW + 12, y, rowH, rowH, '🎲', () => { this.seedText = String(randomSeed()); this.field.value = this.seedText; this.refreshSeed(); }, { style: 'outline', size: 22 });
     dice.zone.on('pointerover', () => this.hint?.setText(N.reroll).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
+    if (this.tab === 'multi') {
+      this.hint = ui.text(left, y + rowH + 10, '', { size: 13 });
+      this.buildMulti(left, y, contentW, H, codeFocus);
+      this.refreshSeed();
+      return;
+    }
     this.startBtn = ui.button(right - 200, y, 200, rowH, `${N.start}  >`, () => this.start(), { style: 'filled', size: 18 });
     this.hint = ui.text(left, y + rowH + 10, '', { size: 13 });
     this.refreshSeed();
@@ -88,11 +147,164 @@ export class NewGameScene extends Phaser.Scene {
     ui.button(left, H - Math.max(32, Math.round(H * 0.06)) - 50, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
   }
 
+  /**
+   * MULTIPLAYER tab, two columns. Left (under the seed row): public / private, CREATE ROOM, join by code, the status
+   * line. Right: the open public rooms (buildRoomList).
+   */
+  buildMulti(left, seedY, contentW, H, codeFocus) {
+    const ui = this.ui;
+    const N = S.newGameScreen;
+    const colW = Math.min(440, Math.round(contentW * 0.46));
+    const bottom = H - Math.max(32, Math.round(H * 0.06)) - 50;
+    let y = seedY + 50 + 44;
+
+    // Visibility of the new room, then CREATE ROOM.
+    ui.text(left, y, N.visibility, { size: 15, bold: true, color: T.c.accent });
+    y += 28;
+    const vw = Math.round((colW - 10) / 2);
+    [['public', N.public], ['private', N.private]].forEach(([key, label], k) => {
+      ui.button(left + k * (vw + 10), y, vw, 40, label, () => { this.visibility = /** @type {any} */ (key); this.needsBuild = true; },
+        { style: this.visibility === key ? 'filled' : 'outline', size: 14 });
+    });
+    y += 48;
+    ui.text(left, y, this.visibility === 'public' ? N.publicHint : N.privateHint, { size: 12, color: T.c.dim, wrap: colW });
+    y += 36;
+    this.startBtn = ui.button(left, y, colW, 50, `${N.createRoom}  >`, () => this.createRoom(), { style: 'filled', size: 17 });
+    y += 74;
+
+    // Join any room, public or private, by its code.
+    const g = ui.graphics();
+    g.lineStyle(2, T.accent, 1);
+    g.lineBetween(left, y, left + colW, y);
+    y += 24;
+    ui.text(left, y, N.joinTitle, { size: 15, bold: true, color: T.c.accent });
+    y += 28;
+    const codeW = Math.min(220, colW - 170);
+    this.codeField = textField(left, y, codeW, 50, {
+      value: this.codeText, size: 22, maxLength: 8,
+      onInput: (v) => { this.codeText = v; this.codeField?.setInvalid(false); },
+      onEnter: () => this.joinRoom(),
+    });
+    this.codeField.el.style.textTransform = 'uppercase';
+    if (codeFocus) this.codeField.el.focus();
+    ui.button(left + codeW + 12, y, colW - codeW - 12, 50, N.join, () => this.joinRoom(), { style: 'outline', size: 17, enabled: !this.busy });
+    y += 66;
+    if (this.busy) ui.text(left, y, N.connecting, { size: 14, color: T.c.dim });
+    else if (this.netError) ui.text(left, y, this.netError, { size: 14, color: T.c.bad, wrap: colW });
+
+    // Public rooms on the right.
+    const listX = left + colW + 40;
+    this.listRect = { x: listX, y: seedY - 28, w: left + contentW - listX, h: bottom - 24 - (seedY - 28) };
+    this.buildRoomList();
+    this.watchRooms();
+
+    if (useEmulator) ui.text(left, bottom - 34, N.emulator, { size: 12, color: T.c.dim, wrap: contentW });
+    ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
+  }
+
+  /** The public rooms: header, rows with code, players, seed, age and JOIN, scrolled by the wheel or ▲ ▼. */
+  buildRoomList() {
+    const ui = this.listUi;
+    const N = S.newGameScreen;
+    ui.clear();
+    const r = this.listRect;
+    if (!r) return;
+    const rows = this.rooms ?? [];
+    const rowH = 54, gap = 8, top = r.y + 40;
+    const visible = Math.max(1, Math.floor((r.h - 40 + gap) / (rowH + gap)));
+    const maxScroll = Math.max(0, rows.length - visible);
+    this.roomScroll = Math.max(0, Math.min(this.roomScroll, maxScroll));
+    ui.text(r.x, r.y, N.rooms(rows.length), { size: 15, bold: true, color: T.c.accent });
+    if (maxScroll > 0) {
+      ui.button(r.x + r.w - 76, r.y - 6, 34, 30, '▲', () => this.scrollRooms(-1), { style: 'outline', size: 12, enabled: this.roomScroll > 0 });
+      ui.button(r.x + r.w - 36, r.y - 6, 34, 30, '▼', () => this.scrollRooms(1), { style: 'outline', size: 12, enabled: this.roomScroll < maxScroll });
+    }
+    ui.rect(r.x, top - 8, r.w, r.h - 32, T.panel, 0.55, { radius: 8 });
+    if (this.rooms === null) ui.text(r.x + 16, top + 8, N.connecting, { size: 14, color: T.c.dim });
+    else if (!rows.length) ui.text(r.x + 16, top + 8, N.noRooms, { size: 14, color: T.c.dim, wrap: r.w - 32 });
+    const now = this.conn ? this.conn.serverNow() : Date.now();
+    rows.slice(this.roomScroll, this.roomScroll + visible).forEach((room, k) => {
+      const y = top + k * (rowH + gap);
+      ui.rect(r.x + 8, y, r.w - 16, rowH, T.panel2, 1, { radius: 6 });
+      ui.text(r.x + 22, y + 10, room.code, { size: 20, bold: true });
+      ui.text(r.x + 130, y + 8, N.roomPlayers(room.players, MAX_PLAYERS), { size: 14, bold: true, color: T.c.accent });
+      ui.text(r.x + 130, y + 30, `${S.seedInfo(room.seed)} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: 12, color: T.c.dim });
+      ui.button(r.x + r.w - 150, y + 9, 134, 36, N.join, () => this.joinRoom(room.code), { style: 'outline', size: 14, enabled: !this.busy });
+    });
+  }
+
+  /** @param {number} step rows */
+  scrollRooms(step) {
+    this.roomScroll = Math.max(0, this.roomScroll + step);
+    this.buildRoomList();
+  }
+
+  /** Connects (the first time) and follows the public rooms while the MULTIPLAYER tab is open. */
+  async watchRooms() {
+    if (this.offRooms || this.watching) return;
+    this.watching = true;
+    try {
+      const [{ connect }, { watchPublicRooms }] = await Promise.all([import('../net/connection.js'), import('../net/rooms.js')]);
+      const conn = await connect();
+      if (!this.sys.isActive() || this.tab !== 'multi') return;
+      this.conn = conn;
+      this.offRooms = watchPublicRooms(conn, (rooms) => {
+        this.rooms = rooms;
+        if (this.tab === 'multi' && this.sys.isActive()) this.buildRoomList();
+      });
+    } catch (e) {
+      if (!this.sys.isActive()) return;
+      this.netError = S.newGameScreen.errors.offline(e?.message ?? String(e));
+      this.needsBuild = true;
+    } finally {
+      this.watching = false;
+    }
+  }
+
+  /** Runs a room action with the connection; errors go to the status line. @param {(conn: any) => Promise<void>} job */
+  async withConnection(job) {
+    if (this.busy) return;
+    this.busy = true;
+    this.netError = '';
+    this.needsBuild = true;
+    try {
+      const { connect } = await import('../net/connection.js');
+      await job(await connect());
+    } catch (e) {
+      if (!this.sys.isActive()) return;
+      const E = S.newGameScreen.errors;
+      this.netError = e?.code && E[e.code] ? E[e.code] : E.offline(e?.message ?? String(e));
+      this.busy = false;
+      this.needsBuild = true;
+    }
+  }
+
+  createRoom() {
+    const seed = parseSeed(this.seedText);
+    if (seed === null) return;
+    this.withConnection(async (conn) => {
+      const { createRoom } = await import('../net/rooms.js');
+      const code = await createRoom(conn, seed, this.visibility);
+      this.scene.start('Lobby', { conn, code });
+    });
+  }
+
+  /** @param {string} [listed] a room code from the public list; without it, the code typed in the field */
+  async joinRoom(listed) {
+    const { parseCode, joinRoom } = await import('../net/rooms.js');
+    const code = listed ?? parseCode(this.codeText);
+    if (!code) { this.codeField?.setInvalid(true); this.netError = S.newGameScreen.errors.badCode; this.needsBuild = true; return; }
+    this.withConnection(async (conn) => {
+      await joinRoom(conn, code);
+      this.scene.start('Lobby', { conn, code });
+    });
+  }
+
   /** Valid seed: dim hint, START enabled; invalid: red border, explanation, START disabled. */
   refreshSeed() {
     const ok = parseSeed(this.seedText) !== null;
     this.field?.setInvalid(!ok);
-    this.startBtn?.setEnabled(ok);
+    this.startBtn?.setEnabled(ok && !this.busy);
     this.hint?.setText(ok ? S.newGameScreen.hint : S.newGameScreen.invalid).setColor(ok ? T.c.dim : T.c.bad);
   }
 

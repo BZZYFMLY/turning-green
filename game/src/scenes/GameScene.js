@@ -19,16 +19,22 @@ export class GameScene extends Phaser.Scene {
     this.slot = data?.slot ?? null;
     /** seed of a new game from the new game screen; undefined: a random one */
     this.seed = data?.seed;
+    /** @type {import('../session/LedgerDriver.js').NetGame | null} a multiplayer room's game (LobbyScene) */
+    this.net = data?.net ?? null;
   }
 
   create() {
-    const sim = new Simulation(this.initState ?? newGameState(this.seed));
+    const net = this.net;
+    const sim = net
+      ? new Simulation(newGameState(net.seed, net.order), { viewer: net.conn.uid })
+      : new Simulation(this.initState ?? newGameState(this.seed));
     const world = new World(services.worldRenderer, services.lib, sim);
     world.resize(this.scale.width, this.scale.height);
     this.sim = sim;
     this.world = world;
     /** @type {GameSession} the running session; null once this scene shut down */
-    this.session = new GameSession(this.scene, sim, world, () => this.ndc(this.input.activePointer));
+    this.session = new GameSession(this.scene, sim, world, () => this.ndc(this.input.activePointer), net);
+    if (net) world.lookAt({ x: sim.me.p.home.i, z: sim.me.p.home.j });
     this.frame = 0;
     this.hoverAt = null;   // last pointer position not yet checked for the owner frame (multiplayer)
 
@@ -126,7 +132,9 @@ export class GameScene extends Phaser.Scene {
   update(_t, delta) {
     const dt = Math.min(delta / 1000, 0.1);
     const running = this.session.running;
-    if (running) this.sim.advance(dt);
+    // Multiplayer: the room's clock and command log drive the game (LedgerDriver), menus do not stop it.
+    if (this.session.net) /** @type {any} */ (this.session.driver).update();
+    else if (running) this.sim.advance(dt);
     this.updateHover();
 
     const k = this.keys;
@@ -155,6 +163,7 @@ export class GameScene extends Phaser.Scene {
     this.world = null;
     this.sim = null;
     this.initState = null;   // the loaded save, kept by the scene object until the next game otherwise
+    this.net = null;
     this.drag = null;
   }
 }

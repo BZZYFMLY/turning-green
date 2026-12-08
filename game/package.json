@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "dev:ai": "vite --port 5180 --bypass-lock",
+    "emulators": "node scripts/emulators.mjs",
+    "nettest": "node scripts/netTest.mjs",
+    "mp": "node scripts/mp.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "simulate": "node scripts/simulate.js",
@@ -15,6 +18,7 @@
     "typecheck": "tsc -p jsconfig.json"
   },
   "dependencies": {
+    "firebase": "^12.19.0",
     "phaser": "^4.2.1",
     "three": "^0.187.0"
   },

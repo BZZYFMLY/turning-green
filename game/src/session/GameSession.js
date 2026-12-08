@@ -12,7 +12,8 @@
 import Phaser from 'phaser';
 import { PlacementController } from './PlacementController.js';
 import { LocalDriver } from './LocalDriver.js';
-import { S } from '../strings.js';
+import { LedgerDriver } from './LedgerDriver.js';
+import { S, reasonText } from '../strings.js';
 
 /** Screens launched on top of the game, stopped when the session ends. */
 const OVERLAYS = ['Pause', 'Dashboard', 'Hud', 'GameOver'];
@@ -23,15 +24,24 @@ export class GameSession extends Phaser.Events.EventEmitter {
    * @param {import('../sim/simulation.js').Simulation} sim
    * @param {import('../world/World.js').World} world
    * @param {() => {x: number, y: number}} pointerNdc
+   * @param {import('./LedgerDriver.js').NetGame | null} [net] a multiplayer game of a room (null: single player)
    */
-  constructor(scenes, sim, world, pointerNdc) {
+  constructor(scenes, sim, world, pointerNdc, net = null) {
     super();
     this.scenes = scenes;
     this.sim = sim;
     this.world = world;
     this.placement = new PlacementController(this, pointerNdc);
-    /** Applies the player's commands: at once in single player (LocalDriver); the multiplayer driver logs them. */
-    this.driver = new LocalDriver(sim);
+    /** the room of a multiplayer game, or null */
+    this.net = net;
+    /** Applies the player's commands: at once in single player (LocalDriver); in multiplayer through the room's log. */
+    this.driver = net
+      ? new LedgerDriver(sim, net, {
+        onRejected: (reason) => this.emit('toast', reasonText(reason), 'bad'),
+        onStale: () => this.restartNet(),
+        onDesync: (day) => this.emit('toast', S.net.desync(day), 'bad', 8000),
+      })
+      : new LocalDriver(sim);
     /** A menu (pause, game over) stops the game; the dashboard does not. */
     this.menuPaused = false;
     /** @type {{ id: number, x: number, y: number } | null} building whose info popup is open */
@@ -67,8 +77,8 @@ export class GameSession extends Phaser.Events.EventEmitter {
     this.emit('menu', v);
   }
 
-  /** The game advances (no menu open, not paused by the player, not over). */
-  get running() { return !this.menuPaused && !this.sim.paused; }
+  /** The game advances (no menu open, not paused by the player, not over). Multiplayer: menus do not stop it. */
+  get running() { return this.net ? !this.sim.ended : !this.menuPaused && !this.sim.paused; }
   isOpen(key) { return this.scenes.isActive(key); }
 
   start() { this.scenes.launch('Hud', { session: this }); }
@@ -165,6 +175,12 @@ export class GameSession extends Phaser.Events.EventEmitter {
     this.scenes.restart({ state, slot });
   }
 
+  /** Multiplayer: this browser fell out of step with the room; the game restarts from the seed and replays the log. */
+  restartNet() {
+    this.stopOverlays();
+    this.scenes.restart({ net: this.net });
+  }
+
   quitToMenu() {
     this.stopOverlays();
     this.scenes.start('MainMenu');
@@ -173,6 +189,7 @@ export class GameSession extends Phaser.Events.EventEmitter {
   stopOverlays() { for (const k of OVERLAYS) this.scenes.stop(k); }
 
   dispose() {
+    this.driver.dispose();
     this.offSim();
     this.placement.stop();
     this.removeAllListeners();

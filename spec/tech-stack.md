@@ -25,7 +25,7 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu
 | Mérés | 30 kép/mp 1080p-n, 50 épülettel, átlagos integrált grafikás laptopon |
 | Böngészők | friss Chrome, Edge és Firefox |
 | Mobil | nincs mobilra optimalizálás; mobilon csak egy tájékoztató képernyő jelenik meg, lásd [Főmenü](./main-menu.md#mobil-eszközök) |
-| Többjátékos háttér | **Firebase** (Authentication csak Google-belépéssel, Realtime Database); saját játékszerver nincs. Belépve az egyjátékos mentések is a fiókba kerülhetnek ([felhős mentések](./new-game.md#felhős-mentések-belépve)). Az egyjátékos mód Firebase nélkül, statikusan működik tovább. Részletek: [Többjátékos mód](./multiplayer.md), [C terv](../plans/multiplayer-plan-firebase-only.md) |
+| Többjátékos háttér | **Firebase** (Authentication csak Google-belépéssel, Realtime Database); saját játékszerver nincs. Belépve az egyjátékos mentések is a fiókba kerülhetnek ([felhős mentések](./new-game.md#felhős-mentések-belépve)). Az egyjátékos mód Firebase nélkül, statikusan működik tovább. A Firebase SDK külön, lusta chunk: csak a `TÖBBJÁTÉKOS` fül tölti be. Projekt: `turning-green-game` (Realtime Database: `europe-west1`); helyi fejlesztés a Firebase-emulátorral (`npm run mp`, [helyi tesztelés](./multiplayer.md#helyi-tesztelés)). Részletek: [Többjátékos mód](./multiplayer.md), [C terv](../plans/multiplayer-plan-firebase-only.md) |
 | Determinizmus | a szimuláció (`src/sim/`, `src/config/`) nem használ böngészőfüggő matematikát (`Math.log/exp/pow/sin/hypot…`, `**`), órát és `Math.random`-ot; helyettük `src/sim/detmath.js`. A `npm run determinism` ellenőrzi, a deploy workflow is futtatja |
 
 ## Jelenlegi állapot
