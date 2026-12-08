@@ -10,7 +10,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { DEF } from '../config/buildings.js';
 import { CELL } from '../world/grid.js';
-import { addSnow } from '../world/snow.js';
 
 const urls = import.meta.glob('../../../assets/models/*/*.glb', { query: '?url', import: 'default', eager: true });
 /** slug -> URL of its GLB, picked up automatically from assets/models/<slug>/<slug>.glb @type {Record<string, string>} */
@@ -107,27 +106,8 @@ export class ModelLibrary {
     };
   }
 
-  /**
-   * A full, independent copy (skeletons included) for animated instances, cards and the wiki.
-   * SkeletonUtils gives every skinned mesh its own skeleton; meshes that share one in the model share one in the copy
-   * too, so the copy uploads one bone texture per skeleton (a wind turbine: 1 instead of 9). The owner disposes the
-   * copy's skeletons when it drops it (o.skeleton?.dispose(), safe to call twice).
-   */
-  cloneScene(slug) {
-    const src = this.get(slug).scene;
-    const copy = SkeletonUtils.clone(src);
-    /** @type {any[]} */ const from = [], to = [];
-    src.traverse((o) => { if (/** @type {any} */ (o).isSkinnedMesh) from.push(o); });
-    copy.traverse((o) => { if (/** @type {any} */ (o).isSkinnedMesh) to.push(o); });
-    const shared = new Map();
-    from.forEach((s, k) => {
-      const mesh = to[k], first = shared.get(s.skeleton);
-      if (!first) { shared.set(s.skeleton, mesh.skeleton); return; }
-      mesh.skeleton.dispose();
-      mesh.bind(first, mesh.bindMatrix);
-    });
-    return copy;
-  }
+  /** A full, independent copy (skeletons included) for animated instances, cards and the wiki. */
+  cloneScene(slug) { return SkeletonUtils.clone(this.get(slug).scene); }
 }
 
 /** Material class key: colour goes to vertex colours, everything else must match (roughness/metalness kept apart for clarity). */
@@ -170,8 +150,7 @@ function mergeByMaterial(root) {
     geometry.computeBoundingBox();
     // Lambert instead of PBR: measured on an integrated GPU (Intel UHD) it roughly doubles the frame rate
     // with 50 buildings (spec/tech-stack.md: simpler material if PBR is too slow). Cards keep the originals.
-    // Snow cover on every building and decoration drawn from these materials (world/snow.js), patched here once.
-    const material = addSnow(new THREE.MeshLambertMaterial({
+    const material = new THREE.MeshLambertMaterial({
       vertexColors: true,
       emissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0),
       emissiveIntensity: mat.emissiveIntensity ?? 1,
@@ -179,7 +158,7 @@ function mergeByMaterial(root) {
       opacity: mat.opacity ?? 1,
       side: mat.side ?? THREE.FrontSide,
       depthWrite: mat.transparent ? false : true,
-    }));
+    });
     return { geometry, material };
   });
 }

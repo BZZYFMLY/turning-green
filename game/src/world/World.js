@@ -16,8 +16,7 @@ import { CameraRig } from './CameraRig.js';
 import { UnitViews } from './UnitViews.js';
 import { DecorLayer } from './DecorLayer.js';
 import { SettlementLayer } from './SettlementLayer.js';
-import { TrafficLayer } from './TrafficLayer.js';
-import { AirTrafficLayer } from './AirTrafficLayer.js';
+import { AirTrafficLayer, TrafficLayer } from './TrafficLayer.js';
 import { Atmosphere } from './Atmosphere.js';
 import { SmokeSystem } from '../fx/SmokeSystem.js';
 import { WorldEffects } from '../fx/WorldEffects.js';
@@ -44,9 +43,6 @@ export function createWorldRenderer(host) {
   renderer.setSize(innerWidth, innerHeight);
   return renderer;
 }
-
-/** Scratch vectors of the per-frame screen projections (HUD markers, popups), so they allocate nothing. */
-const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
 export class World {
   /**
@@ -255,7 +251,7 @@ export class World {
 
   /** Screen position (px) of a world point, for popups. */
   toScreen(v) {
-    const p = _v1.copy(v).project(this.camera);
+    const p = v.clone().project(this.camera);
     return { x: (p.x * 0.5 + 0.5) * this.width, y: (-p.y * 0.5 + 0.5) * this.height, visible: p.z < 1 };
   }
 
@@ -268,9 +264,9 @@ export class World {
    *   (y down) taken from camera space, right both ahead and behind; far: beyond the render distance (not drawn)
    */
   viewOf(v) {
-    const cs = _v1.copy(v).applyMatrix4(this.camera.matrixWorldInverse);   // camera looks down -z
+    const cs = v.clone().applyMatrix4(this.camera.matrixWorldInverse);   // camera looks down -z
     const behind = cs.z > -this.camera.near;
-    const p = _v2.copy(v).project(this.camera);
+    const p = v.clone().project(this.camera);
     return {
       x: (p.x * 0.5 + 0.5) * this.width, y: (-p.y * 0.5 + 0.5) * this.height,
       behind, dirX: cs.x, dirY: -cs.y, far: -cs.z > this.renderDistance,
@@ -317,6 +313,7 @@ export class World {
       renderDistance: this.renderDistance,
       cameraDistance: this.camera.position.distanceTo(t),
       darken: this.fx?.darken ?? 0,
+      flash: this.fx?.flash ?? 0,
     });
 
     this.units.updateBounds();

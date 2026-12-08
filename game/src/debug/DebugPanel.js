@@ -35,7 +35,7 @@ export function mountDebugPanel(getSession) {
       <div class="row"><span>Energy</span><input type="number" data-k="energy" step="10" /><button data-set="energy">SET</button></div>
       <div class="row"><span>CO₂ %</span><input type="number" data-k="co2" step="0.5" min="0" max="100" /><button data-set="co2">SET</button></div>
       <div class="btns"><button data-act="all">UNLOCK ALL</button><button data-act="none">LOCK ALL</button></div>
-      <div class="btns"><button data-act="rain">RAIN</button><button data-act="snow">SNOW</button><button data-act="clear">CLEAR</button></div>
+      <div class="btns"><button data-act="rain">RAIN</button><button data-act="storm">STORM</button><button data-act="snow">SNOW</button><button data-act="clear">CLEAR</button></div>
       <div class="note">Extras (flame, dust, falling rain/snow) show from PARTICLE QUALITY = HIGH; the snow cover always. Buttons override the weather calendar for 2 game minutes; wind and solar production follow it.</div>
       <div class="techs">${TECHS.map((t) => `<label><input type="checkbox" data-tech="${t.slug}" /> T${t.tier} ${nameOf(t.slug)}</label>`).join('')}</div>
     </div>`;
@@ -69,7 +69,7 @@ export function mountDebugPanel(getSession) {
   const free = TECHS.filter((t) => t.unlock === 0 && t.prereq.length === 0).map((t) => t.slug);
   el.querySelector('[data-act="all"]').addEventListener('click', () => setUnlocked(TECHS.map((t) => t.slug)));
   el.querySelector('[data-act="none"]').addEventListener('click', () => setUnlocked(free));
-  for (const kind of ['rain', 'snow']) {
+  for (const kind of ['rain', 'storm', 'snow']) {
     el.querySelector(`[data-act="${kind}"]`).addEventListener('click', () => getSession()?.sim.forceWeather(kind, 120));
   }
   el.querySelector('[data-act="clear"]').addEventListener('click', () => getSession()?.sim.forceWeather(null, 120));

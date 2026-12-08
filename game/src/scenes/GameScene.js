@@ -44,6 +44,7 @@ export class GameScene extends Phaser.Scene {
     this.session.on('placed', () => services.audio.playPlace());
     this.session.start();
     services.audio.startEngines();
+    this.world.fx.onLightning = (delay) => services.audio.playThunder(delay);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
   }
 
@@ -118,6 +119,7 @@ export class GameScene extends Phaser.Scene {
     this.frame++;
     if (!this.session.isOpen('Dashboard') || this.frame % 3 === 0) this.world.render();
     services.audio.updateEngines(this.world, running);
+    services.audio.updateAmbient(this.world, this.sim.weatherNow, this.sim.speed, running, dt);
   }
 
   cleanup() {
@@ -130,7 +132,5 @@ export class GameScene extends Phaser.Scene {
     this.world.dispose();
     this.world = null;
     this.sim = null;
-    this.initState = null;   // the loaded save, kept by the scene object until the next game otherwise
-    this.drag = null;
   }
 }

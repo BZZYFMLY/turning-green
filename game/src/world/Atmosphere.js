@@ -7,6 +7,7 @@ const SKY = new THREE.Color(0xa9cbe6);
 const SMOG = new THREE.Color(0x8a8170);
 const HAZE = new THREE.Color(0xb8b2a6);
 const WEATHER_SKY = new THREE.Color(0x8d969e);
+const FLASH_SKY = new THREE.Color(0xdde4f0);   // the sky lit by a lightning strike
 const SUN_INTENSITY = 2;
 const HEMI_INTENSITY = 1.5;
 const FOG_TIME_CONSTANT = 3;   // seconds (javaslat)
@@ -57,7 +58,7 @@ export class Atmosphere {
 
   /**
    * @param {number} dt seconds
-   * @param {{ target: THREE.Vector3, animate: boolean, fogTarget: number, renderDistance: number, cameraDistance: number, darken: number }} o
+   * @param {{ target: THREE.Vector3, animate: boolean, fogTarget: number, renderDistance: number, cameraDistance: number, darken: number, flash?: number }} o
    *   animate: animated instances moved this frame (their shadows need a redraw now and then)
    */
   update(dt, o) {
@@ -72,11 +73,11 @@ export class Atmosphere {
     }
     // Emission fog follows the last 5 game days, eased with a 3 s time constant.
     this.fogShown += (o.fogTarget - this.fogShown) * (1 - Math.exp(-dt / FOG_TIME_CONSTANT));
-    this.applyFog(this.fogShown, o.renderDistance, o.cameraDistance, o.darken);
+    this.applyFog(this.fogShown, o.renderDistance, o.cameraDistance, o.darken, o.flash ?? 0);
   }
 
-  /** f = 0..1 (spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat); wd = weather darkening. */
-  applyFog(f, R, D, wd) {
+  /** f = 0..1 (spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat); wd = weather darkening; flash = lightning 0..1. */
+  applyFog(f, R, D, wd, flash = 0) {
     const base = 0.3 / R;
     // At full fog the render-distance edge is at most 85% covered and the camera target at least 70% visible.
     const max = Math.min(1.377 / R, 0.597 / Math.max(D, 1));
@@ -88,5 +89,9 @@ export class Atmosphere {
     if (wd) this.background.lerp(WEATHER_SKY, wd * 2);
     this.sun.intensity = SUN_INTENSITY * (1 - 0.3 * f) * (1 - wd);
     this.hemi.intensity = HEMI_INTENSITY * (1 - 0.15 * f) * (1 - wd * 0.5);
+    if (flash) {
+      this.background.lerp(FLASH_SKY, flash * 0.6);
+      this.hemi.intensity *= 1 + flash * 1.2;
+    }
   }
 }

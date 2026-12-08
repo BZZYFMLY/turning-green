@@ -46,8 +46,6 @@ export class DashboardScene extends Phaser.Scene {
       this.offLang();
       this.offSim();
       services.cards.hide();
-      this.session = null;   // the scene object outlives the game: let go of its Simulation and World
-      this.pauseBtn = null;
     });
   }
 

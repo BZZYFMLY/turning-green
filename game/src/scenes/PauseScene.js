@@ -19,11 +19,7 @@ export class PauseScene extends Phaser.Scene {
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.offLang();
-      this.scale.off('resize', this.onResize);
-      this.session = null;   // the scene object outlives the game: let go of its Simulation and World
-    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.scale.off('resize', this.onResize); });
   }
 
   update() {

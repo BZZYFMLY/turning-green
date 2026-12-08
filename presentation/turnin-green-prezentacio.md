@@ -17,13 +17,16 @@ Ipari tycoon a böngészőben: gazdasági növekedés kontra a természet terhel
 ## 2. Papírvázlattól a játszható játékig
 
 1. **Papírvázlat – ötlet a füzetben:** az irányítópult első terve kockás papíron: termelés, tech tree, építés, beállítások.
-2. **Képernyőterv – drótváz:** a menük és a piac elrendezése (Base44), még színek nélkül.
+2. **Képernyőterv – drótváz:** Paintben rajzolt terv a menükhöz és a piachoz, még színek nélkül.
 3. **Specifikáció – minden szabály leírva:** a `spec/` mappa 14 dokumentuma (game-dilemma, economy, buildings-and-tech-tree, dashboard, tech-stack …). A spec a játék „forráskódja” emberi nyelven: az AI ebből dolgozik.
 4. **Kész játék – böngészőben fut:** ugyanaz az irányítópult, ami a papíron kezdődött.
 
-- **9** nap fejlesztés (2026. nov. 29. – dec. 7.)
-- **85** commit (Git + GitHub, pull requestek)
-- **~8 600** sor JavaScript (`game/src`)
+**9 nap fejlesztés** (2026. nov. 29. – dec. 7.):
+
+- **1 nap** előzetes tervezés
+- **2 nap** modellgenerálás
+- **1 nap** egész napos workshop
+- **2 nap** tesztelés, hibajavítás, egyensúlyozás
 
 ## 3. Technológia és AI-csapattársak
 
@@ -43,10 +46,19 @@ Vite build → GitHub Actions → GitHub Pages. Feltöltés előtt automatikus s
 | Kód | Antigravity IDE · Claude Opus 4.6 |
 | 3D modellek | Blender + Blender MCP · Claude |
 | Zene | Suno AI v4 |
+| Hangeffektek | Suno AI |
 | Spec, tervezés | VS Code · GitHub Copilot Chat · Codex |
-| Képernyőterv | Base44 |
+| Prototípus | Base44 (első kísérlet, nem került a játékba) |
 
-**AGENTS.md – közös szabálykönyv:** több AI-ügynök dolgozott egy kódon. Minden döntés fájlban van, nem egy beszélgetésben, így bármelyik ügynök ugyanonnan folytatja.
+**Telepített AI-skillcsomagok**
+
+| Skillcsomag | Szerző |
+|---|---|
+| Blender skillek | EL4CTEO |
+| Phaser 4 skillek | Yakoub-AI |
+| Engineering skillek | Matt Pocock |
+
+**AGENTS.md – közös szabálykönyv:** több AI-ügynök dolgozott egy kódon. Minden döntés fájlban van, így bármelyik ügynök ugyanonnan folytatja.
 
 ## 4. 3D modellek kódból, Blenderben
 
@@ -54,7 +66,7 @@ Vite build → GitHub Actions → GitHub Pages. Feltöltés előtt automatikus s
 - **−51%** letöltési méret (16,8 → 8,2 MB)
 - **30+** fps integrált videokártyán
 
-- **Blender MCP:** az AI közvetlenül vezérli a Blendert.
+- **Blender MCP:** az AI közvetlenül vezérli a Blendert, az EL4CTEO Blender skillek útmutatói szerint.
 - Minden modellt egy **Python-szkript** épít fel, így bármikor újragyártható és javítható.
 - Kötelező **minőségellenőrzés:** egymásba csúszó lapok, lebegő részek, rossz normálok.
 - **Méretösszehasonlító oldal:** minden modell egymás mellett, hogy az arányok stimmeljenek.
@@ -168,11 +180,11 @@ A HUD előre szól: hány nap van hátra (pl. „16,53% · 1,9 nap”).
 - **A gondolat:** a zöld annál olcsóbb, minél többen építik. Aki időben vált, többet nyer; aki halogat, azt a saját múltja buktatja el.
 - Nincs győztes épület, csak jó és rossz időzítés.
 
-**Jövőbeli tervek**
-- „Nettó nulla” kihívás győzelmi céllal
-- CO₂-leválasztó és akkumulátoros energiatárolás
-- Állatvilág, havas modellek, több zeneszám
-- Napszakok és fiókhoz kötött mentés
-- Okosabb botok az atomág kiméréséhez
+**Tervek a szekszárdi versenyre**
+- **Állatvilág** a pályán
+- **Multiplayer** valós idejű adatbázissal: Google-bejelentkezés, szobák, meghívók, barátok, chat
+- **Seed** a világgeneráláshoz
+
+Később: „nettó nulla” győzelmi cél, CO₂-leválasztó, akkumulátoros tárolás, napszakok.
 
 **Köszönjük a figyelmet!** – mathias-rex.github.io/turning-green

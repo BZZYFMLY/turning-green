@@ -35,8 +35,6 @@ export class UnitViews {
     /** @type {Map<number, UnitView>} unit id -> view */
     this.views = new Map();
     this.castShadow = false;
-    /** views with an animated clone */
-    this.animated = 0;
     this.makeBlobs();
   }
 
@@ -57,7 +55,7 @@ export class UnitViews {
     this.castShadow = level === 'MEDIUM';
     for (const b of this.batches.values()) b.setCastShadow(this.castShadow);
     for (const v of this.views.values()) v.obj?.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = this.castShadow; });
-    this.blobs.setVisible(level === 'LOW');
+    for (const m of this.blobs.meshes) m.visible = level === 'LOW';
   }
 
   batchFor(slug) {
@@ -86,7 +84,7 @@ export class UnitViews {
   }
 
   center(id) { return this.views.get(id)?.center ?? null; }
-  get hasAnimated() { return this.animated > 0; }
+  get hasAnimated() { for (const v of this.views.values()) if (v.obj) return true; return false; }
 
   add(u) {
     const proto = this.lib.get(u.slug);
@@ -110,7 +108,6 @@ export class UnitViews {
       view.obj = obj;
       view.mixer = new THREE.AnimationMixer(obj);
       view.mixer.clipAction(proto.clips[0]).play();
-      this.animated++;
       obj.updateMatrixWorld(true);
       obj.traverse((o) => {
         if (!isSmokeNode(o)) return;
@@ -145,10 +142,7 @@ export class UnitViews {
     if (view.obj) {
       this.dropAnimated(view);
     } else {
-      const b = this.batches.get(u.slug);
-      b?.remove(u.id);
-      // the last instance of a model is gone: free its batch (a new building of the kind makes a new one)
-      if (b && b.count === 0) { b.dispose(); this.batches.delete(u.slug); }
+      this.batches.get(u.slug)?.remove(u.id);
     }
     this.blobs.remove(u.id);
     this.views.delete(u.id);
@@ -203,16 +197,11 @@ export class UnitViews {
     return { distance: best, ratio };
   }
 
-  /**
-   * Stops and removes an animated clone. Its geometry and materials are shared with the ModelLibrary, but its skeletons
-   * are its own: their bone textures stay on the GPU until disposed.
-   */
+  /** Stops and removes an animated clone; its geometry and materials are shared with the ModelLibrary. */
   dropAnimated(view) {
     view.mixer.stopAllAction();
     view.mixer.uncacheRoot(view.obj);
-    view.obj.traverse((o) => /** @type {any} */ (o).skeleton?.dispose());
     this.ctx.root.remove(view.obj);
-    this.animated--;
     view.obj = null;
     view.mixer = null;
   }

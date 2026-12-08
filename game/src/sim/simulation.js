@@ -606,10 +606,14 @@ export class Simulation {
     const cal = weatherAt(this.state.seed, t);
     const o = this.weatherOverride;
     if (!o || t >= o.until) return cal;
-    return { kind: o.kind, strength: o.kind ? 1 : 0, snowCover: o.kind === 'snow' ? 1 : o.kind === 'rain' ? 0 : cal.snowCover };
+    return { kind: o.kind, strength: o.kind ? 1 : 0, snowCover: o.kind === 'snow' ? 1 : o.kind === 'rain' ? 0 : cal.snowCover, storm: o.storm };
   }
-  /** Debug panel: rain, snow or a clear sky (null) for some seconds of game time. */
-  forceWeather(kind, seconds = 120) { this.weatherOverride = { kind, until: this.state.elapsed + seconds }; this.weatherNow = this.weatherAt(this.state.elapsed); }
+  /** Debug panel: rain, snow, a thunderstorm (rain with lightning) or a clear sky (null) for some seconds of game time. */
+  forceWeather(kind, seconds = 120) {
+    const storm = kind === 'storm';
+    this.weatherOverride = { kind: storm ? 'rain' : kind, storm, until: this.state.elapsed + seconds };
+    this.weatherNow = this.weatherAt(this.state.elapsed);
+  }
   /** Share of its output a weather-dependent producer gives now (1 = all). */
   weatherFactor(def) {
     const w = this.weatherNow;

@@ -64,20 +64,6 @@ export class DecorMap {
     return list;
   }
 
-  /**
-   * Forgets the cached chunks farther than `keep` chunks from chunk (cx, cz), once the cache holds more than twice the
-   * kept area: exploring the infinite map would otherwise grow it without end. A forgotten chunk comes back identical
-   * on its next use (a chunk is a pure function of the seed; the roads it avoids are routed before it is drawn).
-   */
-  trim(cx, cz, keep) {
-    const side = 2 * keep + 1;
-    if (this.chunks.size <= 2 * side * side) return;
-    for (const key of this.chunks.keys()) {
-      const [x, z] = key.split(',').map(Number);
-      if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) > keep) this.chunks.delete(key);
-    }
-  }
-
   /** Decorations overlapping a cell rectangle (they never cross chunk borders). */
   inRect(i, j, w, d) {
     const out = [];
