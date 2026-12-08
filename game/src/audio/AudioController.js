@@ -56,7 +56,6 @@ export class AudioController {
     this.engines = {};
     this.placeToggle = false;
     this.menuDuck = 1;
-<<<<<<< HEAD
     /** the rain loop and its eased level 0..1 */
     this.rain = null;
     this.rainLevel = 0;
@@ -65,10 +64,8 @@ export class AudioController {
     this.planesHeard = new WeakSet();
     /** one-shot weather and air sounds still playing (stopped when the game closes) @type {Set<Phaser.Sound.BaseSound>} */
     this.oneShots = new Set();
-=======
     /** Starts waiting for the browser's audio unlock; dropped when their sounds go, so none plays a destroyed sound. */
     this.onUnlock = new Set();
->>>>>>> d6b3fcc1e53ea12f22de45b7b4cee4c733c08455
     settings.on((k) => {
       if (['mainVolume', 'musicVolume', 'music'].includes(k)) this.updateMusic();
       if (k === 'musicTrack' && this.musicWanted) this.startMusic();
@@ -151,12 +148,20 @@ export class AudioController {
     this.sound.play(this.placeToggle ? 'place1' : 'place2', { volume: this.sfxVolume, detune: (Math.random() * 2 - 1) * 165 });
   }
 
-  /** A silent loop that starts as soon as the browser allows sound. */
+  /** A silent loop that starts as soon as the browser allows sound (dropLoop cancels the wait and destroys it). */
   addLoop(key) {
     const s = this.sound.add(key, { loop: true, volume: 0 });
     const go = () => s.play();
-    if (this.sound.locked) this.sound.once('unlocked', go); else go();
+    /** @type {any} */ (s).go = go;
+    this.whenUnlocked(go);
     return s;
+  }
+
+  /** @param {Phaser.Sound.BaseSound | null} s a loop from addLoop */
+  dropLoop(s) {
+    if (!s) return;
+    this.cancelUnlock(/** @type {any} */ (s).go);
+    s.destroy();
   }
 
   /** A sound played once at the SFX volume (gain 0..1), with a small random pitch change. */
@@ -170,16 +175,7 @@ export class AudioController {
 
   startEngines() {
     for (const k of Object.keys(ENGINES)) {
-<<<<<<< HEAD
       if (!this.engines[k]) this.engines[k] = this.addLoop(k);
-=======
-      if (this.engines[k]) continue;
-      const s = this.sound.add(k, { loop: true, volume: 0 });
-      const go = () => s.play();
-      /** @type {any} */ (s).go = go;
-      this.engines[k] = s;
-      this.whenUnlocked(go);
->>>>>>> d6b3fcc1e53ea12f22de45b7b4cee4c733c08455
     }
     if (!this.rain) this.rain = this.addLoop('rain');
   }
@@ -199,9 +195,9 @@ export class AudioController {
   }
 
   stopEngines() {
-    for (const s of Object.values(this.engines)) { this.cancelUnlock(/** @type {any} */ (s).go); s.destroy(); }
+    for (const s of Object.values(this.engines)) this.dropLoop(s);
     this.engines = {};
-    this.rain?.destroy();
+    this.dropLoop(this.rain);
     this.rain = null;
     this.rainLevel = 0;
     for (const s of this.oneShots) s.destroy();
