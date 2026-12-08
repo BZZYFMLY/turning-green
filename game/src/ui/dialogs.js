@@ -3,7 +3,7 @@ import { Ui, T } from './Ui.js';
 import { S } from '../strings.js';
 import { SLOTS, slotInfo, saveSlot, removeSlot } from '../state/saveStore.js';
 
-/** Three equal save cards side by side (spec/main-menu.md#mentési-kártyák). */
+/** Three equal save cards side by side (spec/new-game.md#helyi-mentések-ezen-a-gépen): name, days, seed. */
 export function drawSaveCards(ui, x, y, w, h, selected, onSelect) {
   const gap = 16;
   const cw = (w - gap * 2) / 3;
@@ -13,8 +13,10 @@ export function drawSaveCards(ui, x, y, w, h, selected, onSelect) {
     const cwRounded = Math.round(cw);
     const sel = selected === slot;
     ui.rect(cx, y, cwRounded, h, sel ? T.panel3 : T.panel2, 0.95, { stroke: sel ? 3 : 1, strokeColor: sel ? T.accent : T.line, radius: 8 });
-    ui.text(Math.round(cx + cwRounded / 2), Math.round(y + h / 2 - 14), S.save(slot), { size: 20, bold: true, origin: [0.5, 0.5] });
-    ui.text(Math.round(cx + cwRounded / 2), Math.round(y + h / 2 + 16), info ? S.days(info.days) : S.empty, { size: 15, bold: !!info, color: info ? '#ffffff' : T.c.dim, origin: [0.5, 0.5] });
+    const mid = Math.round(cx + cwRounded / 2), cy = Math.round(y + h / 2) - (info?.seed != null ? 10 : 0);
+    ui.text(mid, cy - 14, S.save(slot), { size: 20, bold: true, origin: [0.5, 0.5] });
+    ui.text(mid, cy + 16, info ? S.days(info.days) : S.empty, { size: 15, bold: !!info, color: info ? '#ffffff' : T.c.dim, origin: [0.5, 0.5] });
+    if (info?.seed != null) ui.text(mid, cy + 40, S.seedLine(info.seed), { size: 12, color: T.c.dim, origin: [0.5, 0.5] });
     ui.zone(cx, y, cwRounded, h).on('pointerup', () => onSelect(slot));
   });
 }

@@ -15,6 +15,9 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Irányítópult](./da
 
 Felül a beállítások ([Settings](#settings)), alattuk két gomb: `CREATE SAVE` és `QUIT TO MAIN MENU`.
 
+- **Jóváhagyva (2026-12-08):** a menüben látszik a játék seedje: `SEED: 1834201992`, mellette másolás gomb ([új játék képernyő](./new-game.md#a-seed-később-is-látszik)). **(javaslat)** A gombok alatt, kis, halvány betűvel.
+- **Többjátékos módban** a pause menü nem állítja meg a játékot ([többjátékos mód](./multiplayer.md#idő-sebesség-szünet)). **(javaslat)** Ott a `CREATE SAVE` helyett `LEAVE ROOM` (`SZOBA ELHAGYÁSA`) gomb van, mert a többjátékos játékot a szoba menti.
+
 ## Settings
 
 | Beállítás | Vezérlő |
@@ -80,7 +83,9 @@ Ha a gép gyenge, mert a böngésző grafikus gyorsítás nélkül, szoftveresen
 
 ## Create Save
 
-Külön ablakban ugyanaz a három mentési kártya jelenik meg, mint a [főmenüben](./main-menu.md#mentési-kártyák). A kártyát ki kell választani, majd a jobb alsó gombbal végrehajtani a műveletet.
+Külön ablakban ugyanaz a három mentési kártya jelenik meg, mint az [új játék képernyőn](./new-game.md#helyi-mentések-ezen-a-gépen). A kártyát ki kell választani, majd a jobb alsó gombbal végrehajtani a műveletet.
+
+**Jóváhagyva (2026-12-08):** belépve az ablak két külön részből áll: felül a fiók mentéseinek listája, alatta a három helyi kártya ([felhős mentések](./new-game.md#felhős-mentések-belépve)). A felhős részben `NEW SAVE` (`ÚJ MENTÉS`) névmezővel ment (legfeljebb 10 mentés), vagy egy kiválasztott sort `OVERWRITE` felülír; mindkét rész törlése és felülírása megerősítéssel jár.
 
 | Kiválasztott hely | Jobb alsó gombok |
 |---|---|
@@ -110,3 +115,4 @@ Megerősítő ablak kérdezi meg, hogy elmented-e a játékállást. **(javaslat
 6. Az effektek hangereje a zenétől külön állítható.
 7. A `QUIT TO MAIN MENU` mindig rákérdez a mentésre; `THANKS, NAH` után a főmenü jelenik meg.
 8. A nyelv a beállításokban angolra és magyarra váltható, azonnal minden képernyőn; mentett választás nélkül a böngésző nyelve az alapérték.
+9. A pause menüben a futó játék seedje látszik, és a másolás gomb a vágólapra teszi.

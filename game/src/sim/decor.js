@@ -5,7 +5,7 @@
 import { DECORATIONS } from '../config/buildings.js';
 
 export const CHUNK = 16;               // cells per chunk side
-const CLEAR_RADIUS = 12;               // no decoration this close to the origin (start area)
+const CLEAR_RADIUS = 12;               // no decoration this close to a player's home (start area)
 const WEIGHTS = { forest: 3, 'tree-field': 3, 'bush-field': 3, lake: 1.5 };
 
 /** Small seeded PRNG (mulberry32). */
@@ -31,10 +31,12 @@ export class DecorMap {
   /**
    * @param {number} seed
    * @param {(i: number, j: number, w: number, d: number) => boolean} [blocked] cells taken by settlements and roads
+   * @param {{ i: number, j: number }[]} [homes] the players' start areas (single player: the origin)
    */
-  constructor(seed, blocked = () => false) {
+  constructor(seed, blocked = () => false, homes = [{ i: 0, j: 0 }]) {
     this.seed = seed;
     this.blocked = blocked;
+    this.homes = homes;
     /** @type {Map<string, Decoration[]>} */
     this.chunks = new Map();
   }
@@ -54,7 +56,7 @@ export class DecorMap {
       const def = DECORATIONS.find((d) => d.slug === slug);
       const i = cx * CHUNK + Math.floor(r() * (CHUNK - def.w + 1));
       const j = cz * CHUNK + Math.floor(r() * (CHUNK - def.d + 1));
-      if (Math.abs(i + def.w / 2) < CLEAR_RADIUS && Math.abs(j + def.d / 2) < CLEAR_RADIUS) continue;
+      if (this.homes.some((h) => Math.abs(i + def.w / 2 - h.i) < CLEAR_RADIUS && Math.abs(j + def.d / 2 - h.j) < CLEAR_RADIUS)) continue;
       if (list.some((o) => i < o.i + o.w && o.i < i + def.w && j < o.j + o.d && o.j < j + def.d)) continue;
       if (this.blocked(i, j, def.w, def.d)) continue;   // no forest or lake on a settlement or a road
       const turns = Math.floor(rng(hash(this.seed ^ 0x7a11, i, j))() * 4);

@@ -170,7 +170,7 @@ export function buildTechTree(ui, R, ctx) {
     } else {
       ui.text(bx, dy + 16, d.unlock ? money(d.unlock) : L.free, { size: 20, bold: true });
       if (!chk.ok) ui.text(bx, dy + 44, reasonText(chk.reason), { size: 13, color: T.c.bad });
-      ui.button(bx, dy + 70, 184, 44, S.unlock, () => { sim.unlock(slug); ctx.rebuild(); }, { style: 'filled', enabled: chk.ok });
+      ui.button(bx, dy + 70, 184, 44, S.unlock, () => { ctx.session.command({ type: 'unlock', slug }); ctx.rebuild(); }, { style: 'filled', enabled: chk.ok });
     }
     // Money changes while the page is open: redraw when the UNLOCK button's state would change.
     let timer = 0;

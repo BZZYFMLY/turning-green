@@ -3,3 +3,9 @@ node_modules/
 dist/
 __pycache__/
 *.pyc
+
+# Local Firebase settings (game/.env.local) and emulator data
+*.local
+.firebase/
+firebase-debug.log
+database-debug.log

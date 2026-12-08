@@ -10,7 +10,8 @@ import { S, nameOf, effectOf } from '../../strings.js';
 export function buildBuildingsPage(ui, R, ctx) {
   const { sim, memory, session } = ctx;
   const L = S.buildingsList;
-  const units = sim.units.filter((u) => !u.attached).sort((a, b) => a.id - b.id);
+  // Only the own buildings (spec/multiplayer.md: the markers show the own buildings only).
+  const units = sim.me.units.filter((u) => !u.attached).sort((a, b) => a.id - b.id);
   const cardH = 66, gap = 8, top = R.y + 24;
   const visible = Math.max(1, Math.floor((R.y + R.h - top + gap) / (cardH + gap)));
   const maxScroll = Math.max(0, units.length - visible);

@@ -1,0 +1,194 @@
+// Lobby of a multiplayer room (spec/new-game.md#többjátékos-fül, plan C 5.): the room code to send to the others,
+// the players who joined, and START GAME for the creator. When the creator starts, every browser in the room opens
+// the game at once (the room's meta turns to 'running' with the player order and the start time on the server).
+// LEAVE (or Esc) leaves the lobby and goes back to the new game screen; the creator's LEAVE closes the room, and the
+// others are sent back with a message. Closing the browser tab does the same (onDisconnect). The creator can switch
+// the room between public (in the list of open rooms) and private (code only).
+import Phaser from 'phaser';
+import { Ui, T } from '../ui/Ui.js';
+import { gridBackground } from '../ui/background.js';
+import { copyText } from '../ui/domInput.js';
+import { S } from '../strings.js';
+import { settings } from '../state/settingsStore.js';
+import { PLAYER_COLORS } from '../config/players.js';
+import { useEmulator } from '../net/config.js';
+import { MAX_PLAYERS } from '../sim/simulation.js';
+import { watchRoom, leaveRoom, startRoom, playerOrder, leaveOnDisconnect, setVisibility } from '../net/rooms.js';
+
+const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
+
+export class LobbyScene extends Phaser.Scene {
+  constructor() { super('Lobby'); }
+
+  /** @param {{ conn: import('../net/connection.js').Connection, code: string }} data */
+  init(data) {
+    this.conn = data.conn;
+    this.code = data.code;
+  }
+
+  create() {
+    this.ui = new Ui(this);
+    this.meta = null;
+    this.players = null;
+    this.error = '';
+    this.starting = false;
+    this.entering = false;
+    this.startWrite = null;
+    this.left = false;
+    this.needsBuild = true;
+    this.onResize = () => { this.needsBuild = true; };
+    this.scale.on('resize', this.onResize);
+    this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
+    this.input.keyboard.on('keydown-ESC', () => this.leave());
+    this.offRoom = watchRoom(this.conn, this.code, (meta, players) => this.onRoom(meta, players));
+    /** cancels the leave-on-disconnect (set once the creator is known) */
+    this.offDisconnect = null;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.offRoom();
+      this.offDisconnect?.();
+      this.offLang();
+      this.scale.off('resize', this.onResize);
+    });
+  }
+
+  update() {
+    if (this.needsBuild) { this.needsBuild = false; this.build(); }
+  }
+
+  onRoom(meta, players) {
+    if (this.left) return;
+    this.meta = meta;
+    this.players = players;
+    // The creator deleted the room (or closed it, before rooms were deleted): back to the tab with a notice.
+    if (!meta || meta.state === 'closed') {
+      if (meta?.creator === this.conn.uid) return;
+      this.left = true;
+      this.scene.start('NewGame', { tab: 'multi', notice: S.lobby.closed });
+      return;
+    }
+    if (meta.state === 'running') { this.enterGame(); return; }
+    this.offDisconnect ??= leaveOnDisconnect(this.conn, this.code, meta.creator === this.conn.uid, meta.slot);
+    this.needsBuild = true;
+  }
+
+  /**
+   * The game started: opens it with the room's settings as the server stored them. The creator's own browser first
+   * shows its start write with a local estimate of the server time; every browser must use the server's value, so
+   * the creator waits for the server's answer and everyone reads the meta from the server.
+   */
+  enterGame() {
+    if (this.entering) return;
+    this.entering = true;
+    const { D, db } = this.conn;
+    (this.startWrite ?? Promise.resolve())
+      .then(() => D.get(D.ref(db, `rooms/${this.code}/meta`)))
+      .then((snap) => {
+        const meta = snap.val();
+        if (this.left || !this.sys.isActive()) return;
+        if (!meta || typeof meta.startAt !== 'number' || !Array.isArray(meta.order)) { this.entering = false; return; }
+        if (!meta.order.includes(this.conn.uid)) { this.error = S.lobby.notIn; this.needsBuild = true; return; }
+        this.left = true;
+        this.offDisconnect?.();   // in the game the company keeps running: closing the tab no longer leaves the room
+        this.offDisconnect = null;
+        this.scene.start('Game', { net: { conn: this.conn, code: this.code, seed: meta.seed, order: meta.order, startAt: meta.startAt } });
+      })
+      .catch(() => { this.entering = false; });
+  }
+
+  get isCreator() { return this.meta?.creator === this.conn.uid; }
+
+  build() {
+    const ui = this.ui;
+    const L = S.lobby;
+    ui.clear();
+    const W = this.scale.width, H = this.scale.height;
+    gridBackground(ui, W, H);
+    const left = Math.max(32, Math.round(W * 0.08));
+    const contentW = Math.min(W - left * 2, 980);
+    const right = left + contentW;
+
+    let y = Math.max(40, Math.round(H * 0.08));
+    ui.text(left, y, L.title, { size: 44, bold: true, color: T.c.accent });
+    y += 90;
+
+    // Room code, large, with a copy button.
+    ui.text(left, y, L.code, { size: 15, bold: true, color: T.c.accent });
+    y += 28;
+    const codeText = ui.text(left, y, this.code, { size: 40, bold: true, color: T.c.text });
+    const copy = ui.button(Math.round(left + codeText.width + 20), y + 4, 130, 40, L.copy, () => {
+      copyText(this.code).then((ok) => {
+        if (!ok || !copy.label.scene) return;
+        copy.setLabel(L.copied);
+        this.time.delayedCall(1200, () => { if (copy.label.scene) copy.setLabel(L.copy); });
+      });
+    }, { style: 'outline', size: 14 });
+    y += 60;
+    if (this.meta) ui.text(left, y, S.seedInfo(this.meta.seed), { size: 14, color: T.c.dim });
+    y += 30;
+    // Public (listed) or private (code only); the creator switches it.
+    const isPublic = this.meta?.visibility === 'public';
+    const vis = ui.text(left, y, isPublic ? L.public : L.private, { size: 14, bold: true, color: isPublic ? T.c.accent : T.c.text });
+    if (this.isCreator && this.meta?.state === 'lobby') {
+      ui.button(Math.round(left + vis.width + 16), y - 8, 220, 32, isPublic ? L.makePrivate : L.makePublic, () => this.toggleVisibility(), { style: 'outline', size: 12, enabled: !this.switching });
+    }
+    y += 32;
+    ui.text(left, y, L.hint, { size: 13, color: T.c.dim, wrap: contentW });
+    y += 44;
+
+    // Players in the game's order: colour, name, creator / you.
+    const order = playerOrder(this.meta, this.players);
+    const g = ui.graphics();
+    g.lineStyle(2, T.accent, 1);
+    g.lineBetween(left, y, right, y);
+    y += 24;
+    ui.text(left, y, L.players(order.length, MAX_PLAYERS), { size: 15, bold: true, color: T.c.accent });
+    y += 36;
+    order.forEach((id, k) => {
+      const dot = ui.graphics();
+      dot.fillStyle(PLAYER_COLORS[k % PLAYER_COLORS.length], 1);
+      dot.fillCircle(left + 9, y + 11, 7);
+      const tags = [id === this.meta?.creator ? L.creator : '', id === this.conn.uid ? S.players.you : ''].filter(Boolean);
+      ui.text(left + 28, y, `${S.players.name(k + 1)}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: 18, bold: id === this.conn.uid, color: css(PLAYER_COLORS[k % PLAYER_COLORS.length]) });
+      y += 34;
+    });
+    y += 20;
+
+    if (this.error) ui.text(left, y, this.error, { size: 15, color: T.c.bad, wrap: contentW });
+    else if (this.meta && !this.isCreator) ui.text(left, y, L.waiting, { size: 15, color: T.c.dim });
+    if (this.isCreator && !this.error) {
+      ui.button(right - 240, y - 8, 240, 50, `${L.start}  >`, () => this.start(), { style: 'filled', size: 18, enabled: !this.starting && order.length >= 1 });
+    }
+
+    ui.button(left, H - Math.max(32, Math.round(H * 0.06)) - 50, 180, 50, L.leave, () => this.leave(), { style: 'outline', size: 18 });
+  }
+
+  start() {
+    if (!this.isCreator || this.starting) return;
+    this.starting = true;
+    this.needsBuild = true;
+    this.startWrite = startRoom(this.conn, this.code, playerOrder(this.meta, this.players));
+    this.startWrite.catch((e) => {
+      this.starting = false;
+      this.error = S.newGameScreen.errors.offline(e?.message ?? e, useEmulator);
+      this.needsBuild = true;
+    });
+  }
+
+  toggleVisibility() {
+    if (!this.isCreator || this.switching || !this.meta) return;
+    this.switching = true;
+    this.needsBuild = true;
+    setVisibility(this.conn, this.code, this.meta.visibility === 'public' ? 'private' : 'public', this.meta.seed)
+      .catch((e) => { this.error = S.newGameScreen.errors.offline(e?.message ?? e, useEmulator); })
+      .finally(() => { this.switching = false; this.needsBuild = true; });
+  }
+
+  leave() {
+    if (this.left) return;
+    this.left = true;
+    this.offDisconnect?.();
+    this.offDisconnect = null;
+    if (this.meta?.state === 'lobby') leaveRoom(this.conn, this.code, this.isCreator, this.meta.slot);
+    this.scene.start('NewGame', { tab: 'multi' });
+  }
+}

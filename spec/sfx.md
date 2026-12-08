@@ -6,17 +6,23 @@ Kapcsolódó specek: [Pause menü – Settings](./pause-menu.md#settings) (hange
 
 ## Hangok
 
-Hét hang van; mindegyik elkészült.
+Tizenhárom hang van; mindegyik elkészült.
 
 | Hang | Fájl | Mikor szól |
 |---|---|---|
-| Háttérzene | `assets/music/zene.mp3` | a főmenüben és játék közben, folyamatosan (ismétlődve) |
+| Háttérzene | `assets/music/zene.mp3` („Turnin' Green”) | a főmenüben és játék közben, folyamatosan (ismétlődve) |
+| Háttérzene (választható) | `assets/music/lonepeak-dual-air.mp3` („Dual Air”, LonePeakMusic) | ha a játékos a beállításokban ezt választja (`ZENESZÁM`) |
+| Háttérzene (választható) | `assets/music/mojo-rock-solid.mp3` („Rock-Solid”, Mojo Soundtrack) | ha a játékos a beállításokban ezt választja (`ZENESZÁM`) |
 | Kamion | `assets/sfx/truck.mp3` | a markoló (kotró) mozgása közben; a járművek állnak, ezért náluk nem szól (jóváhagyva) |
 | Gyár | `assets/sfx/factorysound.mp3` | a gyárak működése közben |
 | Szélerőmű | `assets/sfx/windmill.mp3` | a szélerőmű forgása közben |
 | Első lerakás | `assets/sfx/elsolerakas.mp3` | építéskor, amikor az épület lekerül |
 | Második lerakás | `assets/sfx/masodiklerakas.mp3` | építéskor, amikor az épület lekerül |
 | Markoló | `assets/sfx/excavator.mp3` | a kotró markolása közben |
+| Eső | `assets/sfx/rain.mp3` | amíg esik (ismétlődve) |
+| Mennydörgés | `assets/sfx/thunder.mp3` | viharban, minden villám után |
+| Repülő | `assets/sfx/plane.mp3` | amikor egy repülőgép elhalad a kamera közelében |
+| Szél | `assets/sfx/wind.mp3` | játék közben véletlenszerűen, néha |
 
 ## Szabályok
 
@@ -26,6 +32,12 @@ Hét hang van; mindegyik elkészült.
 - **(javaslat) Gépzaj a pályán:** a gyár, a szélerőmű és a kotró hangja (markoló- és motorhang) térbeli: csak a kamera közelében hallható, a távolsággal halkul. Típusonként egyszerre legfeljebb egy hurok szól, a legközelebbi működő példány helyéről; így 50 gyár sem ad 50 egymásra szóló hangot.
 - **(javaslat)** A gép hangja csak akkor szól, ha az épület működik: alapanyaghiánynál a termelés arányában halkabb, leállt épületnél (nincs alapanyag, kevés energia miatt leállt, kikapcsolva) elhallgat.
 - **(javaslat)** Szünetben és nyitott pause menüben a gépzajok elhallgatnak, a zene halkabban tovább szól.
+- **Zeneválasztás (2026-12-08):** három zeneszám van; a beállításokban (`ZENESZÁM`) választható, a választás megmarad.
+- **Eső (2026-12-08):** az eső hangja a szimuláció időjárását követi (minden részecskeszinten): az eső erősségével együtt erősödik és halkul, viharban kicsit hangosabb. Szünetben és nyitott pause menüben fél hangerővel szól tovább.
+- **Vihar (2026-12-08):** a záporok egy része zivatar ([Részecske-extrák](./lighting-shadows-particles.md#részecske-extrák-megvalósítva)). Minden villám után 0,3–1,8 s késéssel szól a mennydörgés, az esőhang fölött, véletlen hangerővel és hangmagassággal.
+- **Repülő (2026-12-08):** minden repülőgép egyszer szól, kb. 2 mp-cel azelőtt, hogy a kamerához a legközelebb ér, így a hang csúcsa az elhaladásra esik. A hangerő a legkisebb távolsággal csökken; 220 m-en túl nem hallatszik.
+- **Szél (2026-12-08):** játék közben 30–90 mp-enként véletlenszerűen egy széllökés, kicsit eltérő hangerővel és hangmagassággal.
+- Az eső, a mennydörgés, a repülő és a szél effekt: az `SFX VOLUME` állítja. Szünetben új mennydörgés, repülő és szél nem indul.
 - A böngésző csak felhasználói művelet után enged hangot: a zene az első kattintás vagy billentyűleütés után indul.
 
 ## Elfogadási feltételek
@@ -34,7 +46,12 @@ Hét hang van; mindegyik elkészült.
 2. Az effektek hangereje a zenétől külön állítható.
 3. Épület lerakásakor lerakáshang szól.
 4. Működő gyár, szélerőmű és kotró közelében a hozzá tartozó hang hallható; leállt épületnél nem.
+5. A beállításokban a három zeneszám közül választható; a választott szól.
+6. Esőben szól az eső hangja, és elhallgat, ha eláll.
+7. Viharban villámlás után mennydörgés hallható.
+8. A kamera közelében elhaladó repülőgép hangja hallható.
+9. Játék közben időnként szélzúgás hallható.
 
 ## Nyitott kérdések
 
-- **Licenc:** a hangfájlok forrása és licence nincs rögzítve; a publikálás előtt tisztázandó.
+- **Licenc:** a hangfájlok forrása és licence nincs rögzítve; a publikálás előtt tisztázandó. A 2026-12-08-án hozzáadott fájlok eredeti címei: „LonePeakMusic - Dual Air”, „Background Music for Trailers Sports and Action Videos - Mojo Soundtrack - Rock-Solid Music for Videos”, „Rain Sounds 15 seconds soundtrack - Teodor MIHALACHE”, „Thunder Sound effect - MrSoundtabel”, „Plane Sound Effect #4”, „Wind sound effect”.

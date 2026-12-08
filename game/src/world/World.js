@@ -12,6 +12,8 @@
 import * as THREE from 'three';
 import { DEF, footprintOf, yawOf } from '../config/buildings.js';
 import { CELL, footprintCenter, anchorAt } from './grid.js';
+import { OwnerFrames } from './OwnerFrames.js';
+import { playerColor } from '../ui/players.js';
 import { CameraRig } from './CameraRig.js';
 import { UnitViews } from './UnitViews.js';
 import { DecorLayer } from './DecorLayer.js';
@@ -81,6 +83,7 @@ export class World {
     this.decor = new DecorLayer({ lib, sim, root: this.root, fx: this.fx });
     this.settlements = new SettlementLayer({ lib, sim, root: this.root, smoke: this.smoke });
     this.traffic = new TrafficLayer({ lib, sim, root: this.root });
+    this.owners = new OwnerFrames(this.root, sim, (id) => playerColor(sim, id));
     this.air = new AirTrafficLayer({ lib, root: this.root, heightAt: (x, z) => sim.settlements.heightAt(x, z) });
 
     this.raycaster = new THREE.Raycaster();
@@ -101,6 +104,7 @@ export class World {
     const offDestroy = sim.on('destroy', (e) => {
       const c = this.units.center(e.unit.id);
       this.units.remove(e.unit);
+      this.owners.removed(e.unit.id);
       if (c) this.fx.burst(e.unit.size, c);
     });
     this.offSim = () => { offBuild(); offDestroy(); };
@@ -317,6 +321,7 @@ export class World {
       renderDistance: this.renderDistance,
       cameraDistance: this.camera.position.distanceTo(t),
       darken: this.fx?.darken ?? 0,
+      flash: this.fx?.flash ?? 0,
     });
 
     this.units.updateBounds();
@@ -338,6 +343,7 @@ export class World {
     this.offSim?.();
     this.offSettings?.();
     this.units.dispose();
+    this.owners.dispose();
     this.decor.dispose();
     this.settlements.dispose();
     this.traffic.dispose();

@@ -45,14 +45,27 @@ jobs:
         working-directory: game
         run: npm run simulate
 
+      # Multiplayer command log: the simulation must replay bit for bit (plans/multiplayer-plan-firebase-only.md).
+      - name: Check determinism
+        working-directory: game
+        run: npm run determinism
+
       - name: Type check
         working-directory: game
         run: npm run typecheck
 
+      # Multiplayer (spec/multiplayer.md): the Firebase web app's settings come from the repository variables
+      # (Settings → Secrets and variables → Actions → Variables). They identify the project, they are not secrets;
+      # access is guarded by database.rules.json. Without them (e.g. another fork) the game is single player only.
       - name: Build game for GitHub Pages
         working-directory: game
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_DATABASE_URL: ${{ vars.VITE_FIREBASE_DATABASE_URL }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: |
           BASE_PATH="${PAGES_BASE_PATH%/}/"
           npm run build -- --base="$BASE_PATH"

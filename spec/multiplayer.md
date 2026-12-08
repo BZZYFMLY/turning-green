@@ -1,0 +1,116 @@
+# Többjátékos mód
+
+> **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/multiplayer-plan.md).
+>
+> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is, névtelen belépéssel: szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. Hátra van: Google-belépés és profilok, szavazások (sebesség, szünet, kiesés), ellenőrzőpontok, a többség állapotára való visszaállás, visszatérés egy félbehagyott játékba, chat, barátok. Lásd [Helyi tesztelés](#helyi-tesztelés).
+
+Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Technológiai stack](./tech-stack.md) · [Főmenü](./main-menu.md) · [Pause menü](./pause-menu.md) · [Irányítópult](./dashboard.md)
+
+## Áttekintés
+
+- A többjátékos mód **kiegészíti** az egyjátékos módot, nem váltja ki. Az egyjátékos mód továbbra is szerver nélkül, a GitHub Pagesről működik.
+- 2–8 játékos játszik **egy közös pályán**, valós időben (jóváhagyva 2026-12-08; korábban 2–4). Mindenki a saját **cégét** építi.
+- Belépés **csak Google-fiókkal**. Vendég és e-mail/jelszó belépés nincs. Korhatár-nyilatkozat nincs; a Google-fiók saját szabályai érvényesek.
+  - **Most (jóváhagyva, 2026-12-08, átmenetileg):** névtelen belépés (Firebase Anonymous Authentication), helyben az emulátoron és élesben is. Minden böngészőlap új játékos; a lap újratöltése után a játékos ugyanaz marad, de egy elkezdett játékba még nem lehet visszatérni. A Google-belépés az 5. fázisban jön, és felváltja a névtelent.
+- A háttérszolgáltatás a **Firebase** (Authentication + Realtime Database); saját játékszerver nincs.
+
+## Mi saját és mi közös
+
+| Saját (játékosonként) | Közös |
+|---|---|
+| pénz, központi készlet és raktárkapacitás, tech tree, épületek, eladási tartalékok, szén-díj | a pálya és a díszítő elemek (a szoba `seed`-jéből) |
+| **CO₂-szám** – ugyanazok a szabályok, mint egyjátékos módban: 100% = 6 240 pont, 15%-tól figyelmeztetés, 20%-nál kiesés ([game-dilemma](./game-dilemma.md#co₂-szám-a-hud-on)) | a játékidő |
+| a köd a saját kibocsátásból **(javaslat)** | az **időjárás**: mindenkinél ugyanakkor esik az eső és a hó, és ugyanúgy hat a szélturbinákra és a napelemekre |
+| | a **piaci telítődés**: aki sokat ad el egy termékből, mindenkinek lenyomja az árát |
+
+- A gáztisztító csak a **saját** épületek kibocsátását csökkenti.
+- Más játékos épületét nem lehet lebontani, kikapcsolni, és nem lehet rá csatolmányt tenni; megnézni lehet. Az adatablak és a pálya jelzi a tulajdonost ([lehelyezett épület](./dashboard.md#tulajdonos-többjátékos-mód-jóváhagyva-2026-12-08)).
+
+## Kezdés és hely a pályán
+
+- Minden játékos a kezdő pumpjackkel és raktárral indul, **legalább 1000 mezőre** (5 km) a többiektől (jóváhagyva 2026-12-08; korábban 3000).
+  - A távolság a `game/src/config/balance.js` `homeSpacing` értéke. A kezdőhelyek egy ekkora rácson vannak: az 1. játékos a (0, 0)-n, a 2–4. az első négyzet többi sarkán, az 5–8. a harmadik oszlopban és sorban (3 × 3-as rács, egy sarok üres). A seed tengelyenként legfeljebb `homeJitter` (100) mezővel tolja őket, úgy, hogy két kezdőhely sosem kerül közelebb a beállított távolságnál. Négy játékosig a kezdőhelyek ugyanazok, mint a 8 fős rács előtt.
+  - A kezdőhelyek a szoba `seed`-jéből és a játékosok számából számolódnak.
+- Minden kezdőhely rajta van az úthálózaton: a kezdőépületek akkor is bekötést kapnak a legközelebbi települési úthoz, ha az 600 m-nél messzebb van, legfeljebb 2 km-re ([ipari utak](./buildings-and-tech-tree.md#települések-és-utak)).
+- A játékosok sorrendje a lobby sorrendje (a létrehozó az első); ez adja a színüket (kék, narancs, lila, sárga, türkiz, rózsaszín, fehér, barna) és a nevüket (`N. JÁTÉKOS`), amíg nincsenek profilok.
+- **Nincs saját terület:** bárki építhet a másik játékos környékére is. Csak a foglalt mező és a meglévő távolsági szabály korlátoz. Ha ketten ugyanoda építenének, aki előbb adta ki a parancsot, az nyer; a másik hibaüzenetet kap.
+- A kamera kezdetben a **saját területen** áll. A HUD kis játékoslistájáról és az irányítópult [`RANKING`](./dashboard.md#ranking-csak-többjátékos-módban) lapjáról a kamera **odaugorhat** bármelyik játékos kezdőhelyére.
+- A HUD épületjelölői (a `BUILDINGS` oldal szem ikonja) **csak a saját épületeket** mutatják.
+
+## Idő, sebesség, szünet
+
+- Egyéni szünet nincs: a pause menü megnyitása többjátékos módban **nem állítja meg** a játékot (eltér az egyjátékos [pause menütől](./pause-menu.md)).
+- **Sebességváltás (1×/2×/5×), közös szünet és folytatás szavazással:** bármelyik bent lévő játékos javasolhatja; 20 mp a szavazásra **(javaslat)**; **aki nem szavaz, igennel szavaz**; a bent lévők többsége kell; egyenlőségnél marad a régi állapot. Egyszerre egy szavazás fut; a kiesés utáni szavazás elsőbbséget kap.
+- Ha egy játékos kapcsolata megszakad, a játék legfeljebb 60 mp-re megáll **(javaslat)**, aztán folytatódik nélküle.
+- **Most:** a szavazás még nincs meg, ezért többjátékos módban a játék mindig **1×** sebességgel megy, és nem lehet megállítani. A sebesség- és szünetgombok (és az 1/2/3 billentyű) helyett üzenet jelenik meg: `Többjátékos módban egyelőre 1× sebességgel megy a játék…`. A pause menü megnyitása nem állítja meg a játékot. A játékidő a szerver órájából számolódik a szoba indításától, így minden böngészőben ugyanott tart.
+
+## Távollét
+
+- A távol lévő játékos cége **tovább működik**: termel, fogy a készlete, nő a CO₂-ja, és ha eléri a 20%-ot, kiesik.
+- A távollét önmagában nem kiesés. Csak a 20% CO₂ vagy a `KILÉPÉS` gomb ejti ki a játékost.
+- Ha senki nincs jelen, a játék áll.
+
+## Kiesés és a játék vége
+
+1. Akinek a CO₂-ja eléri a 20%-ot, **kiesik**: a `GAME OVER` ablak jelenik meg neki (a túlélt napokkal, mentés és `FOLYTATÁS` gomb nélkül), a cége leáll, a pénze rögzül. Nézőként maradhat és chatelhet, vagy kiléphet.
+2. **Minden kiesésnél** a játék megáll, és megkérdezi a bent maradtakat: „X kiesett. Folytatjátok a játékot?” (`FOLYTATÁS` / `BEFEJEZÉS`). A többség dönt; egyenlőségnél vége; aki 30 mp-ig nem szavaz, az folytatásnak számít.
+3. Ha **csak egy játékos maradt**, a játék automatikusan véget ér.
+4. A végén az eredménytábla az **összes** játékost (a kiesetteket is) a **pillanatnyi pénz** szerint rangsorolja; egyenlőségnél a több túlélt nap dönt. Oszlopok: helyezés, név, pénz, túlélt napok, CO₂ %, kiesett-e.
+5. Aki a `KILÉPÉS` gombbal végleg kilép, kiesettnek számít a kilépéskori értékeivel.
+
+## Közös parancsnapló és hitelesség
+
+- A játékállapotot senki nem írja közvetlenül: minden lépés (építés, bontás, eladás, feloldás, be/ki kapcsolás, tartalék, szavazás) **parancs** a szoba közös naplójában. A saját parancs **1 mp** késéssel hajtódik végre, hogy minden böngészőbe időben odaérjen.
+  - Minden bejegyzés megmondja, melyik tickben (0,1 mp-es lépés) hajtódik végre: az író a saját tickje + 1 mp értéket írja be. A szerver csak olyan bejegyzést fogad el, amelynek tickje a szerver órája szerint 0,2–5 mp-cel a jövőben van, így múltbeli parancsot senki sem írhat, és más nevében sem írhat senki.
+  - Egy tickben több parancs a bejegyzések kulcsának sorrendjében hajtódik végre, mindenkinél ugyanúgy.
+  - A saját épület lerakása után az épület 1 mp múlva jelenik meg. Ha a szimuláció elutasítja a parancsot (pl. nincs elég pénz, foglalt hely, másik játékos épülete), az ok rövid üzenetben jelenik meg.
+  - Ha egy bejegyzés túl későn érkezik egy böngészőbe (a tickje már lefutott), az a böngésző a seedből újraépíti a játékot, és a teljes naplót újra lejátssza.
+  - Aki később nyitja meg a játékot, vagy akinek a lapja lemaradt, gyorsítva utoléri a szoba idejét.
+- **Minden böngésző minden játékost futtat** ugyanabból a naplóból, ugyanazzal a szimulációval. Ehhez a szimulációnak minden böngészőben **bitre azonos** eredményt kell adnia (determinizmus).
+- Naponta mindenki közzéteszi az állapota ellenőrző összegét (hash). **Ahol a többség egyezik, az érvényes**; az eltérő böngésző visszaáll rá.
+  - **Most:** a hash-ek összevetése megvan; az eltérő böngésző üzenetet kap (`A játékod a(z) n. nap végén eltér a többiekétől (deszinkron).`), de még nem áll vissza a többség állapotára.
+  - **Két játékosnál** eltérés esetén a szoba létrehozójának állapota érvényes.
+  - **Döntetlennél** (4 játékosnál 2–2, 6-nál 3–3, 8-nál 4–4) a két állapot közül az érvényes, amelyikben a játékosok pénzének **mediánja kisebb**; ha a két medián pontosan egyenlő, a szoba létrehozójáé.
+  - Mindkét vitás esetben az eredménytábla „vitatott” jelzést kap.
+- A szimuláció **JavaScript**, és **egyetlen** szimulációs kód szolgálja ki az egyjátékos és a többjátékos módot. Tartalékok (részleges vagy teljes Rust/WebAssembly, a teljes szimuláció Web Workerben) a [terv 4.10 pontja](../plans/multiplayer-plan-firebase-only.md) szerint, csak mérhető ok esetén.
+
+## Közösség
+
+- **Profil:** az első belépéskor választott játékosnév (név#címke) és szín; a Google-fiók valódi neve és képe nem jelenik meg mások előtt **(javaslat)**.
+- **Barátok:** jelölés név#címke alapján, elfogadás, elutasítás, törlés, tiltás; online állapot (offline / online / lobbyban / játékban), csak barátoknak látható.
+- **Szobák:** létrehozás (név, láthatóság, 2–8 játékos, seed), meghívás barátnak vagy kóddal/linkkel, gyors játék, nyilvános szobalista, lobby „kész” jelzéssel ([új játék képernyő és lobby](./new-game.md#többjátékos-fül)).
+  - **Most (2026-12-08):** létrehozás seeddel és láthatósággal (nyilvános / privát), csatlakozás kóddal (nyilvános és privát szobához is), a nyilvános lobbyk görgethető, élő listája, lobby a létrehozó indításával. A létrehozó kilépése vagy lapjának bezárása megszünteti a szobát.
+- **Legfeljebb 10 szoba egyszerre (jóváhagyva, 2026-12-08):** lobbyk és futó játékok együtt. Ha mind foglalt, a `SZOBA LÉTREHOZÁSA` hibaüzenetet ad (`Mind a 10 szoba foglalt. Csatlakozz egyhez a listából, vagy próbáld újra később.`); meglévő szobához csatlakozni ilyenkor is lehet. A korlátot a jogosultsági szabályok őrzik (10 szobahely, `slots/0..9`), nem csak a felület.
+- **Az üres szoba törlődik (jóváhagyva, 2026-12-08):** ha mindenki kilépett, a szoba a naplójával, hash-eivel és listabejegyzésével együtt törlődik, a helye felszabadul. Üres a szoba, ha:
+  - a lobbyban nincs játékos, vagy a létrehozó kilépett belőle (vagy bezárta a lapját): ez azonnal törli;
+  - a futó játékban 30 mp-e senki nincs bent (aki a `KILÉPÉS A FŐMENÜBE` gombbal kilépett vagy bezárta a lapját, nincs bent; az indulás utáni első 30 mp-ben nem számít üresnek, amíg a lapok megnyitják a játékot);
+  - a lobby 1 óra alatt sem indult el (a létrehozó lapja kilépés nélkül szűnt meg).
+  - Saját szerver nincs, ezért a törlést egy böngésző végzi: aki utolsóként lép ki a gombbal, vagy ha az utolsó csak bezárta a lapját, a következő, aki megnyitja a `TÖBBJÁTÉKOS` fület vagy szobát hoz létre. Üres szobát a szabályok szerint bárki törölhet, nem üreset senki (a lobbyt a létrehozója igen).
+  - Egy elhagyott játékba nem lehet visszatérni; ha a visszatérés elkészül, ez a szabály felülvizsgálandó (a törlés a félbehagyott játékot is viszi).
+- **Chat:** szobachat (lobby és játék), közvetlen üzenet barátok között; max. 200 karakter, 1 üzenet/mp. **Kötelező trágárságszűrő:** a trágár szavak csillagozva jelennek meg, trágár játékosnév nem választható. A közvetlen üzenetek **30 napig** maradnak meg.
+
+## Helyi tesztelés
+
+- A `game/` mappában az **`npm run mp`** egy terminálban elindítja a Firebase-emulátort (Auth 9099, Realtime Database 9000, felület 4000; Java 11+ kell) és a játékot (`npm run dev`). Ha az emulátor már fut, csak a játékot indítja. Ctrl+C mindkettőt leállítja.
+- Külön is indítható: `npm run emulators`, majd `npm run dev`.
+- Két böngészőlapban: `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` → az egyikben `SZOBA LÉTREHOZÁSA`, a másikban csatlakozás a listából vagy a kóddal, aztán `JÁTÉK INDÍTÁSA`.
+- **`npm run nettest`** (futó emulátor mellett): két-három kliens a szobákat, a nyilvános listát, a láthatóságot, a parancsnaplót és a jogosultsági szabályokat ellenőrzi, és hogy a két kliens állapota ugyanannál a ticknél ugyanazt a hash-t adja.
+- A Firebase-beállítások helye `game/.env.local` (minta: `game/.env.example`); a `VITE_FIREBASE_EMULATOR=1` az emulátorra kapcsol. A jogosultsági szabályok a gyökér `database.rules.json`-jában vannak; az emulátor ezeket használja.
+
+## Éles változat
+
+- A GitHub Pages build a repó **változóiból** (Settings → Secrets and variables → Actions → Variables: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`) kapja a Firebase-beállításokat. Ezek nem titkok: a projektet azonosítják, a hozzáférést a szabályok védik. Ahol nincsenek beállítva (pl. egy másik fork), a játék egyjátékos marad.
+- Projekt: `turning-green-game`, Realtime Database `europe-west1`. A szabályokat (`database.rules.json`) a `firebase deploy --only database` teszi ki; csak a projekt gazdájának kérésére.
+- **Ismert korlátok (2026-12-08):** fix 1× sebesség szünet nélkül; eltérésnél nincs visszaállás; egy elkezdett játékba nem lehet visszatérni; legfeljebb 10 szoba × 8 játékos; az ingyenes (Spark) csomag legfeljebb 100 egyidejű kapcsolatot enged.
+
+## Elfogadási feltételek
+
+1. Az egyjátékos mód a többjátékos mód nélkül, Firebase-beállítás nélkül is változatlanul működik és buildel.
+2. A felület minden játékmódosító lépése parancsként megy a szimulációhoz (`src/sim/commands.js`); a felület nem hívja közvetlenül a szimuláció módosító függvényeit.
+3. A `npm run determinism` (a `game/` mappában) zöld: a `src/sim/` és a `src/config/` nem használ böngészőfüggő matematikát; egy botos játék naplójának lejátszása és egy ellenőrzőpontból folytatott futás napról napra ugyanazt a hash-t adja.
+4. A [`study/multiplayer-ledger/`](../study/multiplayer-ledger/) oldal Chrome-ban, Edge-ben és Firefoxban, a fő szálon és Web Workerben is a Node-ban kapott hash-t mutatja.
+5. Két-három böngészőből egy szobában játszva mindenki ugyanazokat az épületeket, pénzeket és CO₂-értékeket látja; egy szándékosan elrontott kliens a többség állapotára áll vissza.
+6. Kiesésnél, sebesség- és szünetjavaslatnál a szavazás a fenti szabályok szerint dől el, mindenkinél ugyanúgy.
+7. Az `npm run nettest` futó emulátor mellett zöld: más nevében, a szobán kívülről és a múltba írt parancsot a szerver elutasítja; a két kliens ugyanannál a ticknél ugyanazt a hash-t adja.
+8. Négy és nyolc játékosnál bármely két kezdőhely legalább `homeSpacing` mezőre van egymástól, és minden kezdőhelynek van útja egy településhez (`npm run simulate`).
+9. A 11. szoba létrehozását a szerver elutasítja; a lobbyt elhagyó létrehozó és a játékot utolsóként elhagyó játékos után a szoba törlődik, a helye felszabadul (`npm run nettest`).

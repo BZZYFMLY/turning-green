@@ -1,10 +1,9 @@
-// Main menu (spec/main-menu.md): title, NEW GAME / CONTINUE / SETTINGS / WIKI, divider, three save cards.
+// Main menu (spec/main-menu.md): title, then NEW GAME / SETTINGS / TUTORIAL / WIKI under each other. NEW GAME opens the new game screen
+// (NewGameScene), which also holds the save cards and CONTINUE (spec/new-game.md#mentések).
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
-import { drawSaveCards } from '../ui/dialogs.js';
 import { buildSettings, settingsHeight } from '../ui/SettingsPanel.js';
-import { slotInfo, loadSlot } from '../state/saveStore.js';
 import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 
@@ -14,8 +13,6 @@ export class MainMenuScene extends Phaser.Scene {
   create() {
     this.ui = new Ui(this);
     this.modalUi = new Ui(this, 500);
-    this.selected = null;
-    this.error = '';
     this.settingsOpen = false;
     this.arrowTween = null;
     this.needsBuild = true;
@@ -37,46 +34,42 @@ export class MainMenuScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     gridBackground(ui, W, H);
     const left = Math.max(32, Math.round(W * 0.08));
-    const contentW = Math.min(W - left * 2, 980);
     const titleSize = Math.max(56, Math.min(120, Math.round(H * 0.12)));
-    const titleY = Math.round(H * 0.36) - titleSize;
+    // Title, then the buttons under each other (NEW GAME, SETTINGS, TUTORIAL, WIKI), the whole block centred vertically.
+    const btnH = 52, gap = 12, items = 4;
+    const blockH = Math.round(titleSize * 2.05) + 40 + items * btnH + (items - 1) * gap;
+    const titleY = Math.max(24, Math.round((H - blockH) / 2));
     ui.text(left, titleY, S.title[0], { size: titleSize, bold: true, color: T.c.accent });
     ui.text(left, Math.round(titleY + titleSize * 1.05), S.title[1], { size: titleSize, bold: true, color: T.c.accent });
 
-    const by = Math.round(titleY + titleSize * 2.35);
-    // NEW GAME: filled with the title colour, small arrow that animates on hover.
-    const probe = this.add.text(0, 0, S.newGame, { fontFamily: T.font, fontSize: '18px', fontStyle: 'bold' });
-    const ngW = Math.max(200, Math.ceil(probe.width) + 80);   // room for the label and the arrow
+    let by = Math.round(titleY + titleSize * 2.05) + 40;
+    // Every button as wide as the widest label; labels left-aligned so the column reads as a list.
+    const labels = [S.newGame, `⚙  ${S.settings}`, `?  ${S.tutorialNav}`, `☰  ${S.wiki}`];
+    const probe = this.add.text(0, 0, '', { fontFamily: T.font, fontSize: '18px', fontStyle: 'bold' });
+    const bw = Math.max(240, ...labels.map((l) => { probe.setText(l); return Math.ceil(probe.width) + 80; }));   // room for the arrow
     probe.destroy();
-    const ng = ui.button(left, by, ngW, 52, S.newGame, () => this.startGame(null), { style: 'filled', size: 18 });
-    ng.label.setX(left + 24 + ng.label.width / 2);
+    const leftLabel = (btn) => btn.label.setX(left + 24 + btn.label.width / 2);
+
+    // NEW GAME: filled with the title colour, small arrow that animates on hover.
+    const ng = ui.button(left, by, bw, btnH, labels[0], () => this.scene.start('NewGame'), { style: 'filled', size: 18 });
+    leftLabel(ng);
     const arrowX = left + 24 + ng.label.width + 22;
-    const arrow = ui.text(arrowX, by + 26, '>', { size: 22, bold: true, color: T.c.dark, origin: [0.5, 0.5] });
+    const arrow = ui.text(arrowX, by + btnH / 2, '>', { size: 22, bold: true, color: T.c.dark, origin: [0.5, 0.5] });
     // One looping tween at a time; a rebuild (resize, language) while hovering stops it with the old arrow.
     const stopArrow = () => { this.arrowTween?.stop(); this.arrowTween = null; };
     stopArrow();
     ng.zone.on('pointerover', () => { stopArrow(); this.arrowTween = this.tweens.add({ targets: arrow, x: arrowX + 12, duration: 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); });
     ng.zone.on('pointerout', () => { stopArrow(); arrow.setX(arrowX); });
 
-    const canContinue = this.selected !== null && !!slotInfo(this.selected);
-    let bx = left + ng.width + 20;
-    const cont = ui.button(bx, by, 180, 52, S.continue, () => this.continueGame(), { style: 'outline', size: 18, enabled: canContinue });
-    bx += cont.width + 20;
-    const st = ui.button(bx, by, 160, 52, `⚙  ${S.settings}`, () => { this.settingsOpen = true; this.needsBuild = true; }, { style: 'plain', size: 18 });
-    bx += st.width + 12;
-    const tu = ui.button(bx, by, 150, 52, `?  ${S.tutorialNav}`, () => this.scene.start('Tutorial'), { style: 'plain', size: 18 });
-    bx += tu.width + 12;
-    ui.button(bx, by, 120, 52, `☰  ${S.wiki}`, () => this.scene.start('Wiki'), { style: 'plain', size: 18 });
-
-    // Divider: does not reach either edge of the screen, same colour as the CONTINUE border.
-    const ly = by + 88;
-    const g = ui.graphics();
-    g.lineStyle(2, T.accent, 1);
-    g.lineBetween(left, ly, left + contentW, ly);
-
-    const cardH = Math.max(100, Math.min(150, H - ly - 80));
-    drawSaveCards(ui, left, ly + 36, contentW, cardH, this.selected, (slot) => { this.selected = slot; this.error = ''; this.needsBuild = true; });
-    if (this.error) ui.text(left, ly + 36 + cardH + 16, this.error, { size: 15, color: T.c.bad });
+    const actions = [
+      () => { this.settingsOpen = true; this.needsBuild = true; },
+      () => this.scene.start('Tutorial'),
+      () => this.scene.start('Wiki'),
+    ];
+    actions.forEach((onClick, k) => {
+      by += btnH + gap;
+      leftLabel(ui.button(left, by, bw, btnH, labels[k + 1], onClick, { style: 'plain', size: 18 }));
+    });
 
     if (this.settingsOpen) this.buildSettingsModal();
   }
@@ -86,20 +79,5 @@ export class MainMenuScene extends Phaser.Scene {
     const m = ui.modal(620, settingsHeight() + 100, { title: S.settings });
     ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { this.settingsOpen = false; this.needsBuild = true; }, { style: 'plain', size: 18 });
     buildSettings(ui, m.x + 28, m.y + 70, m.w - 56);
-  }
-
-  startGame(state, slot = null) {
-    this.scene.start('Game', { state, slot });
-  }
-
-  continueGame() {
-    try {
-      const state = loadSlot(this.selected);
-      if (!state) return;
-      this.startGame(state, this.selected);
-    } catch (e) {
-      this.error = S.menu.loadFailed(this.selected, e.message);
-      this.needsBuild = true;
-    }
   }
 }

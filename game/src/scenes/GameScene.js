@@ -17,17 +17,26 @@ export class GameScene extends Phaser.Scene {
   init(data) {
     this.initState = data?.state ?? null;
     this.slot = data?.slot ?? null;
+    /** seed of a new game from the new game screen; undefined: a random one */
+    this.seed = data?.seed;
+    /** @type {import('../session/LedgerDriver.js').NetGame | null} a multiplayer room's game (LobbyScene) */
+    this.net = data?.net ?? null;
   }
 
   create() {
-    const sim = new Simulation(this.initState ?? newGameState());
+    const net = this.net;
+    const sim = net
+      ? new Simulation(newGameState(net.seed, net.order), { viewer: net.conn.uid })
+      : new Simulation(this.initState ?? newGameState(this.seed));
     const world = new World(services.worldRenderer, services.lib, sim);
     world.resize(this.scale.width, this.scale.height);
     this.sim = sim;
     this.world = world;
     /** @type {GameSession} the running session; null once this scene shut down */
-    this.session = new GameSession(this.scene, sim, world, () => this.ndc(this.input.activePointer));
+    this.session = new GameSession(this.scene, sim, world, () => this.ndc(this.input.activePointer), net);
+    if (net) world.lookAt({ x: sim.me.p.home.i, z: sim.me.p.home.j });
     this.frame = 0;
+    this.hoverAt = null;   // last pointer position not yet checked for the owner frame (multiplayer)
 
     this.zone = this.add.zone(0, 0, this.scale.width, this.scale.height).setOrigin(0).setInteractive();
     // main.js resizes the canvases; the scene follows with its input zone and the world camera.
@@ -44,6 +53,7 @@ export class GameScene extends Phaser.Scene {
     this.session.on('placed', () => services.audio.playPlace());
     this.session.start();
     services.audio.startEngines();
+    this.world.fx.onLightning = (delay) => services.audio.playThunder(delay);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
   }
 
@@ -67,8 +77,8 @@ export class GameScene extends Phaser.Scene {
         d.lastX = p.x; d.lastY = p.y;
       }
     });
-    this.zone.on('pointermove', (p) => this.placement.update(this.ndc(p)));
-    this.zone.on('pointerout', () => this.placement.hidePreview());
+    this.zone.on('pointermove', (p) => { this.placement.update(this.ndc(p)); this.hover(p); });
+    this.zone.on('pointerout', () => { this.placement.hidePreview(); this.hoverAt = null; this.world.owners.show(null); });
     this.zone.on('pointerup', (p) => {
       const d = this.drag;
       this.drag = null;
@@ -90,7 +100,27 @@ export class GameScene extends Phaser.Scene {
     // R turns the building being placed clockwise, Shift+R back.
     kb.on('keydown-R', (e) => { if (this.placement.active) this.placement.rotate(e.shiftKey ? -1 : 1); });
     // Game speed 1x / 2x / 5x.
-    ['ONE', 'TWO', 'THREE'].forEach((key, k) => kb.on(`keydown-${key}`, () => { if (!this.session.menuPaused) this.sim.setSpeed(BALANCE.speeds[k]); }));
+    ['ONE', 'TWO', 'THREE'].forEach((key, k) => kb.on(`keydown-${key}`, () => { if (!this.session.menuPaused) this.session.command({ type: 'setSpeed', speed: BALANCE.speeds[k] }); }));
+  }
+
+  /**
+   * Multiplayer: the owner's frame around the building under the pointer (World.owners). The ray is cast at most
+   * every 80 ms and not while placing or dragging the camera.
+   */
+  hover(p) {
+    if (this.world.owners.enabled) this.hoverAt = { x: p.x, y: p.y };   // checked in update(), the last position wins
+  }
+
+  updateHover() {
+    const owners = this.world.owners;
+    if (!this.hoverAt) return;
+    if (this.placement.active || this.drag?.moved) { owners.show(null); this.hoverAt = null; return; }
+    const now = performance.now();
+    if (now - (this.hoverTime ?? 0) < 80) return;
+    this.hoverTime = now;
+    const n = this.ndc(this.hoverAt);
+    this.hoverAt = null;
+    owners.show(this.world.unitAt(n.x, n.y));
   }
 
   select(p) {
@@ -103,7 +133,10 @@ export class GameScene extends Phaser.Scene {
   update(_t, delta) {
     const dt = Math.min(delta / 1000, 0.1);
     const running = this.session.running;
-    if (running) this.sim.advance(dt);
+    // Multiplayer: the room's clock and command log drive the game (LedgerDriver), menus do not stop it.
+    if (this.session.net) /** @type {any} */ (this.session.driver).update();
+    else if (running) this.sim.advance(dt);
+    this.updateHover();
 
     const k = this.keys;
     const f = (k.W.isDown || k.UP.isDown ? 1 : 0) - (k.S.isDown || k.DOWN.isDown ? 1 : 0);
@@ -118,6 +151,7 @@ export class GameScene extends Phaser.Scene {
     this.frame++;
     if (!this.session.isOpen('Dashboard') || this.frame % 3 === 0) this.world.render();
     services.audio.updateEngines(this.world, running);
+    services.audio.updateAmbient(this.world, this.sim.weatherNow, this.sim.speed, running, dt);
   }
 
   cleanup() {
@@ -131,6 +165,7 @@ export class GameScene extends Phaser.Scene {
     this.world = null;
     this.sim = null;
     this.initState = null;   // the loaded save, kept by the scene object until the next game otherwise
+    this.net = null;
     this.drag = null;
   }
 }

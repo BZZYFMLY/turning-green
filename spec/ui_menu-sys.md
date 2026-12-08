@@ -9,8 +9,12 @@ Main Menu
 ├── WIKI ──────────────► Asset Wiki ──────────── BACK ──► Main Menu
 ├── TUTORIAL ──────────► Útmutató ────────────── BACK ──► Main Menu
 ├── SETTINGS ──────────► Settings ─────────────── zár ──► Main Menu
-├── NEW GAME ──────────► Game 3D (új mentés)
-└── CONTINUE (mentés) ─► Game 3D (betöltött mentés)
+├── PLAY (NEW GAME) ───► Új játék képernyő (seed, belépés, mentések)
+│                        ├── EGYJÁTÉKOS: START ─► Game 3D (új mentés)
+│                        ├── EGYJÁTÉKOS: mentés kiválasztása + FOLYTATÁS ─► Game 3D (betöltött mentés)
+│                        ├── TÖBBJÁTÉKOS: szoba létrehozása (nyilvános / privát) / kód / nyilvános szobák listája / gyors játék / meghívó
+│                        │     └──► Lobby ── INDÍTÁS (létrehozó) ─► Game 3D (többjátékos)
+│                        └── VISSZA / Esc ─► Main Menu
 
 Game 3D (HUD mindig látszik)
 ├── Esc ───────────────► Pause Menu (a játék áll)
@@ -22,10 +26,11 @@ Game 3D (HUD mindig látszik)
 │                        └── Esc / X / RESUME ─► Game 3D
 ├── CO₂ ≥ 20% ─────────► GAME OVER (a játék áll, nem menthető)
 │                        ├── FŐMENÜ ──► Main Menu
-│                        └── FOLYTATÁS ─► mentési kártyák ─► BETÖLTÉS ─► Game 3D (másik mentés)
+│                        └── FOLYTATÁS ─► mentések (helyi és belépve felhős) ─► BETÖLTÉS ─► Game 3D (másik mentés)
 └── Tab / HUD-gomb ────► In-Game Menu (irányítópult; a játék fut)
                          ├── MARKET
                          ├── BUILDINGS ── nyíl / HUD-jelölő ─► Game 3D (kamera az épületen)
+                         ├── RANKING (csak többjátékos) ── goto ─► Game 3D (kamera a játékos kezdőhelyén)
                          ├── TECH TREE
                          ├── BUILD ── kártya 2× ─► Game 3D (ghost elhelyezés)
                          ├── TUTORIAL
@@ -37,6 +42,7 @@ Game 3D (HUD mindig látszik)
 | Képernyő | Spec |
 |---|---|
 | Main Menu, mobil képernyő | [main-menu.md](./main-menu.md) |
+| Új játék képernyő, Lobby | [new-game.md](./new-game.md) (a többjátékos fül és a lobby alapváltozata kész, a Google-belépés, a gyors játék és a meghívók még csak spec) |
 | Asset Wiki | [Wiki_page.md](./Wiki_page.md) |
 | Tutorial (útmutató) | [tutorial.md](./tutorial.md) |
 | Settings | [pause-menu.md#settings](./pause-menu.md#settings) (a főmenüben ugyanezek) |

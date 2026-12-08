@@ -13,7 +13,7 @@ import { CO2_BUDGET } from '../../sim/simulation.js';
 const STEP = 0.1;   // one press adds or removes 10% of the stock (javaslat); the bar can also be clicked or dragged
 
 export function buildMarket(ui, R, ctx) {
-  const { sim, memory } = ctx;
+  const { sim, memory, session } = ctx;
   const L = S.stats;
   const pieW = Math.min(280, Math.round(R.w * 0.3));
   const x0 = R.x + pieW + 24, rowW = R.w - pieW - 24;
@@ -62,7 +62,7 @@ export function buildMarket(ui, R, ctx) {
   const bonus = sim.vehicleBonus();
   ui.text(x0, pieTop + 6, L.sellHeader(Math.round(bonus * 100)), { size: 12, bold: true, color: T.c.dim });
   const sellAllBtn = ui.button(x0 + rowW - sellAllW, pieTop, sellAllW, sellAllH, L.sellAll, () => {
-    const r = sim.sellAll();
+    const r = session.command({ type: 'sellAll' });
     if (r.ok) for (const p of SELLABLE) memory.sell[p.key] = 0;
     refresh();
   }, { style: 'filled', size: 13, fit: false });
@@ -103,7 +103,7 @@ export function buildMarket(ui, R, ctx) {
     ui.zone(barX - 10, y + 14, barW + 20, 32).on('pointerdown', (ptr) => { if (has()) { dragging = setFrac; setFrac(ptr.x); } });
     const plus = ui.button(plusX, y + 16, btn, btn, '+', () => { if (has()) { memory.sell[p.key] = Math.min(1, +(frac() + STEP).toFixed(2)); refresh(); } }, { size: 18 });
     const actBtn = ui.button(sellX, y + 14, sellW, 32, disposal ? L.dispose : S.sell, () => {
-      const r = disposal ? sim.dispose(p.key, amount()) : sim.sell(p.key, amount());
+      const r = session.command({ type: disposal ? 'dispose' : 'sell', product: p.key, amount: amount() });
       if (r.ok) memory.sell[p.key] = 0;
       refresh();
     }, { style: disposal ? 'danger' : 'filled', size: 14, fit: false });
@@ -114,8 +114,8 @@ export function buildMarket(ui, R, ctx) {
       ui.text(rx, y + 24, L.spaceEach(spaceOf(p.key)), { size: 12, color: T.c.dim });
     } else {
       resText = ui.text(rx + 22, y + 6, '', { size: 12, color: T.c.dim });
-      ui.button(rx, y + 22, 20, 20, '‹', () => { sim.setReserve(p.key, sim.reserve(p.key) - 1); refresh(); }, { style: 'plain', size: 14, fit: false });
-      ui.button(rx + resW - 24, y + 22, 20, 20, '›', () => { sim.setReserve(p.key, sim.reserve(p.key) + 1); refresh(); }, { style: 'plain', size: 14, fit: false });
+      ui.button(rx, y + 22, 20, 20, '‹', () => { session.command({ type: 'setReserve', product: p.key, minutes: sim.reserve(p.key) - 1 }); refresh(); }, { style: 'plain', size: 14, fit: false });
+      ui.button(rx + resW - 24, y + 22, 20, 20, '›', () => { session.command({ type: 'setReserve', product: p.key, minutes: sim.reserve(p.key) + 1 }); refresh(); }, { style: 'plain', size: 14, fit: false });
       resAmt = ui.text(rx + 22, y + 24, '', { size: 12 });
     }
     refreshers.push(() => {

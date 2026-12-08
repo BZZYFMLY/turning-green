@@ -119,7 +119,7 @@ ul.pts li b{color:var(--text);font-weight:600}
         <div class="lbl">02 · Képernyőterv</div>
         <div class="hud" style="height:196px;margin:16px 6px 14px;background:#fff"><img class="shot" src="img/wireframe.jpg" style="object-fit:contain;background:#fff"></div>
         <div style="font-family:var(--head);font-size:20px">Drótváz</div>
-        <div class="dim" style="font-size:14.5px;line-height:1.4;margin-top:6px">Menük és a piac elrendezése (Base44), még színek nélkül.</div>
+        <div class="dim" style="font-size:14.5px;line-height:1.4;margin-top:6px">Paintben rajzolt terv a menükhöz és a piachoz, még színek nélkül.</div>
       </div>
       <div class="mono acc" style="align-self:center;font-size:26px">›</div>
       <div class="card" style="flex:1;padding:14px;display:flex;flex-direction:column">
@@ -141,10 +141,12 @@ ul.pts li b{color:var(--text);font-weight:600}
         <div class="dim" style="font-size:14.5px;line-height:1.4;margin-top:6px">Ugyanaz az irányítópult, ami a papíron kezdődött.</div>
       </div>
     </div>
-    <div style="display:flex;gap:18px;margin-top:22px">
-      <div class="card" style="flex:1;padding:14px 18px;display:flex;align-items:baseline;gap:14px"><span class="big acc" style="font-size:38px">9</span><span style="font-size:15px">nap fejlesztés<br><span class="dim mono" style="font-size:12px">2026. NOV. 29. – DEC. 7.</span></span></div>
-      <div class="card" style="flex:1;padding:14px 18px;display:flex;align-items:baseline;gap:14px"><span class="big acc" style="font-size:38px">85</span><span style="font-size:15px">commit<br><span class="dim mono" style="font-size:12px">GIT + GITHUB, PULL REQUESTEK</span></span></div>
-      <div class="card" style="flex:1;padding:14px 18px;display:flex;align-items:baseline;gap:14px"><span class="big acc" style="font-size:38px">~8 600</span><span style="font-size:15px">sor JavaScript<br><span class="dim mono" style="font-size:12px">GAME/SRC</span></span></div>
+    <div style="display:flex;gap:12px;margin-top:22px;align-items:stretch">
+      <div class="card" style="width:230px;padding:12px 18px;border-color:rgba(143,211,255,.55)"><div style="display:flex;align-items:baseline;gap:10px"><span class="big acc" style="font-size:40px">9</span><span style="font-size:16px;font-family:var(--head)">nap fejlesztés</span></div><div class="dim mono" style="font-size:11.5px;margin-top:4px">2026. NOV. 29. – DEC. 7.</div></div>
+      <div class="card" style="flex:1;padding:12px 16px"><div class="big" style="font-size:26px">1 nap</div><div class="dim" style="font-size:13.5px;margin-top:4px">előzetes tervezés</div></div>
+      <div class="card" style="flex:1;padding:12px 16px"><div class="big" style="font-size:26px">2 nap</div><div class="dim" style="font-size:13.5px;margin-top:4px">modellgenerálás</div></div>
+      <div class="card" style="flex:1;padding:12px 16px"><div class="big" style="font-size:26px">1 nap</div><div class="dim" style="font-size:13.5px;margin-top:4px">egész napos workshop</div></div>
+      <div class="card" style="flex:1.35;padding:12px 16px"><div class="big" style="font-size:26px">2 nap</div><div class="dim" style="font-size:13.5px;margin-top:4px">tesztelés, hibajavítás, egyensúlyozás</div></div>
     </div>
   </div>
   <div class="foot"><span>HOGYAN KÉSZÜLT · 1/3</span><span class="prog" data-n="2"></span></div>
@@ -188,20 +190,28 @@ ul.pts li b{color:var(--text);font-weight:600}
     <!-- AI tools -->
     <div style="flex:1">
       <div class="lbl" style="margin-bottom:14px">Mit melyik AI-eszközzel</div>
-      <div class="card" style="padding:6px 20px">
-        <table style="width:100%;border-collapse:collapse;font-size:16px">
-          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em;width:150px">KÓD</td><td>Antigravity IDE · Claude Opus 4.6</td></tr>
-          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em">3D MODELLEK</td><td>Blender + Blender MCP · Claude</td></tr>
-          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em">ZENE</td><td>Suno AI v4</td></tr>
-          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em">SPEC, TERVEZÉS</td><td>VS Code · GitHub Copilot Chat · Codex</td></tr>
-          <tr><td class="mono acc" style="padding:12px 0;font-size:12px;letter-spacing:.14em">KÉPERNYŐTERV</td><td>Base44</td></tr>
+      <div class="card" style="padding:4px 20px">
+        <table style="width:100%;border-collapse:collapse;font-size:15.5px">
+          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:8px 0;font-size:12px;letter-spacing:.14em;width:150px">KÓD</td><td>Antigravity IDE · Claude Opus 4.6</td></tr>
+          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:8px 0;font-size:12px;letter-spacing:.14em">3D MODELLEK</td><td>Blender + Blender MCP · Claude</td></tr>
+          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:8px 0;font-size:12px;letter-spacing:.14em">ZENE</td><td>Suno AI v4</td></tr>
+          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:8px 0;font-size:12px;letter-spacing:.14em">HANGEFFEKTEK</td><td>Suno AI</td></tr>
+          <tr style="border-bottom:1px solid var(--line)"><td class="mono acc" style="padding:8px 0;font-size:12px;letter-spacing:.14em">SPEC, TERVEZÉS</td><td>VS Code · GitHub Copilot Chat · Codex</td></tr>
+          <tr><td class="mono acc" style="padding:8px 0;font-size:12px;letter-spacing:.14em">PROTOTÍPUS</td><td>Base44 <span class="dim" style="font-size:13.5px">· első kísérlet, nem került a játékba</span></td></tr>
         </table>
       </div>
-      <div class="card" style="margin-top:16px;padding:16px 20px;border-color:rgba(255,200,87,.45)">
-        <div class="mono warn" style="font-size:12px;letter-spacing:.14em">AGENTS.MD · KÖZÖS SZABÁLYKÖNYV</div>
-        <div style="font-size:15.5px;line-height:1.45;margin-top:6px;color:#d4e3f3">Több AI-ügynök dolgozott egy kódon. Minden döntés fájlban van, nem egy beszélgetésben, így bármelyik ügynök ugyanonnan folytatja.</div>
+      <div class="card" style="margin-top:14px;padding:12px 20px;border-color:rgba(124,242,156,.5)">
+        <div class="mono good" style="font-size:12px;letter-spacing:.14em">TELEPÍTETT AI-SKILLCSOMAGOK</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:3px;font-size:14.5px;margin-top:7px;color:#d4e3f3">
+          <b>Blender skillek</b><span class="dim">EL4CTEO</span>
+          <b>Phaser 4 skillek</b><span class="dim">Yakoub-AI</span>
+          <b>Engineering skillek</b><span class="dim">Matt Pocock</span>
+        </div>
       </div>
-      <div class="hud" style="height:118px;margin-top:20px"><img class="shot" src="img/world-close.jpg" style="object-position:center 62%"></div>
+      <div class="card" style="margin-top:14px;padding:12px 20px;border-color:rgba(255,200,87,.45)">
+        <div class="mono warn" style="font-size:12px;letter-spacing:.14em">AGENTS.MD · KÖZÖS SZABÁLYKÖNYV</div>
+        <div style="font-size:14.5px;line-height:1.42;margin-top:5px;color:#d4e3f3">Több AI-ügynök dolgozott egy kódon. Minden döntés fájlban van, így bármelyik ügynök ugyanonnan folytatja.</div>
+      </div>
     </div>
   </div>
   <div class="foot"><span>HOGYAN KÉSZÜLT · 2/3</span><span class="prog" data-n="3"></span></div>
@@ -225,7 +235,7 @@ ul.pts li b{color:var(--text);font-weight:600}
         <div class="card" style="flex:1;padding:14px 16px"><div class="big warn" style="font-size:40px">30+</div><div class="dim" style="font-size:13.5px;margin-top:4px">fps integrált<br>videokártyán</div></div>
       </div>
       <ul class="pts">
-        <li><b>Blender MCP:</b> az AI közvetlenül vezérli a Blendert.</li>
+        <li><b>Blender MCP:</b> az AI közvetlenül vezérli a Blendert, az <b>EL4CTEO Blender skillek</b> útmutatói szerint.</li>
         <li>Minden modellt egy <b>Python-szkript</b> épít fel, így bármikor újragyártható és javítható.</li>
         <li>Kötelező <b>minőségellenőrzés</b>: egymásba csúszó lapok, lebegő részek, rossz normálok.</li>
         <li><b>Méretösszehasonlító oldal:</b> minden modell egymás mellett, hogy az arányok stimmeljenek.</li>
@@ -477,14 +487,13 @@ ul.pts li b{color:var(--text);font-weight:600}
     </div>
     <div style="flex:1">
       <div class="card" style="padding:18px 22px">
-        <div class="lbl" style="margin-bottom:12px">Jövőbeli tervek</div>
+        <div class="lbl" style="margin-bottom:12px">Tervek a szekszárdi versenyre</div>
         <ul class="pts" style="gap:10px">
-          <li style="font-size:15.5px"><b>„Nettó nulla”</b> kihívás győzelmi céllal</li>
-          <li style="font-size:15.5px"><b>CO₂-leválasztó</b> és <b>akkumulátoros</b> energiatárolás</li>
-          <li style="font-size:15.5px">Állatvilág, havas modellek, több zeneszám</li>
-          <li style="font-size:15.5px">Napszakok és fiókhoz kötött mentés</li>
-          <li style="font-size:15.5px">Okosabb botok az atomág kiméréséhez</li>
+          <li style="font-size:15.5px"><b>Állatvilág</b> a pályán</li>
+          <li style="font-size:15.5px"><b>Multiplayer</b> valós idejű adatbázissal: Google-bejelentkezés, szobák, meghívók, barátok, chat</li>
+          <li style="font-size:15.5px"><b>Seed</b> a világgeneráláshoz</li>
         </ul>
+        <div class="dim" style="font-size:13px;line-height:1.45;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">Később: „nettó nulla” győzelmi cél, CO₂-leválasztó, akkumulátoros tárolás, napszakok.</div>
       </div>
       <div style="display:flex;align-items:center;gap:16px;margin-top:26px">
         <img src="img/logo.jpg" style="width:86px;height:86px;border-radius:50%;box-shadow:0 0 26px rgba(143,150,255,.55)">

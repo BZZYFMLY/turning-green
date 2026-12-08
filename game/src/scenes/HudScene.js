@@ -11,6 +11,7 @@ import { S, nameOf, effectOf, categoryName, reasonText } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 import { listRates, perMin, fmtAmount } from '../ui/describe.js';
 import { BALANCE } from '../config/balance.js';
+import { isMultiplayer, playerColor, playerCss, playerName } from '../ui/players.js';
 
 const BAR_H = 52;
 /** CO2 levels (%) at which the scrubber tip is shown once each, while no scrubber stands (approved 2026-12-06). */
@@ -30,6 +31,7 @@ export class HudScene extends Phaser.Scene {
     this.hintUi = new Ui(this, 40);
     this.toastUi = new Ui(this, 60);
     this.markerUi = new Ui(this, 30);
+    this.playersUi = new Ui(this, 35);
     this.markers = [];
     this.markerKey = null;
     this.markerPos = new THREE.Vector3();
@@ -57,6 +59,7 @@ export class HudScene extends Phaser.Scene {
       // The scene object outlives the game: let go of the session (its Simulation and World) and the destroyed objects.
       this.session = null;
       this.markers = [];
+      this.playerRows = null;
       this.hint = null;
       this.infoLayout = null;
     });
@@ -99,7 +102,7 @@ export class HudScene extends Phaser.Scene {
       this.fields[key] = f;
     });
     // Game speed: 1x / 2x / 5x (keys 1 / 2 / 3).
-    speeds.forEach((v, k) => ui.button(speedX + k * (sw + 4), 9, sw, 34, `${v}×`, () => this.sim.setSpeed(v),
+    speeds.forEach((v, k) => ui.button(speedX + k * (sw + 4), 9, sw, 34, `${v}×`, () => this.session.command({ type: 'setSpeed', speed: v }),
       { style: 'outline', size: 14, selected: this.sim.speed === v, fit: false }));
     this.shownSpeed = this.sim.speed;
     // Pause / play emblem instead of a text label.
@@ -108,6 +111,54 @@ export class HudScene extends Phaser.Scene {
     this.pausedLabel = ui.text(W / 2, BAR_H + 12, '', { size: 16, bold: true, color: T.c.warn, origin: [0.5, 0] });
     this.debugText = this.debug ? ui.text(12, this.scale.height - 28, '', { size: 13, color: T.c.dim }) : null;
     this.last = {};
+    this.buildPlayers();
+  }
+
+  // ---------- player list (multiplayer only) ----------
+  /**
+   * Small collapsible list under the bar's right end (spec/dashboard.md#hud-állandó-kijelző): colour, name, CO2 %
+   * of every player; a row moves the camera to that player's start. Open or closed is kept in the session.
+   */
+  buildPlayers() {
+    const ui = this.playersUi;
+    ui.clear();
+    this.playerRows = null;
+    const sim = this.sim, s = this.session;
+    if (!isMultiplayer(sim)) return;
+    const P = S.players;
+    const w = 220, rowH = 26, x = this.scale.width - w - 16, y = BAR_H + 8;
+    const open = s.playerListOpen;
+    const h = 32 + (open ? sim.companies.length * rowH + 6 : 0);
+    ui.rect(x, y, w, h, T.navy, 0.85, { radius: 8 });
+    ui.blocker(x, y, w, h);
+    ui.text(x + 12, y + 9, P.title, { size: 12, bold: true, color: T.c.dim });
+    ui.button(x + w - 34, y + 4, 28, 24, open ? '▾' : '▸', () => { s.playerListOpen = !open; this.buildPlayers(); }, { style: 'plain', size: 14, fit: false });
+    if (!open) return;
+    this.playerRows = sim.companies.map((c, k) => {
+      const ry = y + 32 + k * rowH;
+      const g = ui.graphics();
+      g.fillStyle(playerColor(sim, c.id), 1);
+      g.fillCircle(x + 18, ry + rowH / 2, 6);
+      const me = c.id === sim.viewer;
+      ui.text(x + 32, ry + rowH / 2, me ? `${playerName(sim, c.id)} (${P.you})` : playerName(sim, c.id), { size: 13, bold: me, origin: [0, 0.5] });
+      const co2 = ui.text(x + w - 12, ry + rowH / 2, '', { size: 13, bold: true, origin: [1, 0.5] });
+      const z = ui.zone(x + 4, ry, w - 8, rowH);
+      z.on('pointerup', () => s.jumpToHome(c.id));
+      return { id: c.id, co2, last: '' };
+    });
+    this.refreshPlayers();
+  }
+
+  /** CO2 % of the list's rows; red from the warning level, dim once the player is out. */
+  refreshPlayers() {
+    if (!this.playerRows) return;
+    for (const r of this.playerRows) {
+      const c = this.sim.company(r.id);
+      const pct = c.co2Percent;
+      const text = `${pct.toFixed(1)}%`;
+      const color = c.out ? T.c.dim : pct >= BALANCE.co2Warn ? T.c.bad : pct >= BALANCE.co2Warn - 5 ? T.c.warn : T.c.text;
+      if (r.last !== text + color) { r.co2.setText(text).setColor(color); r.last = text + color; }
+    }
   }
 
   set(key, value, color) {
@@ -147,6 +198,7 @@ export class HudScene extends Phaser.Scene {
     const cam = this.session.world.cameraCell;
     this.set('camera', `${cam.x}, ${cam.z}`);
     this.updateMarkers();
+    if (this.playerRows && time - (this.playersRefreshed ?? 0) > 500) { this.playersRefreshed = time; this.refreshPlayers(); }
     this.pauseBtn.setKind(sim.paused ? 'play' : 'pause');
     if (this.shownSpeed !== sim.speed) this.needsBuild = true;
     this.scrubTip(time);
@@ -247,7 +299,7 @@ export class HudScene extends Phaser.Scene {
     s.scrubTips ??= 0;
     if (s.scrubTips >= SCRUB_TIP_AT.length || sim.co2Percent < SCRUB_TIP_AT[s.scrubTips]) return;
     s.scrubTips++;
-    if (sim.units.some((u) => u.def.scrub)) return;
+    if (sim.me.units.some((u) => u.def.scrub)) return;
     const unlocked = sim.isUnlocked('scrubber-dry') || sim.isUnlocked('scrubbers');
     this.toast(unlocked ? S.hud.scrubTipBuild : S.hud.scrubTipUnlock, 'info', TIP_MS);
   }
@@ -338,7 +390,8 @@ export class HudScene extends Phaser.Scene {
     const lines = this.infoLines(u);
     const layout = this.infoLayout;
     // The switch label follows the state, and whether an energy shutdown may be switched on again.
-    const rows = `${lines.map(([k]) => k).join('|')}|${u.off}|${u.off && this.sim.canSwitchOn(u.id).ok}`;
+    const mine = u.owner === this.sim.viewer;
+    const rows = `${lines.map(([k]) => k).join('|')}|${u.off}|${mine && u.off && this.sim.canSwitchOn(u.id).ok}`;
     if (!layout || layout.id !== u.id || layout.rows !== rows) { this.drawInfo(u, lines, rows); return; }
     for (const [n, [, v, c]] of lines.entries()) {
       const t = layout.values[n];
@@ -363,13 +416,18 @@ export class HudScene extends Phaser.Scene {
     ui.clear();
     const I = S.info;
     const w = 380, lineH = 24, rowGap = 6;
-    const sw = u.switchable;   // production switch above DESTROY (not for vehicles)
+    // Multiplayer (spec/dashboard.md#tulajdonos-többjátékos-mód-jóváhagyva-2026-12-08): a strip in the owner's colour
+    // and an owner line; another player's building shows its data but has no switch and no DESTROY.
+    const multi = isMultiplayer(sim);
+    const mine = u.owner === sim.viewer;
+    const ownerH = multi ? 22 : 0;
+    const sw = mine && u.switchable;   // production switch above DESTROY (not for vehicles)
     // Values are made first, so a value wrapping onto several lines pushes the rows below it down.
     const values = lines.map(([, v, c]) => ui.text(0, 0, v, { size: 14, color: c ?? T.c.text, wrap: w - 134, lineSpacing: 4 }));
     const heights = values.map((t) => t.height);
     const rowH = heights.map((th) => Math.max(lineH, th + rowGap));
     const rowsH = rowH.reduce((a, b) => a + b, 0);
-    const h = 64 + rowsH + 56 + (sw ? 44 : 0);
+    const h = 64 + ownerH + rowsH + (mine ? 56 : 44) + (sw ? 44 : 0);
     const x = Phaser.Math.Clamp(this.info.x + 18, 8, this.scale.width - w - 8);
     const y = Phaser.Math.Clamp(this.info.y - 20, BAR_H + 8, this.scale.height - h - 8);
     // The panel sits under the values made above (same Ui depth, so a lower depth for the background).
@@ -379,7 +437,12 @@ export class HudScene extends Phaser.Scene {
     ui.text(x + 16, y + 12, nameOf(d.slug).toUpperCase(), { size: 18, bold: true, color: T.c.accent });
     ui.text(x + 16, y + 36, `${categoryName(d.category)}${u.p.starter ? ` · ${I.starting}` : ''}`, { size: 12, color: T.c.dim });
     ui.button(x + w - 40, y + 10, 28, 28, 'X', () => this.time.delayedCall(0, () => this.session.deselect()), { style: 'plain', size: 15 });
-    let rowY = y + 59;
+    if (multi) {
+      ui.rect(x + 2, y + 2, w - 4, 5, playerColor(sim, u.owner), 1, { radius: 3 });
+      const P = S.players;
+      ui.text(x + 16, y + 56, mine ? P.yours : P.owner(playerName(sim, u.owner)), { size: 12, bold: true, color: playerCss(sim, u.owner) });
+    }
+    let rowY = y + 59 + ownerH;
     lines.forEach(([k], n) => {
       ui.text(x + 16, rowY + 3, k.toUpperCase(), { size: 11, bold: true, color: T.c.dim });
       values[n].setPosition(x + 118, rowY);
@@ -391,15 +454,20 @@ export class HudScene extends Phaser.Scene {
       const label = u.off ? (chk.ok ? S.info.switchOn : S.info.switchOnNeed(fmtAmount(chk.deficit), Math.ceil(chk.storedNeeded))) : S.info.switchOff;
       ui.button(x + 16, y + h - 92, w - 32, 36, label, () => {
         this.time.delayedCall(0, () => {
-          const r = sim.setOff(u.id, !u.off);
+          const r = this.session.command({ type: 'setOff', id: u.id, off: !u.off });
           if (!r.ok && r.reason) this.toast(reasonText(r.reason), 'bad');
           this.infoLayout = null; this.refreshInfo();
         });
       }, { style: u.off ? 'filled' : 'outline', size: u.off && !chk.ok ? 13 : 15, enabled: chk.ok, fit: false });
     }
+    if (!mine) {
+      ui.text(x + w / 2, y + h - 26, S.players.foreign, { size: 13, bold: true, color: T.c.dim, origin: [0.5, 0.5] });
+      this.infoLayout = { id: u.id, rows, values, heights };
+      return;
+    }
     const refund = Math.floor(u.p.paid * BALANCE.destroyRefund);
     ui.button(x + 16, y + h - 48, w - 32, 36, `${S.destroy}  (+${money(refund)})`, () => {
-      this.time.delayedCall(0, () => { sim.destroy(u.id); this.session.deselect(); });
+      this.time.delayedCall(0, () => { this.session.command({ type: 'destroy', id: u.id }); this.session.deselect(); });
     }, { style: 'danger', size: 15 });
     this.infoLayout = { id: u.id, rows, values, heights };
   }

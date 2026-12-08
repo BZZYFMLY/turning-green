@@ -206,7 +206,7 @@ class Bot {
     const sim = this.sim;
     const emission = sim.units.reduce((a, u) => a + u.emission, 0);
     this.log.push({ min: Math.round(this.t / 60), over, money: Math.round(sim.money), income: Math.round(this.income), co2: sim.co2Percent,
-      emission, fees: Math.round(sim.state.carbonFees), worth: Math.round(sim.money + 0.5 * sim.state.buildings.reduce((a, p) => a + p.paid, 0)), buildings: sim.units.filter((u) => !u.attached).length });
+      emission, fees: Math.round(sim.me.p.carbonFees), worth: Math.round(sim.money + 0.5 * sim.state.buildings.reduce((a, p) => a + p.paid, 0)), buildings: sim.units.filter((u) => !u.attached).length });
   }
 }
 
@@ -369,9 +369,9 @@ function feeExit(share) {
   return (bot) => {
     const sim = bot.sim;
     if (!switched && bot.t - last.t >= 600) {
-      const dInc = bot.income - last.income, dFee = sim.state.carbonFees - last.fees;
+      const dInc = bot.income - last.income, dFee = sim.me.p.carbonFees - last.fees;
       if (dInc > 0 && dFee / (dInc + dFee) > share) { switched = true; bot.notes.add(`left fossil at min ${Math.round(bot.t / 60)}: fee ${Math.round(100 * dFee / dInc)}% of income`); }
-      last = { t: bot.t, income: bot.income, fees: sim.state.carbonFees };
+      last = { t: bot.t, income: bot.income, fees: sim.me.p.carbonFees };
     }
     if (!switched) { fossilGrowth(bot); return; }
     transition(0)(bot);
