@@ -679,5 +679,25 @@ const place = (sim, slug, i, j, host) => {
   }
 }
 
+// 36. Eight players (MAX_PLAYERS, 2026-12-08): every two homes at least HOME_GAP apart, every start on a road.
+{
+  console.log('\n36. eight players');
+  for (const seed of [5, 77, 424242]) {
+    const ids = Array.from({ length: 8 }, (_, k) => `p${k + 1}`);
+    const sim = new Simulation(newGameState(seed, ids));
+    const homes = sim.state.players.map((p) => p.home);
+    let gap = Infinity;
+    for (let a = 0; a < homes.length; a++) for (let b = a + 1; b < homes.length; b++) gap = Math.min(gap, Math.hypot(homes[a].i - homes[b].i, homes[a].j - homes[b].j));
+    check(`seed ${seed}: 8 players start at least ${HOME_GAP} cells apart`, gap >= HOME_GAP, `${Math.round(gap)} cells`);
+    const unlinked = sim.companies.filter((c) => {
+      const own = sim.units.filter((u) => u.owner === c.id).map((u) => u.id);
+      return !sim.industry.links.some((l) => own.includes(l.unit) && l.to.road);
+    }).map((c) => c.id);
+    check(`seed ${seed}: every one of the 8 starts has a road to a settlement`, unlinked.length === 0, unlinked.join());
+    check(`seed ${seed}: the first 4 homes are the same as in a 4-player game`,
+      JSON.stringify(homes.slice(0, 4)) === JSON.stringify(newGameState(seed, ids.slice(0, 4)).players.map((p) => p.home)));
+  }
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

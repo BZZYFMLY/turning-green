@@ -21,7 +21,7 @@ export const SAVE_VERSION = 2;
 /** The player id of single player (and of every converted version 1 save). */
 export const SOLO_PLAYER = 'p1';
 /** At most this many players share a map (spec/multiplayer.md). */
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
 /** Minimum distance between two players' homes, in cells (spec/multiplayer.md#kezdés-és-hely-a-pályán). */
 /** Least distance between two players' homes, in cells (BALANCE.homeSpacing). */
 export const HOME_GAP = BALANCE.homeSpacing;
@@ -83,19 +83,21 @@ export { CO2_BUDGET };
 const PLAYER_KEYS = ['money', 'stock', 'co2', 'unlocked', 'reserves', 'fogBuckets', 'fogIndex', 'fogAcc', 'cleanBuilt', 'carbonFees'];
 
 /**
- * Homes of the players: the first at the origin (single player is unchanged), the others on the corners of a
- * square of BALANCE.homeSpacing cells around it. Each is moved by up to BALANCE.homeJitter cells per axis from the
- * seed, always outward (away from the other corners), so every two homes are at least HOME_GAP cells apart.
+ * Homes of the players on a grid of BALANCE.homeSpacing cells: the first at the origin (single player is
+ * unchanged), players 2–4 on the corners of the first square, players 5–8 on the third column and row
+ * (spec/multiplayer.md#kezdés-és-hely-a-pályán). Each is moved by up to BALANCE.homeJitter cells per axis from the
+ * seed: column 0 outward (negative), column c ≥ 1 to c·S + (c−1)·J + jitter, so neighbouring columns (and rows)
+ * are always at least S apart and every two homes at least HOME_GAP cells. (Up to 4 players the homes are the same
+ * as before the 8-player grid, 2026-12-08.)
  * @param {number} seed @param {number} n number of players (1..MAX_PLAYERS)
  * @returns {{ i: number, j: number }[]}
  */
 export function homesFor(seed, n) {
   const r = rng(seed ^ 0x40e5);
   const S = BALANCE.homeSpacing, J = BALANCE.homeJitter;
-  const away = (side) => Math.floor(r() * (J + 1)) * (side ? 1 : -1);   // outward on this axis
-  const corners = [[0, 0], [1, 0], [0, 1], [1, 1]];
-  return corners.slice(0, n).map(([ci, cj], k) => k === 0 ? { i: 0, j: 0 }
-    : { i: ci * S + away(ci), j: cj * S + away(cj) });
+  const at = (c) => { const x = Math.floor(r() * (J + 1)); return c ? c * S + (c - 1) * J + x : -x; };
+  const cells = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [2, 1], [0, 2], [1, 2]];
+  return cells.slice(0, n).map(([ci, cj], k) => k === 0 ? { i: 0, j: 0 } : { i: at(ci), j: at(cj) });
 }
 
 /**

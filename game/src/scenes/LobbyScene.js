@@ -59,15 +59,15 @@ export class LobbyScene extends Phaser.Scene {
     if (this.left) return;
     this.meta = meta;
     this.players = players;
-    if (!meta) { this.error = S.lobby.gone; this.needsBuild = true; return; }
-    if (meta.state === 'closed') {
-      if (meta.creator === this.conn.uid) return;
+    // The creator deleted the room (or closed it, before rooms were deleted): back to the tab with a notice.
+    if (!meta || meta.state === 'closed') {
+      if (meta?.creator === this.conn.uid) return;
       this.left = true;
       this.scene.start('NewGame', { tab: 'multi', notice: S.lobby.closed });
       return;
     }
     if (meta.state === 'running') { this.enterGame(); return; }
-    this.offDisconnect ??= leaveOnDisconnect(this.conn, this.code, meta.creator === this.conn.uid);
+    this.offDisconnect ??= leaveOnDisconnect(this.conn, this.code, meta.creator === this.conn.uid, meta.slot);
     this.needsBuild = true;
   }
 
@@ -188,7 +188,7 @@ export class LobbyScene extends Phaser.Scene {
     this.left = true;
     this.offDisconnect?.();
     this.offDisconnect = null;
-    if (this.meta?.state === 'lobby') leaveRoom(this.conn, this.code, this.isCreator);
+    if (this.meta?.state === 'lobby') leaveRoom(this.conn, this.code, this.isCreator, this.meta.slot);
     this.scene.start('NewGame', { tab: 'multi' });
   }
 }

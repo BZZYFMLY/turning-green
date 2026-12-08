@@ -137,9 +137,9 @@ Helyben a Firebase-emulátoron fut (`npm run mp` a `game/` mappában), élesben 
 
    AZ ÚJ SZOBA PÁLYÁJÁNAK SEEDJE         NYILVÁNOS SZOBÁK (9)                 [▲][▼]
    [ 747197464 ] [🎲]                    +------------------------------------------+
-   AZ ÚJ SZOBA LÁTHATÓSÁGA               | X7B7MK  1 / 4 JÁTÉKOS          [CSATLAKOZÁS] |
+   AZ ÚJ SZOBA LÁTHATÓSÁGA               | X7B7MK  1 / 8 JÁTÉKOS          [CSATLAKOZÁS] |
    [ NYILVÁNOS ] [ PRIVÁT ]              |         SEED: 1008 · épp most               |
-   [        SZOBA LÉTREHOZÁSA >       ]  | TTU2KE  2 / 4 JÁTÉKOS          [CSATLAKOZÁS] |
+   [        SZOBA LÉTREHOZÁSA >       ]  | TTU2KE  2 / 8 JÁTÉKOS          [CSATLAKOZÁS] |
    --------------------------------      |  ...                                        |
    CSATLAKOZÁS SZOBAKÓDDAL               +------------------------------------------+
    [ ______ ] [ CSATLAKOZÁS ]
@@ -156,11 +156,12 @@ Helyben a Firebase-emulátoron fut (`npm run mp` a `game/` mappában), élesben 
 - **Csatlakozás kóddal (jóváhagyva, 2026-12-08):** a 6 karakteres szobakóddal **nyilvános és privát** szobához is lehet csatlakozni. A kód betűkből és számjegyekből áll, a könnyen összetéveszthetők (0/O, 1/I/L) nélkül; kis- és nagybetű mindegy.
 - **Nyilvános szobák listája (jóváhagyva, 2026-12-08):**
   - Görgethető lista (egérgörgő, vagy ▲ ▼ gomb, ha nem fér ki); a legújabb szoba felül.
-  - Soronként: szobakód, létszám (`2 / 4 JÁTÉKOS`), seed, mióta vár (`épp most`, `3 perce`), `JOIN` (`CSATLAKOZÁS`) gomb.
-  - Élőben frissül. Egy szoba eltűnik belőle, ha a játék elindult, a szoba betelt (4 játékos), privát lett, vagy a létrehozó bezárta.
+  - Soronként: szobakód, létszám (`2 / 8 JÁTÉKOS`), seed, mióta vár (`épp most`, `3 perce`), `JOIN` (`CSATLAKOZÁS`) gomb.
+  - Élőben frissül. Egy szoba eltűnik belőle, ha a játék elindult, a szoba betelt (8 játékos), privát lett, vagy a létrehozó bezárta.
   - A lista legfeljebb az 50 legújabb nyilvános szobát mutatja.
   - A szoba neve és a létrehozó neve a profilokkal (5. fázis) kerül a listába; addig a szobakód azonosítja a szobát.
-- **Hibák** a csatlakozás alatt, piros szöveggel: nincs ilyen szoba (vagy bezárták), a játék már elindult, a szoba megtelt, hibás kód, nincs kapcsolat a szerverrel (fut-e az emulátor).
+- **Legfeljebb 10 szoba** lehet egyszerre; ha mind foglalt, a létrehozás hibaüzenetet ad, csatlakozni továbbra is lehet. Az üres szobák törlődnek ([többjátékos mód](./multiplayer.md#közösség)).
+- **Hibák** a csatlakozás alatt, piros szöveggel: nincs ilyen szoba (vagy bezárták), a játék már elindult, a szoba megtelt, mind a 10 szoba foglalt, hibás kód, nincs kapcsolat a szerverrel (fut-e az emulátor).
 - Az emulátoros változatban alul halvány megjegyzés: `HELYI TESZT: FIREBASE-EMULÁTOR … MINDEN BÖNGÉSZŐLAP ÚJ JÁTÉKOS.`
 
 ### A teljes változat (Google-belépéssel, C terv 5–6. fázis)
@@ -189,7 +190,7 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 
 | Elem | Működés |
 |---|---|
-| `CREATE ROOM` (`SZOBA LÉTREHOZÁSA`) | ablakot nyit: szoba neve, láthatóság (nyilvános / csak meghívással), játékosok száma (2–4), seed; utána a [lobby](#lobby) jön |
+| `CREATE ROOM` (`SZOBA LÉTREHOZÁSA`) | ablakot nyit: szoba neve, láthatóság (nyilvános / csak meghívással), játékosok száma (2–8), seed; utána a [lobby](#lobby) jön |
 | `QUICK MATCH` (`GYORS JÁTÉK`) | egy nyilvános, lobbyban álló, szabad hellyel rendelkező szobába tesz (lásd lent) |
 | kódmező + `JOIN` (`CSATLAKOZÁS`) | a meghívókóddal vagy a meghívó linkből kapott kóddal belép a szoba lobbyjába |
 | `INVITES` (`MEGHÍVÓK`) | barátoktól kapott meghívók: elfogad (a lobbyba visz) vagy elutasít |
@@ -208,10 +209,10 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 
 - Felül a szobakód nagy betűkkel, `MÁSOLÁS` gombbal; alatta a seed és a láthatóság (`NYILVÁNOS SZOBA: LÁTSZIK A NYITOTT SZOBÁK LISTÁJÁBAN` / `PRIVÁT SZOBA: CSAK KÓDDAL LEHET CSATLAKOZNI`).
 - A létrehozó a láthatóságot a lobbyban átállíthatja (`LEGYEN PRIVÁT` / `LEGYEN NYILVÁNOS`); a lista azonnal követi.
-- Játékoslista a játék sorrendjében (a létrehozó az első, utána a csatlakozás sorrendje), a játékos színével, `N. JÁTÉKOS` névvel, `(LÉTREHOZÓ)` és `(TE)` jelöléssel; a cím `JÁTÉKOSOK n / 4`.
+- Játékoslista a játék sorrendjében (a létrehozó az első, utána a csatlakozás sorrendje), a játékos színével, `N. JÁTÉKOS` névvel, `(LÉTREHOZÓ)` és `(TE)` jelöléssel; a cím `JÁTÉKOSOK n / 8`.
 - A létrehozónál `JÁTÉK INDÍTÁSA` gomb, a többieknél `Várakozás, hogy a létrehozó elindítsa a játékot…`. A gomb egyelőre egy játékossal is indít (a `KÉSZ` jelzés és a legalább 2 játékos feltétel később jön).
 - Indításkor a játék **3 mp múlva** mindenkinél egyszerre indul, a lobby sorrendjével és a szoba seedjével.
-- `KILÉPÉS` (és `Esc`): vissza a `TÖBBJÁTÉKOS` fülre. Ha **a létrehozó** lép ki, a szoba megszűnik, lekerül a listáról, a többiek `A létrehozó bezárta a szobát.` üzenettel visszakerülnek a fülre (a lenti javaslat szerint).
+- `KILÉPÉS` (és `Esc`): vissza a `TÖBBJÁTÉKOS` fülre. Ha **a létrehozó** lép ki, a szoba törlődik, lekerül a listáról, a többiek `A létrehozó bezárta a szobát.` üzenettel visszakerülnek a fülre (a lenti javaslat szerint).
 - Ha egy játékos bezárja a böngészőlapját vagy elveszti a kapcsolatot a lobbyban, kikerül a szobából; a létrehozó lapjának bezárása a szobát is bezárja. A játék indulása után ez már nem érvényes: a cég tovább fut.
 - A chat, a `KÉSZ` jelzés, a barát meghívása, a link másolása, a seed módosítása a lobbyban és a kirúgás még nincs meg.
 

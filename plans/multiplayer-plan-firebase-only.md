@@ -200,7 +200,9 @@ dms/{uidA_uidB}/meta       = { lastMessage, lastAt, unread: { uidA, uidB } }   -
 dms/{uidA_uidB}/messages/{pushId} = { from, body, at }
 
 roomCodes/{code}        = roomId
-rooms/{roomId}/meta     = { name, creator, visibility, maxPlayers, seed, order: [uid], createdAt, state: lobby|running|ended }
+rooms/{roomId}/meta     = { name, creator, visibility, maxPlayers, seed, order: [uid], createdAt, state: lobby|running|ended, slot }
+rooms/{roomId}/online/{uid} = true                        -- a futó játékban lévő lap (onDisconnect törli); üres szoba törlése (2026-12-08)
+slots/{0..9}            = roomId                              -- legfeljebb 10 szoba egyszerre (2026-12-08); üres szoba helye szabad
 publicRooms/{roomId}    = { creator, seed, createdAt }       -- a nyitott nyilvános lobbyk listája (kész, 2026-12-08); induláskor, privátra állításkor és bezáráskor törlődik; a lobbyt elhagyó lap onDisconnect-tel kilép, a létrehozóé bezárja a szobát (state: closed)   -- seed: a létrehozó állítja, a lobbyban módosítható
 rooms/{roomId}/players/{uid} = { name, color, ready, joinedAt, lastChat }
 rooms/{roomId}/log/{pushId}  = { uid, cmd, at }                   -- 4.3

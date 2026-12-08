@@ -182,6 +182,8 @@ export class GameSession extends Phaser.Events.EventEmitter {
   }
 
   quitToMenu() {
+    // Multiplayer: leaving for good; the last player to leave deletes the room (net/rooms.js).
+    if (this.net) /** @type {any} */ (this.driver).leave().catch(() => {});
     this.stopOverlays();
     this.scenes.start('MainMenu');
   }

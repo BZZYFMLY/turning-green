@@ -244,10 +244,11 @@ export class NewGameScene extends Phaser.Scene {
     if (this.offRooms || this.watching) return;
     this.watching = true;
     try {
-      const [{ connect }, { watchPublicRooms }] = await Promise.all([import('../net/connection.js'), import('../net/rooms.js')]);
+      const [{ connect }, { watchPublicRooms, sweepRooms }] = await Promise.all([import('../net/connection.js'), import('../net/rooms.js')]);
       const conn = await connect();
       if (!this.sys.isActive() || this.tab !== 'multi') return;
       this.conn = conn;
+      sweepRooms(conn).catch(() => {});   // rooms nobody is in any more are deleted
       this.offRooms = watchPublicRooms(conn, (rooms) => {
         this.rooms = rooms;
         if (this.tab === 'multi' && this.sys.isActive()) this.buildRoomList();

@@ -15,6 +15,7 @@
 // replays the whole log.
 import { parseCommand } from '../sim/commands.js';
 import { runLog, tickOf, stateHash, TICK, TICKS_PER_DAY } from '../sim/replay.js';
+import { markOnline, leaveGame } from '../net/rooms.js';
 
 /** Real milliseconds per tick (1× speed). database.rules.json uses the same 100. */
 export const TICK_MS = Math.round(TICK * 1000);
@@ -65,6 +66,8 @@ export class LedgerDriver {
     this.offs = [
       D.onChildAdded(this.logRef, (s) => this.add(s.key, s.val())),
       D.onChildRemoved(this.logRef, gone),
+      // This browser is in the room (an empty room is deleted, net/rooms.js isEmptyRoom).
+      markOnline(this.net, game.code),
     ];
     // The listener delivers the log written so far first; the game runs once that has arrived.
     D.get(this.logRef).then((snap) => {
@@ -136,7 +139,14 @@ export class LedgerDriver {
     setTimeout(off, 60000);   // a player who left never writes: stop waiting after a minute
   }
 
+  /** Leaves the game for good (quit to the main menu): the room is deleted if nobody is in it any more. */
+  leave() {
+    this.dispose();
+    return leaveGame(this.net, this.game.code);
+  }
+
   dispose() {
+    if (this.disposed) return;
     this.disposed = true;
     for (const off of this.offs) off();
   }

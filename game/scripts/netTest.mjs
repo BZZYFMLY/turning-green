@@ -7,7 +7,7 @@ import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymo
 import * as D from 'firebase/database';
 import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { LedgerDriver } from '../src/session/LedgerDriver.js';
-import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility } from '../src/net/rooms.js';
+import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS } from '../src/net/rooms.js';
 import { runLog, tickOf, stateHash } from '../src/sim/replay.js';
 
 const config = {
@@ -41,7 +41,7 @@ function buildNearHome(sim, player, slug) {
   throw new Error(`no place for ${slug}`);
 }
 
-const timeout = setTimeout(() => { console.error('FAIL  timed out (is the emulator running? npm run emulators)'); process.exit(1); }, 60000);
+const timeout = setTimeout(() => { console.error('FAIL  timed out (is the emulator running? npm run emulators)'); process.exit(1); }, 120000);
 const a = await client('a');
 const b = await client('b');
 const c = await client('c');
@@ -66,6 +66,7 @@ await setVisibility(c.conn, priv, 'public', 7);
 check(await waitFor(() => listed.includes(priv)), 'a room turned public appears in the list');
 await leaveRoom(c.conn, priv, true);
 check(await waitFor(() => !listed.includes(priv)), 'a room closed by its creator leaves the list');
+check((await D.get(D.ref(a.conn.db, `rooms/${priv}/meta`))).val() === null, 'the creator leaving the lobby deletes the room');
 let closedJoin = null;
 try { await joinRoom(a.conn, priv); } catch (e) { closedJoin = e; }
 check(closedJoin?.code === 'noRoom', 'a closed room cannot be joined');
@@ -141,6 +142,37 @@ const drvLate = new LedgerDriver(simLate, game(b.conn), {});
 await sleep(500);
 runLog(simLate, drvLate.log, to);
 check(stateHash(simLate) === hA, 'a replay from the seed gives the same hash');
+
+// At most MAX_ROOMS rooms at a time: the running game holds a slot, the rest are filled until the next one is refused.
+const free = await sweepRooms(c.conn);
+check(free.length <= MAX_ROOMS - 1, `the running game holds a slot (${MAX_ROOMS - free.length} in use)`);
+const extra = [];
+for (let k = 0; k < free.length; k++) extra.push(await createRoom(c.conn, 100 + k, 'private'));
+let busy = null;
+try { await createRoom(c.conn, 999, 'public'); } catch (e) { busy = e; }
+check(busy?.code === 'busy', `room ${MAX_ROOMS + 1} is refused (busy)`);
+let stolen = true;
+try { await D.set(D.ref(c.conn.db, 'slots/0'), extra[0] ?? 'XXXXXX'); } catch { stolen = false; }
+check(!stolen, 'a slot in use cannot be taken');
+for (const x of extra) {
+  const m = (await D.get(D.ref(c.conn.db, `rooms/${x}/meta`))).val();
+  await leaveRoom(c.conn, x, true, m.slot);
+}
+check((await sweepRooms(c.conn)).length === MAX_ROOMS - 1, 'the deleted lobbies free their slots');
+
+// A running game is deleted once nobody is in it: not while a player is in, not by an outsider.
+drvLate.dispose();
+check(!!(await D.get(D.ref(a.conn.db, `rooms/${code}/online/${a.conn.uid}`))).val(), 'a player in the game is marked online');
+let early = true;
+try { await D.remove(D.ref(c.conn.db, `rooms/${code}`)); } catch { early = false; }
+check(!early, 'a game with players in it cannot be deleted');
+await drvA.leave();
+check((await D.get(D.ref(a.conn.db, `rooms/${code}/meta`))).val() !== null, 'the game stays while another player is in it');
+await drvB.leave();
+await sleep(Math.max(0, meta.startAt + EMPTY_GRACE_MS + 500 - c.conn.serverNow()));
+await sweepRooms(c.conn);
+check((await D.get(D.ref(c.conn.db, `rooms/${code}/meta`))).val() === null, 'a game everyone left is deleted');
+check((await sweepRooms(c.conn)).length === MAX_ROOMS, 'every slot is free again');
 
 for (const d of [drvA, drvB, drvLate]) d.dispose();
 clearTimeout(timeout);

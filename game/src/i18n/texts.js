@@ -24,8 +24,9 @@ const en = {
     roomPlayers: (n, max) => `${n} / ${max} PLAYERS`, ago: (m) => (m < 1 ? 'just now' : `${m} min ago`),
     emulator: 'LOCAL TEST: FIREBASE EMULATOR (npm run emulators). EVERY BROWSER TAB IS A NEW PLAYER.',
     errors: {
-      noRoom: 'There is no room with this code.', started: 'This game has already started.', full: 'The room is full (4 players).',
+      noRoom: 'There is no room with this code.', started: 'This game has already started.', full: 'The room is full (8 players).',
       failed: 'Could not create a room. Try again.', badCode: 'A room code is 6 letters and digits.',
+      busy: 'All 10 rooms are in use. Join one from the list or try again later.',
       offline: (m, emulator) => `No connection to the server (${m}).${emulator ? ' Is the emulator running (npm run mp)?' : ' Try again later.'}`,
     },
   },
@@ -350,8 +351,9 @@ const hu = {
     roomPlayers: (n, max) => `${n} / ${max} JÁTÉKOS`, ago: (m) => (m < 1 ? 'épp most' : `${m} perce`),
     emulator: 'HELYI TESZT: FIREBASE-EMULÁTOR (npm run emulators). MINDEN BÖNGÉSZŐLAP ÚJ JÁTÉKOS.',
     errors: {
-      noRoom: 'Nincs szoba ezzel a kóddal.', started: 'Ez a játék már elindult.', full: 'A szoba megtelt (4 játékos).',
+      noRoom: 'Nincs szoba ezzel a kóddal.', started: 'Ez a játék már elindult.', full: 'A szoba megtelt (8 játékos).',
       failed: 'Nem sikerült szobát létrehozni. Próbáld újra.', badCode: 'A szobakód 6 betű és számjegy.',
+      busy: 'Mind a 10 szoba foglalt. Csatlakozz egyhez a listából, vagy próbáld újra később.',
       offline: (m, emulator) => `Nincs kapcsolat a szerverrel (${m}).${emulator ? ' Fut az emulátor (npm run mp)?' : ' Próbáld újra később.'}`,
     },
   },
