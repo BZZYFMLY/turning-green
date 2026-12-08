@@ -2,7 +2,7 @@
 
 > **Állapot:** a három alaptechnológia (**Three.js, Phaser, Vite**) a projekt kért stackje. A [jóváhagyott döntések](#jóváhagyott-döntések) kötelezők. Minden **(javaslat)** jelölésű rész még nincs jóváhagyva. A verzió-, licenc- és karbantartottsági adatok 2026-12-05-i lekérdezésből származnak (npm registry, GitHub API). A munkaigény becslés, kipróbálás nélkül.
 
-Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu.md) · [Irányítópult](./dashboard.md) · [Pause menü](./pause-menu.md) · [Zene és hangeffektek](./sfx.md) · [Fény, árnyék és részecskék](./lighting-shadows-particles.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Épületek és tech tree](./buildings-and-tech-tree.md)
+Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu.md) · [Irányítópult](./dashboard.md) · [Pause menü](./pause-menu.md) · [Zene és hangeffektek](./sfx.md) · [Fény, árnyék és részecskék](./lighting-shadows-particles.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Épületek és tech tree](./buildings-and-tech-tree.md) · [Többjátékos mód](./multiplayer.md)
 
 ## Jóváhagyott döntések
 
@@ -25,6 +25,8 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu
 | Mérés | 30 kép/mp 1080p-n, 50 épülettel, átlagos integrált grafikás laptopon |
 | Böngészők | friss Chrome, Edge és Firefox |
 | Mobil | nincs mobilra optimalizálás; mobilon csak egy tájékoztató képernyő jelenik meg, lásd [Főmenü](./main-menu.md#mobil-eszközök) |
+| Többjátékos háttér | **Firebase** (Authentication csak Google-belépéssel, Realtime Database); saját játékszerver nincs. Belépve az egyjátékos mentések is a fiókba kerülhetnek ([felhős mentések](./new-game.md#felhős-mentések-belépve)). Az egyjátékos mód Firebase nélkül, statikusan működik tovább. Részletek: [Többjátékos mód](./multiplayer.md), [C terv](../plans/multiplayer-plan-firebase-only.md) |
+| Determinizmus | a szimuláció (`src/sim/`, `src/config/`) nem használ böngészőfüggő matematikát (`Math.log/exp/pow/sin/hypot…`, `**`), órát és `Math.random`-ot; helyettük `src/sim/detmath.js`. A `npm run determinism` ellenőrzi, a deploy workflow is futtatja |
 
 ## Jelenlegi állapot
 

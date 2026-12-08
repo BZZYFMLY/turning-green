@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { buildSettings, settingsHeight } from '../ui/SettingsPanel.js';
 import { saveDialog } from '../ui/dialogs.js';
+import { seedLine } from '../ui/seedLine.js';
 import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 
@@ -33,7 +34,7 @@ export class PauseScene extends Phaser.Scene {
   build() {
     const ui = this.ui;
     ui.clear();
-    const m = ui.modal(640, settingsHeight() + 210, { title: S.pause.title, dim: 0.45 });
+    const m = ui.modal(640, settingsHeight() + 254, { title: S.pause.title, dim: 0.45 });
     ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => this.session.closePause(), { style: 'plain', size: 18 });
     ui.text(m.x + 28, m.y + 50, S.pause.note, { size: 13, color: T.c.dim });
     ui.text(m.x + 28, m.y + 78, S.settings, { size: 13, bold: true, color: T.c.accent });
@@ -43,6 +44,8 @@ export class PauseScene extends Phaser.Scene {
     ui.button(m.x + 28, by, bw, 46, S.resume, () => this.session.closePause(), { style: 'outline', size: 15 });
     ui.button(m.x + 40 + bw, by, bw, 46, S.createSave, () => saveDialog(this, () => this.session.snapshot()), { style: 'filled', size: 15 });
     ui.button(m.x + 52 + bw * 2, by, bw, 46, S.quitToMenu, () => this.askQuit(), { style: 'outline', size: 14 });
+    // The running game's seed with a copy button (spec/pause-menu.md#elrendezés).
+    seedLine(ui, m.x + 28, by + 66, this.session.sim.state.seed);
   }
 
   /** SAVE BEFORE QUITTING? THANKS, NAH (left) / YES, SURE (right). */

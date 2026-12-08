@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:ai": "vite --port 5180 --bypass-lock",
     "build": "vite build",
     "preview": "vite preview",
     "simulate": "node scripts/simulate.js",
+    "determinism": "node scripts/determinism.js",
     "economy": "node scripts/economy.js",
     "footprints": "node scripts/footprints.js",
     "typecheck": "tsc -p jsconfig.json"

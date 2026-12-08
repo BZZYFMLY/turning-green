@@ -12,7 +12,7 @@
 //   (within NEAR cells of a port), where the road may turn more often.
 import footprints from '../config/footprints.js';
 import terrainRows from '../config/terrain.js';
-import { DEF, yawOf } from '../config/buildings.js';
+import { DEF } from '../config/buildings.js';
 import { rng } from './decor.js';
 
 /** Region side in cells (1 000 m). One settlement at most per region. */
@@ -23,9 +23,9 @@ export const MIN_GAP_CELLS = 100;
 export const RUN = 10;
 /** Near a port (Chebyshev distance in cells) the road may turn after any number of tiles. */
 export const NEAR = 8;
-/** No settlement within this many cells of the origin (the start area). */
+/** No settlement within this many cells of a player's home (the start area; single player: the origin). */
 const START_CLEAR = 40;
-/** No road within this many cells of the origin (the starting buildings). */
+/** No road within this many cells of a player's home (the starting buildings). */
 const ROAD_CLEAR = 12;
 /** Extra cells around the two ports that a road may use for its detours; the wider box is the fallback when a big
  * forest (40 cells) is in the way. */
@@ -56,9 +56,15 @@ const LANDFORM_WEIGHTS = { 'hill-500-a': 1, 'hill-500-b': 1, 'mountain-1000-a': 
 export const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
 export const dirOf = (dx, dz) => (dz < 0 ? 0 : dx > 0 ? 1 : dz > 0 ? 2 : 3);
 
+/** Squared length of (x, z): exact operations only (Math.hypot may differ between browsers). */
+const dist2 = (x, z) => x * x + z * z;
+const TURN_COS = [1, 0, -1, -0];
+const TURN_SIN = [-0, -1, -0, 1];
 /** Rotates a centre-relative vector (x, z) by r quarter turns, exactly as the renderer turns the model (yawOf). */
 export function turn(x, z, r) {
-  const a = yawOf(r), c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));
+  // Exactly Math.round(Math.cos(yawOf(r))) and Math.round(Math.sin(yawOf(r))), signed zeros included, as a table:
+  // no trigonometry, so every browser gets the same bits (plans/multiplayer-plan-firebase-only.md, 4.2).
+  const q = (((r ?? 0) % 4) + 4) % 4, c = TURN_COS[q], s = TURN_SIN[q];
   return { x: x * c + z * s, z: -x * s + z * c };
 }
 
@@ -97,10 +103,12 @@ export class SettlementMap {
    * @param {number} seed
    * @param {(i: number, j: number, w: number, d: number) => boolean} [veto] true: a settlement may not spawn there
    *   (older saves: player buildings already stand on the spot)
+   * @param {{ i: number, j: number }[]} [homes] the players' start areas (single player: the origin)
    */
-  constructor(seed, veto = () => false) {
+  constructor(seed, veto = () => false, homes = [{ i: 0, j: 0 }]) {
     this.seed = seed;
     this.veto = veto;
+    this.homes = homes;
     /** @type {Map<string, Settlement | null>} */
     this.regions = new Map();
     /** settlements before the hills and mountains: "rx,rz" -> Settlement | null */
@@ -153,7 +161,7 @@ export class SettlementMap {
       if (spanI >= 0 && spanJ >= 0) {
         const i = rx * REGION + inset + Math.floor(r() * (spanI + 1));
         const j = rz * REGION + inset + Math.floor(r() * (spanJ + 1));
-        const nearStart = i < START_CLEAR && i + w > -START_CLEAR && j < START_CLEAR && j + d > -START_CLEAR;
+        const nearStart = this.homes.some((h) => i < h.i + START_CLEAR && i + w > h.i - START_CLEAR && j < h.j + START_CLEAR && j + d > h.j - START_CLEAR);
         if (!nearStart && !this.veto(i, j, w, d)) s = { id: `s${key}`, slug, i, j, w, d, r: rot, rx, rz, ports: this.portsOf(slug, i, j, w, d, rot) };
       }
     }
@@ -205,7 +213,7 @@ export class SettlementMap {
       const j = rz * REGION + 2 + Math.floor(r() * (REGION - 4 - d));
       const hit = (o, g) => i < o.i + o.w + g && o.i < i + w + g && j < o.j + o.d + g && o.j < j + d + g;
       if (s && hit(s, FOREST_GAP_SETTLEMENT)) continue;
-      if (hit({ i: -START_CLEAR, j: -START_CLEAR, w: 2 * START_CLEAR, d: 2 * START_CLEAR }, 0)) continue;
+      if (this.homes.some((h) => hit({ i: h.i - START_CLEAR, j: h.j - START_CLEAR, w: 2 * START_CLEAR, d: 2 * START_CLEAR }, 0))) continue;
       if (list.some((o) => hit(o, FOREST_GAP)) || this.veto(i, j, w, d)) continue;
       if (this.corridors(rx, rz).some((c) => hit(c, 0))) continue;
       if (this.landformsIn(i - FOREST_GAP, j - FOREST_GAP, w + 2 * FOREST_GAP, d + 2 * FOREST_GAP).length) continue;
@@ -238,7 +246,7 @@ export class SettlementMap {
         const j = bz * LANDFORM_BLOCK + 2 + Math.floor(r() * (LANDFORM_BLOCK - 4 - d));
         const hit = (o, g) => i < o.i + o.w + g && o.i < i + w + g && j < o.j + o.d + g && o.j < j + d + g;
         const clear = START_CLEAR + FOREST_GAP_SETTLEMENT;
-        if (hit({ i: -clear, j: -clear, w: 2 * clear, d: 2 * clear }, 0) || this.veto(i, j, w, d)) continue;
+        if (this.homes.some((h) => hit({ i: h.i - clear, j: h.j - clear, w: 2 * clear, d: 2 * clear }, 0)) || this.veto(i, j, w, d)) continue;
         let lost = 0;
         for (let rx = Math.floor((i - FOREST_GAP_SETTLEMENT) / REGION); rx <= Math.floor((i + w + FOREST_GAP_SETTLEMENT) / REGION); rx++) {
           for (let rz = Math.floor((j - FOREST_GAP_SETTLEMENT) / REGION); rz <= Math.floor((j + d + FOREST_GAP_SETTLEMENT) / REGION); rz++) {
@@ -416,7 +424,7 @@ export class SettlementMap {
       const list = [...new Set(onSeg[a])].sort((p, q) => (horiz ? nodes[p].x - nodes[q].x : nodes[p].z - nodes[q].z));
       for (let k = 0; k + 1 < list.length; k++) { adj[list[k]].push(list[k + 1]); adj[list[k + 1]].push(list[k]); }
     });
-    const nearest = (x, z) => nodes.reduce((best, n, k) => (Math.hypot(n.x - x, n.z - z) < Math.hypot(nodes[best].x - x, nodes[best].z - z) ? k : best), 0);
+    const nearest = (x, z) => nodes.reduce((best, n, k) => (dist2(n.x - x, n.z - z) < dist2(nodes[best].x - x, nodes[best].z - z) ? k : best), 0);
     g = { nodes, adj, portNode: s.ports.map((p) => nearest(p.x, p.z)), centre: nearest(cx, cz) };
     this.streetCache.set(s.id, g);
     return g;
@@ -432,7 +440,7 @@ export class SettlementMap {
       if (u < 0 || u === to) break;
       done[u] = true;
       for (const v of g.adj[u]) {
-        const nd = dist[u] + Math.hypot(g.nodes[u].x - g.nodes[v].x, g.nodes[u].z - g.nodes[v].z);
+        const nd = dist[u] + Math.sqrt(dist2(g.nodes[u].x - g.nodes[v].x, g.nodes[u].z - g.nodes[v].z));
         if (nd < dist[v]) { dist[v] = nd; prev[v] = u; }
       }
     }
@@ -447,7 +455,7 @@ export class SettlementMap {
     let best = null, bestScore = Infinity;
     for (const pa of a.ports) {
       for (const pb of b.ports) {
-        const vx = pb.i - pa.i, vz = pb.j - pa.j, len = Math.hypot(vx, vz) || 1;
+        const vx = pb.i - pa.i, vz = pb.j - pa.j, len = Math.sqrt(dist2(vx, vz)) || 1;
         const face = DX[pa.dir] * vx / len + DZ[pa.dir] * vz / len - DX[pb.dir] * vx / len - DZ[pb.dir] * vz / len;
         const score = Math.abs(vx) + Math.abs(vz) - 40 * face;
         if (score < bestScore) { bestScore = score; best = [pa, pb]; }
@@ -471,10 +479,12 @@ export class SettlementMap {
         for (let z = Math.max(s.j, j0); z < Math.min(s.j + s.d, j0 + D); z++) blocked[(x - i0) * D + (z - j0)] = 1;
       }
     }
-    for (let x = -ROAD_CLEAR; x <= ROAD_CLEAR; x++) {
-      for (let z = -ROAD_CLEAR; z <= ROAD_CLEAR; z++) {
-        const li = x - i0, lj = z - j0;
-        if (li >= 0 && li < W && lj >= 0 && lj < D) blocked[li * D + lj] = 1;
+    for (const h of this.homes) {
+      for (let x = h.i - ROAD_CLEAR; x <= h.i + ROAD_CLEAR; x++) {
+        for (let z = h.j - ROAD_CLEAR; z <= h.j + ROAD_CLEAR; z++) {
+          const li = x - i0, lj = z - j0;
+          if (li >= 0 && li < W && lj >= 0 && lj < D) blocked[li * D + lj] = 1;
+        }
       }
     }
     const R = Math.max(1, run);

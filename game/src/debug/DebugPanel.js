@@ -1,6 +1,9 @@
 // Local debug panel (npm run dev only; main.js loads it behind import.meta.env.DEV, so it is not in the
-// production build). A small red window: set money, stored energy, CO2 % and which technologies are unlocked.
+// production build). A small red window: set money, stored energy, CO2 % and which technologies are unlocked,
+// and start a local game with 3 players to try the multiplayer interface (plan C, phase 4b) before there are rooms.
 import { TECHS } from '../config/buildings.js';
+import { newGameState } from '../sim/simulation.js';
+import { randomSeed } from '../state/seed.js';
 import { nameOf } from '../strings.js';
 
 const CSS = `
@@ -18,8 +21,11 @@ const CSS = `
 #tg-debug .note { opacity: .8; margin: 4px 0; }
 `;
 
-/** @param {() => import('../session/GameSession.js').GameSession | null} getSession the running session, if any */
-export function mountDebugPanel(getSession) {
+/**
+ * @param {() => import('../session/GameSession.js').GameSession | null} getSession the running session, if any
+ * @param {import('phaser').Game} game
+ */
+export function mountDebugPanel(getSession, game) {
   const simOf = () => getSession()?.sim ?? null;
   const style = document.createElement('style');
   style.textContent = CSS;
@@ -31,6 +37,8 @@ export function mountDebugPanel(getSession) {
     <header><span>DEBUG (local only)</span><span class="toggle">+</span></header>
     <div class="body">
       <div class="note state">No game running.</div>
+      <div class="btns"><button data-act="mp3">3 PLAYERS</button></div>
+      <div class="note">New local game with 3 players (you are player 1). The others get a few buildings but nobody plays them.</div>
       <div class="row"><span>Money $</span><input type="number" data-k="money" step="100" /><button data-set="money">SET</button></div>
       <div class="row"><span>Energy</span><input type="number" data-k="energy" step="10" /><button data-set="energy">SET</button></div>
       <div class="row"><span>CO₂ %</span><input type="number" data-k="co2" step="0.5" min="0" max="100" /><button data-set="co2">SET</button></div>
@@ -81,6 +89,8 @@ export function mountDebugPanel(getSession) {
     setUnlocked([...set]);
   }));
 
+  el.querySelector('[data-act="mp3"]').addEventListener('click', () => startPlayers(game, getSession, 3));
+
   // Show the current values; fields being edited are left alone.
   setInterval(() => {
     const sim = simOf();
@@ -90,4 +100,34 @@ export function mountDebugPanel(getSession) {
     for (const [k, v] of Object.entries(now)) if (document.activeElement !== input(k)) input(k).value = v;
     el.querySelectorAll('input[data-tech]').forEach((c) => { c.checked = sim.isUnlocked(c.dataset.tech); });
   }, 400);
+}
+
+/**
+ * Starts a new local game with n players on a random seed (from the menus or over a running game) and gives the
+ * other players a coal mine and a wind turbine at their start, so the owner frames and the RANKING page have content.
+ * @param {import('phaser').Game} game @param {() => any} getSession @param {number} n
+ */
+function startPlayers(game, getSession, n) {
+  const state = newGameState(randomSeed(), Array.from({ length: n }, (_, k) => `p${k + 1}`));
+  const running = getSession();
+  if (running) running.loadGame(state, null);
+  else {
+    const from = game.scene.getScenes(true).find((s) => s.sys.settings.key !== 'Boot');
+    if (!from) return;
+    from.scene.start('Game', { state, slot: null });
+  }
+  // The new session exists after the Game scene was created: wait for it, then build for the others.
+  const old = running;
+  const timer = setInterval(() => {
+    const s = getSession();
+    if (!s || s === old) return;
+    clearInterval(timer);
+    for (const c of s.sim.companies.slice(1)) {
+      const h = c.p.home;
+      c.p.money += 20000;
+      c.build('coal-mine', h.i + 12, h.j);
+      c.build('wind-turbine', h.i + 4, h.j + 8);
+      c.p.money -= 15000;
+    }
+  }, 200);
 }

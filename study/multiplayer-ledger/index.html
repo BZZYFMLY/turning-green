@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study: multiplayer command log determinism</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; background: #101814; color: #e6efe9; margin: 2rem; }
+    button { font: inherit; padding: .5rem 1.2rem; border-radius: 6px; border: 1px solid #5fbf7f; background: #1f3a2a; color: inherit; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    table { border-collapse: collapse; margin-top: 1rem; }
+    td, th { padding: .3rem .8rem; border-bottom: 1px solid #2a3a30; text-align: left; }
+    code { font-size: 14px; }
+    .ok { color: #7fe0a0; font-weight: 600; } .bad { color: #ff8080; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Közös parancsnapló – determinizmus</h1>
+  <p>Ugyanazt a botos játékot (seed 4242, 90 játéknap) futtatja, mint a <code>npm run determinism</code> a <code>game/</code>-ban.
+     Minden böngészőben (Chrome, Edge, Firefox) a Node-ban kapott hash-nek kell kijönnie, a fő szálon és a Web Workerben is, egy és négy játékossal.</p>
+  <p>Node hash: <code id="expected"></code></p>
+  <button id="run">Futtatás</button>
+  <table>
+    <thead><tr><th>Futás</th><th>Végső hash</th><th>Napi hash-ek</th><th>Idő</th><th>Eredmény</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p id="ua"></p>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -55,5 +55,6 @@ The planned experience includes a menu scene, game scene, pause menu, and settin
 - Follow existing formatting, naming, and module conventions. Keep TypeScript types useful and avoid unnecessary `any` values if TypeScript is in use.
 - Check accessibility and usability for menus, settings, pause/resume, keyboard and pointer input, and responsive canvas sizing as appropriate to the task.
 - For changes that affect loading or deployment, consider asset paths, loading/error states, and GitHub Pages base paths.
+- When an AI agent needs a running game to test something, it starts it with `npm run dev:ai` (in `game/`), never `npm run dev`. `dev:ai` starts at port 5180 and moves to the next free port (5181, …), so several agent servers can run at once and none takes the user's own `npm run dev` port (5173). Stop every dev server you started (the `node … vite` process itself, not only its shell) before finishing, so a leftover server does not block the user's `npm run dev`.
 - Run only the checks relevant to the requested work and available project scripts. Report what was and was not verified; do not claim checks passed when they were not run.
 - Do not add tests unless the user asks for tests or verification.

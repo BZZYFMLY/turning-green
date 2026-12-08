@@ -7,10 +7,10 @@ import { BALANCE } from '../config/balance.js';
 export const SLOTS = [1, 2, 3];
 const key = (slot) => `turning-green:save:${slot}`;
 
-/** @returns {{ slot: number, days: number } | null} summary of a slot, null if empty or unreadable */
+/** @returns {{ slot: number, days: number, seed: number | null } | null} summary of a slot, null if empty or unreadable */
 export function slotInfo(slot) {
   const s = readRaw(slot);
-  return s ? { slot, days: Math.floor((s.elapsed ?? 0) / BALANCE.secondsPerDay) } : null;
+  return s ? { slot, days: Math.floor((s.elapsed ?? 0) / BALANCE.secondsPerDay), seed: Number.isInteger(s.seed) ? s.seed : null } : null;
 }
 
 function readRaw(slot) {

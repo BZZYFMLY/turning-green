@@ -1,6 +1,10 @@
 // Balance and rule checks for the renderer-independent logic (no browser needed).
 // Run: npm run simulate. Prints each scenario and fails with exit code 1 if a spec example does not hold.
-import { Simulation, newGameState, migrateState } from '../src/sim/simulation.js';
+import { Simulation, newGameState, migrateState, SOLO_PLAYER, HOME_GAP } from '../src/sim/simulation.js';
+import { applyCommand } from '../src/sim/commands.js';
+import { parseSeed, randomSeed, SEED_MAX } from '../src/state/seed.js';
+import { rankingRows } from '../src/session/ranking.js';
+import { CHAINS } from '../src/config/buildings.js';
 import { BALANCE } from '../src/config/balance.js';
 import { PRODUCT } from '../src/config/products.js';
 import { DEF } from '../src/config/buildings.js';
@@ -16,11 +20,12 @@ const near = (a, b, eps = 0.02) => Math.abs(a - b) <= eps * Math.max(1, Math.abs
 const empty = (extra = {}) => {
   const s = newGameState(1);
   s.buildings = []; s.nextId = 1;
-  Object.assign(s, extra);
+  // Company fields (money, stock, …) go to the single player, the others to the shared state.
+  for (const [k, v] of Object.entries(extra)) (k in s.players[0] ? s.players[0] : s)[k] = v;
   return new Simulation(s);
 };
 const place = (sim, slug, i, j, host) => {
-  if (!sim.isUnlocked(slug)) sim.debugSet({ unlocked: [...sim.state.unlocked, slug] });
+  if (!sim.isUnlocked(slug)) sim.debugSet({ unlocked: [...sim.me.p.unlocked, slug] });
   sim.debugSet({ money: sim.money + 1e6 });
   // These scenarios test the economy at hand-picked spots; that industrial roads block building has its own checks.
   const blocks = sim.industry.blockedRect;
@@ -36,10 +41,10 @@ const place = (sim, slug, i, j, host) => {
 {
   const sim = new Simulation(newGameState(1));
   let t = 0;
-  while (sim.state.stock.energy > 0.001 && t < 3600) { sim.step(BALANCE.simStep); t += BALANCE.simStep; }
+  while (sim.me.p.stock.energy > 0.001 && t < 3600) { sim.step(BALANCE.simStep); t += BALANCE.simStep; }
   check('starts with an oil pumpjack and a warehouse', sim.units.map((u) => u.p.slug).join() === 'oil-pumpjack,warehouse');
   check('start energy lasts 30 min', near(t / 60, 30, 0.02), `${(t / 60).toFixed(2)} min`);
-  check('240 oil pumped meanwhile', near(sim.state.stock.oil, 240, 0.03), sim.state.stock.oil.toFixed(1));
+  check('240 oil pumped meanwhile', near(sim.me.p.stock.oil, 240, 0.03), sim.me.p.stock.oil.toFixed(1));
   run(sim, 60);
   check('without stored energy and production every consumer is switched off', sim.units.every((u) => u.off && u.p.offBy === 'energy' && u.status === 'energyOff' && u.ratio === 0));
   check('they cannot be switched on again without an energy surplus', sim.setOff(1, false).reason === 'noEnergySurplus' && sim.units[0].off);
@@ -48,7 +53,7 @@ const place = (sim, slug, i, j, host) => {
 // 2. Energy shortage (rule of 2026-12-06): with the storage empty, as many consumers as possible keep running at
 //    full power, the rest are switched off and must be switched on by hand once the production can sustain them.
 {
-  const sim = empty({ stock: { ...newGameState().stock, energy: 0, coal: 1000 } });
+  const sim = empty({ stock: { ...newGameState().players[0].stock, energy: 0, coal: 1000 } });
   const w1 = place(sim, 'warehouse', 20, 0), w2 = place(sim, 'loading-warehouse', 30, 0);
   const f = place(sim, 'factory', 0, 0);
   place(sim, 'transformer-station', 0, 10);
@@ -75,16 +80,16 @@ const place = (sim, slug, i, j, host) => {
   check('with enough surplus it can be switched on by hand, and runs', sim.setOff(f.id, false).ok && (run(sim, 1), f.ratio === 1 && !f.off));
 }
 {
-  const sim = empty({ stock: { ...newGameState().stock, energy: 0, coal: 400 } });
+  const sim = empty({ stock: { ...newGameState().players[0].stock, energy: 0, coal: 400 } });
   const f = place(sim, 'factory', 0, 0);
   place(sim, 'wind-turbine', 0, 10); // 12/min, -10% loss without transformer = 10.8
   run(sim, 6);
   check('factory 20 energy on 10.8 energy: switched off', f.off && f.ratio === 0, f.status);
-  check('no storage: production is lost', sim.state.stock.goods === 0);
+  check('no storage: production is lost', sim.me.p.stock.goods === 0);
 }
 {
   // While there is stored energy, every consumer runs at full power and the storage pays the deficit.
-  const sim = empty({ stock: { ...newGameState().stock, energy: 100, coal: 400 } });
+  const sim = empty({ stock: { ...newGameState().players[0].stock, energy: 100, coal: 400 } });
   const f = place(sim, 'factory', 0, 0);
   place(sim, 'wind-turbine', 0, 10);
   run(sim, 6);
@@ -94,7 +99,7 @@ const place = (sim, slug, i, j, host) => {
 
 // 3. Full warehouses: stock does not grow.
 {
-  const sim = empty({ stock: { ...newGameState().stock, energy: 0, coal: 495 } });
+  const sim = empty({ stock: { ...newGameState().players[0].stock, energy: 0, coal: 495 } });
   place(sim, 'warehouse', 0, 0);
   place(sim, 'solar-park', 10, 0); place(sim, 'transformer-station', 20, 0);
   place(sim, 'coal-mine', 0, 10);
@@ -104,21 +109,21 @@ const place = (sim, slug, i, j, host) => {
 
 // 4. Selling keeps the operating reserve (5 minutes of consumption).
 {
-  const sim = empty({ stock: { ...newGameState().stock, energy: 100, coal: 100 } });
+  const sim = empty({ stock: { ...newGameState().players[0].stock, energy: 100, coal: 100 } });
   place(sim, 'warehouse', 0, 0); place(sim, 'powerplant', 10, 0); // coal 6/min -> reserve 30
   const K = sim.marketDepth('coal');
   const r = sim.sell('coal', 1000);
-  check('cannot sell below the reserve', r.sold === 70 && sim.state.stock.coal === 30, `sold ${r.sold}`);
+  check('cannot sell below the reserve', r.sold === 70 && sim.me.p.stock.coal === 30, `sold ${r.sold}`);
   check('income = price integrated over the falling price', near(r.income, PRODUCT.coal.price * K * Math.log((K + 70) / K), 1e-9) && r.income < 70 * PRODUCT.coal.price, `${r.income.toFixed(2)}`);
 }
 
 // 5. Scrubbers: multiplicative stacking, capped at 90%; they reach buildings up to BALANCE.scrubRange (3) free cells away.
 {
-  const sim = empty({ stock: { ...newGameState().stock, energy: 400 } });
+  const sim = empty({ stock: { ...newGameState().players[0].stock, energy: 400 } });
   place(sim, 'warehouse', 40, 40);
   const pp = place(sim, 'powerplant', 0, 0);           // 3x3 at 0..2
   sim.debugSet({ stock: { coal: 400 } });
-  sim.debugSet({ unlocked: [...sim.state.unlocked, 'scrubbers'] });
+  sim.debugSet({ unlocked: [...sim.me.p.unlocked, 'scrubbers'] });
   check('buildings may not touch: 1 free cell is required', sim.canPlace('scrubbers', 3, 0).reason === 'tooClose' &&
     sim.canPlace('scrubbers', 3, 3).reason === 'tooClose');
   place(sim, 'scrubbers', 4, 0);                        // wet, right side, 1 cell gap
@@ -140,7 +145,7 @@ const place = (sim, slug, i, j, host) => {
   check('a scrubber 3 cells away still cleans (CO2 -40%)', near(near3.scrub, 0.4, 0.001), near3.scrub.toFixed(3));
   // Old saves: touching buildings stay and are still scrubbed.
   const st = newGameState(1);
-  st.buildings.push({ id: 10, slug: 'powerplant', i: 20, j: 20, paid: 0 }, { id: 11, slug: 'scrubbers', i: 23, j: 20, paid: 0 });
+  st.buildings.push({ id: 10, slug: 'powerplant', i: 20, j: 20, paid: 0, owner: SOLO_PLAYER }, { id: 11, slug: 'scrubbers', i: 23, j: 20, paid: 0, owner: SOLO_PLAYER });
   st.nextId = 12;
   const old = new Simulation(st);
   old.debugSet({ stock: { energy: 100, coal: 100 } });
@@ -150,7 +155,7 @@ const place = (sim, slug, i, j, host) => {
 
 // 6. Attachments: the excavator stands on a mine (+50%), vehicles stand at warehouses; places are limited.
 {
-  const sim = empty({ stock: { ...newGameState().stock, energy: 400 } });
+  const sim = empty({ stock: { ...newGameState().players[0].stock, energy: 400 } });
   const lw = place(sim, 'loading-warehouse', 40, 40);
   const mine = place(sim, 'coal-mine', 0, 0);
   const ex1 = place(sim, 'excavator', 0, 0, mine);
@@ -165,7 +170,7 @@ const place = (sim, slug, i, j, host) => {
   run(sim, 6);
   check('uranium mine with an excavator +50%', near(sim.rates.produced.uraniumOre, 12, 0.01), sim.rates.produced.uraniumOre.toFixed(2));
   const wh = place(sim, 'warehouse', 0, 20);
-  sim.debugSet({ unlocked: [...sim.state.unlocked, 'truck', 'tanker-truck', 'semi-truck'] });
+  sim.debugSet({ unlocked: [...sim.me.p.unlocked, 'truck', 'tanker-truck', 'semi-truck'] });
   place(sim, 'truck', 0, 0, wh);
   check('a warehouse takes 1 vehicle', sim.canAttach('tanker-truck', wh.id).reason === 'slotTaken');
   check('no semi truck at a small warehouse', sim.canAttach('semi-truck', wh.id).reason === 'needsHost');
@@ -181,7 +186,7 @@ const place = (sim, slug, i, j, host) => {
 // Old saves: free-standing excavators and vehicles are removed and fully refunded.
 {
   const st = newGameState(1);
-  st.buildings.push({ id: 9, slug: 'truck', i: 20, j: 20, paid: 750 });
+  st.buildings.push({ id: 9, slug: 'truck', i: 20, j: 20, paid: 750, owner: SOLO_PLAYER });
   const sim = new Simulation(st);
   check('old free-standing vehicle refunded on load', !sim.units.some((u) => u.p.slug === 'truck') && sim.money === 1000 + 750);
 }
@@ -189,7 +194,7 @@ const place = (sim, slug, i, j, host) => {
 // 7. Fog level examples (spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat).
 {
   const sim = new Simulation(newGameState(1));
-  sim.debugSet({ stock: { energy: 400 }, unlocked: [...sim.state.unlocked, 'transformer-station'] }); place(sim, 'solar-farm', 20, 20);
+  sim.debugSet({ stock: { energy: 400 }, unlocked: [...sim.me.p.unlocked, 'transformer-station'] }); place(sim, 'solar-farm', 20, 20);
   place(sim, 'transformer-station', 30, 20);
   run(sim, 600);
   check('start (1 pumpjack, 3/min) -> f ~ 0.06', near(sim.fogLevel(), 0.06, 0.05), sim.fogLevel().toFixed(3));
@@ -207,7 +212,7 @@ const place = (sim, slug, i, j, host) => {
 
 // 9. Spent fuel takes 10 storage places per unit; removal fee; the reactor stops when the storage is full.
 {
-  const sim = empty({ money: 0, stock: { ...newGameState().stock, reactorFuel: 100, energy: 0 } });
+  const sim = empty({ money: 0, stock: { ...newGameState().players[0].stock, reactorFuel: 100, energy: 0 } });
   place(sim, 'loading-warehouse', 30, 30);             // 1000 places
   const n = place(sim, 'nuclear-plant', 0, 0);
   run(sim, 60);
@@ -233,7 +238,7 @@ const place = (sim, slug, i, j, host) => {
 
 // 9a. Rotation: an odd quarter turn swaps the footprint; gap, scrubbing and saves use the turned size.
 {
-  const sim = empty({ stock: { ...newGameState().stock, energy: 400 } });
+  const sim = empty({ stock: { ...newGameState().players[0].stock, energy: 400 } });
   const wt = place(sim, 'wind-turbine', 0, 0);                     // 6x3
   const wt2 = (() => { sim.debugSet({ money: 1e6 }); const r = sim.build('wind-turbine', 20, 0, { r: 1 }); return r.unit; })();
   check('a turned wind turbine takes 3x6 cells', wt.rect.w === 6 && wt.rect.d === 3 && wt2.rect.w === 3 && wt2.rect.d === 6 &&
@@ -245,7 +250,7 @@ const place = (sim, slug, i, j, host) => {
     sim.build('wind-turbine', 0, 20, { r: 2 }).unit.rect.w === 6);
   check('rotation is stored only when turned', !('r' in wt.p) && wt2.p.r === 1);
   const pp = place(sim, 'powerplant', 40, 40);
-  sim.debugSet({ money: 1e6, unlocked: [...sim.state.unlocked, 'scrubber-dry'] });
+  sim.debugSet({ money: 1e6, unlocked: [...sim.me.p.unlocked, 'scrubber-dry'] });
   const dry = sim.build('scrubber-dry', 44, 40, { r: 1 }).unit;     // 2x3 turned -> 3x2, 1 cell right of the plant
   run(sim, 1);
   check('a turned scrubber cleans from its turned footprint', dry.rect.w === 3 && near(pp.scrub, 0.2, 0.001), pp.scrub.toFixed(3));
@@ -291,11 +296,11 @@ const place = (sim, slug, i, j, host) => {
   run(c, 60);   // the starter pumpjack (3 points/min) and warehouse (1 point/min) at 10 days' worth of fee per point
   // 60 s = half a day: the fee grows from 10 f to 10.5 f meanwhile; the points at 10.25 f on average
   const pts = 3 + DEF.warehouse.pollution;
-  check('carbon fee: grows per day, paid while polluting', near(c.carbonFee, 10.5 * f, 0.001) && near(c.state.carbonFees, pts * 10.25 * f, 0.002) && near(m0 - c.money, pts * 10.25 * f, 0.002),
-    `fee $${c.carbonFee.toFixed(2)}/pt, paid $${c.state.carbonFees.toFixed(2)}`);
+  check('carbon fee: grows per day, paid while polluting', near(c.carbonFee, 10.5 * f, 0.001) && near(c.me.p.carbonFees, pts * 10.25 * f, 0.002) && near(m0 - c.money, pts * 10.25 * f, 0.002),
+    `fee $${c.carbonFee.toFixed(2)}/pt, paid $${c.me.p.carbonFees.toFixed(2)}`);
 
   // J10: wind stands in the rain, solar under the snow (debug override of the weather calendar).
-  const w = empty({ stock: { ...newGameState().stock, energy: 0 } });
+  const w = empty({ stock: { ...newGameState().players[0].stock, energy: 0 } });
   const wind = place(w, 'wind-turbine', 0, 0), sun = place(w, 'solar-park', 10, 0);
   w.forceWeather('rain', 60); run(w, 1);
   check('rain: wind turbines stop, solar works', wind.ratio === 0 && wind.status === 'rain' && sun.ratio === 1, `${wind.ratio} ${sun.ratio}`);
@@ -318,11 +323,11 @@ const place = (sim, slug, i, j, host) => {
   check('the switch survives a save', (() => { o.setOff(pj.id, true); return new Simulation(JSON.parse(JSON.stringify(o.snapshot()))).unit(pj.id).off; })());
 
   // J1: the forecast of a placement and the days left.
-  const e = empty({ stock: { ...newGameState().stock, energy: 400, coal: 400 } });
+  const e = empty({ stock: { ...newGameState().players[0].stock, energy: 400, coal: 400 } });
   const plant = place(e, 'powerplant', 0, 0);
   run(e, 1);
   check('days to 20% from the current emission', near(e.daysToLethal(), e.co2Left / 6 / 2, 0.001), e.daysToLethal().toFixed(1));
-  e.debugSet({ unlocked: [...e.state.unlocked, 'scrubbers'] });
+  e.debugSet({ unlocked: [...e.me.p.unlocked, 'scrubbers'] });
   check('placement forecast: a polluter adds its emission, a scrubber next to a plant removes 40% of it',
     near(e.emissionDelta('coal-mine', 20, 20), 3, 1e-9) && near(e.emissionDelta('scrubbers', 4, 0), -6 * 0.4, 1e-9) && e.emissionDelta('scrubbers', 30, 30) === 0,
     `${e.emissionDelta('scrubbers', 4, 0)}`);
@@ -355,18 +360,18 @@ const place = (sim, slug, i, j, host) => {
 
 // 10b. Destroying a warehouse: what no longer fits is lost, every product by the same share.
 {
-  const sim = empty({ money: 1e6, stock: { ...newGameState().stock, energy: 0 } });
+  const sim = empty({ money: 1e6, stock: { ...newGameState().players[0].stock, energy: 0 } });
   place(sim, "warehouse", 0, 0); const b = place(sim, "warehouse", 10, 0);
   sim.debugSet({ stock: { energy: 500, coal: 300 } });   // 800 of 1000 places
   sim.destroy(b.id);
   check('destroyed warehouse: stock cut to the capacity, proportionally',
     near(sim.used(), 500, 0.001) && near(sim.stock('energy'), 312.5, 0.001) && near(sim.stock('coal'), 187.5, 0.001),
     `${sim.stock('energy')} / ${sim.stock('coal')}`);
-  const c = empty({ money: 1e6, stock: { ...newGameState().stock, energy: 0 } });
+  const c = empty({ money: 1e6, stock: { ...newGameState().players[0].stock, energy: 0 } });
   const w = place(c, "warehouse", 0, 0);
   c.debugSet({ stock: { energy: 100 } }); c.destroy(w.id);
   // spent fuel stays: 2 units = 20 places; 1000 -> 500 capacity, 300 energy + 100 coal -> (500-20)/400 of them
-  const e = empty({ money: 1e6, stock: { ...newGameState().stock, energy: 0 } });
+  const e = empty({ money: 1e6, stock: { ...newGameState().players[0].stock, energy: 0 } });
   place(e, 'warehouse', 0, 0); const eb = place(e, 'warehouse', 10, 0);
   e.debugSet({ stock: { energy: 600, coal: 200, spentFuel: 2 } });   // 600 + 200 + 20 = 820 of 1000
   e.destroy(eb.id);
@@ -422,20 +427,20 @@ const place = (sim, slug, i, j, host) => {
   const old = JSON.parse(json);
   const ex = old.buildings.find((b) => b.slug === 'excavator');
   delete ex.host; delete ex.slot;
-  const before = old.money;
+  const before = old.players[0].money;
   const fixed = migrateState(old);
-  check('a free-standing excavator of an old save is refunded', !fixed.buildings.some((b) => b.slug === 'excavator') && fixed.money === before + ex.paid);
+  check('a free-standing excavator of an old save is refunded', !fixed.buildings.some((b) => b.slug === 'excavator') && fixed.players[0].money === before + ex.paid);
   check('migrateState does not change its input', old.buildings.some((b) => b.slug === 'excavator'));
 
   const broken = JSON.parse(json);
   broken.buildings.push({ id: 'x', slug: 'coal-mine', i: 0, j: 0 }, { id: 99, slug: 'no-such-thing', i: 0, j: 0 }, null);
-  broken.unlocked.push('no-such-tech');
-  broken.stock.coal = 'lots';
+  broken.players[0].unlocked.push('no-such-tech');
+  broken.players[0].stock.coal = 'lots';
   const repaired = migrateState(broken);
   check('broken entries of a save are dropped', repaired.buildings.length === JSON.parse(json).buildings.length &&
-    !repaired.unlocked.includes('no-such-tech') && repaired.stock.coal === 0);
+    !repaired.players[0].unlocked.includes('no-such-tech') && repaired.players[0].stock.coal === 0);
   const refuses = (s) => { try { migrateState(s); return false; } catch { return true; } };
-  check('an unusable save is refused', refuses(null) && refuses([]) && refuses({ ...JSON.parse(json), money: 'a lot' }) &&
+  check('an unusable save is refused', refuses(null) && refuses([]) && refuses((() => { const b = JSON.parse(json); b.players[0].money = 'a lot'; return b; })()) &&
     refuses({ ...JSON.parse(json), version: 99 }));
 
   const events = [];
@@ -510,7 +515,7 @@ const place = (sim, slug, i, j, host) => {
   }));
   // a new building only adds its own roads; the save gives the same roads back
   const before = new Map(ind.roads);
-  sim.debugSet({ money: 1e6, unlocked: [...sim.state.unlocked, 'coal-mine'] });
+  sim.debugSet({ money: 1e6, unlocked: [...sim.me.p.unlocked, 'coal-mine'] });
   const r = sim.build('coal-mine', -30, 20);
   check('a new production building is joined to the network', r.ok && ind.links.some((l) => l.unit === r.unit.id));
   check('earlier roads stay where they were', [...before].every(([k, m]) => (ind.roads.get(k) & m) === m));
@@ -518,9 +523,146 @@ const place = (sim, slug, i, j, host) => {
   check('the roads come back the same from the save', JSON.stringify([...loaded.industry.roads].sort()) === JSON.stringify([...ind.roads].sort()));
   sim.destroy(r.unit.id);
   check('destroying the newest building takes its roads away', JSON.stringify([...ind.roads].sort()) === JSON.stringify([...before].sort()));
-  sim.debugSet({ money: 1e6, unlocked: [...sim.state.unlocked, 'wind-turbine'] });
+  sim.debugSet({ money: 1e6, unlocked: [...sim.me.p.unlocked, 'wind-turbine'] });
   const wind = sim.build('wind-turbine', 30, -30);
   check('energy buildings get no road', wind.ok && !ind.ports.has(wind.unit.id) && !ind.links.some((l) => l.unit === wind.unit.id));
+}
+
+// 31. Several players on one map (spec/multiplayer.md): own companies, shared map and market, elimination.
+{
+  /** Builds for a player at a hand-picked spot (like place(), for any company). */
+  const placeAs = (sim, id, slug, i, j, host) => {
+    const c = sim.company(id);
+    if (!c.isUnlocked(slug)) c.p.unlocked.push(slug);
+    c.p.money += 1e6;
+    const blocks = sim.industry.blockedRect;
+    sim.industry.blockedRect = () => false;
+    const r = c.build(slug, i, j, { host: host?.id });
+    sim.industry.blockedRect = blocks;
+    c.p.money -= 1e6;
+    if (!r.ok) throw new Error(`${id}: ${slug} at ${i},${j}: ${r.reason}`);
+    return r.unit;
+  };
+  const ids = ['alice', 'bob', 'cecil', 'dora'];
+  const sim = new Simulation(newGameState(5, ids));
+  const [A, B, C, D] = ids.map((id) => sim.company(id));
+  const homes = sim.state.players.map((p) => p.home);
+  let gap = Infinity;
+  for (let a = 0; a < homes.length; a++) for (let b = a + 1; b < homes.length; b++) {
+    const di = homes[a].i - homes[b].i, dj = homes[a].j - homes[b].j;
+    gap = Math.min(gap, Math.sqrt(di * di + dj * dj));
+  }
+  check('4 players start at least 3000 cells apart', gap >= HOME_GAP, `${Math.round(gap)} cells`);
+  check('the first player starts at the origin (single player is unchanged)', homes[0].i === 0 && homes[0].j === 0);
+  check('every player starts with an own pumpjack and warehouse at the own home', sim.companies.every((c) =>
+    c.units.length === 2 && c.units.every((u) => u.owner === c.id && Math.abs(u.p.i - c.p.home.i) < 10 && Math.abs(u.p.j - c.p.home.j) < 10)));
+  check('no settlement or road on any home', sim.units.every((u) => !sim.settlements.blockedRect(u.p.i, u.p.j, u.rect.w, u.rect.d)));
+  check('every home is joined to the road network', sim.units.every((u) => sim.industry.links.some((l) => l.unit === u.id)));
+
+  const start = B.money;
+  const mine = placeAs(sim, 'alice', 'coal-mine', 10, 10);
+  check('a building costs only its builder', A.money === start - mine.p.paid && B.money === start && mine.owner === 'alice');
+  check('the viewer is the first player', sim.me === A && sim.count('coal-mine') === 1 && B.count('coal-mine') === 0);
+  check('another player\'s building cannot be destroyed or switched off',
+    B.destroy(mine.id).reason === 'notOwner' && B.setOff(mine.id, true).reason === 'notOwner' && sim.unit(mine.id) !== null && !mine.off);
+  B.p.unlocked.push('excavator');
+  check('nothing can be put on another player\'s building', B.canAttach('excavator', mine.id).reason === 'notOwner');
+  check('everyone\'s buildings are in the way', B.canPlace('coal-mine', 10, 10).reason === 'occupied' && B.canPlace('coal-mine', 17, 10).reason === 'tooClose');
+  const nearA = placeAs(sim, 'bob', 'coal-mine', 20, 10);
+  check('anyone may build near another player\'s home', nearA.owner === 'bob');
+
+  A.setReserve('oil', 0); B.setReserve('oil', 0);
+  A.p.stock.oil = 400;
+  const price0 = B.sellPrice('oil');
+  A.sell('oil', 300);
+  check('a sale lowers the price for every player (shared market)', B.sellPrice('oil') < price0 * 0.95 && near(B.sellPrice('oil'), A.sellPrice('oil'), 1e-9),
+    `${price0.toFixed(2)} -> ${B.sellPrice('oil').toFixed(2)}`);
+
+  run(sim, 60);
+  check('every company emits into its own CO2 score', A.p.co2 > C.p.co2 && C.p.co2 > 0 && C.p.co2 === D.p.co2,
+    `alice ${A.co2Percent.toFixed(4)}%, cecil ${C.co2Percent.toFixed(4)}%`);
+  const scrub = placeAs(sim, 'bob', 'scrubbers', 18, 10);
+  run(sim, 1);
+  check('a scrubber cleans only its owner\'s buildings', mine.scrubbers.length === 0 && mine.scrub === 0 && nearA.scrubbers.includes(scrub));
+
+  const events = [];
+  sim.on(['out', 'gameover'], (e) => events.push(`${e.type}:${e.player ?? ''}`));
+  A.setCo2Percent(20);
+  run(sim, 1);
+  check('a player at 20% CO2 is out, the others play on', A.out && !sim.ended && !sim.paused && events.join() === 'out:alice');
+  const frozen = { money: A.money, co2: A.p.co2, oil: A.stock('oil') };
+  run(sim, 60);
+  check('an out player\'s company stands: no production, no emission, money frozen',
+    A.money === frozen.money && A.p.co2 === frozen.co2 && A.stock('oil') === frozen.oil && A.units.every((u) => u.ratio === 0) && A.rates.emission === 0);
+  check('an out player can give no more commands', applyCommand(sim, { type: 'sellAll' }, 'alice').reason === 'out' &&
+    applyCommand(sim, { type: 'build', slug: 'coal-mine', i: 40, j: 40 }, 'alice').reason === 'out');
+  check('an out player\'s buildings stay on the map', sim.unit(mine.id) !== null);
+  check('a command acts for the player who gave it', applyCommand(sim, { type: 'destroy', id: nearA.id }, 'bob').ok && sim.unit(nearA.id) === null);
+  B.setCo2Percent(25);
+  run(sim, 1);
+  check('with two players left the game goes on', !sim.ended && events.join() === 'out:alice,out:bob');
+  C.setCo2Percent(25);
+  run(sim, 1);
+  check('the game ends when only one player is left', sim.ended && sim.paused && events.join() === 'out:alice,out:bob,out:cecil,gameover:');
+
+  const loaded = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())), { viewer: 'dora' });
+  check('a multiplayer save loads with every company, owner and elimination', loaded.companies.length === 4 && loaded.company('alice').out &&
+    loaded.company('alice').outAt === A.outAt && loaded.unit(mine.id).owner === 'alice' && loaded.ended);
+  check('the screens show the viewer\'s company', loaded.me.id === 'dora' && loaded.money === D.money);
+}
+
+// 32. Version 1 saves (single player, before multiplayer) load as the company of the single player.
+{
+  const s = newGameState(3);
+  const { id, home, ...company } = s.players[0];
+  const v1 = { ...s, ...company, version: 1, money: 1234, buildings: s.buildings.map(({ owner, ...b }) => b) };
+  delete v1.players;
+  const m = migrateState(v1);
+  check('a version 1 save becomes the single player\'s company', m.version === 2 && m.players.length === 1 && m.players[0].id === SOLO_PLAYER &&
+    m.players[0].money === 1234 && m.buildings.every((b) => b.owner === SOLO_PLAYER) && !('money' in m) && !('stock' in m));
+  const sim = new Simulation(v1);
+  run(sim, 10);
+  check('it loads and runs', sim.money <= 1234 && sim.units.length === 2 && sim.me.id === SOLO_PLAYER);
+}
+
+// 33. New game screen seed (spec/new-game.md#seed): the field accepts 0..2^31-1, ignores separators,
+// and the same seed always gives the same map.
+{
+  check('seed field: valid values', parseSeed('0') === 0 && parseSeed('2147483647') === SEED_MAX && parseSeed(' 1 834 201 992 ') === 1834201992 && parseSeed('1,834,201,992') === 1834201992);
+  check('seed field: invalid values', ['', '-1', '2147483648', '12a', '1e3', '99999999999'].every((t) => parseSeed(t) === null));
+  const r = Array.from({ length: 50 }, randomSeed);
+  check('random seeds are in range', r.every((n) => Number.isInteger(n) && n >= 0 && n <= SEED_MAX));
+  // The map around the start: settlements, forests, landforms and decorations of a 600×600-cell area.
+  const map = (seed) => { const sim = new Simulation(newGameState(seed)); return JSON.stringify([sim.settlements.settlementsIn(-300, -300, 600, 600), sim.settlements.featuresIn(-300, -300, 600, 600), sim.state.buildings]); };
+  check('the same seed gives the same map', map(1834201992) === map(1834201992));
+  check('another seed gives another map', map(1834201992) !== map(77));
+}
+
+// 34. Multiplayer interface (plan C, phase 4b): product chains of the RANKING page, income per minute, ranking order.
+{
+  const attachment = (d) => d.kind === 'vehicle' || d.excavator;
+  const buildings = Object.values(DEF).filter((d) => d.kind === 'building' && !attachment(d));
+  check('every building has a product chain, attachments none', buildings.every((d) => CHAINS.includes(d.chain)) &&
+    Object.values(DEF).filter(attachment).every((d) => d.chain === undefined), buildings.filter((d) => !CHAINS.includes(d.chain)).map((d) => d.slug).join(', '));
+
+  const sim = new Simulation(newGameState(11, ['p1', 'p2', 'p3']));
+  const [A, B, C] = sim.companies;
+  check('no income per minute before the first whole day', A.incomePerMin === null);
+  A.p.stock.oil += 400;
+  const r = A.sell('oil', 100);
+  run(sim, BALANCE.secondsPerDay + 1);
+  check("income per minute: the last whole day sales over the minutes of a day", r.ok && Math.abs(A.incomePerMin - r.income / (BALANCE.secondsPerDay / 60)) < 1e-9 && B.incomePerMin === 0);
+  run(sim, BALANCE.secondsPerDay);
+  check('a day without sales brings it back to 0', A.incomePerMin === 0 && A.p.salesDays === 2);
+  const back = new Simulation(migrateState(sim.snapshot()));
+  check('the sales figures are saved', back.company('p1').p.salesDays === 2 && back.company('p1').p.salesPrev === 0);
+
+  B.p.money = A.p.money + 500;
+  C.p.money = A.p.money;
+  C.p.out = 60; A.p.out = undefined;
+  let rows = rankingRows(sim);
+  check('ranking: money first, then more days survived', rows.map((x) => x.id).join() === 'p2,p1,p3', rows.map((x) => x.id).join());
+  check('ranking: buildings counted per chain', rows.find((x) => x.id === 'p1').chains.oil === 1 && rows.find((x) => x.id === 'p1').chains.other === 1);
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

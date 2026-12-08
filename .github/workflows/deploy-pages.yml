@@ -45,6 +45,11 @@ jobs:
         working-directory: game
         run: npm run simulate
 
+      # Multiplayer command log: the simulation must replay bit for bit (plans/multiplayer-plan-firebase-only.md).
+      - name: Check determinism
+        working-directory: game
+        run: npm run determinism
+
       - name: Type check
         working-directory: game
         run: npm run typecheck

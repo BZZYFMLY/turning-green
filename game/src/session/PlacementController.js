@@ -91,11 +91,12 @@ export class PlacementController {
     if (!slug) return;
     let res;
     if (isAttachment(slug)) {
-      res = this.sim.build(slug, 0, 0, { host: this.hostUnder(ndc)?.id });
+      const host = this.hostUnder(ndc)?.id;
+      res = this.session.command({ type: 'build', slug, i: 0, j: 0, ...(host ? { host } : {}) });
     } else {
       const a = this.world.anchorUnder(ndc.x, ndc.y, slug, this.rot);
       if (!a) return;
-      res = this.sim.build(slug, a.i, a.j, { r: this.rot });
+      res = this.session.command({ type: 'build', slug, i: a.i, j: a.j, r: this.rot });
     }
     if (!res.ok) { this.session.toast(reasonText(res.reason), 'bad'); return; }
     this.session.emit('placed', slug);

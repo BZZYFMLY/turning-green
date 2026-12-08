@@ -2,7 +2,7 @@
 
 A játék közbeni felület nem csak a szokásos menüfunkciókra való, ezért a neve **irányítópult**. A felület szövegei angolul és magyarul jelennek meg (a nyelv a [beállításokban](./pause-menu.md#settings) választható). A **(javaslat)** jelölésű részek kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá.
 
-Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Pause menü](./pause-menu.md) · [Főmenü](./main-menu.md) · [Épületek és tech tree](./buildings-and-tech-tree.md) · oldalankénti összefoglalók: [Market](./in-game-menu/market.md), [Tech Tree](./in-game-menu/tech-tree.md), [Build](./in-game-menu/build-menu.md)
+Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Pause menü](./pause-menu.md) · [Főmenü](./main-menu.md) · [Többjátékos mód](./multiplayer.md) · [Épületek és tech tree](./buildings-and-tech-tree.md) · oldalankénti összefoglalók: [Market](./in-game-menu/market.md), [Tech Tree](./in-game-menu/tech-tree.md), [Build](./in-game-menu/build-menu.md)
 
 Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2fa0c9a09/editor/preview). A korábbi kézi vázlatoktól eltérő pontokban ez a leírás az irányadó. Az `in-game-menu/` összefoglalóival való eltérésnél is ez a dokumentum az irányadó.
 
@@ -26,11 +26,17 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - **Jóváhagyva (2026-12-06):** a navigáció negyedik lapja a `WIKI`: ugyanaz a nézet, mint a főmenü [Wikije](./Wiki_page.md) (lista, élő 3D modell, adatok); a kiválasztás a munkamenet alatt megmarad.
 - **Jóváhagyva:** a mentés és a kilépés nem itt, hanem a külön [pause menüben](./pause-menu.md) van, amelyet az `Esc` nyit. **Jóváhagyva (2026-12-06):** a navigáció utolsó lapja a `SETTINGS`: ugyanazok a beállítások, mint a főmenü `SETTINGS` ablakában ([Settings](./pause-menu.md#settings)).
 - **Jóváhagyva (2026-12-06):** a lapok sorrendje: `MARKET` (korábban `STATISTICS`), `BUILD`, `TECH TREE`, `BUILDINGS`, `TUTORIAL`, `WIKI`, `SETTINGS`. Magyarul: PIAC, ÉPÍTÉS, TECH TREE, ÉPÜLETEK, ÚTMUTATÓ, WIKI, BEÁLLÍTÁSOK. (Az `ÉPÍTÉS` és az `ÉPÜLETEK` lap helye utólag felcserélődött: az építés előrébb került.) A `TUTORIAL` lap ugyanaz a [szöveges útmutató](./tutorial.md), mint a főmenüben. Alacsony ablaknál a navigációs gombok sűrűbben állnak, hogy elférjenek.
+- **Jóváhagyva (2026-12-08):** többjátékos módban a navigáció egy lappal bővül: a `RANKING` (`RANGLISTA`) a `TUTORIAL` felett, a `BUILDINGS` után áll ([Ranking](#ranking-csak-többjátékos-módban)). Egyjátékos módban ez a lap nincs.
+- **Jóváhagyva (2026-12-08):** a `SETTINGS` lap alján látszik a játék seedje ([Settings lap alja](#settings-lap-alja)).
 - **(javaslat)** Az irányítópultot a `Tab` billentyű és egy HUD-gomb nyitja és zárja; nyitott irányítópultnál az `Esc` bezárja.
 - **Jóváhagyva:** a játék az irányítópult mögött is fut. Szünet / lejátszás gomb van az irányítópulton és a HUD-on is; **jóváhagyva:** felirat helyett ikon (❚❚ szünet, ▶ lejátszás).
 - **Jóváhagyva:** 1 játéknap 2 valós perc; bezárt játéknál az idő nem telik.
 - **Jóváhagyva (2026-12-06):** játéksebesség **1× / 2× / 5×** (HUD-gombok a szünet mellett, billentyű: `1` / `2` / `3`). A szimuláció, a napok és az időjárás gyorsul, és **(jóváhagyva, 2026-12-07)** a közúti forgalom (személyautók, buszok, teherjárművek) és a repülők is a játékidővel mozognak (nagy lépésnél legfeljebb 0,1 s-os részlépésekben, hogy a követés és az elsőbbségadás pontos maradjon); a sebesség nem mentődik, új vagy betöltött játék 1×-en indul.
 - A termelést a játékos építéssel, rombolással és **(jóváhagyva, 2026-12-06)** az épületenkénti ki/be kapcsolással szabályozza: az épületre kattintva az infóablakban `TERMELÉS KIKAPCSOLÁSA` / `BEKAPCSOLÁSA` gomb van. A kikapcsolt épület nem fogyaszt, nem termel, nem szennyez; állapota „Kikapcsolva”.
+
+### Settings lap alja
+
+- **Jóváhagyva (2026-12-08):** a `SETTINGS` lap alján a játék seedje: `SEED: 1834201992`, mellette másolás gomb. **(javaslat)** Kis, halvány betűvel, a beállítások alatt ([új játék képernyő](./new-game.md#a-seed-később-is-látszik)).
 
 ## HUD (állandó kijelző)
 
@@ -45,6 +51,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - a játéksebesség gombjai (1× / 2× / 5×, jóváhagyva 2026-12-06);
 - a szünet / lejátszás ikon;
 - **(javaslat)** egy gomb, amely az irányítópultot nyitja.
+- **Jóváhagyva (2026-12-08), csak többjátékos módban:** egy kicsi, összecsukható játékoslista (szín, név, CO₂ %); egy sorra kattintva a kamera a játékos kezdőhelyére ugrik. A részletek a [Ranking](#ranking-csak-többjátékos-módban) lapon vannak. **(javaslat)** Helye a HUD-sáv alatt, a jobb szélen; alapból nyitva.
 
 ## Kamera és irányítás
 
@@ -126,6 +133,49 @@ A jelölő mindig arra mutat, amerre az épület van, vagyis amerre a kamerát m
 
 - Az irány a kamera saját koordinátarendszeréből számolódik (`World.viewOf`). Korábban a távoli vágósík mögötti, de előttünk lévő épületet a játék „kamera mögöttinek” vette, és a jelölő a képernyő ellenkező oldalán jelent meg; ez javítva.
 
+## Ranking (csak többjátékos módban)
+
+**Jóváhagyva (2026-12-08):** többjátékos módban a navigáció `RANKING` (`RANGLISTA`) lapja minden játékos pillanatnyi helyzetét mutatja. A lap a `BUILDINGS` után, a `TUTORIAL` felett áll; egyjátékos módban nincs.
+
+```
+ #  Játékos        Pénz      Szén Olaj Gáz Urán Megúj. Áru Egyéb   CO₂     Bevétel/perc  Szakosodás  Állapot
+ 1  ● Anna#2231    $48 210     4    2    1    0     3    1    3    12,4%   $1 830        fosszilis   online   [↗]
+ 2  ● Te (Bence)   $31 900     1    0    0    0     6    0    4     6,1%   $1 120        tiszta      online   [↗]
+ 3  ● Csaba#7781   $12 450     3    1    0    0     0    0    2    20,0%   –             –           kiesett (42. nap) [↗]
+```
+
+- **Sorrend (jóváhagyva):** a pillanatnyi pénz szerint csökkenő sorrendben; egyenlőségnél a több túlélt nap dönt. Ugyanez a szabály rangsorol a játék végén ([többjátékos mód](./multiplayer.md#kiesés-és-a-játék-vége)). A saját sor kiemelt.
+- **Oszlopok (jóváhagyva):**
+  - helyezés, a játékos színe és neve;
+  - **pénz** (pillanatnyi egyenleg);
+  - **épületek száma terméklánconként** (lásd a táblázatot lent);
+  - **CO₂ %**: 15%-tól pirosan, ahogy a HUD-on;
+  - **bevétel / perc**: **(javaslat)** az utolsó teljes játéknap eladásaiból percre vetítve; az első nap végéig `–`;
+  - **szakosodás**: melyik ágban kap kedvezményt ([ágak közötti szakosodás](./buildings-and-tech-tree.md#ágak-közötti-szakosodás-jóváhagyott-szabály)), vagy `–`;
+  - **állapot**: `ONLINE` / `AWAY` (`TÁVOL`, nincs kapcsolat) / `OUT` (`KIESETT`, a kiesés napjával). A kiesett játékos sora szürke; a pénze a kiesésekor rögzült.
+  - **goto ikon** (↗).
+- **Goto ikon (jóváhagyva):** bezárja az irányítópultot, és a kamerát a játékos **kezdőhelyére** állítja, ugyanúgy, mint a [`BUILDINGS`](#buildings) lap nyila. A saját sorban is ott van, így haza lehet térni.
+- **(javaslat)** A lap másodpercenként frissül, amíg nyitva van.
+- **(javaslat)** A játékosok színe a szoba sorrendjében: kék, narancs, lila, sárga (zöld a fű, piros a figyelmeztetés miatt nincs). Amíg nincsenek profilok (C terv, 5. fázis), a név `PLAYER n` (`n. JÁTÉKOS`), a saját sorban `(YOU)` (`(TE)`).
+- **(javaslat)** A termékláncok oszlopfejlécében a lánc ikonja áll (a `MARKET` lap termékikonjai), rámutatva a lánc nevével, hogy a sok oszlop elférjen.
+
+### Termékláncok (jóváhagyva, 2026-12-08)
+
+Az épületek a fő termékük szerint számítanak egy-egy láncba. **A rátétek (kotró, járművek) nem számítanak**, ahogy a `BUILDINGS` lapon sem külön kártyák.
+
+| Lánc | Épületek |
+|---|---|
+| Szén | Szénbánya, Erőmű, Hőerőmű |
+| Olaj | Pumpjack, Olajfúrótorony, Finomító |
+| Gáz | Gázfúrótorony |
+| Urán | Uránbánya, Urándúsító, Atomerőmű |
+| Megújuló | Szélerőmű, Napelempark, Napelemfarm |
+| Áru | Gyár |
+| Egyéb | Kis raktár, Nagy rakodóraktár, Transzformátor, Nedves gáztisztító, Száraz gáztisztító |
+
+- A gyár szénből gyárt árut, mégis **külön `Áru` láncot** kap (jóváhagyva), hogy a később jövő gyártó épületek ide kerülhessenek.
+- **(javaslat)** Új épület felvételekor (`game/src/config/buildings.js`) a lánca is megadandó; a játék indításkor ellenőrzi, hogy minden épületnek van lánca.
+
 ## Tech Tree
 
 - Itt látható az összes megépíthető épület és a köztük lévő függőségek. Lásd: [Épületek és tech tree](./buildings-and-tech-tree.md).
@@ -182,17 +232,25 @@ Az élő, canvasra rajzolt 3D modell jóváhagyott követelmény. Az alábbi meg
 
 ### Lehelyezett épület
 
-Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adataival, alatta egy gombbal:
+Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adataival, alatta gombokkal:
 
 | Gomb | Működés |
 |---|---|
+| `SWITCH OFF` / `SWITCH ON` (`TERMELÉS KIKAPCSOLÁSA` / `BEKAPCSOLÁSA`) | Kikapcsolja vagy visszakapcsolja a termelést (lásd [Elrendezés](#elrendezés)) |
 | `DESTROY` | Lerombolja az épületet, és visszaadja a rá kifizetett pénz felét; raktár esetén a kapacitást meghaladó készlet arányosan elvész ([Tárolás](./buildings-and-tech-tree.md#tárolás)) |
+
+#### Tulajdonos (többjátékos mód, jóváhagyva 2026-12-08)
+
+- Az adatablak fejlécében a **tulajdonos színével csík** fut, alatta egy sor: saját épületnél `YOURS` (`SAJÁT`), másénál `OWNER: Név#címke` (`TULAJDONOS: Név#címke`).
+- **Más játékos épületén** ugyanazok az adatok látszanak (állapot, termelés, fogyasztás, kibocsátás), de **nincs** kikapcsolás és lebontás gomb; a helyükön: `ANOTHER PLAYER'S BUILDING` (`MÁSIK JÁTÉKOS ÉPÜLETE`). A szimuláció is elutasítja, ha valaki más épületét bontaná le, kapcsolná ki, vagy rátétet tenne rá ([többjátékos mód](./multiplayer.md#mi-saját-és-mi-közös)).
+- **A pályán is látszik a tulajdonos (jóváhagyva, 2026-12-08: csak egérráhúzásra):** amikor az egér egy épület felett áll, az alapja körül vékony, halvány keret jelenik meg a tulajdonos színével; ha az egér elmegy róla, eltűnik. Rátét fölött a hordozó épület kerete látszik. Építés közben nincs keret.
+- **Egyjátékos módban** nincs tulajdonos-jelzés: az ablak és a pálya a mostani marad.
 
 Épületfejlesztés (`UPGRADE`) az első verzióban **nincs** (jóváhagyva).
 
 ## Elfogadási feltételek
 
-1. A hét navigációs pont (`MARKET`, `BUILD`, `TECH TREE`, `BUILDINGS`, `TUTORIAL`, `WIKI`, `SETTINGS`) a jobb oldali tartalmat váltja.
+1. A hét navigációs pont (`MARKET`, `BUILD`, `TECH TREE`, `BUILDINGS`, `TUTORIAL`, `WIKI`, `SETTINGS`; többjátékos módban nyolcadikként a `RANKING`) a jobb oldali tartalmat váltja.
 2. `SELL` után a készlet csökken, a pénz az eladás közben csökkenő ár szerint nő (az előnézet ugyanezt mutatja), a diagram frissül; a működési tartalék alá nem lehet eladni. Darabolt eladás nem hoz többet, mint az egyszerre eladás; a telített ár néhány nap alatt visszaáll.
 3. A Tech Tree-ben megvett technológia megjelenik a `BUILD` oldalon, de másik mentésben nem.
 4. A kártyára kétszer kattintva ghost jelenik meg; kattintásra az épület lekerül, `SHIFT`-tel több is.
@@ -215,6 +273,10 @@ Az épületre kattintva a kurzor mellett kis ablak jelenik meg az épület adata
 21. A `BUILDINGS` oldal nyila a kamerát az épületre viszi; a bekapcsolt szem jelölőt tesz a képernyő szélére, az épület irányában.
 22. Esőben a szélerőmű, hótakaró alatt a napelem állapota „Áll”, és nem termel; derült időben újra termel.
 23. A tiszta épületek ára a `BUILD` kártyán a napokkal és a megépített tiszta erőművekkel csökken (legfeljebb a listaár 40%-áig), a kedvezmény százaléka látszik.
+24. A `SETTINGS` lap alján a játék seedje látszik, és másolható.
+25. Többjátékos módban: más játékos épületére kattintva az adatablak mutatja a tulajdonost és az adatokat, de kikapcsolás és lebontás gomb nincs; a saját épületen `SAJÁT` jelzés és a gombok vannak; a pályán az egér alatti épület alapja körül a tulajdonos színével keret jelenik meg. Egyjátékos módban az ablak és a pálya változatlan.
+26. Többjátékos módban a `RANKING` lap a `TUTORIAL` felett áll, pénz szerint rendezve mutatja a játékosokat (termékláncok szerinti épületszám, CO₂ %, bevétel/perc, szakosodás, állapot); a goto ikon bezárja az irányítópultot, és a kamerát a játékos kezdőhelyére viszi. Egyjátékos módban a lap nincs.
+27. Többjátékos módban a HUD kis játékoslistájának egy sorára kattintva a kamera a játékos kezdőhelyére ugrik.
 
 A beállításokra, a mentésre és a kilépésre vonatkozó feltételek a [pause menüben](./pause-menu.md#elfogadási-feltételek) vannak.
 
@@ -222,3 +284,4 @@ A beállításokra, a mentésre és a kilépésre vonatkozó feltételek a [paus
 
 - A három látótávolság-fokozat méterértékei (méréssel beállítandó).
 - A kártyák részecskéi a `PARTICLE QUALITY` keretbe számítsanak-e? **(javaslat)** Igen.
+- A ranglista „bevétel / perc” oszlopának időablaka: **(javaslat)** az utolsó játéknap. A szimulációnak játékosonként mentenie kell hozzá a bevételt, hogy a ranglista minden böngészőben ugyanazt mutassa.

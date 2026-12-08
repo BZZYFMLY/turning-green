@@ -17,10 +17,12 @@ export class GameScene extends Phaser.Scene {
   init(data) {
     this.initState = data?.state ?? null;
     this.slot = data?.slot ?? null;
+    /** seed of a new game from the new game screen; undefined: a random one */
+    this.seed = data?.seed;
   }
 
   create() {
-    const sim = new Simulation(this.initState ?? newGameState());
+    const sim = new Simulation(this.initState ?? newGameState(this.seed));
     const world = new World(services.worldRenderer, services.lib, sim);
     world.resize(this.scale.width, this.scale.height);
     this.sim = sim;
@@ -28,6 +30,7 @@ export class GameScene extends Phaser.Scene {
     /** @type {GameSession} the running session; null once this scene shut down */
     this.session = new GameSession(this.scene, sim, world, () => this.ndc(this.input.activePointer));
     this.frame = 0;
+    this.hoverAt = null;   // last pointer position not yet checked for the owner frame (multiplayer)
 
     this.zone = this.add.zone(0, 0, this.scale.width, this.scale.height).setOrigin(0).setInteractive();
     // main.js resizes the canvases; the scene follows with its input zone and the world camera.
@@ -67,8 +70,8 @@ export class GameScene extends Phaser.Scene {
         d.lastX = p.x; d.lastY = p.y;
       }
     });
-    this.zone.on('pointermove', (p) => this.placement.update(this.ndc(p)));
-    this.zone.on('pointerout', () => this.placement.hidePreview());
+    this.zone.on('pointermove', (p) => { this.placement.update(this.ndc(p)); this.hover(p); });
+    this.zone.on('pointerout', () => { this.placement.hidePreview(); this.hoverAt = null; this.world.owners.show(null); });
     this.zone.on('pointerup', (p) => {
       const d = this.drag;
       this.drag = null;
@@ -90,7 +93,27 @@ export class GameScene extends Phaser.Scene {
     // R turns the building being placed clockwise, Shift+R back.
     kb.on('keydown-R', (e) => { if (this.placement.active) this.placement.rotate(e.shiftKey ? -1 : 1); });
     // Game speed 1x / 2x / 5x.
-    ['ONE', 'TWO', 'THREE'].forEach((key, k) => kb.on(`keydown-${key}`, () => { if (!this.session.menuPaused) this.sim.setSpeed(BALANCE.speeds[k]); }));
+    ['ONE', 'TWO', 'THREE'].forEach((key, k) => kb.on(`keydown-${key}`, () => { if (!this.session.menuPaused) this.session.command({ type: 'setSpeed', speed: BALANCE.speeds[k] }); }));
+  }
+
+  /**
+   * Multiplayer: the owner's frame around the building under the pointer (World.owners). The ray is cast at most
+   * every 80 ms and not while placing or dragging the camera.
+   */
+  hover(p) {
+    if (this.world.owners.enabled) this.hoverAt = { x: p.x, y: p.y };   // checked in update(), the last position wins
+  }
+
+  updateHover() {
+    const owners = this.world.owners;
+    if (!this.hoverAt) return;
+    if (this.placement.active || this.drag?.moved) { owners.show(null); this.hoverAt = null; return; }
+    const now = performance.now();
+    if (now - (this.hoverTime ?? 0) < 80) return;
+    this.hoverTime = now;
+    const n = this.ndc(this.hoverAt);
+    this.hoverAt = null;
+    owners.show(this.world.unitAt(n.x, n.y));
   }
 
   select(p) {
@@ -104,6 +127,7 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.1);
     const running = this.session.running;
     if (running) this.sim.advance(dt);
+    this.updateHover();
 
     const k = this.keys;
     const f = (k.W.isDown || k.UP.isDown ? 1 : 0) - (k.S.isDown || k.DOWN.isDown ? 1 : 0);

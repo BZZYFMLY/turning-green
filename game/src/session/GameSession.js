@@ -11,6 +11,7 @@
 // The session knows nothing about audio or rendering; the GameScene turns these events into sounds.
 import Phaser from 'phaser';
 import { PlacementController } from './PlacementController.js';
+import { LocalDriver } from './LocalDriver.js';
 import { S } from '../strings.js';
 
 /** Screens launched on top of the game, stopped when the session ends. */
@@ -29,12 +30,16 @@ export class GameSession extends Phaser.Events.EventEmitter {
     this.sim = sim;
     this.world = world;
     this.placement = new PlacementController(this, pointerNdc);
+    /** Applies the player's commands: at once in single player (LocalDriver); the multiplayer driver logs them. */
+    this.driver = new LocalDriver(sim);
     /** A menu (pause, game over) stops the game; the dashboard does not. */
     this.menuPaused = false;
     /** @type {{ id: number, x: number, y: number } | null} building whose info popup is open */
     this.selection = null;
     /** Dashboard page state that survives closing and reopening it; a new session starts fresh. */
     this.dashboardMemory = { page: 'market', sell: {}, scroll: {}, techSelected: null, buildSelected: null };
+    /** the HUD player list (multiplayer) is open */
+    this.playerListOpen = true;
     /** Buildings whose marker the HUD shows (eye switched on, BUILDINGS page); for this session only. */
     this.tracked = new Set();
 
@@ -44,7 +49,7 @@ export class GameSession extends Phaser.Events.EventEmitter {
     });
     // Lethal CO2 ends the game (spec/game-dilemma.md): everything stops and the GAME OVER window opens.
     // Energy rule: when the stored energy runs out, the switched-off consumers are announced on the HUD.
-    const offShutdown = sim.on('shutdown', (e) => this.emit('toast', S.hud.shutdown(e.units.length), 'bad', 7000));
+    const offShutdown = sim.on('shutdown', (e) => { if (e.player === sim.viewer) this.emit('toast', S.hud.shutdown(e.units.length), 'bad', 7000); });
     const offGameOver = sim.on('gameover', () => {
       this.placement.stop();
       this.toggleDashboard(false);
@@ -69,7 +74,14 @@ export class GameSession extends Phaser.Events.EventEmitter {
   start() { this.scenes.launch('Hud', { session: this }); }
 
   // ---------- commands from the screens ----------
-  togglePause() { this.sim.togglePause(); }
+  /**
+   * Every change the player makes to the game goes through here (src/sim/commands.js), never straight to the sim.
+   * @param {import('../sim/commands.js').Command} cmd
+   * @returns {import('../sim/commands.js').CommandResult}
+   */
+  command(cmd) { return this.driver.submit(cmd); }
+
+  togglePause() { this.command({ type: 'togglePause' }); }
 
   toggleDashboard(force) {
     const open = this.isOpen('Dashboard');
@@ -123,6 +135,21 @@ export class GameSession extends Phaser.Events.EventEmitter {
     if (!u) return;
     this.toggleDashboard(false);
     this.world.lookAt(u.host?.center ?? u.center);
+  }
+
+  /**
+   * Whether a player is connected: 'online' or 'away'. Single-browser games have everyone online; the room's
+   * joined / left entries of the command log decide it once the log exists (plan C, 4.6).
+   * @param {string} _playerId @returns {'online'|'away'}
+   */
+  presence(_playerId) { return 'online'; }
+
+  /** Goto icon of the RANKING page or a row of the HUD player list: closes the dashboard, camera to a player's start. */
+  jumpToHome(playerId) {
+    const c = this.sim.company(playerId);
+    if (!c) return;
+    this.toggleDashboard(false);
+    this.world.lookAt({ x: c.p.home.i, z: c.p.home.j });
   }
 
   select(id, x, y) { this.selection = { id, x, y }; this.emit('select', id, x, y); }

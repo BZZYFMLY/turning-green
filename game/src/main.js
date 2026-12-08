@@ -11,6 +11,7 @@ import { installHiDpi } from './ui/hidpi.js';
 import { S } from './strings.js';
 import { BootScene } from './scenes/BootScene.js';
 import { MainMenuScene } from './scenes/MainMenuScene.js';
+import { NewGameScene } from './scenes/NewGameScene.js';
 import { WikiScene } from './scenes/WikiScene.js';
 import { TutorialScene } from './scenes/TutorialScene.js';
 import { GameScene } from './scenes/GameScene.js';
@@ -32,14 +33,24 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
   input: { mouse: { preventDefaultWheel: true } },
   disableContextMenu: true,
-  scene: [BootScene, MainMenuScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
+  scene: [BootScene, MainMenuScene, NewGameScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene],
 });
 
 // Sharp UI on high-DPI screens: the Phaser canvas renders at CSS size × devicePixelRatio (see ui/hidpi.js).
 if (game.isRunning) installHiDpi(game); else game.events.once(Phaser.Core.Events.READY, () => installHiDpi(game));
 
 // Window size gate (index.html, spec/main-menu.md#minimális-ablakméret): the game stops while the window is too small.
-const onScreenSize = (small) => { if (small) game.pause(); else game.resume(); };
+// Phaser measures the canvas while the layout is still changing (and not at all while paused), so after a resize it can
+// keep the old canvas bounds and map pointer positions with a wrong scale: the HUD and the menus stop reacting to
+// clicks (e.g. after DevTools made the window too small and closed again). Measuring again once the layout has
+// settled, and on every resume, keeps the input in step with the canvas.
+let remeasure = 0;
+const remeasureSoon = () => {
+  cancelAnimationFrame(remeasure);
+  remeasure = requestAnimationFrame(() => requestAnimationFrame(() => game.scale.refresh()));
+};
+addEventListener('resize', remeasureSoon);
+const onScreenSize = (small) => { if (small) game.pause(); else { game.resume(); remeasureSoon(); } };
 addEventListener('tg:screensize', (e) => onScreenSize(e.detail.small));
 if (window.__tgSmallScreen) onScreenSize(true);
 
@@ -66,5 +77,5 @@ if (import.meta.env.DEV) {
   /** The running play session, or null outside a game. */
   const session = () => game.scene.getScene('Game')?.session ?? null;
   window.__tg = { game, services, settings, get session() { return session(); } };
-  import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel(session));
+  import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel(session, game));
 }

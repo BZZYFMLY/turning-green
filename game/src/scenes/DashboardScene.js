@@ -1,4 +1,4 @@
-// In-game dashboard (spec/dashboard.md): navigation on the left (MARKET, BUILD, TECH TREE, BUILDINGS, TUTORIAL, WIKI, SETTINGS),
+// In-game dashboard (spec/dashboard.md): navigation on the left (MARKET, BUILD, TECH TREE, BUILDINGS, [RANKING], TUTORIAL, WIKI, SETTINGS),
 // the selected page on the right, X to close. The game keeps running behind it.
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
@@ -12,12 +12,16 @@ import { buildTechTree } from './dashboard/techTreePage.js';
 import { buildBuildPage } from './dashboard/buildPage.js';
 import { buildWikiPage } from './dashboard/wikiPage.js';
 import { buildTutorialPage } from './dashboard/tutorialPage.js';
+import { buildRankingPage } from './dashboard/rankingPage.js';
+import { isMultiplayer } from '../ui/players.js';
 
 const PAGES = [
   { key: 'market', label: () => S.market, build: buildMarket },
   { key: 'build', label: () => S.build, build: buildBuildPage },
   { key: 'techtree', label: () => S.techTree, build: buildTechTree },
   { key: 'buildings', label: () => S.buildingsNav, build: buildBuildingsPage },
+  // Multiplayer only: above TUTORIAL (approved 2026-12-08).
+  { key: 'ranking', label: () => S.ranking.nav, build: buildRankingPage, multi: true },
   { key: 'tutorial', label: () => S.tutorialNav, build: buildTutorialPage },
   { key: 'wiki', label: () => S.wiki, build: buildWikiPage },
   { key: 'settings', label: () => S.settings, build: buildSettingsPage },
@@ -51,6 +55,9 @@ export class DashboardScene extends Phaser.Scene {
     });
   }
 
+  /** The pages of this game: RANKING only with several players. */
+  get pages() { return PAGES.filter((p) => !p.multi || isMultiplayer(this.session.sim)); }
+
   /** Page state that survives closing and reopening the dashboard; it belongs to the session. */
   get memory() { return this.session.dashboardMemory; }
 
@@ -66,9 +73,10 @@ export class DashboardScene extends Phaser.Scene {
     ui.blocker(0, 52, this.scale.width, this.scale.height - 52);
     ui.rect(r.x, r.y, r.w, r.h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 10 });
     ui.rect(r.x, r.y, navW, r.h, T.navy, 0.9, { radius: 10 });
-    // Seven pages: on a short window the buttons move closer so they stay above the note at the bottom.
-    const step = Math.max(40, Math.min(56, Math.floor((r.h - 120) / PAGES.length)));
-    PAGES.forEach((p, k) => {
+    // Seven pages (eight with RANKING): on a short window the buttons move closer so they stay above the note at the bottom.
+    const pages = this.pages;
+    const step = Math.max(40, Math.min(56, Math.floor((r.h - 120) / pages.length)));
+    pages.forEach((p, k) => {
       ui.button(r.x + 14, r.y + 18 + k * step, navW - 28, Math.min(44, step - 6), p.label(), () => { this.memory.page = p.key; this.needsBuild = true; },
         { style: 'outline', size: 15, selected: this.memory.page === p.key });
     });
@@ -86,7 +94,7 @@ export class DashboardScene extends Phaser.Scene {
     this.pageUi.clear();
     services.cards.hide();
     const memory = this.memory;
-    const def = PAGES.find((p) => p.key === memory.page) ?? PAGES[0];
+    const def = this.pages.find((p) => p.key === memory.page) ?? this.pages[0];
     this.page = def.build(this.pageUi, this.pageRect, {
       scene: this,
       sim: this.session.sim,
