@@ -132,5 +132,7 @@ export class GameScene extends Phaser.Scene {
     this.world.dispose();
     this.world = null;
     this.sim = null;
+    this.initState = null;   // the loaded save, kept by the scene object until the next game otherwise
+    this.drag = null;
   }
 }
