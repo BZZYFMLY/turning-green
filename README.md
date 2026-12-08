@@ -64,6 +64,8 @@ A `main` ágra küldött commitok után a GitHub Actions felépíti a `game/` pr
 
 ## Hogyan készült
 
+A fejlesztés 9 napig tartott (2026. november 29. – december 7.). Ebből 1 nap előzetes tervezés, 2 nap modellgenerálás, 1 egész napos workshop és 2 nap tesztelés, hibajavítás és egyensúlyozás volt.
+
 A projekt AI-eszközökkel készült:
 
 | Terület | Eszköz |
@@ -71,13 +73,21 @@ A projekt AI-eszközökkel készült:
 | Kód | Antigravity IDE, Claude Opus 4.6 |
 | 3D modellek | Blender és Blender MCP, Claude Sonnet 4.6 és Claude Opus 4.6 |
 | Zene | Suno AI v4 |
+| Hangeffektek | Suno AI |
 | Specifikáció és tervezés | VS Code, ingyenes GitHub Copilot Chat és Codex |
-| Képernyőtervek | Base44 |
+| Képernyőtervek | Paintben rajzolt drótvázak (AI nélkül) |
+| Első prototípus | Base44; kísérlet volt, belőle semmi nem került a játékba |
 
 ### Telepített skillek
 
-A skillek a [`.github/skills/`](./.github/skills/) mappában vannak (másolatuk: `.claude/skills/`):
+A projektre három AI-skillcsomag lett telepítve. A skillek a [`.github/skills/`](./.github/skills/) mappában vannak (másolatuk: `.claude/skills/`):
 
-- **Matt Pocock Engineering Skills**: tervezés, kódarchitektúra, hibakeresés, TDD és dokumentáció (licenc: `mattpocock-skills-LICENSE.txt`);
-- **Blender Modeling skills** (`blender-*`): modellezés, anyagok, export és kötelező minőségellenőrzés (`blender-asset-qa`);
-- **Phaser Coding skill**: a Phaser játékfejlesztési útmutatók (scene-ek, input, kamerák, részecskék, hang, UI, QA).
+- **Blender skillek** (`blender-*`), szerző: **EL4CTEO**: modellezés, anyagok, export és kötelező minőségellenőrzés (`blender-asset-qa`);
+- **Phaser 4 skillek**, szerző: **Yakoub-AI**: a Phaser játékfejlesztési útmutatók (scene-ek, input, kamerák, részecskék, hang, UI, QA);
+- **Engineering skillek**, szerző: **Matt Pocock**: tervezés, kódarchitektúra, hibakeresés, TDD és dokumentáció (licenc: `mattpocock-skills-LICENSE.txt`).
+
+## Tervek a szekszárdi versenyre
+
+- **Állatvilág:** állatok a pályán, az épületeket kerülve.
+- **Multiplayer:** valós idejű adatbázissal; Google-bejelentkezés, szobák, meghívók, barátok, chat.
+- **Seed a világgeneráláshoz.**

@@ -7,6 +7,17 @@ import { SmokeSystem } from './SmokeSystem.js';
 import { FX, BUILDING_EXTRAS, DECOR_EXTRAS, WEATHER, EXTRAS_LEVELS, CAP_SHARES } from './extras.js';
 import { CELL } from '../world/grid.js';
 
+/** Lightning (seconds, real time): first strike after the storm starts, then between strikes; the thunder follows the
+ *  flash with the delay of a strike some hundred metres away. The flash is a soft brightening, never a white screen. */
+const LIGHTNING = {
+  first: () => 2 + Math.random() * 6,
+  next: () => 12 + Math.random() * 23,
+  thunderDelay: () => 0.3 + Math.random() * 1.5,
+  minStrength: 0.6,
+  flash: 0.7,
+  flashTime: 0.4,
+};
+
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class WorldEffects {
@@ -14,7 +25,7 @@ export class WorldEffects {
    * @param {THREE.Scene} scene
    * @param {() => THREE.Vector3} target camera target
    * @param {() => THREE.Vector3} camPos camera position (the weather box sits between the two)
-   * @param {() => { kind: 'rain'|'snow'|null, strength: number, snowCover: number }} weatherNow the simulation's weather
+   * @param {() => { kind: 'rain'|'snow'|null, strength: number, snowCover: number, storm?: boolean }} weatherNow the simulation's weather
    *   (calendar or debug override): the same weather stops wind and solar production, so it has one source
    */
   constructor(scene, target, camPos, weatherNow) {
@@ -45,6 +56,10 @@ export class WorldEffects {
       rateMul: 0,
     });
     this.darken = 0;
+    /** Lightning in a thunderstorm: seconds until the next strike, and the light of the last one (1 -> 0). */
+    this.lightning = { timer: LIGHTNING.first(), flash: 0 };
+    /** Called at each strike with the delay of its thunder in seconds (GameScene: the thunder sound). @type {((delay: number) => void) | null} */
+    this.onLightning = null;
   }
 
   /** @param {string} level PARTICLE QUALITY level @param {number} cap its particle cap */
@@ -121,7 +136,7 @@ export class WorldEffects {
   // ---------- per frame ----------
   /** @param {number} dt @param {object} view frustum etc. for SmokeSystem.update @param {boolean} running */
   update(dt, view, running) {
-    if (!running) return;
+    if (!running) { this.lightning.flash = 0; return; }
     for (const { unit, list } of this.units.values()) {
       for (const it of list) {
         it.e.rateMul = it.whenWorking ? unit.ratio : 1;   // extraction dust, flame and steam only while working
@@ -158,7 +173,26 @@ export class WorldEffects {
     }
     e.rateMul = w.strength;
     this.darken = (w.shown === 'rain' ? WEATHER.darken : WEATHER.darken * 0.5) * w.strength;
+    this.updateLightning(dt, now);
   }
+
+  /**
+   * A thunderstorm (a share of the showers, sim/weather.js) strikes now and then while it rains hard. The thunder
+   * sounds at every particle level; the soft light flash only where the rain is drawn, and not with reduced motion.
+   */
+  updateLightning(dt, now) {
+    const L = this.lightning;
+    L.flash = Math.max(0, L.flash - dt / LIGHTNING.flashTime);
+    if (!(now.kind === 'rain' && now.storm && now.strength > LIGHTNING.minStrength)) { L.timer = LIGHTNING.first(); return; }
+    L.timer -= dt;
+    if (L.timer > 0) return;
+    L.timer = LIGHTNING.next();
+    if (this.on && this.weather.cap > 0 && !reducedMotion()) L.flash = LIGHTNING.flash * (0.6 + Math.random() * 0.4);
+    this.onLightning?.(LIGHTNING.thunderDelay());
+  }
+
+  /** Light of the last lightning strike, 0..1 (World passes it to Atmosphere). */
+  get flash() { return this.lightning.flash; }
 
   /** Snow cover 0..1 (World passes it to the snow shader, world/snow.js). */
   get snowCover() { return this.weatherState.snowCover; }

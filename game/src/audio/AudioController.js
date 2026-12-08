@@ -16,6 +16,10 @@ export const AUDIO_FILES = {
   windmill: new URL('../../../assets/sfx/windmill.mp3', import.meta.url).href,
   excavator: new URL('../../../assets/sfx/excavator.mp3', import.meta.url).href,
   truck: new URL('../../../assets/sfx/truck.mp3', import.meta.url).href,
+  rain: new URL('../../../assets/sfx/rain.mp3', import.meta.url).href,
+  thunder: new URL('../../../assets/sfx/thunder.mp3', import.meta.url).href,
+  wind: new URL('../../../assets/sfx/wind.mp3', import.meta.url).href,
+  plane: new URL('../../../assets/sfx/plane.mp3', import.meta.url).href,
 };
 
 /** Engine loops: which buildings make the sound (spec/sfx.md; vehicles stand still, so they are silent). */
@@ -26,6 +30,18 @@ const ENGINES = {
   truck: { slugs: ['excavator'], gain: 0.35 },
 };
 const HEAR_DISTANCE = 160;   // metres from the camera where an engine falls silent
+
+/** Weather and air sounds (spec/sfx.md): gains, the rain's easing (s), the wind gusts' interval (s, real time), and the
+ *  aeroplane flyby: heard up to PLANE_HEAR metres from the camera at its closest point, started PLANE_LEAD seconds
+ *  before it (about half of the 4.8 s sound, so the loudest part comes as it passes). */
+const AMBIENT = {
+  rain: 0.55, stormRain: 0.7, rainEase: 1.5, pausedRain: 0.5,
+  thunder: 0.85,
+  wind: 0.4, windEvery: /** @type {[number, number]} */ ([30, 90]),
+  plane: 0.8,
+};
+const PLANE_HEAR = 220, PLANE_LEAD = 2.2;
+const between = ([a, b]) => a + Math.random() * (b - a);
 
 export class AudioController {
   /** @param {Phaser.Sound.WebAudioSoundManager | Phaser.Sound.HTML5AudioSoundManager | Phaser.Sound.NoAudioSoundManager} sound */
@@ -40,6 +56,14 @@ export class AudioController {
     this.engines = {};
     this.placeToggle = false;
     this.menuDuck = 1;
+    /** the rain loop and its eased level 0..1 */
+    this.rain = null;
+    this.rainLevel = 0;
+    this.windTimer = between(AMBIENT.windEvery);
+    /** aeroplanes whose flyby already sounded @type {WeakSet<object>} */
+    this.planesHeard = new WeakSet();
+    /** one-shot weather and air sounds still playing (stopped when the game closes) @type {Set<Phaser.Sound.BaseSound>} */
+    this.oneShots = new Set();
     /** Starts waiting for the browser's audio unlock; dropped when their sounds go, so none plays a destroyed sound. */
     this.onUnlock = new Set();
     settings.on((k) => {
@@ -124,15 +148,36 @@ export class AudioController {
     this.sound.play(this.placeToggle ? 'place1' : 'place2', { volume: this.sfxVolume, detune: (Math.random() * 2 - 1) * 165 });
   }
 
+  /** A silent loop that starts as soon as the browser allows sound (dropLoop cancels the wait and destroys it). */
+  addLoop(key) {
+    const s = this.sound.add(key, { loop: true, volume: 0 });
+    const go = () => s.play();
+    /** @type {any} */ (s).go = go;
+    this.whenUnlocked(go);
+    return s;
+  }
+
+  /** @param {Phaser.Sound.BaseSound | null} s a loop from addLoop */
+  dropLoop(s) {
+    if (!s) return;
+    this.cancelUnlock(/** @type {any} */ (s).go);
+    s.destroy();
+  }
+
+  /** A sound played once at the SFX volume (gain 0..1), with a small random pitch change. */
+  playOnce(key, gain, { detune = 0, delay = 0 } = {}) {
+    if (this.sound.locked || gain * this.sfxVolume <= 0.001) return;
+    const s = this.sound.add(key, { volume: gain * this.sfxVolume, detune: (Math.random() * 2 - 1) * detune, delay });
+    this.oneShots.add(s);
+    s.once(Phaser.Sound.Events.COMPLETE, () => { this.oneShots.delete(s); s.destroy(); });
+    s.play();
+  }
+
   startEngines() {
     for (const k of Object.keys(ENGINES)) {
-      if (this.engines[k]) continue;
-      const s = this.sound.add(k, { loop: true, volume: 0 });
-      const go = () => s.play();
-      /** @type {any} */ (s).go = go;
-      this.engines[k] = s;
-      this.whenUnlocked(go);
+      if (!this.engines[k]) this.engines[k] = this.addLoop(k);
     }
+    if (!this.rain) this.rain = this.addLoop('rain');
   }
 
   /** @param {import('../world/World.js').World} world @param {boolean} running */
@@ -150,7 +195,50 @@ export class AudioController {
   }
 
   stopEngines() {
-    for (const s of Object.values(this.engines)) { this.cancelUnlock(/** @type {any} */ (s).go); s.destroy(); }
+    for (const s of Object.values(this.engines)) this.dropLoop(s);
     this.engines = {};
+    this.dropLoop(this.rain);
+    this.rain = null;
+    this.rainLevel = 0;
+    for (const s of this.oneShots) s.destroy();
+    this.oneShots.clear();
+  }
+
+  /**
+   * Rain loop, random wind gusts and aeroplane flybys (spec/sfx.md). The rain follows the simulation's weather and
+   * goes on quieter in the pause; wind and aeroplanes sound only while the game runs.
+   * @param {import('../world/World.js').World} world
+   * @param {{ kind: 'rain'|'snow'|null, strength: number, storm?: boolean }} weather the simulation's weather now
+   * @param {number} speed game speed (the aeroplanes fly on game time)
+   * @param {boolean} running @param {number} dt real seconds
+   */
+  updateAmbient(world, weather, speed, running, dt) {
+    const rainWant = weather.kind === 'rain' ? weather.strength * (weather.storm ? AMBIENT.stormRain : AMBIENT.rain) : 0;
+    this.rainLevel += (rainWant - this.rainLevel) * Math.min(1, dt / AMBIENT.rainEase);
+    this.rain?.setVolume(this.rainLevel * (running ? 1 : AMBIENT.pausedRain) * this.sfxVolume);
+    if (!running) return;
+
+    this.windTimer -= dt;
+    if (this.windTimer <= 0) {
+      this.windTimer = between(AMBIENT.windEvery);
+      this.playOnce('wind', AMBIENT.wind * (0.6 + Math.random() * 0.4), { detune: 150 });
+    }
+
+    // Each aeroplane sounds once, PLANE_LEAD seconds before its closest point to the camera.
+    const c = world.camera.position;
+    for (const v of world.air.planes) {
+      if (this.planesHeard.has(v)) continue;
+      const ahead = (c.x - v.x) * v.hx + (c.z - v.z) * v.hz;   // metres to the closest point along the flight line
+      if (ahead < 0) { this.planesHeard.add(v); continue; }      // already past: stays silent
+      if (ahead > v.speed * speed * PLANE_LEAD) continue;
+      this.planesHeard.add(v);
+      const d = Math.hypot((c.x - v.x) * v.hz - (c.z - v.z) * v.hx, c.y - v.y);
+      if (d < PLANE_HEAR) this.playOnce('plane', AMBIENT.plane * (1 - d / PLANE_HEAR) ** 2, { detune: 120 });
+    }
+  }
+
+  /** Thunder of a lightning strike (WorldEffects.onLightning), after the given delay in seconds. */
+  playThunder(delay = 0) {
+    this.playOnce('thunder', AMBIENT.thunder * (0.65 + Math.random() * 0.35), { detune: 150, delay });
   }
 }

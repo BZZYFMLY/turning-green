@@ -321,6 +321,7 @@ export class World {
       renderDistance: this.renderDistance,
       cameraDistance: this.camera.position.distanceTo(t),
       darken: this.fx?.darken ?? 0,
+      flash: this.fx?.flash ?? 0,
     });
 
     this.units.updateBounds();

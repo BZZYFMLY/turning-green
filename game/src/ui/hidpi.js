@@ -61,6 +61,14 @@ export function installHiDpi(game) {
     canvas.style.height = `${h}px`;
     rx = pw / w; ry = ph / h;
     if (screenBound) { applyViewport(); applyScissor(); }
+    // Phaser measured the canvas (canvasBounds, displayScale: pointer -> game coordinates) before this handler ran,
+    // while its CSS size was still the previous one. Measure again, or pointers stay scaled by the old size (e.g. after
+    // the small-window notice: every click lands far off its button).
+    const s = game.scale;
+    s.updateBounds();
+    if (s.canvasBounds.width > 0 && s.canvasBounds.height > 0) {
+      s.displayScale.set(s.baseSize.width / s.canvasBounds.width, s.baseSize.height / s.canvasBounds.height);
+    }
   };
 
   // Phaser's RESIZE mode resets the canvas to CSS size on every refresh, then emits 'resize': enlarge it again.
