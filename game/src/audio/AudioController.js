@@ -40,6 +40,8 @@ export class AudioController {
     this.engines = {};
     this.placeToggle = false;
     this.menuDuck = 1;
+    /** Starts waiting for the browser's audio unlock; dropped when their sounds go, so none plays a destroyed sound. */
+    this.onUnlock = new Set();
     settings.on((k) => {
       if (['mainVolume', 'musicVolume', 'music'].includes(k)) this.updateMusic();
       if (k === 'musicTrack' && this.musicWanted) this.startMusic();
@@ -89,7 +91,22 @@ export class AudioController {
     if (this.music && this.musicId !== id) { this.music.destroy(); this.music = null; }
     if (!this.music) { this.music = this.sound.add(musicKey(id), { loop: true }); this.musicId = id; }
     const start = () => { if (this.music && !this.music.isPlaying) this.music.play(); this.updateMusic(); };
-    if (this.sound.locked) this.sound.once('unlocked', start); else start();
+    this.whenUnlocked(start);
+  }
+
+  /** Runs fn now, or once the browser unlocks audio (at most one wait per fn; cancel with cancelUnlock). */
+  whenUnlocked(fn) {
+    if (!this.sound.locked) { fn(); return; }
+    if (this.onUnlock.has(fn)) return;
+    const run = () => { this.onUnlock.delete(fn); fn(); };
+    /** @type {any} */ (fn).run = run;
+    this.onUnlock.add(fn);
+    this.sound.once('unlocked', run);
+  }
+
+  cancelUnlock(fn) {
+    if (!this.onUnlock.delete(fn)) return;
+    this.sound.off('unlocked', /** @type {any} */ (fn).run);
   }
 
   /** @param {number} duck 1 = normal, lower while the pause menu is open */
@@ -112,8 +129,9 @@ export class AudioController {
       if (this.engines[k]) continue;
       const s = this.sound.add(k, { loop: true, volume: 0 });
       const go = () => s.play();
-      if (this.sound.locked) this.sound.once('unlocked', go); else go();
+      /** @type {any} */ (s).go = go;
       this.engines[k] = s;
+      this.whenUnlocked(go);
     }
   }
 
@@ -132,7 +150,7 @@ export class AudioController {
   }
 
   stopEngines() {
-    for (const s of Object.values(this.engines)) s.destroy();
+    for (const s of Object.values(this.engines)) { this.cancelUnlock(/** @type {any} */ (s).go); s.destroy(); }
     this.engines = {};
   }
 }

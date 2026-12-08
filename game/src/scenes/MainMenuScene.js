@@ -17,6 +17,7 @@ export class MainMenuScene extends Phaser.Scene {
     this.selected = null;
     this.error = '';
     this.settingsOpen = false;
+    this.arrowTween = null;
     this.needsBuild = true;
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
@@ -51,9 +52,11 @@ export class MainMenuScene extends Phaser.Scene {
     ng.label.setX(left + 24 + ng.label.width / 2);
     const arrowX = left + 24 + ng.label.width + 22;
     const arrow = ui.text(arrowX, by + 26, '>', { size: 22, bold: true, color: T.c.dark, origin: [0.5, 0.5] });
-    let tween = null;
-    ng.zone.on('pointerover', () => { tween = this.tweens.add({ targets: arrow, x: arrowX + 12, duration: 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); });
-    ng.zone.on('pointerout', () => { tween?.stop(); arrow.setX(arrowX); });
+    // One looping tween at a time; a rebuild (resize, language) while hovering stops it with the old arrow.
+    const stopArrow = () => { this.arrowTween?.stop(); this.arrowTween = null; };
+    stopArrow();
+    ng.zone.on('pointerover', () => { stopArrow(); this.arrowTween = this.tweens.add({ targets: arrow, x: arrowX + 12, duration: 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); });
+    ng.zone.on('pointerout', () => { stopArrow(); arrow.setX(arrowX); });
 
     const canContinue = this.selected !== null && !!slotInfo(this.selected);
     let bx = left + ng.width + 20;

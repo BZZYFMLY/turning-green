@@ -8,6 +8,7 @@ import { DEF } from '../config/buildings.js';
 import { CHUNK } from '../sim/decor.js';
 import { CELL, footprintCenter } from './grid.js';
 import { InstancedBatch } from './InstancedBatch.js';
+import { addSnow } from './snow.js';
 
 /** Decorations within this many chunks of the camera target use the full model, further ones a cheap stand-in. */
 const DECOR_NEAR_CHUNKS = 1;
@@ -18,6 +19,8 @@ const DECOR_PROXY = {
   'bush-field': { bushes: 4 },
   lake: { water: true },
 };
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
 
 export class DecorLayer {
   /**
@@ -46,7 +49,7 @@ export class DecorLayer {
   proxy(slug) {
     let b = this.proxies.get(slug);
     if (!b) {
-      const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const material = addSnow(new THREE.MeshLambertMaterial({ vertexColors: true }));
       b = new InstancedBatch([{ geometry: proxyGeometry(DEF[slug], DECOR_PROXY[slug] ?? {}), material }], this.ctx.root, 'decoration');
       this.proxies.set(slug, b);
     }
@@ -60,27 +63,51 @@ export class DecorLayer {
     this.proxies.get(o.slug)?.remove(o.id);
   }
 
+  /** Is the decoration shown (full model or stand-in)? */
+  shows(o) { return !!(this.batches.get(o.slug)?.index.has(o.id) || this.proxies.get(o.slug)?.index.has(o.id)); }
+
+  /** Should a decoration of a loaded chunk be shown: not built over, has a model, no industrial road across it. */
+  wanted(o) {
+    const { sim, lib } = this.ctx;
+    return !sim.cleared.has(o.id) && !!lib.get(o.slug) && !sim.industry.blockedRect(o.i, o.j, o.w, o.d);
+  }
+
+  /** Shows one decoration at a level of detail. */
+  show(o, lod) {
+    const { sim, fx } = this.ctx;
+    const c = footprintCenter(o.i, o.j, o.w, o.d);
+    // random 0/90/180/270° turn (seeded); a non-square one only by 0/180°, so it keeps its footprint
+    const turns = o.w === o.d ? o.r : (o.r & 1) * 2;
+    _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turns * Math.PI / 2);
+    _m.compose(_p.set(c.x, sim.settlements.decorLift(o.i, o.j, o.w, o.d), c.z), _q, _s);   // on a hill's flat foot
+    (lod === 'near' ? this.batch(o.slug) : this.proxy(o.slug)).add(o.id, _m);
+    if (lod === 'near') fx.addDecor(o, _p, DEF[o.slug].h);   // leaves, pollen, mist only near the camera
+  }
+
   /**
    * Loads the chunks around the camera target; only when the target moved to another chunk, or with force.
    * @param {THREE.Vector3} target @param {number} renderDistance metres
    */
   sync(target, renderDistance, force = false) {
-    const { sim, lib, fx } = this.ctx;
+    const { sim } = this.ctx;
     const cs = CHUNK * CELL;
     const cx = Math.floor(target.x / cs), cz = Math.floor(target.z / cs);
     const key0 = `${cx},${cz},${renderDistance}`;
-    // The industrial roads changed (a building was built or destroyed): the decorations they cross are hidden, so
-    // every loaded chunk is shown again.
+    // The industrial roads changed (a building was built or destroyed): the decorations they now cross are hidden and
+    // the ones they left are shown again. Only what changed is touched, not every loaded chunk.
     const roadsChanged = sim.industry.version !== this.roadsVersion;
     if (!force && !roadsChanged && key0 === this.lastChunk) return;
     this.lastChunk = key0;
     if (roadsChanged) {
       this.roadsVersion = sim.industry.version;
-      for (const key of this.chunkLod.keys()) {
+      for (const [key, lod] of this.chunkLod) {
         const [x, z] = key.split(',').map(Number);
-        for (const o of sim.decor.chunk(x, z)) this.remove(o);
+        for (const o of sim.decor.chunk(x, z)) {
+          const want = this.wanted(o), shown = this.shows(o);
+          if (shown && !want) this.remove(o);
+          else if (want && !shown) this.show(o, lod);
+        }
       }
-      this.chunkLod.clear();
     }
     const r = Math.ceil(renderDistance / cs);
     const want = new Map();
@@ -95,23 +122,14 @@ export class DecorLayer {
       for (const o of sim.decor.chunk(x, z)) this.remove(o);
       this.chunkLod.delete(key);
     }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
     for (const [key, lod] of want) {
       if (this.chunkLod.has(key)) continue;
       const [x, z] = key.split(',').map(Number);
-      for (const o of sim.decor.chunk(x, z)) {
-        if (sim.cleared.has(o.id) || !lib.get(o.slug)) continue;
-        if (sim.industry.blockedRect(o.i, o.j, o.w, o.d)) continue;   // an industrial road runs across it
-        const c = footprintCenter(o.i, o.j, o.w, o.d);
-        // random 0/90/180/270° turn (seeded); a non-square one only by 0/180°, so it keeps its footprint
-        const turns = o.w === o.d ? o.r : (o.r & 1) * 2;
-        q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turns * Math.PI / 2);
-        m.compose(p.set(c.x, sim.settlements.decorLift(o.i, o.j, o.w, o.d), c.z), q, s);   // on a hill's flat foot
-        (lod === 'near' ? this.batch(o.slug) : this.proxy(o.slug)).add(o.id, m);
-        if (lod === 'near') fx.addDecor(o, p, DEF[o.slug].h);   // leaves, pollen, mist only near the camera
-      }
+      for (const o of sim.decor.chunk(x, z)) if (this.wanted(o)) this.show(o, lod);
       this.chunkLod.set(key, lod);
     }
+    // The map's chunk cache keeps a margin around the loaded area; farther chunks are dropped (they come back the same).
+    sim.decor.trim(cx, cz, r + 2);
   }
 
   updateBounds() {

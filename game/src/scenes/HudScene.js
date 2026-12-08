@@ -34,6 +34,8 @@ export class HudScene extends Phaser.Scene {
     this.markerKey = null;
     this.markerPos = new THREE.Vector3();
     this.info = null;   // { id, x, y } of the open info popup
+    this.hint = null;   // the placement hint's layout key and its changing texts
+    this.lastHint = null;
     this.debug = false;
     this.last = {};
     this.needsBuild = true;
@@ -47,11 +49,16 @@ export class HudScene extends Phaser.Scene {
     const onTracked = () => { this.markerKey = null; };
     s.on('select', onSelect).on('deselect', onDeselect).on('toast', onToast).on('tracked', onTracked);
     // A new language redraws everything.
-    this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; this.infoLayout = null; if (this.info) this.refreshInfo(); } });
+    this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; this.hint = null; this.infoLayout = null; if (this.info) this.refreshInfo(); } });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off('resize', this.onResize);
       s.off('select', onSelect).off('deselect', onDeselect).off('toast', onToast).off('tracked', onTracked);
       this.offSettings();
+      // The scene object outlives the game: let go of the session (its Simulation and World) and the destroyed objects.
+      this.session = null;
+      this.markers = [];
+      this.hint = null;
+      this.infoLayout = null;
     });
   }
 
@@ -68,8 +75,10 @@ export class HudScene extends Phaser.Scene {
       [H.storage, 'storage'], [H.camera, 'camera']];
     const speeds = BALANCE.speeds, sw = 42;
     const speedX = W - 244 - speeds.length * (sw + 4);
-    // The weather field gets more room: its label carries the forecast ("WEATHER · rain in 2 d").
-    const weight = (key) => (key === 'weather' ? 1.8 : key === 'co2' ? 1.2 : 1);
+    // The weather field gets more room: its label carries the forecast ("WEATHER · rain in 2 d"); energy and CO2
+    // values grow long in a long game ("+123.4 /min · 12345", "12.34% · 999+ days"), money and day stay short.
+    const WEIGHTS = { money: 0.85, energy: 1.3, co2: 1.6, day: 0.6, weather: 1.8, storage: 1, camera: 0.85 };
+    const weight = (key) => WEIGHTS[key] ?? 1;
     const units = cells.reduce((a, [, key]) => a + weight(key), 0);
     const cw = Math.min(180, (speedX - 24) / units);
     this.fields = {};
@@ -84,7 +93,10 @@ export class HudScene extends Phaser.Scene {
       this.labels[key] = ui.text(cx, 6, label, { size: 11, bold: true, color: T.c.dim });
       // Seven fields: the font follows the field width so the values never run into each other.
       const fs = cw >= 150 ? 18 : cw >= 125 ? 15 : 13;
-      this.fields[key] = ui.text(cx, 22, '', { size: key === 'weather' ? Math.min(15, fs) : fs, bold: true });
+      const size = key === 'weather' ? Math.min(15, fs) : fs;
+      const f = ui.text(cx, 22, '', { size, bold: true });
+      f.baseSize = size; f.maxW = cellW - 12;   // a value wider than its cell gets a smaller font (fit)
+      this.fields[key] = f;
     });
     // Game speed: 1x / 2x / 5x (keys 1 / 2 / 3).
     speeds.forEach((v, k) => ui.button(speedX + k * (sw + 4), 9, sw, 34, `${v}×`, () => this.sim.setSpeed(v),
@@ -100,8 +112,18 @@ export class HudScene extends Phaser.Scene {
 
   set(key, value, color) {
     const f = this.fields[key];
-    if (this.last[key] !== value) { f.setText(value); this.last[key] = value; }
+    if (this.last[key] !== value) { f.setText(value); this.last[key] = value; this.fit(f); }
     if (color && this.last[`${key}-c`] !== color) { f.setColor(color); this.last[`${key}-c`] = color; }
+  }
+
+  /** Shrinks a HUD value's font until it fits its cell, so long values never run into the next field. */
+  fit(f) {
+    const cur = f.fitSize ?? f.baseSize;
+    // Back to the full size when the value got short again.
+    let size = cur < f.baseSize && f.width * (f.baseSize / cur) <= f.maxW ? f.baseSize : cur;
+    if (size !== cur) f.setFontSize(size);
+    while (f.width > f.maxW && size > 9) f.setFontSize(--size);
+    f.fitSize = size;
   }
 
   update(time, delta) {
@@ -231,14 +253,18 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ---------- placement hint ----------
+  /**
+   * The hint under the map while placing. Its panel is laid out again only when its shape changes (another building,
+   * the turn button, the CO2 line appearing, the window); while the pointer moves only the texts change, so moving
+   * the ghost creates no objects.
+   */
   updateHint() {
     const pl = this.session.placement;
     const info = pl.info;
     const key = pl.slug ? `${pl.slug}|${pl.rot}|${info?.total}|${info?.ok}|${info?.reason}|${info?.warning}|${info?.co2?.toFixed(2)}|${this.scale.width}` : '';
     if (key === this.lastHint) return;
     this.lastHint = key;
-    this.hintUi.clear();
-    if (!pl.slug) return;
+    if (!pl.slug) { this.hintUi.clear(); this.hint = null; return; }
     const W = this.scale.width, H = this.scale.height;
     let text = S.hud.placing(nameOf(pl.slug));
     if (info) {
@@ -254,16 +280,31 @@ export class HudScene extends Phaser.Scene {
       const fmtDays = (d) => (Number.isFinite(d) ? S.hud.days(d) : '∞');
       co2Line = S.hud.co2Forecast(`${info.co2 > 0 ? '+' : '−'}${fmtAmount(Math.abs(info.co2))}`, fmtDays(sim.daysToLethal(e)), fmtDays(sim.daysToLethal(Math.max(0, e + info.co2))));
     }
+    const color = info && !info.ok ? T.c.bad : info?.warning ? T.c.warn : T.c.text;
+    const co2Color = info?.co2 > 0 ? T.c.warn : T.c.good;
+    const layout = `${pl.slug}|${pl.canRotate}|${!!co2Line}|${W}x${H}`;
+    if (this.hint?.layout === layout) {
+      const h = this.hint;
+      if (h.text.text !== text) h.text.setText(text);
+      if (h.text.style.color !== color) h.text.setColor(color);
+      if (h.co2) {
+        if (h.co2.text !== co2Line) h.co2.setText(co2Line);
+        if (h.co2.style.color !== co2Color) h.co2.setColor(co2Color);
+      }
+      return;
+    }
+    this.hintUi.clear();
     const w = Math.min(W - (pl.canRotate ? 120 : 40), 860);   // room for the turn button
     const extra = co2Line ? 22 : 0;
     this.hintUi.rect((W - w) / 2, H - 86 - extra, w, 66 + extra, T.navy, 0.9, { radius: 8 });
-    this.hintUi.text(W / 2, H - 72 - extra, text, { size: 16, bold: true, color: info && !info.ok ? T.c.bad : info?.warning ? T.c.warn : T.c.text, origin: [0.5, 0] });
-    if (co2Line) this.hintUi.text(W / 2, H - 70, co2Line, { size: 14, bold: true, color: info.co2 > 0 ? T.c.warn : T.c.good, origin: [0.5, 0] });
+    const main = this.hintUi.text(W / 2, H - 72 - extra, text, { size: 16, bold: true, color, origin: [0.5, 0] });
+    const co2 = co2Line ? this.hintUi.text(W / 2, H - 70, co2Line, { size: 14, bold: true, color: co2Color, origin: [0.5, 0] }) : null;
     this.hintUi.text(W / 2, H - 46, pl.canRotate ? `${S.hud.placeHelp} · ${S.hud.rotateHelp}` : S.hud.placeHelp, { size: 13, color: T.c.dim, origin: [0.5, 0] });
     // Turn button for pointer users (buildings only), right of the hint.
     if (pl.canRotate) {
       this.hintUi.button((W + w) / 2 + 10, H - 80, 54, 54, '⟳', () => pl.rotate(1), { style: 'outline', size: 26, fit: false });
     }
+    this.hint = { layout, text: main, co2 };
   }
 
   // ---------- building info popup (opened and closed through the session: 'select' / 'deselect') ----------
@@ -299,11 +340,13 @@ export class HudScene extends Phaser.Scene {
     // The switch label follows the state, and whether an energy shutdown may be switched on again.
     const rows = `${lines.map(([k]) => k).join('|')}|${u.off}|${u.off && this.sim.canSwitchOn(u.id).ok}`;
     if (!layout || layout.id !== u.id || layout.rows !== rows) { this.drawInfo(u, lines, rows); return; }
-    lines.forEach(([, v, c], n) => {
+    for (const [n, [, v, c]] of lines.entries()) {
       const t = layout.values[n];
       if (t.text !== v) t.setText(v);
+      // A value that wraps onto more or fewer lines moves the rows below it: lay the popup out again.
+      if (t.height !== layout.heights[n]) { this.drawInfo(u, lines, rows); return; }
       if (t.style.color !== (c ?? T.c.text)) t.setColor(c ?? T.c.text);
-    });
+    }
   }
 
   closeInfo() {
@@ -319,19 +362,28 @@ export class HudScene extends Phaser.Scene {
     const ui = this.infoUi;
     ui.clear();
     const I = S.info;
-    const w = 380, lineH = 24;
+    const w = 380, lineH = 24, rowGap = 6;
     const sw = u.switchable;   // production switch above DESTROY (not for vehicles)
-    const h = 64 + lines.length * lineH + 56 + (sw ? 44 : 0);
+    // Values are made first, so a value wrapping onto several lines pushes the rows below it down.
+    const values = lines.map(([, v, c]) => ui.text(0, 0, v, { size: 14, color: c ?? T.c.text, wrap: w - 134, lineSpacing: 4 }));
+    const heights = values.map((t) => t.height);
+    const rowH = heights.map((th) => Math.max(lineH, th + rowGap));
+    const rowsH = rowH.reduce((a, b) => a + b, 0);
+    const h = 64 + rowsH + 56 + (sw ? 44 : 0);
     const x = Phaser.Math.Clamp(this.info.x + 18, 8, this.scale.width - w - 8);
     const y = Phaser.Math.Clamp(this.info.y - 20, BAR_H + 8, this.scale.height - h - 8);
-    ui.rect(x, y, w, h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 8 });
+    // The panel sits under the values made above (same Ui depth, so a lower depth for the background).
+    const bg = ui.rect(x, y, w, h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 8 });
+    bg.setDepth(ui.depth - 0.5);
     ui.blocker(x, y, w, h);
     ui.text(x + 16, y + 12, nameOf(d.slug).toUpperCase(), { size: 18, bold: true, color: T.c.accent });
     ui.text(x + 16, y + 36, `${categoryName(d.category)}${u.p.starter ? ` · ${I.starting}` : ''}`, { size: 12, color: T.c.dim });
     ui.button(x + w - 40, y + 10, 28, 28, 'X', () => this.time.delayedCall(0, () => this.session.deselect()), { style: 'plain', size: 15 });
-    const values = lines.map(([k, v, c], n) => {
-      ui.text(x + 16, y + 62 + n * lineH, k.toUpperCase(), { size: 11, bold: true, color: T.c.dim });
-      return ui.text(x + 118, y + 59 + n * lineH, v, { size: 14, color: c ?? T.c.text, wrap: w - 134 });
+    let rowY = y + 59;
+    lines.forEach(([k], n) => {
+      ui.text(x + 16, rowY + 3, k.toUpperCase(), { size: 11, bold: true, color: T.c.dim });
+      values[n].setPosition(x + 118, rowY);
+      rowY += rowH[n];
     });
     if (sw) {
       // A consumer the energy rule switched off goes back on only if the production can sustain it.
@@ -349,7 +401,7 @@ export class HudScene extends Phaser.Scene {
     ui.button(x + 16, y + h - 48, w - 32, 36, `${S.destroy}  (+${money(refund)})`, () => {
       this.time.delayedCall(0, () => { sim.destroy(u.id); this.session.deselect(); });
     }, { style: 'danger', size: 15 });
-    this.infoLayout = { id: u.id, rows, values };
+    this.infoLayout = { id: u.id, rows, values, heights };
   }
 
   // ---------- toasts ----------

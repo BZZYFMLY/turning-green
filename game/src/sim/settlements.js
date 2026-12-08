@@ -86,7 +86,8 @@ const hash = (seed, x, z, salt) => (Math.imul(seed ^ salt, 73856093) ^ Math.imul
  * @typedef {{ id: string, slug: string, i: number, j: number, w: number, d: number, r: number, rx: number, rz: number,
  *   ports: Port[], forest?: boolean, landform?: boolean }} Settlement   a big forest (forest: true) or a hill or
  *   mountain (landform: true) is a Settlement without ports
- * @typedef {{ id: string, a: Settlement, b: Settlement, pa: Port, pb: Port, path: { i: number, j: number }[] }} Link
+ * @typedef {{ id: string, a: Settlement, b: Settlement, pa: Port, pb: Port, path: { i: number, j: number }[],
+ *   box?: { i0: number, i1: number, j0: number, j1: number } }} Link   box: cell bounds of the path (set by addRoad)
  *   a routed road from port pa of a to port pb of b, cell by cell
  * @typedef {{ nodes: { x: number, z: number }[], adj: number[][], portNode: number[], centre: number }} Streets
  */
@@ -522,6 +523,9 @@ export class SettlementMap {
   /** @param {Link} link */
   addRoad(link) {
     const { path, pa, pb } = link;
+    let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity;
+    for (const c of path) { i0 = Math.min(i0, c.i); i1 = Math.max(i1, c.i); j0 = Math.min(j0, c.j); j1 = Math.max(j1, c.j); }
+    link.box = { i0, i1, j0, j1 };
     this.paths.push(link);
     const set = (c, dir) => {
       const key = `${c.i},${c.j}`;

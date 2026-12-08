@@ -147,11 +147,16 @@ export class WorldEffects {
     // The snow cover does not depend on the particle level: it is not a particle effect.
     w.snowCover += (now.snowCover - w.snowCover) * Math.min(1, dt / 4);
     const e = this.weatherEmitter;
-    e.params = { ...(w.shown === 'snow' ? FX.snow : FX.rain), area: WEATHER.box };
-    // Enough particles per second to keep the weather share of the cap filled.
-    e.params.rate = this.weather.cap / e.params.life;
+    // New parameters only when what falls or the particle cap changed (not every frame).
+    const paramsKey = `${w.shown}|${this.weather.cap}`;
+    if (paramsKey !== this.weatherParamsKey) {
+      this.weatherParamsKey = paramsKey;
+      e.params = { ...(w.shown === 'snow' ? FX.snow : FX.rain), area: WEATHER.box };
+      // Enough particles per second to keep the weather share of the cap filled.
+      e.params.rate = this.weather.cap / e.params.life;
+      this.weather.setStretch(e.params.speed < -5 ? 6 : 1);   // rain as streaks, snow as round flakes
+    }
     e.rateMul = w.strength;
-    this.weather.setStretch(e.params.speed < -5 ? 6 : 1);   // rain as streaks, snow as round flakes
     this.darken = (w.shown === 'rain' ? WEATHER.darken : WEATHER.darken * 0.5) * w.strength;
   }
 
