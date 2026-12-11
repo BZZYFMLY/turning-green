@@ -263,9 +263,10 @@ export class GameSession extends Phaser.Events.EventEmitter {
   }
 
   quitToMenu() {
-    // Multiplayer: leaving for good; the last player to leave deletes the room (net/rooms.js).
+    // Multiplayer: the company keeps running; the player can come back while the room exists (the profile remembers
+    // it), except after the end of the game. The last player to leave deletes the room (net/rooms.js).
     if (this.net) {
-      forgetGame(this.net.conn);   // quitting is final: the game is not offered again
+      if (this.sim.ended) forgetGame(this.net.conn);
       /** @type {any} */ (this.driver).leave().catch(() => {});
     }
     this.stopOverlays();

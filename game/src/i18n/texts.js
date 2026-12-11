@@ -75,7 +75,7 @@ const en = {
     failed: 'The invite could not be sent.',
     title: 'INVITE', from: (h) => `${h} invites you to a game.`, room: (c) => `ROOM ${c}`,
     leaveGame: 'Accepting it leaves your current game (an unsaved single player game is lost).',
-    leaveMulti: 'Accepting it leaves your current multiplayer game for good.',
+    leaveMulti: 'Accepting it leaves your current multiplayer game (you can return while its room exists).',
     accept: 'ACCEPT', decline: 'DECLINE',
   },
   account: {
@@ -126,7 +126,7 @@ const en = {
   saveBeforeQuit: 'SAVE BEFORE QUITTING?',
   leaveGame: {
     title: 'DO YOU REALLY WANT TO LEAVE?',
-    note: 'A multiplayer game cannot be saved. Your company keeps running without you, and you cannot return to this game.',
+    note: 'A multiplayer game cannot be saved. Your company keeps running without you. You can return while the room exists (NEW GAME → MULTIPLAYER); if nobody is left in it, it is deleted.',
     leave: 'LEAVE',
   },
   thanksNah: 'THANKS, NAH',
@@ -504,7 +504,7 @@ const hu = {
     failed: 'A meghívót nem lehetett elküldeni.',
     title: 'MEGHÍVÁS', from: (h) => `${h} meghívott egy játékba.`, room: (c) => `SZOBA: ${c}`,
     leaveGame: 'Ha elfogadod, kilépsz a mostani játékodból (a mentetlen egyjátékos haladás elvész).',
-    leaveMulti: 'Ha elfogadod, végleg kilépsz a mostani többjátékos játékodból.',
+    leaveMulti: 'Ha elfogadod, kilépsz a mostani többjátékos játékodból (visszatérhetsz, amíg a szobája létezik).',
     accept: 'ELFOGAD', decline: 'ELUTASÍT',
   },
   account: {
@@ -555,7 +555,7 @@ const hu = {
   saveBeforeQuit: 'MENTSÜNK KILÉPÉS ELŐTT?',
   leaveGame: {
     title: 'BIZTOSAN KILÉPSZ?',
-    note: 'A többjátékos játékot nem lehet menteni. A céged nélküled is tovább működik, és ebbe a játékba nem térhetsz vissza.',
+    note: 'A többjátékos játékot nem lehet menteni. A céged nélküled is tovább működik. Visszatérhetsz, amíg a szoba létezik (ÚJ JÁTÉK → TÖBBJÁTÉKOS); ha senki sem marad benne, törlődik.',
     leave: 'KILÉPÉS',
   },
   thanksNah: 'KÖSZI, NEM',

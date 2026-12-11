@@ -378,6 +378,7 @@ check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only 
   if (others.length) console.log(`  --  quick game making a new room: skipped (${others.length} other public lobby is open)`);
   else {
     await setVisibility(a.conn, code, 'private', m1);
+    await waitFor(() => !listed.includes(code));   // C's own copy of the list follows (quick game reads it)
     const quick2 = await quickGame(c.conn, { name: 'Gyors', seed: 11 });
     const qm = (await D.get(D.ref(c.conn.db, `rooms/${quick2}/meta`))).val();
     check(quick2 !== code && qm?.maxPlayers === QUICK_PLAYERS && qm.visibility === 'public' && qm.creator === c.conn.uid, 'quick game without an open lobby makes a public room of 4');
@@ -497,7 +498,7 @@ await forgetGame(b.conn);
 await waitFor(() => !b.conn.profile?.game);
 let notRemembered = null;
 try { await joinRoom(b.conn, code); } catch (e) { notRemembered = e; }
-check(notRemembered?.code === 'started', 'a game the tab does not remember (quit) cannot be entered again');
+check(notRemembered?.code === 'started', 'a game the profile no longer remembers (it ended) cannot be entered again');
 await rememberGame(b.conn, code);
 check(await waitFor(() => b.conn.profile?.game === code), "the running game is remembered in the player's profile");
 const back = await joinRoom(b.conn, code);

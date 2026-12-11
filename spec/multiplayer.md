@@ -68,10 +68,10 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 ## Távollét
 
 - A távol lévő játékos cége **tovább működik**: termel, fogy a készlete, nő a CO₂-ja, és ha eléri a 20%-ot, kiesik.
-- A távollét önmagában nem kiesés. Csak a 20% CO₂ vagy a `KILÉPÉS` gomb ejti ki a játékost.
-  - **Most (2026-12-11):** a `KILÉPÉS A FŐMENÜBE` nem ejti ki a játékost: a cége tovább fut (és a CO₂ miatt kieshet), csak a játékos nem térhet vissza. Így két játékosnál, ha az egyik kilép, a játék nem ér véget magától. **Nyitott kérdés**, lásd lent.
-- Ha senki nincs jelen, a játék áll.
-  - **Most (2026-12-11):** nem áll. A játékidő a szoba órája (a szerveridő az indítás óta, a szavazásokkal), ezért a visszatérő játékos gyorsítva utoléri a közben eltelt időt, a cégek közben is termeltek és szennyeztek. Ha a játékban 30 mp-ig senki sincs bent, a szoba üresnek számít, és a következő takarítás törli (kivéve, ha éppen az a játékos takarít, aki visszatérhet). **Nyitott kérdés**, lásd lent.
+- A távollét és a kilépés nem kiesés: **csak a 20% CO₂** ejti ki a játékost (a projekt gazdájának döntése, 2026-12-11). A `KILÉPÉS A FŐMENÜBE` után a cég tovább termel, és a játékos akár nyerhet is; amíg a szoba létezik, vissza is térhet. Ezért két játékosnál a kilépés után a játék nem ér véget magától.
+- **Elég, ha egy játékos bent van (a projekt gazdájának döntése, 2026-12-11):** a játék addig megy, amíg legalább egy játékos bent van; bárki bármikor visszaléphet. Ha a szoba létrehozója (host) lép ki a futó játékból, és más még bent van, a játék folytatódik. **Ha mindenki kilépett, a szoba megszűnik** (korábban: „ha senki nincs jelen, a játék áll”).
+  - A játékidő a szoba órája (a szerveridő az indítás óta, a szavazásokkal); a visszatérő játékos gyorsítva utoléri a közben eltelt időt.
+  - Megszűnés: aki utolsóként lép ki a `KILÉPÉS A FŐMENÜBE` gombbal, az törli a szobát. Ha az utolsó csak bezárta a lapját, a szoba 30 mp után üresnek számít, és a következő takarítás törli ([közösség](#közösség)).
 
 ## Kiesés és a játék vége
 
@@ -79,7 +79,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 2. **Minden kiesésnél** a játék megáll, és megkérdezi a bent maradtakat: „X kiesett. Folytatjátok a játékot?” (`FOLYTATÁS` / `BEFEJEZÉS`). A többség dönt; egyenlőségnél vége; aki 30 mp-ig nem szavaz, az folytatásnak számít.
 3. Ha **csak egy játékos maradt**, a játék automatikusan véget ér.
 4. A végén az eredménytábla az **összes** játékost (a kiesetteket is) a **pillanatnyi pénz** szerint rangsorolja; egyenlőségnél a több túlélt nap dönt. Oszlopok: helyezés, név, pénz, túlélt napok, CO₂ %, kiesett-e.
-5. Aki a `KILÉPÉS` gombbal végleg kilép, kiesettnek számít a kilépéskori értékeivel.
+5. Aki a `KILÉPÉS` gombbal kilép, **nem esik ki** (a projekt gazdájának döntése, 2026-12-11; korábban kiesettnek számított volna): a cége tovább termel, a rangsorban a többiekkel együtt szerepel, és amíg a szoba létezik, visszatérhet.
 
 **Megvalósítva (2026-12-11):**
 - **Megállás:** ha egy cég eléri a 20%-ot, és legalább két játékos marad versenyben, a játék minden böngészőben **ugyanannál a ticknél** megáll (a szimuláció maga áll meg, nem az óra). Az első böngésző, amely odaér, megnyitja a szavazást: `rooms/{kód}/outs/{tick} = { by, players: { uid: true }, n, at }`, a szavazatok `outBallots/{tick}/{uid} = { yes, at }` (igen = `FOLYTATÁS`). `n` a versenyben lévő, a játékban jelen lévő játékosok száma. Az óra a kiesés tickjénél áll, amíg a szavazás el nem dől (`session/timeline.js`).
@@ -143,7 +143,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 - **Megvalósítva (2026-12-11):** a játékos profilja megjegyzi a futó játéka szobakódját (`profiles/{uid}/game`), így bármelyik böngészőből és gépről vissza lehet térni ugyanazzal a Google-fiókkal. Az oldal újratöltése, a kapcsolat megszakadása vagy egy másik gépen való belépés után az `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` fülön a nyilvános szobák felett sáv jelenik meg: `A(Z) KÓD JÁTÉKOD MÉG FUT` és `VISSZATÉRÉS A JÁTÉKBA`. Ugyanez a szobakóddal is működik.
 - A visszatérő böngésző a legutóbbi érvényes ellenőrzőpontból indul (ha még nincs, a seedből), csak az utána következő naplót olvassa, és gyorsítva utoléri a szobát.
-- A `KILÉPÉS A FŐMENÜBE` gomb végleges: utána a játék nem kínálja fel a visszatérést, és kóddal sem lehet visszalépni.
+- **A `KILÉPÉS A FŐMENÜBE` után is vissza lehet térni (a projekt gazdájának döntése, 2026-12-11), amíg a szoba létezik:** a profil továbbra is megjegyzi a játékot, így a fülön ott a `VISSZATÉRÉS A JÁTÉKBA` sáv, és kóddal is vissza lehet lépni. Ha utolsóként lép ki (senki sem marad bent), a szoba törlődik, és nincs hová visszatérni. A játék vége (eredménytábla) után a profil elfelejti a játékot. A kilépés előtti kérdés ezt írja: `… Visszatérhetsz, amíg a szoba létezik …`.
 - **Chat:** szobachat (lobby és játék), max. 200 karakter, 1 üzenet/mp. **Közvetlen (privát) üzenet nincs (a projekt gazdájának döntése, 2026-12-11).**
   - **Megvalósítva (2026-12-11):**
     - **Egy beszélgetés:** nincs külön lobby chat (a projekt gazdájának döntése, 2026-12-11). A szoba chatje a lobbyban indul, és a játékban ugyanaz folytatódik.
@@ -162,9 +162,9 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 ## Nyitott kérdések (2026-12-11)
 
-1. **Kilépés és visszatérés.** A projekt gazdája 2026-12-11-én úgy döntött: „aki kilépett, vagy megszakadt a kapcsolata, visszajöhet”. A `KILÉPÉS A FŐMENÜBE` gomb viszont a korábbi (2026-12-11 előtti) döntés szerint végleges: utána a játék nem kínálja fel a visszatérést, és kóddal sem lehet visszalépni ([visszatérés](#visszatérés-egy-futó-játékba)). Visszatérhet-e a gombbal kilépett játékos is, vagy csak az, akinek a lapja bezárult vagy a kapcsolata megszakadt?
-2. **A kilépő kiesik-e?** A spec szerint a `KILÉPÉS` gombbal kilépő kiesettnek számít a kilépéskori értékeivel. Ez még nincs megvalósítva: a cége tovább fut. Ha a kilépés végleges marad, a kilépésnek a naplóba kell kerülnie, hogy mindenkinél ugyanannál a ticknél essen ki, és utána a kiesés utáni szavazás jöjjön.
-3. **Ha senki nincs jelen.** A spec szerint a játék áll; most az idő megy tovább, és 30 mp üresség után a szoba törölhető. Melyik legyen? Ha a játék álljon, az órának a jelenléthez kell igazodnia, és az üres futó szoba nem törlődhet azonnal.
+1. ~~Kilépés és visszatérés~~ – eldöntve 2026-12-11: a gombbal kilépett is visszatérhet, amíg a szoba létezik ([visszatérés](#visszatérés-egy-futó-játékba)).
+2. ~~A kilépő kiesik-e?~~ – eldöntve 2026-12-11: nem esik ki, a cége tovább termel, nyerhet is ([távollét](#távollét)).
+3. ~~Ha senki nincs jelen~~ – eldöntve 2026-12-11: elég, ha egy játékos bent van; ha mindenki kilépett, a szoba megszűnik ([távollét](#távollét)).
 4. **Egy játékos egyszerre egy szobában (javaslat, [új játék](./new-game.md#belépve)).** Nincs kikényszerítve: egy játékos több lobbyban is lehet egyszerre.
 
 ## Helyi tesztelés
