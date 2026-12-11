@@ -32,7 +32,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
   - A távolság a `game/src/config/balance.js` `homeSpacing` értéke. A kezdőhelyek egy ekkora rácson vannak: az 1. játékos a (0, 0)-n, a 2–4. az első négyzet többi sarkán, az 5–8. a harmadik oszlopban és sorban (3 × 3-as rács, egy sarok üres). A seed tengelyenként legfeljebb `homeJitter` (100) mezővel tolja őket, úgy, hogy két kezdőhely sosem kerül közelebb a beállított távolságnál. Négy játékosig a kezdőhelyek ugyanazok, mint a 8 fős rács előtt.
   - A kezdőhelyek a szoba `seed`-jéből és a játékosok számából számolódnak.
 - Minden kezdőhely rajta van az úthálózaton: a kezdőépületek akkor is bekötést kapnak a legközelebbi települési úthoz, ha az 600 m-nél messzebb van, legfeljebb 2 km-re ([ipari utak](./buildings-and-tech-tree.md#települések-és-utak)).
-- A játékosok sorrendje a lobby sorrendje (a létrehozó az első); ez adja a színüket (kék, narancs, lila, sárga, türkiz, rózsaszín, fehér, barna) és a nevüket (`N. JÁTÉKOS`), amíg nincsenek profilok.
+- A játékosok sorrendje a lobby sorrendje (a létrehozó az első). A név és a szín a játékos profiljából jön (név#címke, a választott szín; ha ketten ugyanazt a színt választották, lásd [Közösség](#közösség)); profil nélküli régi szobában `N. JÁTÉKOS` és a sorrend szerinti szín (kék, narancs, lila, sárga, türkiz, rózsaszín, fehér, barna).
 - **Nincs saját terület:** bárki építhet a másik játékos környékére is. Csak a foglalt mező és a meglévő távolsági szabály korlátoz. Ha ketten ugyanoda építenének, aki előbb adta ki a parancsot, az nyer; a másik hibaüzenetet kap.
 - A kamera kezdetben a **saját területen** áll. A HUD kis játékoslistájáról és az irányítópult [`RANKING`](./dashboard.md#ranking-csak-többjátékos-módban) lapjáról a kamera **odaugorhat** bármelyik játékos kezdőhelyére.
 - A HUD épületjelölői (a `BUILDINGS` oldal szem ikonja) **csak a saját épületeket** mutatják.
@@ -41,7 +41,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 - Egyéni szünet nincs: a pause menü megnyitása többjátékos módban **nem állítja meg** a játékot (eltér az egyjátékos [pause menütől](./pause-menu.md)).
 - **Nincs mentés (jóváhagyva, 2026-12-11):** a többjátékos játékot nem lehet menteni, a pause menüben nincs `MENTÉS` gomb. A `KILÉPÉS A FŐMENÜBE` csak azt kérdezi, hogy a játékos biztosan kilép-e (`MÉGSE` / `KILÉPÉS`), a mentésre nem ([pause menü](./pause-menu.md#többjátékos-módban)).
-- **Sebességváltás (1×/2×/5×), közös szünet és folytatás szavazással:** bármelyik bent lévő játékos javasolhatja; 20 mp a szavazásra **(javaslat)**; **aki nem szavaz, igennel szavaz**; a bent lévők többsége kell; egyenlőségnél marad a régi állapot. Egyszerre egy szavazás fut; a kiesés utáni szavazás elsőbbséget kap.
+- **Sebességváltás (1×/2×/5×), közös szünet és folytatás szavazással:** bármelyik bent lévő játékos javasolhatja; 20 mp a szavazásra; **aki nem szavaz, igennel szavaz**; a bent lévők többsége kell; egyenlőségnél marad a régi állapot. Egyszerre egy szavazás fut; a kiesés utáni szavazás elsőbbséget kap.
 - **Kiesés és visszatérés (jóváhagyva, 2026-12-11, a projekt gazdájának döntése):**
   - Aki **kilépett, vagy megszakadt a kapcsolata**, bármikor visszatérhet a játékba; a cége addig tovább fut. A játék nem vár rá (a korábbi 60 mp-es várakozás javaslata elmaradt).
   - Aki a **20% CO₂ miatt esett ki**, nem térhet vissza játékosként. **Megfigyelőként** bent maradhat: chatelhet, nézheti a többi játékost (a kamera bárhová mehet), de nem építhet, nem adhat el a piacon, nem javasolhat és nem szavazhat. Az épületei leállnak, nem termelnek.
@@ -69,11 +69,13 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 - A távol lévő játékos cége **tovább működik**: termel, fogy a készlete, nő a CO₂-ja, és ha eléri a 20%-ot, kiesik.
 - A távollét önmagában nem kiesés. Csak a 20% CO₂ vagy a `KILÉPÉS` gomb ejti ki a játékost.
+  - **Most (2026-12-11):** a `KILÉPÉS A FŐMENÜBE` nem ejti ki a játékost: a cége tovább fut (és a CO₂ miatt kieshet), csak a játékos nem térhet vissza. Így két játékosnál, ha az egyik kilép, a játék nem ér véget magától. **Nyitott kérdés**, lásd lent.
 - Ha senki nincs jelen, a játék áll.
+  - **Most (2026-12-11):** nem áll. A játékidő a szoba órája (a szerveridő az indítás óta, a szavazásokkal), ezért a visszatérő játékos gyorsítva utoléri a közben eltelt időt, a cégek közben is termeltek és szennyeztek. Ha a játékban 30 mp-ig senki sincs bent, a szoba üresnek számít, és a következő takarítás törli (kivéve, ha éppen az a játékos takarít, aki visszatérhet). **Nyitott kérdés**, lásd lent.
 
 ## Kiesés és a játék vége
 
-1. Akinek a CO₂-ja eléri a 20%-ot, **kiesik**: a `GAME OVER` ablak jelenik meg neki (a túlélt napokkal, mentés és `FOLYTATÁS` gomb nélkül), a cége leáll, a pénze rögzül. Nézőként maradhat és chatelhet, vagy kiléphet.
+1. Akinek a CO₂-ja eléri a 20%-ot, **kiesik**: a `KIESTÉL` ablak jelenik meg neki (a túlélt napokkal), a cége leáll, a pénze rögzül. Megfigyelőként maradhat és chatelhet, vagy kiléphet (a projekt gazdájának döntése, 2026-12-11; részletek lent). Ha a játék a kiesésével ér véget (egy játékos maradt), az eredménytáblát kapja.
 2. **Minden kiesésnél** a játék megáll, és megkérdezi a bent maradtakat: „X kiesett. Folytatjátok a játékot?” (`FOLYTATÁS` / `BEFEJEZÉS`). A többség dönt; egyenlőségnél vége; aki 30 mp-ig nem szavaz, az folytatásnak számít.
 3. Ha **csak egy játékos maradt**, a játék automatikusan véget ér.
 4. A végén az eredménytábla az **összes** játékost (a kiesetteket is) a **pillanatnyi pénz** szerint rangsorolja; egyenlőségnél a több túlélt nap dönt. Oszlopok: helyezés, név, pénz, túlélt napok, CO₂ %, kiesett-e.
@@ -128,7 +130,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
     - A barát meghívása szobába: [lobby](./new-game.md#lobby) (2026-12-11).
     - **Elküldött kérések (2026-12-11):** a `BARÁTOK` ablakban `ELKÜLDÖTT KÉRÉSEK (n)` szakasz, soronként a címzett, `válaszra vár` és `VISSZAVON`. Elfogadáskor, elutasításkor és tiltáskor a sor eltűnik; a visszavont kérés a címzettnél is eltűnik.
 - **Szobák:** létrehozás (név, láthatóság, 2–8 játékos, seed), meghívás barátnak vagy kóddal/linkkel, gyors játék, nyilvános szobalista, lobby „kész” jelzéssel ([új játék képernyő és lobby](./new-game.md#többjátékos-fül)).
-  - **Most (2026-12-08):** létrehozás seeddel és láthatósággal (nyilvános / privát), csatlakozás kóddal (nyilvános és privát szobához is), a nyilvános lobbyk görgethető, élő listája, lobby a létrehozó indításával. A létrehozó kilépése vagy lapjának bezárása megszünteti a szobát.
+  - **Megvalósítva (2026-12-11):** létrehozás névvel, létszámmal (2–8), seeddel és láthatósággal; csatlakozás kóddal, szobalinkkel (`?room=KÓD`) vagy a nyilvános listából; gyors játék; meghívó barátnak (felugró üzenet); lobby `KÉSZ` jelzéssel, kirúgással, indítás legalább 2 játékossal. A seed a lobbyban **nem** módosítható (a projekt gazdájának döntése). A létrehozó kilépése vagy lapjának bezárása megszünteti a szobát. Részletek: [új játék képernyő és lobby](./new-game.md#többjátékos-fül).
 - **Legfeljebb 10 szoba egyszerre (jóváhagyva, 2026-12-08):** lobbyk és futó játékok együtt. Ha mind foglalt, a `SZOBA LÉTREHOZÁSA` hibaüzenetet ad (`Mind a 10 szoba foglalt. Csatlakozz egyhez a listából, vagy próbáld újra később.`); meglévő szobához csatlakozni ilyenkor is lehet. A korlátot a jogosultsági szabályok őrzik (10 szobahely, `slots/0..9`), nem csak a felület.
 - **Az üres szoba törlődik (jóváhagyva, 2026-12-08):** ha mindenki kilépett, a szoba a naplójával, hash-eivel és listabejegyzésével együtt törlődik, a helye felszabadul. Üres a szoba, ha:
   - a lobbyban nincs játékos, vagy a létrehozó kilépett belőle (vagy bezárta a lapját): ez azonnal törli;
@@ -157,6 +159,13 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
     - **Álcázás:** a betűcseréket (`0→o`, `4→a`, `$→s` …), a kis- és nagybetűt, az ékezeteket és az ismételt betűket figyelmen kívül hagyja („kúúrva”, „SZAAAR”). A szétírt betűket („k u r v a”, „f.u.c.k”) együtt olvassa és csillagozza.
     - **Mi nincs a listán:** a népcsoportok neve és az enyhe szavak, hogy ne akadjanak fenn rendes mondatok. A listák a `game/src/net/profanity.js` fájlban bővíthetők.
     - **Ismert korlát:** az összevont betűk miatt az „ass” nem szűrhető (az „as”-sal esne egybe), és Niger ország neve is csillagos lesz (a „nigger” normalizált alakja).
+
+## Nyitott kérdések (2026-12-11)
+
+1. **Kilépés és visszatérés.** A projekt gazdája 2026-12-11-én úgy döntött: „aki kilépett, vagy megszakadt a kapcsolata, visszajöhet”. A `KILÉPÉS A FŐMENÜBE` gomb viszont a korábbi (2026-12-11 előtti) döntés szerint végleges: utána a játék nem kínálja fel a visszatérést, és kóddal sem lehet visszalépni ([visszatérés](#visszatérés-egy-futó-játékba)). Visszatérhet-e a gombbal kilépett játékos is, vagy csak az, akinek a lapja bezárult vagy a kapcsolata megszakadt?
+2. **A kilépő kiesik-e?** A spec szerint a `KILÉPÉS` gombbal kilépő kiesettnek számít a kilépéskori értékeivel. Ez még nincs megvalósítva: a cége tovább fut. Ha a kilépés végleges marad, a kilépésnek a naplóba kell kerülnie, hogy mindenkinél ugyanannál a ticknél essen ki, és utána a kiesés utáni szavazás jöjjön.
+3. **Ha senki nincs jelen.** A spec szerint a játék áll; most az idő megy tovább, és 30 mp üresség után a szoba törölhető. Melyik legyen? Ha a játék álljon, az órának a jelenléthez kell igazodnia, és az üres futó szoba nem törlődhet azonnal.
+4. **Egy játékos egyszerre egy szobában (javaslat, [új játék](./new-game.md#belépve)).** Nincs kikényszerítve: egy játékos több lobbyban is lehet egyszerre.
 
 ## Helyi tesztelés
 

@@ -1,6 +1,6 @@
 # Új játék képernyő
 
-> **Állapot:** a projekt gazdája 2026-12-08-án jóváhagyta a képernyő felépítését. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket még nem hagyott jóvá. Az `EGYJÁTÉKOS` fül a seeddel és a helyi mentésekkel elkészült. A `TÖBBJÁTÉKOS` fül és a lobby alapváltozata is elkészült (2026-12-08): szoba létrehozása nyilvánosan vagy privátan, csatlakozás kóddal, a nyilvános szobák listája, lobby és közös indítás ([megvalósított rész](#megvalósítva-2026-12-08)). Helyben a Firebase-emulátoron, élesben a GitHub Pages változatban fut. A Google-belépés, a profil ([fiók](#fiók-jobb-felső-sarok)) és a [felhős mentések](#felhős-mentések-belépve) elkészültek (2026-12-11); a gyors játék, a meghívók, a szobanév és a lobby többi része a 6. fázisban készül el.
+> **Állapot:** a projekt gazdája 2026-12-08-án jóváhagyta a képernyő felépítését. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket még nem hagyott jóvá. Az `EGYJÁTÉKOS` fül a seeddel és a helyi mentésekkel elkészült. A `TÖBBJÁTÉKOS` fül és a lobby alapváltozata is elkészült (2026-12-08): szoba létrehozása nyilvánosan vagy privátan, csatlakozás kóddal, a nyilvános szobák listája, lobby és közös indítás ([megvalósított rész](#megvalósítva-2026-12-08)). Helyben a Firebase-emulátoron, élesben a GitHub Pages változatban fut. A Google-belépés, a profil ([fiók](#fiók-jobb-felső-sarok)) és a [felhős mentések](#felhős-mentések-belépve) elkészültek (2026-12-11); **2026-12-11-től** a gyors játék, a meghívó barátnak, a szobanév és a létszám, a szobalink és a lobby többi része (`KÉSZ`, kirúgás) is elkészült.
 
 A felület szövegei angolul és magyarul jelennek meg (a nyelv a [beállításokban](./pause-menu.md#settings) választható).
 
@@ -204,7 +204,7 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 | `CREATE ROOM` (`SZOBA LÉTREHOZÁSA`) | ablakot nyit: szoba neve, láthatóság (nyilvános / csak meghívással), játékosok száma (2–8), seed; utána a [lobby](#lobby) jön |
 | `QUICK MATCH` (`GYORS JÁTÉK`) | egy nyilvános, lobbyban álló, szabad hellyel rendelkező szobába tesz (lásd lent) |
 | kódmező + `JOIN` (`CSATLAKOZÁS`) | a meghívókóddal vagy a meghívó linkből kapott kóddal belép a szoba lobbyjába |
-| `INVITES` (`MEGHÍVÓK`) | barátoktól kapott meghívók: elfogad (a lobbyba visz) vagy elutasít |
+| `INVITES` (`MEGHÍVÓK`) | barátoktól kapott meghívók: elfogad (a lobbyba visz) vagy elutasít. **Másképp megvalósítva (2026-12-11, a projekt gazdájának kérésére):** a fülön nincs meghívólista; a meghívó bármelyik képernyőn felugró üzenetként jön (`ELUTASÍT` / `ELFOGAD`), lásd [lobby](#lobby) |
 | `PUBLIC ROOMS` (`NYILVÁNOS SZOBÁK`) | a lobbyban álló nyilvános szobák: név, létrehozó, létszám, seed; `JOIN` gomb, ha van szabad hely |
 
 - **Jóváhagyva:** a **seedet a szoba létrehozója állítja** (ugyanaz a mező kockával, mint egyjátékos módban), a szoba létrehozásakor. **A lobbyban nem módosítható** (a projekt gazdájának döntése, 2026-12-11); ott csak látszik.
@@ -212,7 +212,7 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 - **Megvalósítva (2026-12-11) a fülön:** a bal oszlopban a seed, `SZOBA NEVE` (alapból `Név szobája`, legfeljebb 24 karakter, trágár szó nem lehet benne), `LÉTSZÁM` (− 2…8 +, alapból 8), a láthatóság, majd egy sorban `GYORS JÁTÉK` és mellette (jobbra) `SZOBA LÉTREHOZÁSA`. A jobb oszlopban felül a csatlakozás kóddal, alatta a nyilvános szobák: soronként a szoba neve, alatta `létrehozó · kód · seed · idő`, jobbra `n / max JÁTÉKOS` és `CSATLAKOZÁS`. A megtelt szoba (a saját létszáma szerint) nem látszik. A létrehozás külön ablak helyett a fülön történik.
 - **Szobalink (megvalósítva, 2026-12-11):** `https://…/turning-green/?room=KÓD`. Megnyitva a játék betöltés után a `TÖBBJÁTÉKOS` fülre visz, a kódot a kódmezőbe írja, és belép a szobába. Ha a játékos még nincs belépve vagy nincs neve, a fül kiírja: `A(z) KÓD szoba linkjével jöttél: lépj be, és válassz nevet, utána csatlakozol.`, és a belépés után csatlakozik. A címsorból a `?room=` eltűnik.
 - **(javaslat)** A szobák listája élőben frissül; egy szoba eltűnik belőle, amint elindult a játék, betelt, vagy a létrehozó bezárta.
-- **(javaslat)** Egy játékos egyszerre csak egy szobában lehet.
+- **(javaslat)** Egy játékos egyszerre csak egy szobában lehet. **Most:** nincs kikényszerítve.
 
 ### Lobby
 
@@ -239,7 +239,7 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
   - **`ELFOGAD`:** a játékos kilép a mostani képernyőről (játékból a menübe, lobbyból a szobából), az új játék képernyő `TÖBBJÁTÉKOS` fülére kerül, és csatlakozik a szobához, amely a lobbyját nyitja. Ha a szoba közben megtelt vagy elindult, a fül a szokásos hibát mutatja.
   - **`ELUTASÍT`:** törli a meghívót, és bezárja az üzenetet.
   - **Adatok és szabályok:** `invites/{címzett}/{küldő} = { code, at }`. Csak barát küldheti, és csak egy olyan szobába, amelynek ő maga játékosa, és amely még lobby állapotú. A 10 percnél régebbi meghívó nem jelenik meg (a címzett törli).
-- **Szobachat (2026-12-11):** a lobby jobb oldalán `SZOBACHAT` oszlop; ugyanaz a beszélgetés folytatódik a játékban ([többjátékos spec](./multiplayer.md#közösség)). A lobby tartalma legfeljebb 680 px széles, így a `BARÁT MEGHÍVÁSA` és a `JÁTÉK INDÍTÁSA` gomb közelebb van a többi elemhez.
+- **Szobachat (2026-12-11):** a lobby jobb oldalán `SZOBACHAT` oszlop; ugyanaz a beszélgetés folytatódik a játékban ([többjátékos spec](./multiplayer.md#közösség)). A lobby tartalma legfeljebb 680 px széles, így a `BARÁT MEGHÍVÁSA` és a `JÁTÉK INDÍTÁSA` gomb közelebb van a többi elemhez. A jobb oldali gombok (`LEGYEN PRIVÁT` / `LEGYEN NYILVÁNOS`, `BARÁT MEGHÍVÁSA`, `JÁTÉK INDÍTÁSA` / `KÉSZ VAGYOK`) egy oszlopban, egyforma szélesek (240 px; a projekt gazdájának kérésére).
 - **`KÉSZ` és kirúgás (megvalósítva, 2026-12-11):**
   - A létrehozón kívül mindenkinél `KÉSZ VAGYOK` / `MÉGSEM` gomb; a játékoslistában a nevek mellett `KÉSZ` (zöld) vagy `VÁR` (`players/{uid}/ready = seed`, a szoba seedje).
   - A létrehozó a többiek sorában `KIRÚG` gombot lát. A kirúgott játékos `A létrehozó kirúgott a szobából.` üzenettel a fülre kerül, és nem csatlakozhat újra (`rooms/{kód}/kicked/{uid}`).
