@@ -5,7 +5,8 @@
 //                                            and cancel its requests; whoever removes the request removes it too
 //   friends/{a}/{b}            = { since }   both sides, written at once by the one who accepts a pending request
 //   blocks/{me}/{them}         = true        a blocked player cannot send requests; blocking ends the friendship
-//   status/{uid}               = { state, at }  online / lobby / game (connection.js), readable by friends only
+//   status/{uid}/{connection}  = { state, at }  online / lobby / game of each open page (connection.js), readable by
+//                                            friends only; the friend's state is the highest of them
 // Names, colours and pictures are read from the players' profiles, so a renamed friend shows the new name.
 import { handleKey } from './profile.js';
 
@@ -85,13 +86,19 @@ export async function cancelFriendRequest(net, them) {
   await D.update(D.ref(db), { [`friendRequests/${them}/${uid}`]: null, [`sentRequests/${uid}/${them}`]: null });
 }
 
-/** Ends the friendship on both sides. @param {Connection} net @param {string} them */
+/** The room invites between the two players, both ways (only friends invite each other). @param {string} uid @param {string} them */
+const noInvites = (uid, them) => ({ [`invites/${uid}/${them}`]: null, [`invites/${them}/${uid}`]: null });
+
+/** Ends the friendship on both sides, with the invites between them. @param {Connection} net @param {string} them */
 export async function removeFriend(net, them) {
   const { D, db, uid } = net;
-  await D.update(D.ref(db), { [`friends/${uid}/${them}`]: null, [`friends/${them}/${uid}`]: null });
+  await D.update(D.ref(db), { [`friends/${uid}/${them}`]: null, [`friends/${them}/${uid}`]: null, ...noInvites(uid, them) });
 }
 
-/** Blocks a player: no more requests from them; the friendship and the requests end. @param {Connection} net @param {string} them */
+/**
+ * Blocks a player: no more requests from them, their chat messages are hidden (net/chat.js); the friendship, the
+ * requests and the invites end. @param {Connection} net @param {string} them
+ */
 export async function blockPlayer(net, them) {
   const { D, db, uid } = net;
   await D.update(D.ref(db), {
@@ -99,6 +106,7 @@ export async function blockPlayer(net, them) {
     [`friends/${uid}/${them}`]: null,
     [`friends/${them}/${uid}`]: null,
     ...noRequests(uid, them),
+    ...noInvites(uid, them),
   });
 }
 
@@ -110,6 +118,20 @@ export async function unblockPlayer(net, them) {
 
 const STATES = ['online', 'lobby', 'game'];
 const ORDER = { game: 0, lobby: 1, online: 2, offline: 3 };
+
+/**
+ * A player's state from status/{uid}: the highest of its open pages (in a game > in a lobby > online), offline
+ * without any. @param {any} value @returns {FriendState}
+ */
+export function presenceOf(value) {
+  /** @type {FriendState} */
+  let best = 'offline';
+  for (const c of Object.values(value && typeof value === 'object' ? value : {})) {
+    const st = c?.state;
+    if (STATES.includes(st) && ORDER[st] < ORDER[best]) best = st;
+  }
+  return best;
+}
 
 /**
  * Follows the friends (with their profiles and states), the requests received and sent, and the blocked players.
@@ -161,8 +183,7 @@ export function watchFriends(net, fn) {
       const entry = { off: () => {}, val: 'offline' };
       states.set(id, entry);
       entry.off = D.onValue(D.ref(db, `status/${id}`), (s) => {
-        const v = s.val()?.state;
-        entry.val = STATES.includes(v) ? v : 'offline';
+        entry.val = presenceOf(s.val());
         emit();
       }, () => { entry.val = 'offline'; emit(); });
     }

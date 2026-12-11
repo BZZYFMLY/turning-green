@@ -9,7 +9,7 @@ import { leaveGame } from './rooms.js';
 const SAVE_IDS = Array.from({ length: 10 }, (_, k) => `s${k}`);
 
 /**
- * The paths to remove: the profile and the name#tag, the cloud saves, the status, the friendships on both sides,
+ * The paths to remove: the profile and the name#tag, the cloud saves, the status, the remembered game, the friendships on both sides,
  * the friend requests in both directions (with their sent copies), the blocks, the invites received and the ones
  * sent to friends. What others own stays (their block of this player, the chat and the log of a room, which go with
  * the room). Pure: takes what the player can read. @returns {Record<string, null>}
@@ -24,6 +24,7 @@ export function accountDataPaths(uid, { profile, friends, requests, sent, blocks
   if (typeof profile?.name === 'string' && typeof profile?.tag === 'string') drop(`handles/${handleKey(profile.name, profile.tag)}`);
   for (const id of SAVE_IDS) { drop(`saves/${uid}/${id}`); drop(`saveStates/${uid}/${id}`); }
   drop(`status/${uid}`);
+  drop(`private/${uid}`);
   for (const b of Object.keys(friends ?? {})) { drop(`friends/${uid}/${b}`); drop(`friends/${b}/${uid}`); drop(`invites/${b}/${uid}`); }
   for (const from of Object.keys(requests ?? {})) { drop(`friendRequests/${uid}/${from}`); drop(`sentRequests/${from}/${uid}`); }
   for (const to of Object.keys(sent ?? {})) { drop(`sentRequests/${uid}/${to}`); drop(`friendRequests/${to}/${uid}`); }
@@ -39,10 +40,12 @@ export function accountDataPaths(uid, { profile, friends, requests, sent, blocks
 export async function eraseAccountData(net) {
   const { D, db, uid } = net;
   const read = (p) => withTimeout(D.get(D.ref(db, p))).then((s) => s.val());
-  const [profile, friends, requests, sent, blocks, invites] = await Promise.all([
-    read(`profiles/${uid}`), read(`friends/${uid}`), read(`friendRequests/${uid}`),
+  const [profile, game, friends, requests, sent, blocks, invites] = await Promise.all([
+    read(`profiles/${uid}`), read(`private/${uid}/game`), read(`friends/${uid}`), read(`friendRequests/${uid}`),
     read(`sentRequests/${uid}`), read(`blocks/${uid}`), read(`invites/${uid}`),
   ]);
-  if (typeof profile?.game === 'string') await leaveGame(net, profile.game).catch(() => {});
+  // The running game it remembers (an older version kept it in the profile).
+  const room = typeof game === 'string' ? game : profile?.game;
+  if (typeof room === 'string') await leaveGame(net, room).catch(() => {});
   await withTimeout(D.update(D.ref(db), accountDataPaths(uid, { profile, friends, requests, sent, blocks, invites })));
 }

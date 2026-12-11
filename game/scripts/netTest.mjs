@@ -25,7 +25,7 @@ import { saveProfile, nameProblem, handleKey } from '../src/net/profile.js';
 import { rosterColors } from '../src/ui/players.js';
 import { safePhoto } from '../src/net/connection.js';
 import { sendInvite, removeInvite, watchInvites } from '../src/net/invites.js';
-import { sendFriendRequest, cancelFriendRequest, acceptFriend, declineFriend, removeFriend, blockPlayer, unblockPlayer, watchFriends, parseHandle } from '../src/net/friends.js';
+import { sendFriendRequest, cancelFriendRequest, acceptFriend, declineFriend, removeFriend, blockPlayer, unblockPlayer, watchFriends, parseHandle, presenceOf } from '../src/net/friends.js';
 import { writeCloudSave, loadCloudSave, removeCloudSave, watchCloudSaves, saveNameProblem, MAX_CLOUD_SAVES } from '../src/net/cloudSaves.js';
 
 const config = {
@@ -35,6 +35,8 @@ const config = {
 let failed = 0;
 const check = (ok, label) => { console.log(`${ok ? '  ok ' : 'FAIL '} ${label}`); if (!ok) failed++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** True if the database refuses the operation. */
+const refusedRead = async (fn) => { try { await fn(); return false; } catch { return true; } };
 
 // Eliminations (phase 9), without the network: with 3 players the simulation stops at the tick a company goes out;
 // the clock stands at that tick until the vote; CONTINUE runs it on, END (or a tie) ends the game there.
@@ -94,7 +96,10 @@ async function client(name, { google = true } = {}) {
   /** @type {any} */
   let profile = null;
   D.onValue(D.ref(db, `profiles/${user.uid}`), (s) => { profile = s.val(); });
-  return { app, conn: { D, db, uid: user.uid, photo: safePhoto(user.photoURL), serverNow: () => Date.now() + offset, get profile() { return profile; } } };
+  /** @type {string | null} */
+  let game = null;
+  if (google) D.onValue(D.ref(db, `private/${user.uid}/game`), (s) => { game = s.val(); });
+  return { app, conn: { D, db, uid: user.uid, photo: safePhoto(user.photoURL), serverNow: () => Date.now() + offset, get profile() { return profile; }, get game() { return game; } } };
 }
 
 /** A build command the company can afford on a free place near home (tried on a copy of the game). */
@@ -168,8 +173,11 @@ await deleteApp(anon.app);
   const handleOf = (cl) => `${cl.conn.profile.name}#${cl.conn.profile.tag}`;
   const refused = async (fn) => { try { await fn(); return false; } catch { return true; } };
   check(parseHandle('Anna#1234')?.tag === '1234' && parseHandle('Anna') === null && parseHandle('#1234') === null, 'name#tag is read from the text');
-  await D.set(D.ref(a.conn.db, `status/${a.conn.uid}`), { state: 'online', at: D.serverTimestamp() });
-  await D.set(D.ref(b.conn.db, `status/${b.conn.uid}`), { state: 'game', at: D.serverTimestamp() });
+  // Each page has its own entry under status/{uid}: B has one in a game and one in the menus (another tab).
+  await D.set(D.ref(a.conn.db, `status/${a.conn.uid}/aaaaaaaaaaaaaaaaaaaa`), { state: 'online', at: D.serverTimestamp() });
+  await D.set(D.ref(b.conn.db, `status/${b.conn.uid}/bbbbbbbbbbbbbbbbbbb1`), { state: 'online', at: D.serverTimestamp() });
+  await D.set(D.ref(b.conn.db, `status/${b.conn.uid}/bbbbbbbbbbbbbbbbbbb2`), { state: 'game', at: D.serverTimestamp() });
+  check(presenceOf(null) === 'offline' && presenceOf({ x: { state: 'online' }, y: { state: 'lobby' } }) === 'lobby' && presenceOf({ state: 'game', at: 1 }) === 'offline', "a player's state is the highest of its pages (an old single entry is offline)");
   check(await refused(() => D.get(D.ref(b.conn.db, `status/${a.conn.uid}`))), "a stranger cannot see a player's state");
   check(await refused(() => D.set(D.ref(b.conn.db, `friends/${b.conn.uid}/${a.conn.uid}`), { since: D.serverTimestamp() })), 'no friendship without a request');
   let notFound = null;
@@ -196,7 +204,9 @@ await deleteApp(anon.app);
   await acceptFriend(b.conn, a.conn.uid);
   check(await until(() => seenB?.friends.length === 1 && seenB.requests.length === 0 && seenB.friends[0].state === 'online'), "B accepted: A is B's friend, A's state is seen");
   check(await until(() => seenA?.sent.length === 0 && seenA.friends.length === 1), "accepted: the request leaves A's sent list");
-  check((await D.get(D.ref(a.conn.db, `status/${b.conn.uid}`))).val()?.state === 'game', "A sees B's state (in a game)");
+  check(presenceOf((await D.get(D.ref(a.conn.db, `status/${b.conn.uid}`))).val()) === 'game', "A sees B's state (in a game, from B's two pages)");
+  await D.set(D.ref(b.conn.db, `status/${b.conn.uid}/bbbbbbbbbbbbbbbbbbb2`), null);
+  check(await until(() => seenA?.friends[0]?.state === 'online'), "B closes the game's page: A sees B online from the other page, not offline");
   let already = null;
   try { await sendFriendRequest(a.conn, handleOf(b)); } catch (e) { already = e; }
   check(already?.code === 'already', 'a second request to a friend is told');
@@ -216,6 +226,7 @@ await deleteApp(anon.app);
   await until(() => seenB?.requests.length === 1);
   await blockPlayer(b.conn, c.conn.uid);
   check(await until(() => seenB?.requests.length === 0 && seenB.blocked.length === 1), 'B blocks C: the request is gone, C is in the blocked list');
+  check((await D.get(D.ref(b.conn.db, `invites/${b.conn.uid}`))).val() === null, 'blocking leaves no invite between them');
   let blocked = null;
   try { await sendFriendRequest(c.conn, handleOf(b)); } catch (e) { blocked = e; }
   check(blocked?.code === 'refused', 'a blocked player cannot send a request');
@@ -229,6 +240,7 @@ await deleteApp(anon.app);
   offC();
   await D.set(D.ref(a.conn.db, `status/${a.conn.uid}`), null);
   await D.set(D.ref(b.conn.db, `status/${b.conn.uid}`), null);
+  check(await refusedRead(() => D.set(D.ref(a.conn.db, `status/${a.conn.uid}`), { state: 'online', at: D.serverTimestamp() })), 'the state is written per page, not as one entry');
 }
 
 // Cloud saves (phase 5): at most 10 named single-player saves of the account; only the owner reads them.
@@ -495,12 +507,13 @@ check(await waitFor(() => desync.b.length === before + 1, 8000), "A's later vote
 // B reloads its tab and returns to the running game: only the game the tab remembers, from the latest checkpoint,
 // reading only the log after it.
 await forgetGame(b.conn);
-await waitFor(() => !b.conn.profile?.game);
+await waitFor(() => !b.conn.game);
 let notRemembered = null;
 try { await joinRoom(b.conn, code); } catch (e) { notRemembered = e; }
 check(notRemembered?.code === 'started', 'a game the profile no longer remembers (it ended) cannot be entered again');
 await rememberGame(b.conn, code);
-check(await waitFor(() => b.conn.profile?.game === code), "the running game is remembered in the player's profile");
+check(await waitFor(() => b.conn.game === code), "the running game is remembered in the player's private node");
+check(await refusedRead(() => D.get(D.ref(c.conn.db, `private/${b.conn.uid}/game`))) && !(await D.get(D.ref(c.conn.db, `profiles/${b.conn.uid}`))).val()?.game, "nobody else can see which game the player is in");
 const back = await joinRoom(b.conn, code);
 check(back?.state === 'running', 'the remembered game can be entered again');
 let stranger = null;
@@ -567,6 +580,11 @@ check(stateHash(simBack) === stateHash(simA), `the returning browser has the sam
   check(await refusedV(() => D.set(D.ref(a.conn.db, `rooms/${code}/chat/x`), { uid: a.conn.uid, body: 'x'.repeat(201), at: D.serverTimestamp() })), 'a message over 200 characters is refused');
   await sendChat(b.conn, code, 'te kurva');
   check(await waitFor(() => seen.length === 2 && seen[1].body === 'te *****'), 'a vulgar word is starred when shown');
+  // B blocks A: A's messages are not shown to B any more; unblocked, they are back.
+  await blockPlayer(b.conn, a.conn.uid);
+  check(await waitFor(() => seen.length === 1 && seen[0].uid === b.conn.uid), "a blocked player's messages are hidden");
+  await unblockPlayer(b.conn, a.conn.uid);
+  check(await waitFor(() => seen.length === 2), "unblocked: the player's messages are shown again");
   offChat();
 }
 // Elimination votes (phase 9): only the room's players open one, once per tick, and vote once.

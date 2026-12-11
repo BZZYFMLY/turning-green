@@ -5,21 +5,23 @@
 // Sign-in: Google only (spec/multiplayer.md#áttekintés, plan 5.1). In the real project the account stays signed in in
 // this browser (local persistence); on the emulator it lasts as long as the browser tab (session persistence), so two
 // tabs can be two test accounts. The account's profile (net/profile.js) is followed live: name#tag, colour and the
-// running game it can return to.
+// running game it can return to (private/{uid}/game, readable by the player only).
 import { firebaseConfig, useEmulator } from './config.js';
 
 /**
- * @typedef {{ name: string, tag: string, color: number, game?: string, photo?: string }} Profile
+ * @typedef {{ name: string, tag: string, color: number, photo?: string }} Profile
  * @typedef {{
  *   D: typeof import('firebase/database'),
  *   db: import('firebase/database').Database,
  *   uid: string,
  *   serverNow: () => number,
  *   readonly profile: Profile | null,
+ *   readonly game: string | null,
  *   photo: string | null,
  * }} Connection
  *   D: the Realtime Database functions (ref, set, onValue, …); serverNow: the server's clock in ms;
- *   profile: the signed-in player's profile as it is now (null: not chosen yet)
+ *   profile: the signed-in player's profile as it is now (null: not chosen yet); game: the room code of the running
+ *   game the player can return to (net/rooms.js rememberGame), or null
  * @typedef {{ ready: boolean, uid: string | null, photo: string | null, profile: Profile | null, profileKnown: boolean }} AccountState
  *   ready: the sign-in state is known; profileKnown: the profile of the signed-in account has been read
  */
@@ -45,6 +47,10 @@ export function withTimeout(promise, ms = 6000) {
 
 /** @type {AccountState} */
 const state = { ready: false, uid: null, photo: null, profile: null, profileKnown: false };
+/** The running game the signed-in player can return to (private/{uid}/game). @type {string | null} */
+let game = null;
+/** The game above has been read for the signed-in account. */
+let gameKnown = false;
 /** @type {Set<(s: AccountState) => void>} */
 const listeners = new Set();
 const notify = () => { for (const fn of listeners) fn({ ...state }); };
@@ -90,10 +96,16 @@ async function open() {
   /** @type {(() => void) | null} */
   let offProfile = null;
   /** @type {(() => void) | null} */
+  let offGame = null;
+  /** @type {(() => void) | null} */
   let offPresence = null;
   A.onAuthStateChanged(auth, (user) => {
     offProfile?.();
     offProfile = null;
+    offGame?.();
+    offGame = null;
+    game = null;
+    gameKnown = false;
     offPresence?.();
     offPresence = null;
     // Only Google accounts play (an anonymous session of an older version is signed out).
@@ -105,8 +117,17 @@ async function open() {
     state.profileKnown = !user;
     notify();
     if (!user) return;
+    offGame = D.onValue(D.ref(db, `private/${user.uid}/game`), (s) => {
+      if (state.uid !== user.uid) return;
+      game = typeof s.val() === 'string' ? s.val() : null;
+      gameKnown = true;
+      notify();
+    }, () => { gameKnown = true; });
     offProfile = D.onValue(D.ref(db, `profiles/${user.uid}`), (s) => {
       if (state.uid !== user.uid) return;
+      // An older version kept the running game in the public profile: it moves to private/{uid}/game.
+      const old = s.val()?.game;
+      if (typeof old === 'string') D.update(D.ref(db), { [`private/${user.uid}/game`]: old, [`profiles/${user.uid}/game`]: null }).catch(() => {});
       state.profile = parseProfile(s.val());
       state.profileKnown = true;
       // The profile keeps the Google picture up to date, so friends see it too.
@@ -122,7 +143,7 @@ async function open() {
 /** A stored profile, or null if it has the wrong shape. @param {any} v @returns {Profile | null} */
 function parseProfile(v) {
   if (!v || typeof v.name !== 'string' || typeof v.tag !== 'string' || !Number.isInteger(v.color)) return null;
-  return { name: v.name, tag: v.tag, color: v.color, ...(typeof v.game === 'string' ? { game: v.game } : {}), ...(typeof v.photo === 'string' ? { photo: v.photo } : {}) };
+  return { name: v.name, tag: v.tag, color: v.color, ...(typeof v.photo === 'string' ? { photo: v.photo } : {}) };
 }
 
 /**
@@ -154,8 +175,10 @@ export async function signIn() {
 
 export async function signOut() {
   const { A, D, auth, db } = await firebase();
-  const uid = auth.currentUser?.uid;
-  if (uid) await withTimeout(D.set(D.ref(db, `status/${uid}`), null), 3000).catch(() => {});   // offline for the friends at once
+  // This page's connection goes offline for the friends at once (the player's other devices keep theirs).
+  const ref = presenceRef;
+  writePresence = null;
+  if (ref) await withTimeout(D.set(ref, null), 3000).catch(() => {});
   await A.signOut(auth);
 }
 
@@ -202,8 +225,17 @@ export async function connect() {
     const snap = await withTimeout(D.get(D.ref(db, `profiles/${uid}`)));
     if (state.uid === uid && !state.profileKnown) { state.profile = parseProfile(snap.val()); state.profileKnown = true; notify(); }
   }
+  if (state.uid === uid && !gameKnown) {
+    // Nor the remembered game: read it once, so the new game screen can offer the return at once.
+    const g = (await withTimeout(D.get(D.ref(db, `private/${uid}/game`)))).val();
+    if (state.uid === uid && !gameKnown) { game = typeof g === 'string' ? g : null; gameKnown = true; }
+  }
   const photo = safePhoto(user.photoURL);
-  return { D, db, uid, serverNow, photo, get profile() { return state.uid === uid ? state.profile : null; } };
+  return {
+    D, db, uid, serverNow, photo,
+    get profile() { return state.uid === uid ? state.profile : null; },
+    get game() { return state.uid === uid ? game : null; },
+  };
 }
 
 // ---------- Presence (spec/multiplayer.md#közösség): online / lobby / game, seen only by friends ----------
@@ -211,23 +243,34 @@ export async function connect() {
 /** @typedef {'online' | 'lobby' | 'game'} Presence */
 /** @type {Presence} */
 let presence = 'online';
-/** @type {(() => void) | null} writes the presence again (null: not signed in) */
+/** @type {(() => void) | null} writes the presence again (null: not signed in, signing out or deleting the account) */
 let writePresence = null;
+/** This page's entry under status/{uid} (null: not connected yet). */
+let presenceRef = null;
 
 /**
- * Keeps status/{uid} while the page is connected; the server removes it when the connection is lost.
- * @returns {() => void} stop
+ * Keeps status/{uid}/{connection} while the page is connected; the server removes it when the connection is lost.
+ * Every page (tab, device) has its own entry, so closing one does not show the player offline while another is
+ * open; the friends see the highest state of all (friends.js presenceOf). @returns {() => void} stop
  */
 function followPresence(D, db, uid) {
-  const ref = D.ref(db, `status/${uid}`);
+  // One key for the page's whole life: a reconnect writes the same entry again.
+  const ref = D.push(D.ref(db, `status/${uid}`));
+  presenceRef = ref;
   let connected = false;
-  const write = () => { if (connected) D.set(ref, { state: presence, at: D.serverTimestamp() }).catch(() => {}); };
+  // Only while this is the current writer: signing out or deleting the account clears writePresence, and a reconnect
+  // meanwhile must not write the status back.
+  const write = () => { if (connected && writePresence === write) D.set(ref, { state: presence, at: D.serverTimestamp() }).catch(() => {}); };
   const off = D.onValue(D.ref(db, '.info/connected'), (s) => {
     connected = s.val() === true;
     if (connected) D.onDisconnect(ref).remove().then(write).catch(() => {});
   });
   writePresence = write;
-  return () => { off(); if (writePresence === write) writePresence = null; };
+  return () => {
+    off();
+    if (writePresence === write) writePresence = null;
+    if (presenceRef === ref) presenceRef = null;
+  };
 }
 
 /** What the player does now, for the friends: 'online' (menus), 'lobby' or 'game'. @param {Presence} p */

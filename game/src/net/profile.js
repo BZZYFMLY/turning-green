@@ -1,7 +1,7 @@
 // @ts-check
 // The player's profile (spec/multiplayer.md#közösség, plan 5.2):
-//   profiles/{uid}       = { name, tag, color, game? }   name#tag is shown to everyone, never the Google name or picture;
-//                          color: index of PLAYER_COLORS; game: the room code of the running game the player can return to
+//   profiles/{uid}       = { name, tag, color, photo? }  name#tag is shown to everyone, never the Google name;
+//                          color: index of PLAYER_COLORS (the running game to return to is private: net/rooms.js)
 //   handles/{name_tag}   = uid                           name#tag is unique (lower case key, '#' cannot be in a key)
 // The name is chosen at the first sign-in and can be changed later; the tag is four random digits, kept when the
 // name changes if the new name#tag is free. A name with a vulgar word is refused (net/profanity.js).
