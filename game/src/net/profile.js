@@ -59,6 +59,7 @@ export async function saveProfile(net, { name, color }) {
       [`profiles/${uid}/tag`]: tag,
       [`profiles/${uid}/color`]: c,
     };
+    if (net.photo) changes[`profiles/${uid}/photo`] = net.photo;
     if (old && handleKey(old.name, old.tag) !== key) changes[`handles/${handleKey(old.name, old.tag)}`] = null;
     try {
       await withTimeout(D.update(D.ref(db), changes));

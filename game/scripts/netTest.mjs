@@ -17,6 +17,8 @@ import { rememberGame, forgetGame } from '../src/net/rooms.js';
 import { saveProfile, nameProblem, handleKey } from '../src/net/profile.js';
 import { rosterColors } from '../src/ui/players.js';
 import { safePhoto } from '../src/net/connection.js';
+import { sendInvite, removeInvite, watchInvites } from '../src/net/invites.js';
+import { sendFriendRequest, acceptFriend, declineFriend, removeFriend, blockPlayer, unblockPlayer, watchFriends, parseHandle } from '../src/net/friends.js';
 import { writeCloudSave, loadCloudSave, removeCloudSave, watchCloudSaves, saveNameProblem, MAX_CLOUD_SAVES } from '../src/net/cloudSaves.js';
 
 const config = {
@@ -107,6 +109,59 @@ try { await D.get(D.ref(anon.conn.db, 'slots')); } catch { anonRead = false; }
 check(!anonRead, 'an anonymous account cannot read the rooms');
 await deleteApp(anon.app);
 
+// Friends (phase 8): request by name#tag, accept, decline, remove, block; the state only for friends.
+{
+  const handleOf = (cl) => `${cl.conn.profile.name}#${cl.conn.profile.tag}`;
+  const refused = async (fn) => { try { await fn(); return false; } catch { return true; } };
+  check(parseHandle('Anna#1234')?.tag === '1234' && parseHandle('Anna') === null && parseHandle('#1234') === null, 'name#tag is read from the text');
+  await D.set(D.ref(a.conn.db, `status/${a.conn.uid}`), { state: 'online', at: D.serverTimestamp() });
+  await D.set(D.ref(b.conn.db, `status/${b.conn.uid}`), { state: 'game', at: D.serverTimestamp() });
+  check(await refused(() => D.get(D.ref(b.conn.db, `status/${a.conn.uid}`))), "a stranger cannot see a player's state");
+  check(await refused(() => D.set(D.ref(b.conn.db, `friends/${b.conn.uid}/${a.conn.uid}`), { since: D.serverTimestamp() })), 'no friendship without a request');
+  let notFound = null;
+  try { await sendFriendRequest(a.conn, 'Senki#0000'); } catch (e) { notFound = e; }
+  check(notFound?.code === 'notFound', 'an unknown name#tag is told');
+  let self = null;
+  try { await sendFriendRequest(a.conn, handleOf(a)); } catch (e) { self = e; }
+  check(self?.code === 'self', 'nobody can befriend themselves');
+  check(await sendFriendRequest(a.conn, handleOf(b)) === 'sent', 'A sends B a request');
+  /** @type {any} */
+  let seenB = null;
+  const offB = watchFriends(b.conn, (d) => { seenB = d; });
+  const until = async (cond) => { for (let t = 0; t < 3000 && !cond(); t += 50) await sleep(50); return cond(); };
+  check(await until(() => seenB?.requests.length === 1 && seenB.requests[0].profile?.name === 'Anna'), "B sees A's request with A's name");
+  check(await refused(() => D.get(D.ref(c.conn.db, `friendRequests/${b.conn.uid}`))), "nobody else can read B's requests");
+  check(await refused(() => D.set(D.ref(c.conn.db, `friends/${c.conn.uid}/${b.conn.uid}`), { since: D.serverTimestamp() })), "C cannot use A's request to befriend B");
+  await acceptFriend(b.conn, a.conn.uid);
+  check(await until(() => seenB?.friends.length === 1 && seenB.requests.length === 0 && seenB.friends[0].state === 'online'), "B accepted: A is B's friend, A's state is seen");
+  check((await D.get(D.ref(a.conn.db, `status/${b.conn.uid}`))).val()?.state === 'game', "A sees B's state (in a game)");
+  let already = null;
+  try { await sendFriendRequest(a.conn, handleOf(b)); } catch (e) { already = e; }
+  check(already?.code === 'already', 'a second request to a friend is told');
+  await removeFriend(a.conn, b.conn.uid);
+  check(await until(() => seenB?.friends.length === 0) && await refused(() => D.get(D.ref(a.conn.db, `status/${b.conn.uid}`))), 'removed on both sides; the state is hidden again');
+  // C asks B; B declines; C asks again; B blocks C: C cannot ask any more.
+  await sendFriendRequest(c.conn, handleOf(b));
+  check(await until(() => seenB?.requests.length === 1), 'C sends B a request');
+  await declineFriend(b.conn, c.conn.uid);
+  check(await until(() => seenB?.requests.length === 0), 'B declines it');
+  await sendFriendRequest(c.conn, handleOf(b));
+  await until(() => seenB?.requests.length === 1);
+  await blockPlayer(b.conn, c.conn.uid);
+  check(await until(() => seenB?.requests.length === 0 && seenB.blocked.length === 1), 'B blocks C: the request is gone, C is in the blocked list');
+  let blocked = null;
+  try { await sendFriendRequest(c.conn, handleOf(b)); } catch (e) { blocked = e; }
+  check(blocked?.code === 'refused', 'a blocked player cannot send a request');
+  // Both ask each other: the second request accepts the first.
+  await unblockPlayer(b.conn, c.conn.uid);
+  await sendFriendRequest(b.conn, handleOf(c));
+  check(await sendFriendRequest(c.conn, handleOf(b)) === 'accepted' && await until(() => seenB?.friends.length === 1 && seenB.blocked.length === 0), 'asking someone who asked us accepts their request');
+  await removeFriend(c.conn, b.conn.uid);
+  offB();
+  await D.set(D.ref(a.conn.db, `status/${a.conn.uid}`), null);
+  await D.set(D.ref(b.conn.db, `status/${b.conn.uid}`), null);
+}
+
 // Cloud saves (phase 5): at most 10 named single-player saves of the account; only the owner reads them.
 {
   const solo = new Simulation(newGameState(424242));
@@ -185,6 +240,31 @@ check(room0.players[a.conn.uid]?.photo === a.conn.photo && !!a.conn.photo, "the 
 let fakePhoto = true;
 try { await D.set(D.ref(b.conn.db, `rooms/${code}/players/${b.conn.uid}/photo`), 'https://evil.example.com/x.png'); } catch { fakePhoto = false; }
 check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only a Google profile picture is accepted');
+// Invites: a player of the room invites a friend (phase 6 part).
+{
+  await sendFriendRequest(a.conn, `${c.conn.profile.name}#${c.conn.profile.tag}`);
+  await acceptFriend(c.conn, a.conn.uid);
+  await sendInvite(a.conn, c.conn.uid, code);
+  /** @type {any} */
+  let got = null;
+  const offInv = watchInvites(c.conn, (l) => { got = l; });
+  for (let t = 0; t < 3000 && !got?.length; t += 50) await sleep(50);
+  check(got?.[0]?.from === a.conn.uid && got[0].code === code, 'C receives the invite of A (a friend in the room)');
+  let strangerInvite = true;
+  try { await sendInvite(b.conn, c.conn.uid, code); } catch { strangerInvite = false; }
+  check(!strangerInvite, 'only a friend can invite');
+  let wrongRoom = true;
+  try { await sendInvite(a.conn, c.conn.uid, 'ZZZZZZ'); } catch { wrongRoom = false; }
+  check(!wrongRoom, 'an invite only to a room the sender is in');
+  let peek = true;
+  try { await D.get(D.ref(b.conn.db, `invites/${c.conn.uid}`)); } catch { peek = false; }
+  check(!peek, "nobody else can read C's invites");
+  await removeInvite(c.conn, a.conn.uid);
+  for (let t = 0; t < 3000 && got?.length; t += 50) await sleep(50);
+  check(got?.length === 0, 'C removes (declines) the invite');
+  offInv();
+  await removeFriend(a.conn, c.conn.uid);
+}
 await startRoom(a.conn, code, order);
 const meta = (await D.get(D.ref(a.conn.db, `rooms/${code}/meta`))).val();
 check(meta.state === 'running' && typeof meta.startAt === 'number', 'room started with a server start time');

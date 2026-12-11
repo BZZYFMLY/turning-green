@@ -170,6 +170,9 @@
         "game": {
           ".validate": "newData.isString() && newData.val().length === 6"
         },
+        "photo": {
+          ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//)"
+        },
         "$other": {
           ".validate": false
         }
@@ -204,6 +207,60 @@
         "$id": {
           ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid && $id.matches(/^s[0-9]$/)",
           ".validate": "newData.isString() && newData.val().length <= 2000000 && newData.parent().parent().parent().child('saves').child($uid).child($id).exists()"
+        }
+      }
+    },
+    "friendRequests": {
+      "$to": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $to",
+        "$from": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $from",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && $to !== $from && ((auth.uid === $from && (!newData.exists() || (!root.child('blocks').child($to).child($from).exists() && !root.child('friends').child($to).child($from).exists() && root.child('profiles').child($to).exists() && root.child('profiles').child($from).exists()))) || (auth.uid === $to && !newData.exists()))",
+          ".validate": "newData.hasChildren(['at'])",
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "friends": {
+      "$a": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $a",
+        "$b": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && $a !== $b && (auth.uid === $a || auth.uid === $b) && (!newData.exists() || (auth.uid === $a && root.child('friendRequests').child($a).child($b).exists()) || (auth.uid === $b && root.child('friendRequests').child($b).child($a).exists()))",
+          ".validate": "newData.hasChildren(['since'])",
+          "since": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "blocks": {
+      "$a": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $a",
+        "$b": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $a && $a !== $b",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "status": {
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && (auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).exists())",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['state', 'at'])",
+        "state": { ".validate": "newData.isString() && newData.val().matches(/^(online|lobby|game)$/)" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "invites": {
+      "$to": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && $to !== $from && ((auth.uid === $from && (!newData.exists() || (root.child('friends').child($to).child($from).exists() && root.child('rooms').child(newData.child('code').val()).child('players').child($from).exists() && root.child('rooms').child(newData.child('code').val()).child('meta/state').val() === 'lobby'))) || (auth.uid === $to && !newData.exists()))",
+          ".validate": "newData.hasChildren(['code', 'at'])",
+          "code": { ".validate": "newData.isString() && newData.val().length === 6" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
         }
       }
     },

@@ -225,7 +225,19 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 - Indításkor a játék **3 mp múlva** mindenkinél egyszerre indul, a lobby sorrendjével és a szoba seedjével.
 - `KILÉPÉS` (és `Esc`): vissza a `TÖBBJÁTÉKOS` fülre. Ha **a létrehozó** lép ki, a szoba törlődik, lekerül a listáról, a többiek `A létrehozó bezárta a szobát.` üzenettel visszakerülnek a fülre (a lenti javaslat szerint).
 - Ha egy játékos bezárja a böngészőlapját vagy elveszti a kapcsolatot a lobbyban, kikerül a szobából; a létrehozó lapjának bezárása a szobát is bezárja. A játék indulása után ez már nem érvényes: a cég tovább fut.
-- A chat, a `KÉSZ` jelzés, a barát meghívása, a link másolása, a seed módosítása a lobbyban és a kirúgás még nincs meg.
+- **Barát meghívása (a projekt gazdájának kérésére, 2026-12-11):**
+  - **A gomb:** amíg a szoba lobby állapotú és van szabad hely, a játékoslista fejlécének jobb oldalán `BARÁT MEGHÍVÁSA` gomb látszik, a szoba bármelyik játékosánál.
+  - **A meghívó ablak:** `BARÁTOK MEGHÍVÁSA` a barátokkal (profilkép, név, állapot). Soronként:
+    - `MEGHÍV`, ami elküldi a meghívót;
+    - utána `MEGHÍVVA`;
+    - aki már a szobában van, annál `A SZOBÁBAN`;
+    - ha kilép, újra meghívható.
+  - **A meghívott:** bármelyik képernyőn (menük, lobby, futó játék) felugró üzenetet kap: `MEGHÍVÁS`, a meghívó profilképe, `Név#1234 meghívott egy játékba.`, `SZOBA: KÓD`, valamint `ELUTASÍT` és `ELFOGAD`.
+    - Futó játék közben figyelmeztet: a mentetlen egyjátékos haladás elvész, egy többjátékos játékból pedig végleg kilép.
+  - **`ELFOGAD`:** a játékos kilép a mostani képernyőről (játékból a menübe, lobbyból a szobából), az új játék képernyő `TÖBBJÁTÉKOS` fülére kerül, és csatlakozik a szobához, amely a lobbyját nyitja. Ha a szoba közben megtelt vagy elindult, a fül a szokásos hibát mutatja.
+  - **`ELUTASÍT`:** törli a meghívót, és bezárja az üzenetet.
+  - **Adatok és szabályok:** `invites/{címzett}/{küldő} = { code, at }`. Csak barát küldheti, és csak egy olyan szobába, amelynek ő maga játékosa, és amely még lobby állapotú. A 10 percnél régebbi meghívó nem jelenik meg (a címzett törli).
+- A chat, a `KÉSZ` jelzés, a link másolása, a seed módosítása a lobbyban és a kirúgás még nincs meg.
 
 ```
    „Zöld völgy”      Kód: K7Q2MD [MÁSOL]  [LINK MÁSOLÁSA]        Seed: 991204 [🎲]

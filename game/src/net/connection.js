@@ -9,7 +9,7 @@
 import { firebaseConfig, useEmulator } from './config.js';
 
 /**
- * @typedef {{ name: string, tag: string, color: number, game?: string }} Profile
+ * @typedef {{ name: string, tag: string, color: number, game?: string, photo?: string }} Profile
  * @typedef {{
  *   D: typeof import('firebase/database'),
  *   db: import('firebase/database').Database,
@@ -89,9 +89,13 @@ async function open() {
   D.onValue(D.ref(db, '.info/serverTimeOffset'), (s) => { offset = Number(s.val()) || 0; });
   /** @type {(() => void) | null} */
   let offProfile = null;
+  /** @type {(() => void) | null} */
+  let offPresence = null;
   A.onAuthStateChanged(auth, (user) => {
     offProfile?.();
     offProfile = null;
+    offPresence?.();
+    offPresence = null;
     // Only Google accounts play (an anonymous session of an older version is signed out).
     if (user && !user.providerData.some((p) => p.providerId === 'google.com')) { A.signOut(auth).catch(() => {}); return; }
     state.ready = true;
@@ -105,8 +109,12 @@ async function open() {
       if (state.uid !== user.uid) return;
       state.profile = parseProfile(s.val());
       state.profileKnown = true;
+      // The profile keeps the Google picture up to date, so friends see it too.
+      const photo = safePhoto(user.photoURL);
+      if (state.profile && (state.profile.photo ?? null) !== photo) D.set(D.ref(db, `profiles/${user.uid}/photo`), photo).catch(() => {});
       notify();
     }, () => { state.profileKnown = true; notify(); });
+    offPresence = followPresence(D, db, user.uid);
   });
   return { A, D, auth, db, serverNow: () => Date.now() + offset };
 }
@@ -114,7 +122,7 @@ async function open() {
 /** A stored profile, or null if it has the wrong shape. @param {any} v @returns {Profile | null} */
 function parseProfile(v) {
   if (!v || typeof v.name !== 'string' || typeof v.tag !== 'string' || !Number.isInteger(v.color)) return null;
-  return { name: v.name, tag: v.tag, color: v.color, ...(typeof v.game === 'string' ? { game: v.game } : {}) };
+  return { name: v.name, tag: v.tag, color: v.color, ...(typeof v.game === 'string' ? { game: v.game } : {}), ...(typeof v.photo === 'string' ? { photo: v.photo } : {}) };
 }
 
 /**
@@ -145,7 +153,9 @@ export async function signIn() {
 }
 
 export async function signOut() {
-  const { A, auth } = await firebase();
+  const { A, D, auth, db } = await firebase();
+  const uid = auth.currentUser?.uid;
+  if (uid) await withTimeout(D.set(D.ref(db, `status/${uid}`), null), 3000).catch(() => {});   // offline for the friends at once
   await A.signOut(auth);
 }
 
@@ -166,4 +176,35 @@ export async function connect() {
   }
   const photo = safePhoto(user.photoURL);
   return { D, db, uid, serverNow, photo, get profile() { return state.uid === uid ? state.profile : null; } };
+}
+
+// ---------- Presence (spec/multiplayer.md#közösség): online / lobby / game, seen only by friends ----------
+
+/** @typedef {'online' | 'lobby' | 'game'} Presence */
+/** @type {Presence} */
+let presence = 'online';
+/** @type {(() => void) | null} writes the presence again (null: not signed in) */
+let writePresence = null;
+
+/**
+ * Keeps status/{uid} while the page is connected; the server removes it when the connection is lost.
+ * @returns {() => void} stop
+ */
+function followPresence(D, db, uid) {
+  const ref = D.ref(db, `status/${uid}`);
+  let connected = false;
+  const write = () => { if (connected) D.set(ref, { state: presence, at: D.serverTimestamp() }).catch(() => {}); };
+  const off = D.onValue(D.ref(db, '.info/connected'), (s) => {
+    connected = s.val() === true;
+    if (connected) D.onDisconnect(ref).remove().then(write).catch(() => {});
+  });
+  writePresence = write;
+  return () => { off(); if (writePresence === write) writePresence = null; };
+}
+
+/** What the player does now, for the friends: 'online' (menus), 'lobby' or 'game'. @param {Presence} p */
+export function setPresence(p) {
+  if (presence === p) return;
+  presence = p;
+  writePresence?.();
 }
