@@ -22,6 +22,7 @@ import { settings } from '../state/settingsStore.js';
 import { parseSeed, randomSeed } from '../state/seed.js';
 import { firebaseConfigured, useEmulator } from '../net/config.js';
 import { MAX_PLAYERS } from '../sim/simulation.js';
+import { MIN_PLAYERS, ROOM_NAME_MAX, roomNameProblem } from '../net/rooms.js';
 import { watchAccount, accountState } from '../net/connection.js';
 import { nameProblem, NAME_MAX } from '../net/profile.js';
 import { PLAYER_COLORS } from '../config/players.js';
@@ -41,8 +42,10 @@ export class NewGameScene extends Phaser.Scene {
     this.notice = data?.notice ?? '';
     /** opened from the main menu's name: the name window opens */
     this.editProfile = !!data?.editProfile;
-    /** an accepted invite: this room is joined at once */
+    /** an accepted invite or a room link: this room is joined as soon as the player is signed in with a name */
     this.joinCode = typeof data?.joinCode === 'string' ? data.joinCode : null;
+    /** @type {string | null} the note shown while a linked room waits for the sign-in */
+    this.linkNote = null;
   }
 
   create() {
@@ -53,6 +56,10 @@ export class NewGameScene extends Phaser.Scene {
     this.netError = this.notice;
     /** @type {import('../net/rooms.js').Visibility} visibility of a room created here */
     this.visibility = 'public';
+    /** name and place count of a room created here ('' name: the default, the player's name) */
+    this.roomName = '';
+    this.roomSize = MAX_PLAYERS;
+    this.nameRoomField = null;
     /** @type {import('../net/rooms.js').PublicRoom[] | null} the open public rooms (null: loading) */
     this.rooms = null;
     /** @type {{ code: string, meta: any } | null} the running game this tab can return to */
@@ -109,11 +116,11 @@ export class NewGameScene extends Phaser.Scene {
       if (this.cloudSel && !v.saves?.some((c) => c.id === this.cloudSel)) this.cloudSel = null;
       if (this.tab !== 'multi') this.needsBuild = true;
     }) : null;
-    // An accepted invite (InviteScene): join its room, which opens the lobby.
+    // An accepted invite (InviteScene) or a room link: join its room, which opens the lobby; the code waits in the
+    // code field until the player is signed in and has a name.
     if (this.joinCode) {
-      const code = this.joinCode;
-      this.joinCode = null;
-      this.time.delayedCall(0, () => this.joinRoom(code));
+      this.codeText = this.joinCode;
+      this.time.delayedCall(0, () => this.joinPending());
     }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.offLang();
@@ -122,6 +129,8 @@ export class NewGameScene extends Phaser.Scene {
       this.field = null;
       this.codeField?.remove();
       this.codeField = null;
+      this.nameRoomField?.remove();
+      this.nameRoomField = null;
       this.offRooms?.();
       this.offRooms = null;
       this.offAccount?.();
@@ -152,7 +161,22 @@ export class NewGameScene extends Phaser.Scene {
     // The first sign-in: the player chooses a name before anything else.
     if (a.uid && a.profileKnown && !a.profile && !this.profileOpen) this.openProfile();
     if (this.editProfile && a.profile && !this.profileOpen) { this.editProfile = false; this.openProfile(); }
+    this.joinPending();
     this.needsBuild = true;
+  }
+
+  /** The room of an invite or a link is joined once the player is signed in with a name. */
+  joinPending() {
+    if (!this.joinCode || !this.sys.isActive()) return;
+    if (!this.account.uid || !this.account.profile) {
+      if (this.account.ready && !this.netError) this.netError = this.linkNote = S.newGameScreen.linkWaiting(this.joinCode);
+      return;
+    }
+    const code = this.joinCode;
+    this.joinCode = null;
+    if (this.netError === this.linkNote) this.netError = '';
+    this.linkNote = null;
+    this.joinRoom(code);
   }
 
   async signIn() {
@@ -211,7 +235,7 @@ export class NewGameScene extends Phaser.Scene {
   build() {
     this.buildScreen();
     // The name window covers the screen: the text fields below it (seed, room code) are hidden meanwhile.
-    for (const f of [this.field, this.codeField]) if (f) f.el.style.display = this.profileOpen || this.friendsDlg ? 'none' : '';
+    for (const f of [this.field, this.codeField, this.nameRoomField]) if (f) f.el.style.display = this.profileOpen || this.friendsDlg ? 'none' : '';
     this.buildProfile();
   }
 
@@ -221,9 +245,12 @@ export class NewGameScene extends Phaser.Scene {
     const N = S.newGameScreen;
     const hadFocus = this.field && document.activeElement === this.field.el;
     const codeFocus = this.codeField && document.activeElement === this.codeField.el;
+    const nameFocus = this.nameRoomField && document.activeElement === this.nameRoomField.el;
     this.field?.remove();
     this.codeField?.remove();
     this.codeField = null;
+    this.nameRoomField?.remove();
+    this.nameRoomField = null;
     this.startBtn = null;
     ui.clear();
     this.listUi.clear();
@@ -270,7 +297,7 @@ export class NewGameScene extends Phaser.Scene {
     dice.zone.on('pointerover', () => this.hint?.setText(N.reroll).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
     if (this.tab === 'multi') {
       this.hint = ui.text(left, y + rowH + 10, '', { size: 13 });
-      this.buildMulti(left, y, contentW, H, codeFocus);
+      this.buildMulti(left, y, contentW, H, codeFocus, nameFocus);
       this.refreshSeed();
       return;
     }
@@ -357,7 +384,7 @@ export class NewGameScene extends Phaser.Scene {
       ui.button(left, y, 360, 50, `${A.profileTitle}  >`, () => this.openProfile(), { style: 'filled', size: 16 });
       y += 70;
     }
-    if (this.netError) ui.text(left, y, this.netError, { size: 14, color: T.c.bad, wrap: contentW });
+    if (this.netError) ui.text(left, y, this.netError, { size: 14, color: this.netError === this.linkNote ? T.c.accent : T.c.bad, wrap: contentW });
     if (useEmulator) ui.text(left, bottom - 34, S.newGameScreen.emulator, { size: 12, color: T.c.dim, wrap: contentW });
     ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
   }
@@ -398,62 +425,78 @@ export class NewGameScene extends Phaser.Scene {
    * MULTIPLAYER tab, two columns. Left (under the seed row): public / private, CREATE ROOM, join by code, the status
    * line. Right: the open public rooms (buildRoomList).
    */
-  buildMulti(left, seedY, contentW, H, codeFocus) {
+  buildMulti(left, seedY, contentW, H, codeFocus, nameFocus) {
     const ui = this.ui;
     const N = S.newGameScreen;
     const colW = Math.min(440, Math.round(contentW * 0.46));
     const bottom = H - Math.max(32, Math.round(H * 0.06)) - 50;
-    let y = seedY + 50 + 44;
+    let y = seedY + 50 + 40;
 
-    // Visibility of the new room, then CREATE ROOM.
-    ui.text(left, y, N.visibility, { size: 15, bold: true, color: T.c.accent });
-    y += 28;
-    const vw = Math.round((colW - 10) / 2);
-    [['public', N.public], ['private', N.private]].forEach(([key, label], k) => {
-      ui.button(left + k * (vw + 10), y, vw, 40, label, () => { this.visibility = /** @type {any} */ (key); this.needsBuild = true; },
-        { style: this.visibility === key ? 'filled' : 'outline', size: 14 });
+    // Name of the new room (the player's name by default).
+    ui.text(left, y, N.roomName, { size: 15, bold: true, color: T.c.accent });
+    y += 26;
+    this.nameRoomField = textField(left, y, colW, 44, {
+      value: this.roomName || this.defaultRoomName(), size: 17, maxLength: ROOM_NAME_MAX,
+      onInput: (v) => { this.roomName = v; this.nameRoomField?.setInvalid(false); },
+      onEnter: () => this.createRoom(),
     });
-    y += 48;
-    ui.text(left, y, this.visibility === 'public' ? N.publicHint : N.privateHint, { size: 12, color: T.c.dim, wrap: colW });
-    y += 36;
-    this.startBtn = ui.button(left, y, colW, 50, `${N.createRoom}  >`, () => this.createRoom(), { style: 'filled', size: 17 });
-    y += 74;
+    if (nameFocus) this.nameRoomField.el.focus();
+    y += 56;
 
-    // Join any room, public or private, by its code.
-    const g = ui.graphics();
-    g.lineStyle(2, T.accent, 1);
-    g.lineBetween(left, y, left + colW, y);
-    y += 24;
-    ui.text(left, y, N.joinTitle, { size: 15, bold: true, color: T.c.accent });
-    y += 28;
-    const codeW = Math.min(220, colW - 170);
-    this.codeField = textField(left, y, codeW, 50, {
-      value: this.codeText, size: 22, maxLength: 8,
+    // Place count (2–8) and visibility of the new room, side by side.
+    const sizeW = 150, visX = left + sizeW + 24, vw = Math.round((colW - sizeW - 24 - 8) / 2);
+    ui.text(left, y, N.roomSize, { size: 15, bold: true, color: T.c.accent });
+    ui.text(visX, y, N.visibility, { size: 15, bold: true, color: T.c.accent });
+    y += 26;
+    ui.button(left, y, 40, 40, '−', () => { this.roomSize = Math.max(MIN_PLAYERS, this.roomSize - 1); this.needsBuild = true; }, { style: 'outline', size: 18, enabled: this.roomSize > MIN_PLAYERS });
+    ui.text(left + 75, y + 20, String(this.roomSize), { size: 22, bold: true }).setOrigin(0.5);
+    ui.button(left + 110, y, 40, 40, '+', () => { this.roomSize = Math.min(MAX_PLAYERS, this.roomSize + 1); this.needsBuild = true; }, { style: 'outline', size: 18, enabled: this.roomSize < MAX_PLAYERS });
+    [['public', N.public], ['private', N.private]].forEach(([key, label], k) => {
+      ui.button(visX + k * (vw + 8), y, vw, 40, label, () => { this.visibility = /** @type {any} */ (key); this.needsBuild = true; },
+        { style: this.visibility === key ? 'filled' : 'outline', size: 13 });
+    });
+    y += 46;
+    ui.text(left, y, this.visibility === 'public' ? N.publicHint : N.privateHint, { size: 12, color: T.c.dim, wrap: colW });
+    y += 32;
+
+    // QUICK GAME, then CREATE ROOM beside it.
+    const quickW = Math.round(colW * 0.4);
+    const quick = ui.button(left, y, quickW, 50, N.quick, () => this.quickGame(), { style: 'outline', size: 15, enabled: !this.busy });
+    this.startBtn = ui.button(left + quickW + 10, y, colW - quickW - 10, 50, `${N.createRoom}  >`, () => this.createRoom(), { style: 'filled', size: 16 });
+    quick.zone.on('pointerover', () => this.hint?.setText(N.quickHint).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
+    y += 70;
+
+    // Errors of creating or joining.
+    if (this.busy) ui.text(left, y, N.connecting, { size: 14, color: T.c.dim });
+    else if (this.netError) ui.text(left, y, this.netError, { size: 14, color: T.c.bad, wrap: colW });
+
+    // On the right: the running game of this tab (if any), joining any room by its code, then the public rooms.
+    const listX = left + colW + 40, listW = left + contentW - listX;
+    let listY = seedY - 28;
+    if (this.myGame) {
+      const bw = Math.min(260, Math.round(listW * 0.5));
+      ui.rect(listX, listY - 10, listW, 62, T.panel2, 1, { radius: 8 });
+      ui.text(listX + 16, listY + 10, N.myGame(this.myGame.code), { size: 14, bold: true, color: T.c.accent, wrap: listW - bw - 40 });
+      ui.button(listX + listW - bw - 10, listY, bw, 42, `${N.rejoin}  >`, () => this.returnToGame(), { style: 'filled', size: 14, enabled: !this.busy });
+      listY += 80;
+    }
+    ui.text(listX, listY, N.joinTitle, { size: 15, bold: true, color: T.c.accent });
+    listY += 26;
+    const codeW = Math.min(220, listW - 190);
+    this.codeField = textField(listX, listY, codeW, 46, {
+      value: this.codeText, size: 21, maxLength: 8,
       onInput: (v) => { this.codeText = v; this.codeField?.setInvalid(false); },
       onEnter: () => this.joinRoom(),
     });
     this.codeField.el.style.textTransform = 'uppercase';
     if (codeFocus) this.codeField.el.focus();
-    ui.button(left + codeW + 12, y, colW - codeW - 12, 50, N.join, () => this.joinRoom(), { style: 'outline', size: 17, enabled: !this.busy });
-    y += 66;
-    if (this.busy) ui.text(left, y, N.connecting, { size: 14, color: T.c.dim });
-    else if (this.netError) ui.text(left, y, this.netError, { size: 14, color: T.c.bad, wrap: colW });
-
-    // Public rooms on the right; above them the running game of this tab, if any.
-    const listX = left + colW + 40;
-    let listY = seedY - 28;
-    if (this.myGame) {
-      const w = left + contentW - listX, bw = Math.min(260, Math.round(w * 0.5));
-      ui.rect(listX, listY - 10, w, 62, T.panel2, 1, { radius: 8 });
-      ui.text(listX + 16, listY + 10, N.myGame(this.myGame.code), { size: 14, bold: true, color: T.c.accent, wrap: w - bw - 40 });
-      ui.button(listX + w - bw - 10, listY, bw, 42, `${N.rejoin}  >`, () => this.returnToGame(), { style: 'filled', size: 14, enabled: !this.busy });
-      listY += 80;
-    }
+    ui.button(listX + codeW + 12, listY, Math.min(200, listW - codeW - 12), 46, N.join, () => this.joinRoom(), { style: 'outline', size: 16, enabled: !this.busy });
+    listY += 74;
     this.listRect = { x: listX, y: listY, w: left + contentW - listX, h: bottom - 24 - listY };
     this.buildRoomList();
     this.watchRooms();
 
-    if (useEmulator) ui.text(left, bottom - 34, N.emulator, { size: 12, color: T.c.dim, wrap: contentW });
+    if (useEmulator) ui.text(left, bottom - 34, N.emulator, { size: 11, color: T.c.dim, wrap: colW });
     ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
   }
 
@@ -481,9 +524,17 @@ export class NewGameScene extends Phaser.Scene {
     rows.slice(this.roomScroll, this.roomScroll + visible).forEach((room, k) => {
       const y = top + k * (rowH + gap);
       ui.rect(r.x + 8, y, r.w - 16, rowH, T.panel2, 1, { radius: 6 });
-      ui.text(r.x + 22, y + 10, room.code, { size: 20, bold: true });
-      ui.text(r.x + 130, y + 8, N.roomPlayers(room.players, MAX_PLAYERS), { size: 14, bold: true, color: T.c.accent });
-      ui.text(r.x + 130, y + 30, `${S.seedInfo(room.seed)} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: 12, color: T.c.dim });
+      // Name, then creator · code · seed · age; both cut to the room left of the place count.
+      const textW = r.w - 22 - 150 - 140;
+      const fit = (t) => {
+        const full = t.text;
+        for (let n = full.length - 1; t.width > textW && n > 3; n--) t.setText(`${full.slice(0, n)}…`);
+        return t;
+      };
+      fit(ui.text(r.x + 22, y + 7, room.name || room.code, { size: 17, bold: true }));
+      const by = room.creatorName ? `${room.creatorName} · ` : '';
+      fit(ui.text(r.x + 22, y + 31, `${by}${room.code} · ${S.seedInfo(room.seed)} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: 12, color: T.c.dim }));
+      ui.text(r.x + r.w - 160, y + 27, N.roomPlayers(room.players, room.maxPlayers), { size: 14, bold: true, color: T.c.accent }).setOrigin(1, 0.5);
       ui.button(r.x + r.w - 150, y + 9, 134, 36, N.join, () => this.joinRoom(room.code), { style: 'outline', size: 14, enabled: !this.busy });
     });
   }
@@ -540,12 +591,34 @@ export class NewGameScene extends Phaser.Scene {
     }
   }
 
+  /** The default name of a new room: "Name szobája". */
+  defaultRoomName() {
+    return this.account.profile ? S.newGameScreen.defaultRoomName(this.account.profile.name).slice(0, ROOM_NAME_MAX) : '';
+  }
+
   createRoom() {
     const seed = parseSeed(this.seedText);
     if (seed === null) return;
+    const name = (this.roomName || this.defaultRoomName()).trim();
+    const problem = roomNameProblem(name);
+    if (problem) {
+      this.nameRoomField?.setInvalid(true);
+      this.netError = S.newGameScreen.roomNameErrors[problem];
+      this.needsBuild = true;
+      return;
+    }
     this.withConnection(async (conn) => {
       const { createRoom } = await import('../net/rooms.js');
-      const code = await createRoom(conn, seed, this.visibility);
+      const code = await createRoom(conn, { seed, visibility: this.visibility, name, maxPlayers: this.roomSize });
+      this.scene.start('Lobby', { conn, code });
+    });
+  }
+
+  /** QUICK GAME: the public lobby waiting longest, or a new public room of 4 with a random seed. */
+  quickGame() {
+    this.withConnection(async (conn) => {
+      const { quickGame } = await import('../net/rooms.js');
+      const code = await quickGame(conn, { name: this.defaultRoomName() || 'Turnin\' Green', seed: randomSeed() });
       this.scene.start('Lobby', { conn, code });
     });
   }

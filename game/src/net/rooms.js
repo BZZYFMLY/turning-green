@@ -1,12 +1,15 @@
 // @ts-check
 // Rooms in the Realtime Database (plans/multiplayer-plan-firebase-only.md, 5.; spec/new-game.md#többjátékos-fül):
 //   rooms/{code}/meta          = { creator, seed, visibility: 'public' | 'private', state: 'lobby' | 'running' | 'closed',
-//                                  createdAt, order?: [uid], startAt? }
+//                                  createdAt, name, maxPlayers, order?: [uid], startAt? }
+//     name: the room's name (1–24 characters, no vulgar words); maxPlayers: 2–8, set when the room is created
 //     startAt: the server time (ms) of tick 0, written as a plain number a few seconds after START (the rules check
 //     it against the server's clock); never a server timestamp, whose local estimate differs in the creator's browser
-//   rooms/{code}/players/{uid} = { joinedAt, name, color }   name: "Name#1234" and colour index from the player's profile
+//   rooms/{code}/players/{uid} = { joinedAt, name, color, photo?, ready? }   name: "Name#1234" and colour index from
+//     the player's profile; ready: the room's seed, written when the player says READY
+//   rooms/{code}/kicked/{uid}  = true: the creator sent the player away; the player cannot join again
 //   rooms/{code}/online/{uid}  = true while the player's browser is in the running game (removed on disconnect)
-//   publicRooms/{code}         = { creator, seed, createdAt }   the list of open public rooms: only lobbies; an entry
+//   publicRooms/{code}         = { creator, seed, createdAt, name, creatorName, maxPlayers }   the list of open public rooms: only lobbies; an entry
 //                                  goes when the game starts, the room turns private or the creator closes it
 //   slots/{0..9}               = room code: at most MAX_ROOMS rooms at a time (2026-12-08). A room takes a free slot
 //                                  when it is created (meta.slot); a slot is free when it is empty or its room is
@@ -20,23 +23,17 @@
 import { MAX_PLAYERS } from '../sim/simulation.js';
 import { withTimeout } from './connection.js';
 import { fullName } from './profile.js';
+import { isProfane } from './profanity.js';
 
-const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const CODE_LENGTH = 6;
+import { randomCode, parseCode, CODE_LENGTH, roomLink } from './roomLink.js';
+
+export { parseCode, CODE_LENGTH, roomLink };
 
 /** @typedef {'public' | 'private'} Visibility */
 
-const randomCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
-
-/** Upper case, without spaces; null if it cannot be a room code. @param {string} text */
-export function parseCode(text) {
-  const t = String(text).toUpperCase().replace(/[\s-]/g, '');
-  return t.length === CODE_LENGTH && [...t].every((ch) => CODE_CHARS.includes(ch)) ? t : null;
-}
-
 /** Thrown with a code the screens translate (S.newGameScreen.errors). */
 export class RoomError extends Error {
-  /** @param {'noRoom' | 'started' | 'full' | 'failed' | 'busy' | 'noProfile'} code */
+  /** @param {'noRoom' | 'started' | 'full' | 'failed' | 'busy' | 'noProfile' | 'kicked'} code */
   constructor(code) { super(code); this.code = code; }
 }
 
@@ -113,23 +110,49 @@ function playerEntry(net) {
   return net.photo ? { ...entry, photo: net.photo } : entry;
 }
 
-/** The list entry of a public room. */
-const listEntry = (net, seed) => ({ creator: net.uid, seed, createdAt: net.D.serverTimestamp() });
+/** A room has 2–8 places (spec/new-game.md#belépve); a quick game makes a room of QUICK_PLAYERS. */
+export const MIN_PLAYERS = 2;
+export const QUICK_PLAYERS = 4;
+export const ROOM_NAME_MAX = 24;
+
+/** The room's place count: what its meta says, MAX_PLAYERS for rooms made before it was set. @param {any} meta */
+export const roomSize = (meta) => (Number.isInteger(meta?.maxPlayers) ? meta.maxPlayers : MAX_PLAYERS);
+
+/** Why a room name cannot be used: 'empty', 'long', 'profane', or null. @param {string} name */
+export function roomNameProblem(name) {
+  const n = String(name ?? '').trim();
+  if (!n) return 'empty';
+  if (n.length > ROOM_NAME_MAX) return 'long';
+  return isProfane(n) ? 'profane' : null;
+}
+
+/** The list entry of a public room. @param {any} meta */
+const listEntry = (net, meta) => ({
+  creator: net.uid, seed: meta.seed, createdAt: net.D.serverTimestamp(), name: meta.name, maxPlayers: roomSize(meta),
+  creatorName: net.profile ? fullName(net.profile) : '',
+});
+
+/**
+ * @typedef {{ seed: number, visibility: Visibility, name: string, maxPlayers?: number }} RoomSettings
+ */
 
 /**
  * Creates a room with a free code in a free slot and joins it. RoomError 'busy': MAX_ROOMS rooms are in use.
- * @param {import('./connection.js').Connection} net @param {number} seed @param {Visibility} visibility
+ * @param {import('./connection.js').Connection} net @param {RoomSettings} settings
  * @returns {Promise<string>} the room code
  */
-export async function createRoom(net, seed, visibility) {
+export async function createRoom(net, settings) {
   const { D, db, uid } = net;
   const entry = playerEntry(net);
+  const { seed, visibility } = settings;
+  const name = String(settings.name).trim().slice(0, ROOM_NAME_MAX);
+  const maxPlayers = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, Math.round(settings.maxPlayers ?? MAX_PLAYERS)));
   for (let attempt = 0; attempt < 5; attempt++) {
     const free = await sweepRooms(net);
     if (!free.length) throw new RoomError('busy');
     const slot = free[Math.floor(Math.random() * free.length)];
     const code = randomCode();
-    const meta = { creator: uid, seed, visibility, state: 'lobby', createdAt: D.serverTimestamp(), slot };
+    const meta = { creator: uid, seed, visibility, state: 'lobby', createdAt: D.serverTimestamp(), slot, name, maxPlayers };
     // The rules allow creating a meta only where none exists and only with a free slot: a taken code or a slot
     // another browser took meanwhile is refused, then another is tried.
     try { await withTimeout(D.update(D.ref(db), { [`slots/${slot}`]: code, [`rooms/${code}/meta`]: meta })); } catch (e) {
@@ -137,7 +160,7 @@ export async function createRoom(net, seed, visibility) {
       continue;
     }
     await withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}`), entry));
-    if (visibility === 'public') await withTimeout(D.set(D.ref(db, `publicRooms/${code}`), listEntry(net, seed)));
+    if (visibility === 'public') await withTimeout(D.set(D.ref(db, `publicRooms/${code}`), listEntry(net, meta)));
     return code;
   }
   throw new RoomError('failed');
@@ -151,13 +174,16 @@ export async function createRoom(net, seed, visibility) {
  */
 export async function joinRoom(net, code) {
   const { D, db, uid } = net;
-  const [metaSnap, playersSnap] = await withTimeout(Promise.all([D.get(D.ref(db, `rooms/${code}/meta`)), D.get(D.ref(db, `rooms/${code}/players`))]));
+  const [metaSnap, playersSnap, kickedSnap] = await withTimeout(Promise.all([
+    D.get(D.ref(db, `rooms/${code}/meta`)), D.get(D.ref(db, `rooms/${code}/players`)), D.get(D.ref(db, `rooms/${code}/kicked/${uid}`)),
+  ]));
   const meta = metaSnap.val(), players = playersSnap.val() ?? {};
   if (!meta || meta.state === 'closed') throw new RoomError('noRoom');
+  if (kickedSnap.val()) throw new RoomError('kicked');
   if (players[uid] && meta.state === 'lobby') return null;
   if (meta.state === 'running' && rememberedGame(net) === code && Array.isArray(meta.order) && meta.order.includes(uid)) return meta;
   if (meta.state !== 'lobby') throw new RoomError('started');
-  if (Object.keys(players).length >= MAX_PLAYERS) throw new RoomError('full');
+  if (Object.keys(players).length >= roomSize(meta)) throw new RoomError('full');
   await withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}`), playerEntry(net)));
   return null;
 }
@@ -246,13 +272,56 @@ export async function leaveGame(net, code) {
   await deleteIfEmpty(net, code);
 }
 
-/** The creator makes a lobby public (listed) or private (code only). @param {Visibility} visibility */
-export function setVisibility(net, code, visibility, seed) {
+/** The creator makes a lobby public (listed) or private (code only). @param {Visibility} visibility @param {any} meta */
+export function setVisibility(net, code, visibility, meta) {
   const { D, db } = net;
   return withTimeout(D.update(D.ref(db), {
     [`rooms/${code}/meta/visibility`]: visibility,
-    [`publicRooms/${code}`]: visibility === 'public' ? listEntry(net, seed) : null,
+    [`publicRooms/${code}`]: visibility === 'public' ? listEntry(net, meta) : null,
   }));
+}
+
+/** This player is READY for the room's seed (or not). @param {number} seed @param {boolean} ready */
+export function setReady(net, code, seed, ready) {
+  const { D, db, uid } = net;
+  return withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}/ready`), ready ? seed : null));
+}
+
+/** A player is READY for the room's current seed. @param {any} meta @param {any} player */
+export const isReady = (meta, player) => player?.ready === meta?.seed;
+
+/** The creator sends a player away from the lobby; the player cannot join again. @param {string} who */
+export function kickPlayer(net, code, who) {
+  const { D, db } = net;
+  return withTimeout(D.update(D.ref(db), { [`rooms/${code}/players/${who}`]: null, [`rooms/${code}/kicked/${who}`]: true }));
+}
+
+/**
+ * The creator can start: at least MIN_PLAYERS players, and every other player READY for the current seed.
+ * @param {any} meta @param {Record<string, any> | null} players
+ */
+export function canStart(meta, players) {
+  const ids = Object.keys(players ?? {});
+  return ids.length >= MIN_PLAYERS && ids.every((id) => id === meta?.creator || isReady(meta, players?.[id]));
+}
+
+/**
+ * QUICK GAME: joins the public lobby that has waited longest and has a free place; if there is none, creates a
+ * public room of QUICK_PLAYERS with a random seed. @param {import('./connection.js').Connection} net
+ * @param {{ name: string, seed: number }} fresh the settings of a new room
+ * @returns {Promise<string>} the room code (its lobby)
+ */
+export async function quickGame(net, fresh) {
+  const { D, db } = net;
+  const list = (await withTimeout(D.get(D.query(D.ref(db, 'publicRooms'), D.orderByChild('createdAt'), D.limitToLast(LIST_LIMIT))))).val() ?? {};
+  const oldest = Object.entries(list).sort(([, a], [, b]) => Number(a?.createdAt) - Number(b?.createdAt)).map(([code]) => code);
+  for (const code of oldest) {
+    try {
+      const running = await joinRoom(net, code);
+      if (!running) return code;
+    } catch { /* full, started or gone meanwhile: the next one */ }
+  }
+  return createRoom(net, { ...fresh, visibility: 'public', maxPlayers: QUICK_PLAYERS });
 }
 
 /**
@@ -294,7 +363,7 @@ export function watchRoom(net, code, onChange) {
   return () => { offMeta(); offPlayers(); };
 }
 
-/** @typedef {{ code: string, seed: number, createdAt: number, players: number }} PublicRoom */
+/** @typedef {{ code: string, seed: number, createdAt: number, players: number, name: string, creatorName: string, maxPlayers: number }} PublicRoom */
 
 /** Most rooms the list shows (the newest). */
 export const LIST_LIMIT = 50;
@@ -306,13 +375,13 @@ export const LIST_LIMIT = 50;
  */
 export function watchPublicRooms(net, onChange) {
   const { D, db } = net;
-  /** @type {Map<string, { seed: number, createdAt: number }>} */
+  /** @type {Map<string, { seed: number, createdAt: number, name: string, creatorName: string, maxPlayers: number }>} */
   let entries = new Map();
   /** @type {Map<string, { players: number, off: () => void }>} player counts, one listener per listed room */
   const counts = new Map();
   const fire = () => {
-    const rooms = [...entries].map(([code, e]) => ({ code, seed: e.seed, createdAt: e.createdAt, players: counts.get(code)?.players ?? 0 }))
-      .filter((r) => r.players > 0 && r.players < MAX_PLAYERS)
+    const rooms = [...entries].map(([code, e]) => ({ code, ...e, players: counts.get(code)?.players ?? 0 }))
+      .filter((r) => r.players > 0 && r.players < r.maxPlayers)
       .sort((a, b) => b.createdAt - a.createdAt || (a.code < b.code ? -1 : 1));
     onChange(rooms);
   };
@@ -321,7 +390,12 @@ export function watchPublicRooms(net, onChange) {
     entries = new Map();
     s.forEach((c) => {
       const v = c.val();
-      if (c.key && v && typeof v.seed === 'number') entries.set(c.key, { seed: v.seed, createdAt: Number(v.createdAt) || 0 });
+      if (c.key && v && typeof v.seed === 'number') {
+        entries.set(c.key, {
+          seed: v.seed, createdAt: Number(v.createdAt) || 0, name: typeof v.name === 'string' ? v.name : '',
+          creatorName: typeof v.creatorName === 'string' ? v.creatorName : '', maxPlayers: roomSize(v),
+        });
+      }
     });
     for (const [code, c] of counts) if (!entries.has(code)) { c.off(); counts.delete(code); }
     for (const code of entries.keys()) {

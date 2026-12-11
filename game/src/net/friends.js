@@ -1,6 +1,8 @@
 // @ts-check
 // Friends (spec/multiplayer.md#közösség, plans/multiplayer-plan-firebase-only.md 5.3), without a server:
 //   friendRequests/{to}/{from} = { at }      a request; the sender writes it, the receiver reads and removes it
+//   sentRequests/{from}/{to}   = { at }      the sender's copy, written with the request, so the sender can list
+//                                            and cancel its requests; whoever removes the request removes it too
 //   friends/{a}/{b}            = { since }   both sides, written at once by the one who accepts a pending request
 //   blocks/{me}/{them}         = true        a blocked player cannot send requests; blocking ends the friendship
 //   status/{uid}               = { state, at }  online / lobby / game (connection.js), readable by friends only
@@ -14,7 +16,7 @@ import { handleKey } from './profile.js';
  * @typedef {{ uid: string, profile: Profile | null, state: FriendState }} Friend
  * @typedef {{ uid: string, profile: Profile | null, at: number }} Request
  * @typedef {{ uid: string, profile: Profile | null }} Blocked
- * @typedef {{ friends: Friend[], requests: Request[], blocked: Blocked[] }} FriendsData
+ * @typedef {{ friends: Friend[], requests: Request[], sent: Request[], blocked: Blocked[] }} FriendsData
  */
 
 export class FriendError extends Error {
@@ -43,12 +45,23 @@ export async function sendFriendRequest(net, text) {
   if ((await D.get(D.ref(db, `blocks/${uid}/${them}`))).exists()) throw new FriendError('youBlocked');
   if ((await D.get(D.ref(db, `friendRequests/${uid}/${them}`))).exists()) { await acceptFriend(net, them); return 'accepted'; }
   try {
-    await D.set(D.ref(db, `friendRequests/${them}/${uid}`), { at: D.serverTimestamp() });
+    await D.update(D.ref(db), {
+      [`friendRequests/${them}/${uid}`]: { at: D.serverTimestamp() },
+      [`sentRequests/${uid}/${them}`]: { at: D.serverTimestamp() },
+    });
   } catch {
     throw new FriendError('refused');   // blocked by them (the rules do not tell which)
   }
   return 'sent';
 }
+
+/** Every request between the two players, both ways, with the senders' copies. @param {string} uid @param {string} them */
+const noRequests = (uid, them) => ({
+  [`friendRequests/${uid}/${them}`]: null,
+  [`friendRequests/${them}/${uid}`]: null,
+  [`sentRequests/${uid}/${them}`]: null,
+  [`sentRequests/${them}/${uid}`]: null,
+});
 
 /** Accepts the pending request of `them`: both sides of the friendship at once. @param {Connection} net @param {string} them */
 export async function acceptFriend(net, them) {
@@ -56,15 +69,20 @@ export async function acceptFriend(net, them) {
   await D.update(D.ref(db), {
     [`friends/${uid}/${them}`]: { since: D.serverTimestamp() },
     [`friends/${them}/${uid}`]: { since: D.serverTimestamp() },
-    [`friendRequests/${uid}/${them}`]: null,
-    [`friendRequests/${them}/${uid}`]: null,
+    ...noRequests(uid, them),
   });
 }
 
 /** @param {Connection} net @param {string} them */
 export async function declineFriend(net, them) {
   const { D, db, uid } = net;
-  await D.set(D.ref(db, `friendRequests/${uid}/${them}`), null);
+  await D.update(D.ref(db), { [`friendRequests/${uid}/${them}`]: null, [`sentRequests/${them}/${uid}`]: null });
+}
+
+/** Takes back a request this player sent. @param {Connection} net @param {string} them */
+export async function cancelFriendRequest(net, them) {
+  const { D, db, uid } = net;
+  await D.update(D.ref(db), { [`friendRequests/${them}/${uid}`]: null, [`sentRequests/${uid}/${them}`]: null });
 }
 
 /** Ends the friendship on both sides. @param {Connection} net @param {string} them */
@@ -80,8 +98,7 @@ export async function blockPlayer(net, them) {
     [`blocks/${uid}/${them}`]: true,
     [`friends/${uid}/${them}`]: null,
     [`friends/${them}/${uid}`]: null,
-    [`friendRequests/${uid}/${them}`]: null,
-    [`friendRequests/${them}/${uid}`]: null,
+    ...noRequests(uid, them),
   });
 }
 
@@ -95,13 +112,13 @@ const STATES = ['online', 'lobby', 'game'];
 const ORDER = { game: 0, lobby: 1, online: 2, offline: 3 };
 
 /**
- * Follows the friends (with their profiles and states), the requests received and the blocked players.
+ * Follows the friends (with their profiles and states), the requests received and sent, and the blocked players.
  * @param {Connection} net @param {(data: FriendsData) => void} fn @returns {() => void} stop
  */
 export function watchFriends(net, fn) {
   const { D, db, uid } = net;
   /** @type {Record<string, any> | null} */
-  let friends = null, requests = null, blocks = null;
+  let friends = null, requests = null, sent = null, blocks = null;
   /** @type {Map<string, { off: () => void, val: Profile | null }>} */
   const profiles = new Map();
   /** @type {Map<string, { off: () => void, val: FriendState }>} */
@@ -109,7 +126,7 @@ export function watchFriends(net, fn) {
   let stopped = false;
 
   const emit = () => {
-    if (stopped || !friends || !requests || !blocks) return;
+    if (stopped || !friends || !requests || !sent || !blocks) return;
     const prof = (id) => profiles.get(id)?.val ?? null;
     const name = (id) => (prof(id)?.name ?? '').toLowerCase();
     fn({
@@ -117,12 +134,15 @@ export function watchFriends(net, fn) {
         .sort((a, b) => ORDER[a.state] - ORDER[b.state] || name(a.uid).localeCompare(name(b.uid))),
       requests: Object.entries(requests).map(([id, r]) => ({ uid: id, profile: prof(id), at: Number(r?.at) || 0 }))
         .sort((a, b) => b.at - a.at),
+      // A copy left behind by an older client after the request was answered is not shown.
+      sent: Object.entries(sent).filter(([id]) => !friends[id] && !blocks[id]).map(([id, r]) => ({ uid: id, profile: prof(id), at: Number(r?.at) || 0 }))
+        .sort((a, b) => b.at - a.at),
       blocked: Object.keys(blocks).map((id) => ({ uid: id, profile: prof(id) })).sort((a, b) => name(a.uid).localeCompare(name(b.uid))),
     });
   };
   const sync = () => {
-    if (!friends || !requests || !blocks) return;
-    const people = new Set([...Object.keys(friends), ...Object.keys(requests), ...Object.keys(blocks)]);
+    if (!friends || !requests || !sent || !blocks) return;
+    const people = new Set([...Object.keys(friends), ...Object.keys(requests), ...Object.keys(sent), ...Object.keys(blocks)]);
     for (const [id, p] of profiles) if (!people.has(id)) { p.off(); profiles.delete(id); }
     for (const id of people) {
       if (profiles.has(id)) continue;
@@ -151,6 +171,7 @@ export function watchFriends(net, fn) {
   const offs = [
     D.onValue(D.ref(db, `friends/${uid}`), (s) => { friends = s.val() ?? {}; sync(); }, () => { friends = {}; sync(); }),
     D.onValue(D.ref(db, `friendRequests/${uid}`), (s) => { requests = s.val() ?? {}; sync(); }, () => { requests = {}; sync(); }),
+    D.onValue(D.ref(db, `sentRequests/${uid}`), (s) => { sent = s.val() ?? {}; sync(); }, () => { sent = {}; sync(); }),
     D.onValue(D.ref(db, `blocks/${uid}`), (s) => { blocks = s.val() ?? {}; sync(); }, () => { blocks = {}; sync(); }),
   ];
   return () => {

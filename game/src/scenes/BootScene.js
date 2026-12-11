@@ -1,4 +1,5 @@
-// Loads sounds, icons and every 3D model, then opens the main menu.
+// Loads sounds, icons and every 3D model, then opens the main menu, or, opened with a room link (?room=CODE), the
+// MULTIPLAYER tab, which joins that room (spec/new-game.md#többjátékos-fül).
 import Phaser from 'phaser';
 import { services } from '../services.js';
 import { ModelLibrary } from '../assets/ModelLibrary.js';
@@ -9,6 +10,8 @@ import { MUSIC_TRACKS } from '../config/music.js';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
 import { S } from '../strings.js';
+import { takeLinkedRoom } from '../net/roomLink.js';
+import { firebaseConfigured } from '../net/config.js';
 
 const ICONS = import.meta.glob('../../../assets/icons/*.png', { query: '?url', import: 'default', eager: true });
 
@@ -16,6 +19,7 @@ export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
 
   preload() {
+    this.linkedRoom = takeLinkedRoom();
     for (const [key, url] of Object.entries(AUDIO_FILES)) this.load.audio(key, url);
     // Without Web Audio the music cannot be decoded later, so the boot loader takes it too.
     if (typeof this.sound.decodeAudio !== 'function') for (const t of MUSIC_TRACKS) this.load.audio(musicKey(t.id), t.url);
@@ -48,6 +52,7 @@ export class BootScene extends Phaser.Scene {
     services.cards = new CardRenderer(services.root, services.lib);
     services.audio = new AudioController(this.sound);
     services.audio.startMusic();   // fetched in the background; plays in the main menu and in the game (spec/sfx.md)
-    this.scene.start('MainMenu');
+    if (this.linkedRoom && firebaseConfigured()) this.scene.start('NewGame', { tab: 'multi', joinCode: this.linkedRoom });
+    else this.scene.start('MainMenu');
   }
 }
