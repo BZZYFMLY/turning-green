@@ -8,9 +8,11 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymously, signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
 import * as D from 'firebase/database';
 import { Simulation, newGameState } from '../src/sim/simulation.js';
+import { BALANCE } from '../src/config/balance.js';
 import { LedgerDriver } from '../src/session/LedgerDriver.js';
 import { proposeVote, castBallot } from '../src/net/votes.js';
-import { VOTE_GAP_MS } from '../src/session/timeline.js';
+import { VOTE_GAP_MS, buildTimeline, tickAt, OUT_VOTE_MS, APPLY_MS } from '../src/session/timeline.js';
+import { proposeOut, castOutBallot } from '../src/net/votes.js';
 import { sendChat, watchChat } from '../src/net/chat.js';
 import { starProfanity, isProfane } from '../src/net/profanity.js';
 import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS, setReady, isReady, canStart, kickPlayer, quickGame, roomNameProblem, QUICK_PLAYERS } from '../src/net/rooms.js';
@@ -33,6 +35,45 @@ const config = {
 let failed = 0;
 const check = (ok, label) => { console.log(`${ok ? '  ok ' : 'FAIL '} ${label}`); if (!ok) failed++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Eliminations (phase 9), without the network: with 3 players the simulation stops at the tick a company goes out;
+// the clock stands at that tick until the vote; CONTINUE runs it on, END (or a tie) ends the game there.
+{
+  const sim = new Simulation(newGameState(77, ['p1', 'p2', 'p3']), { viewer: 'p1' });
+  runLog(sim, [], 50);
+  sim.company('p3').setCo2Percent(BALANCE.co2Lethal + 1);
+  const stoppedAt = runLog(sim, [], 200, { stopAtHalt: true });
+  check(sim.halt?.tick === 51 && stoppedAt === 51 && sim.company('p3').out && !sim.ended, 'an elimination stops the game at its tick (2 players left)');
+  const again = new Simulation(newGameState(77, ['p1', 'p2', 'p3']), { viewer: 'p2' });
+  runLog(again, [], 50);
+  again.company('p3').setCo2Percent(BALANCE.co2Lethal + 1);
+  check(runLog(again, [], 200, { stopAtHalt: true }) === 51 && stateHash(again) === stateHash(sim), 'every browser stops at the same tick with the same state');
+  sim.halt = null;
+  runLog(sim, [], 60);
+  check(tickOf(sim) === 60 && !sim.ended, 'after CONTINUE the game runs on');
+  let over = null;
+  sim.on('gameover', (e) => { over = e; });
+  sim.endByVote();
+  check(sim.ended && over?.vote === true, 'END: the game is over for everyone');
+  const duo = new Simulation(newGameState(77, ['p1', 'p2']), { viewer: 'p1' });
+  duo.company('p2').setCo2Percent(BALANCE.co2Lethal + 1);
+  runLog(duo, [], 5, { stopAtHalt: true });
+  check(duo.ended && !duo.halt, 'with one player left the game ends without a vote');
+  // The clock: 1× from t=0; the elimination at tick 51 holds it from 5100 ms.
+  const out = (ballots, at = 9000) => [{ tick: 51, vote: { by: 'p1', players: { p3: true }, n: 2, at }, ballots }];
+  let tl = buildTimeline(0, [], [], 12000, out({}));
+  check(tickAt(tl.segments, 5099) === 50 && tickAt(tl.segments, 5100) === 51 && tickAt(tl.segments, 30000) === 51 && tl.outs[0].verdict === null, 'the clock stands at the elimination tick while the vote is open');
+  tl = buildTimeline(0, [], [], 12000, out({ p1: { yes: true, at: 10000 }, p2: { yes: true, at: 11000 } }));
+  check(tl.outs[0].verdict?.passed && tickAt(tl.segments, 11000 + APPLY_MS) === 51 && tickAt(tl.segments, 11000 + APPLY_MS + 1000) === 61 && !tl.ended, 'CONTINUE: the clock runs on after the decision');
+  tl = buildTimeline(0, [], [], 12000, out({ p1: { yes: true, at: 10000 }, p2: { yes: false, at: 11000 } }));
+  check(tl.ended?.tick === 51 && tickAt(tl.segments, 60000) === 51, 'a tie ends the game at the elimination tick');
+  tl = buildTimeline(0, [], [], 9000 + OUT_VOTE_MS + 1, out({}));
+  check(tl.outs[0].verdict?.passed === true, 'a missing ballot counts as CONTINUE at the deadline');
+  const speed = [{ by: 'p1', kind: 'speed', value: 5, n: 2, at: 1000 }];
+  tl = buildTimeline(0, speed, [{ p1: { yes: true, at: 1000 }, p2: { yes: true, at: 1200 } }], 12000, [{ tick: 150, vote: { by: 'p1', players: { p3: true }, n: 2, at: 4000 }, ballots: {} }]);
+  // 5× from 2700 ms at tick 27: tick 150 is reached at 2700 + 123 * 20 = 5160 ms.
+  check(tickAt(tl.segments, 5159) === 149 && tickAt(tl.segments, 5160) === 150 && tickAt(tl.segments, 8000) === 150, 'the elimination tick is found at any speed');
+}
 
 /**
  * A signed-in client. Google on the emulator: it takes an unsigned test token. google false: an anonymous account,
@@ -526,6 +567,19 @@ check(stateHash(simBack) === stateHash(simA), `the returning browser has the sam
   await sendChat(b.conn, code, 'te kurva');
   check(await waitFor(() => seen.length === 2 && seen[1].body === 'te *****'), 'a vulgar word is starred when shown');
   offChat();
+}
+// Elimination votes (phase 9): only the room's players open one, once per tick, and vote once.
+{
+  const refusedO = async (fn) => { try { await fn(); return false; } catch { return true; } };
+  const t = 99999999;   // a tick the test game never reaches
+  check(await refusedO(() => proposeOut(c.conn, code, t, { players: [a.conn.uid], n: 1 })), 'someone outside the room cannot open an elimination vote');
+  await proposeOut(a.conn, code, t, { players: [b.conn.uid], n: 1 });
+  check(await refusedO(() => proposeOut(b.conn, code, t, { players: [b.conn.uid], n: 1 })), 'an elimination vote is opened only once');
+  check(await refusedO(() => proposeOut(a.conn, code, t + 1, { players: [c.conn.uid], n: 1 })), 'only players of the room can be out');
+  check(await refusedO(() => castOutBallot(c.conn, code, t, true)), 'someone outside the room cannot vote on it');
+  await castOutBallot(a.conn, code, t, true);
+  check(await refusedO(() => castOutBallot(a.conn, code, t, false)), 'one ballot per player');
+  check(await refusedO(() => castOutBallot(a.conn, code, t + 2, true)), 'no ballot without an elimination');
 }
 drvBack.dispose();
 

@@ -239,6 +239,46 @@
             ".validate": "newData.val() === now && (!data.exists() || data.val() + 1000 <= now)"
           }
         },
+        "outs": {
+          "$tick": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta/state').val() === 'running' && root.child('rooms').child($room).child('players').child(auth.uid).exists() && !data.exists() && $tick.matches(/^[0-9]{1,9}$/)",
+            ".validate": "newData.hasChildren(['by', 'players', 'n', 'at'])",
+            "by": {
+              ".validate": "newData.val() === auth.uid"
+            },
+            "players": {
+              "$uid": {
+                ".validate": "newData.val() === true && root.child('rooms').child($room).child('players').child($uid).exists()"
+              }
+            },
+            "n": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 8"
+            },
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "outBallots": {
+          "$tick": {
+            "$uid": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta/state').val() === 'running' && root.child('rooms').child($room).child('players').child(auth.uid).exists() && auth.uid === $uid && !data.exists()",
+              ".validate": "newData.hasChildren(['yes', 'at']) && newData.parent().parent().parent().child('outs').child($tick).exists() && now <= newData.parent().parent().parent().child('outs').child($tick).child('at').val() + 30000",
+              "yes": {
+                ".validate": "newData.isBoolean()"
+              },
+              "at": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
         "ballots": {
           "$k": {
             "$uid": {

@@ -511,8 +511,13 @@ export class HudScene extends Phaser.Scene {
    */
   updateVote() {
     const drv = this.session.net ? /** @type {any} */ (this.session.driver) : null;
+    // The vote after an elimination comes first; a spectator without a vote to watch gets a strip instead.
+    /** @type {import('../session/LedgerDriver.js').OpenOut | null} */
+    const out = drv?.openOut ?? null;
+    if (out) { this.drawOutVote(drv, out); return; }
     /** @type {import('../session/LedgerDriver.js').OpenVote | null} */
     const open = drv?.openVote ?? null;
+    if (!open && drv && this.sim.me.out && !this.sim.ended) { this.drawSpectator(); return; }
     if (!open) { if (this.voteKey !== null) { this.voteKey = null; this.voteUi.clear(); } return; }
     const left = Math.max(0, Math.ceil((open.endsAt - this.session.net.conn.serverNow()) / 1000));
     const canVote = open.mine === null && !this.sim.me.out;
@@ -535,6 +540,46 @@ export class HudScene extends Phaser.Scene {
       ui.button(x + 16, y + 66, bw, 34, V.no, () => drv.vote(false), { style: 'outline', size: 14 });
       ui.button(x + 28 + bw, y + 66, bw, 34, V.yes, () => drv.vote(true), { style: 'filled', size: 14 });
     }
+  }
+
+  /**
+   * The vote after an elimination (spec/multiplayer.md#kiesés-és-a-játék-vége): who is out, CONTINUE / END for the
+   * players still in the race, the ballots so far and the time left. The game stands meanwhile.
+   * @param {any} drv @param {import('../session/LedgerDriver.js').OpenOut} out
+   */
+  drawOutVote(drv, out) {
+    const left = Math.max(0, Math.ceil((out.endsAt - this.session.net.conn.serverNow()) / 1000));
+    const key = `out|${out.tick}|${out.yes}|${out.no}|${out.mine}|${left}|${out.canVote}|${this.scale.width}|${S.outs.go}`;
+    if (key === this.voteKey) return;
+    this.voteKey = key;
+    const O = S.outs, ui = this.voteUi;
+    ui.clear();
+    const W = this.scale.width, w = Math.min(520, W - 40), h = out.canVote ? 150 : 108, x = (W - w) / 2, y = BAR_H + 74;
+    ui.rect(x, y, w, h, T.navy, 0.96, { stroke: 1, radius: 10 });
+    ui.blocker(x, y, w, h);
+    const who = out.players.map((id) => playerName(this.sim, id)).join(', ');
+    ui.text(x + 16, y + 12, O.question(who), { size: 16, bold: true, color: T.c.warn, wrap: w - 32 });
+    const mine = out.mine === null ? '' : ` · ${out.mine ? O.youYes : O.youNo}`;
+    ui.text(x + 16, y + 42, `${O.tally(out.yes, out.no, out.n)}${mine}`, { size: 13, color: T.c.text });
+    ui.text(x + 16, y + 64, O.waiting, { size: 12, color: T.c.dim, wrap: w - 32 });
+    ui.text(x + 16, y + 82, O.left(left), { size: 12, color: T.c.dim, wrap: w - 32 });
+    if (out.canVote) {
+      const bw = (w - 44) / 2;
+      ui.button(x + 16, y + 104, bw, 34, O.end, () => drv.voteOut(false), { style: 'outline', size: 14 });
+      ui.button(x + 28 + bw, y + 104, bw, 34, O.go, () => drv.voteOut(true), { style: 'filled', size: 14 });
+    }
+  }
+
+  /** A strip for a player who is out and watches the others. */
+  drawSpectator() {
+    const key = `spectator|${this.scale.width}|${S.outs.spectator}`;
+    if (key === this.voteKey) return;
+    this.voteKey = key;
+    const ui = this.voteUi;
+    ui.clear();
+    const W = this.scale.width;
+    const t = ui.text(W / 2, BAR_H + 84, S.outs.spectator, { size: 14, bold: true, color: T.c.warn, origin: [0.5, 0] });
+    ui.rect(W / 2 - t.width / 2 - 14, BAR_H + 76, t.width + 28, t.height + 16, T.navy, 0.9, { radius: 6 }).setDepth(54);   // under the text (layer 55)
   }
 
   toast(message, kind = 'info', ms = 1800) {
