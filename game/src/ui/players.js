@@ -8,7 +8,7 @@ import { PLAYER_COLORS } from '../config/players.js';
 import { S } from '../strings.js';
 
 /** @typedef {import('../sim/simulation.js').Simulation} Simulation */
-/** @typedef {Record<string, { name?: string, color?: number }>} Roster   rooms/{code}/players */
+/** @typedef {Record<string, { name?: string, color?: number, photo?: string }>} Roster   rooms/{code}/players */
 
 /**
  * Colour index of every player of a room: the chosen one if nobody before took it, else the first free one.
@@ -29,7 +29,7 @@ export function rosterColors(order, roster) {
   return out;
 }
 
-/** @type {{ names: Map<string, string>, colors: Map<string, number> } | null} the running multiplayer game's players */
+/** @type {{ names: Map<string, string>, colors: Map<string, number>, photos: Map<string, string> } | null} the running multiplayer game's players */
 let current = null;
 
 /**
@@ -38,8 +38,12 @@ let current = null;
 export function setRoster(order, roster = null) {
   if (!order) { current = null; return; }
   const names = new Map();
-  for (const id of order) if (typeof roster?.[id]?.name === 'string') names.set(id, /** @type {string} */ (roster[id].name));
-  current = { names, colors: rosterColors(order, roster) };
+  const photos = new Map();
+  for (const id of order) {
+    if (typeof roster?.[id]?.name === 'string') names.set(id, /** @type {string} */ (roster[id].name));
+    if (typeof roster?.[id]?.photo === 'string') photos.set(id, /** @type {string} */ (roster[id].photo));
+  }
+  current = { names, colors: rosterColors(order, roster), photos };
 }
 
 /** Several players: the owner marks, the RANKING page and the HUD player list are shown. @param {Simulation} sim */
@@ -56,3 +60,6 @@ export const playerCss = (sim, id) => `#${playerColor(sim, id).toString(16).padS
 
 /** Shown name: the profile's name#tag, else "PLAYER n". @param {Simulation} sim @param {string} id */
 export const playerName = (sim, id) => current?.names.get(id) ?? S.players.name(indexOf(sim, id) + 1);
+
+/** The player's Google profile picture (null: none, the colour dot stays). @param {string} id */
+export const playerPhoto = (id) => current?.photos.get(id) ?? null;

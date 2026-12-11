@@ -81,7 +81,8 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 ## Közösség
 
-- **Profil:** az első belépéskor választott játékosnév (név#címke) és szín; a Google-fiók valódi neve és képe nem jelenik meg mások előtt **(javaslat)**.
+- **Profil:** az első belépéskor választott játékosnév (név#címke) és szín; a Google-fiók valódi neve nem jelenik meg mások előtt.
+  - **Jóváhagyva (2026-12-11):** a játékos **Google-profilképe** a színes pötty helyett látszik (a fiók sarkában, a lobbyban, a HUD játékoslistáján és a `RANKING` lapon), a választott szín vékony gyűrűjében; kép nélkül, vagy amíg nem töltődött be, a színes pötty marad. A kép címe csatlakozáskor a szoba játékoslistájába kerül (`rooms/{kód}/players/{uid}/photo`); a szabályok csak `https://…googleusercontent.com/` címet engednek. Az épületek tulajdonos-jelzése továbbra is a szín.
   - **Megvalósítva (2026-12-11):** `profiles/{uid} = { name, tag, color, game? }`, `handles/{név_címke} = uid` (kisbetűs kulcs; a név#címke egyedi). A név 3–16 karakter: betű (ékezetes is), számjegy, egyes szóköz, `_` és `-`; trágár név nem választható (`net/profanity.js`, csak a kliensen). A címke négy véletlen számjegy; névváltáskor a régi címke marad, ha szabad. A szín a 8 játékosszín egyike.
   - Az első belépés után a névválasztó ablak nyílik, és amíg nincs név, a `TÖBBJÁTÉKOS` fül csak ezt kínálja. Később a jobb felső sarokban a névre kattintva a név és a szín módosítható.
   - A szobához csatlakozáskor a játékos neve és színe a szoba játékoslistájába kerül (`rooms/{kód}/players/{uid} = { joinedAt, name, color }`); a lobby, a HUD játékoslistája, a `RANKING` lap és a tulajdonos-jelzés ezt mutatja. Ha ketten ugyanazt a színt választották, a szoba sorrendjében az első megtartja, a következő az első szabad színt kapja (mindenkinél ugyanígy).

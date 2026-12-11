@@ -44,7 +44,7 @@ Kapcsolódó specek: [Főmenü](./main-menu.md) · [Menürendszer](./ui_menu-sys
 - A belépés a Firebase Authenticationnel készül (C terv, 5. fázis). Firebase-beállítás nélkül a fiókrész nem látszik.
 - **Megvalósítva (2026-12-11):**
   - Kilépve a jobb felső sarokban `BELÉPÉS GOOGLE-LEL`; a Google felugró ablakban kér fiókot. Ha az ablakot bezárják vagy a böngésző letiltja, piros üzenet jelzi.
-  - Belépve: színes pötty, `Név#1234` a választott színnel (rákattintva a névválasztó ablak nyílik) és `KILÉPÉS`.
+  - Belépve: a Google-profilkép a választott szín gyűrűjében (kép nélkül színes pötty), `Név#1234` a választott színnel (rákattintva a névválasztó ablak nyílik) és `KILÉPÉS`.
   - **Névválasztó ablak:** `JÁTÉKOSNEVED`, névmező, rövid szabály, a 8 szín, `MENTÉS` (és `MÉGSE`, ha már van név). Az első belépéskor magától nyílik, és nem zárható be, amíg nincs név. Hibák: túl rövid, túl hosszú, nem engedett karakter, trágár név, nincs szabad címke, mentési hiba.
 
 ## Egyjátékos fül

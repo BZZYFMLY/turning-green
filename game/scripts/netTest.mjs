@@ -16,6 +16,7 @@ import { awaitCheckpoint, latestCheckpoint } from '../src/net/checkpoints.js';
 import { rememberGame, forgetGame } from '../src/net/rooms.js';
 import { saveProfile, nameProblem, handleKey } from '../src/net/profile.js';
 import { rosterColors } from '../src/ui/players.js';
+import { safePhoto } from '../src/net/connection.js';
 import { writeCloudSave, loadCloudSave, removeCloudSave, watchCloudSaves, saveNameProblem, MAX_CLOUD_SAVES } from '../src/net/cloudSaves.js';
 
 const config = {
@@ -36,7 +37,7 @@ async function client(name, { google = true } = {}) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   const db = D.getDatabase(app);
   D.connectDatabaseEmulator(db, '127.0.0.1', 9000);
-  const token = JSON.stringify({ sub: `${name}-${Date.now()}`, email: `${name}-${Date.now()}@example.com`, email_verified: true });
+  const token = JSON.stringify({ sub: `${name}-${Date.now()}`, email: `${name}-${Date.now()}@example.com`, email_verified: true, picture: `https://lh3.googleusercontent.com/a/test-${name}=s96-c` });
   const user = google
     ? (await signInWithCredential(auth, GoogleAuthProvider.credential(token))).user
     : (await signInAnonymously(auth)).user;
@@ -45,7 +46,7 @@ async function client(name, { google = true } = {}) {
   /** @type {any} */
   let profile = null;
   D.onValue(D.ref(db, `profiles/${user.uid}`), (s) => { profile = s.val(); });
-  return { app, conn: { D, db, uid: user.uid, serverNow: () => Date.now() + offset, get profile() { return profile; } } };
+  return { app, conn: { D, db, uid: user.uid, photo: safePhoto(user.photoURL), serverNow: () => Date.now() + offset, get profile() { return profile; } } };
 }
 
 /** A build command the company can afford on a free place near home (tried on a copy of the game). */
@@ -180,6 +181,10 @@ check(colors.get(a.conn.uid) === 0 && colors.get(b.conn.uid) === 1, 'the same co
 let fakeName = true;
 try { await D.set(D.ref(b.conn.db, `rooms/${code}/players/${b.conn.uid}/name`), 'x'); } catch { fakeName = false; }
 check(!fakeName, 'a player entry needs a proper name');
+check(room0.players[a.conn.uid]?.photo === a.conn.photo && !!a.conn.photo, "the room shows the players' Google pictures");
+let fakePhoto = true;
+try { await D.set(D.ref(b.conn.db, `rooms/${code}/players/${b.conn.uid}/photo`), 'https://evil.example.com/x.png'); } catch { fakePhoto = false; }
+check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only a Google profile picture is accepted');
 await startRoom(a.conn, code, order);
 const meta = (await D.get(D.ref(a.conn.db, `rooms/${code}/meta`))).val();
 check(meta.state === 'running' && typeof meta.startAt === 'number', 'room started with a server start time');

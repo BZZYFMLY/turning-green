@@ -49,7 +49,7 @@ const en = {
   account: {
     signIn: 'SIGN IN WITH GOOGLE', signOut: 'SIGN OUT', signingIn: 'Signing in…',
     needed: 'MULTIPLAYER NEEDS A GOOGLE ACCOUNT.',
-    neededHint: 'Others only see the player name and colour you choose, never your Google name or picture.',
+    neededHint: 'Others see the player name and colour you choose and your Google profile picture, never your Google name or e-mail.',
     profileTitle: 'YOUR PLAYER NAME', color: 'COLOUR', save: 'SAVE', edit: 'Click to change your name or colour',
     profileHint: '3–16 characters: letters, digits, space, _ or -. A number tag (#1234) is added, so the name does not have to be unique.',
     nameErrors: {
@@ -57,7 +57,7 @@ const en = {
       profane: 'This name cannot be used.', taken: 'Could not find a free tag for this name. Try another name.',
       failed: 'Could not save. Try again.',
     },
-    errors: { popup: 'The sign-in window was closed or blocked by the browser.', failed: 'Sign-in failed. Try again.', signedOut: 'Sign in with Google first.' },
+    errors: { popup: 'The sign-in window was closed or blocked by the browser.', domain: `Google sign-in is not allowed on this site yet (${typeof location !== 'undefined' ? location.hostname : ''} is not an authorized domain in Firebase).`, failed: 'Sign-in failed. Try again.', signedOut: 'Sign in with Google first.' },
   },
   lobby: {
     title: 'ROOM', code: 'ROOM CODE', copy: 'COPY', copied: 'COPIED', players: (n, max) => `PLAYERS ${n} / ${max}`,
@@ -412,7 +412,7 @@ const hu = {
   account: {
     signIn: 'BELÉPÉS GOOGLE-LEL', signOut: 'KILÉPÉS', signingIn: 'Belépés…',
     needed: 'A TÖBBJÁTÉKOS JÁTÉKHOZ GOOGLE-FIÓKKAL KELL BELÉPNI.',
-    neededHint: 'A többiek csak a választott játékosnevedet és színedet látják, a Google-neved és -képed soha.',
+    neededHint: 'A többiek a választott játékosnevedet és színedet, valamint a Google-profilképedet látják, a Google-neved és e-mail-címed soha.',
     profileTitle: 'JÁTÉKOSNEVED', color: 'SZÍN', save: 'MENTÉS', edit: 'Kattints a név vagy a szín módosításához',
     profileHint: '3–16 karakter: betű, számjegy, szóköz, _ vagy -. A név mögé számcímke kerül (#1234), így nem kell egyedinek lennie.',
     nameErrors: {
@@ -420,7 +420,7 @@ const hu = {
       profane: 'Ez a név nem használható.', taken: 'Ehhez a névhez nem találtam szabad címkét. Próbálj másik nevet.',
       failed: 'Nem sikerült menteni. Próbáld újra.',
     },
-    errors: { popup: 'A belépési ablak bezárult, vagy a böngésző letiltotta.', failed: 'A belépés nem sikerült. Próbáld újra.', signedOut: 'Előbb lépj be Google-fiókkal.' },
+    errors: { popup: 'A belépési ablak bezárult, vagy a böngésző letiltotta.', domain: `Ezen az oldalon még nem engedélyezett a Google-belépés (${typeof location !== 'undefined' ? location.hostname : ''} nincs a Firebase engedélyezett domainjei között).`, failed: 'A belépés nem sikerült. Próbáld újra.', signedOut: 'Előbb lépj be Google-fiókkal.' },
   },
   lobby: {
     title: 'SZOBA', code: 'SZOBAKÓD', copy: 'MÁSOLÁS', copied: 'MÁSOLVA', players: (n, max) => `JÁTÉKOSOK ${n} / ${max}`,

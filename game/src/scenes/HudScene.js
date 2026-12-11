@@ -11,7 +11,8 @@ import { S, nameOf, effectOf, categoryName, reasonText } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 import { listRates, perMin, fmtAmount } from '../ui/describe.js';
 import { BALANCE } from '../config/balance.js';
-import { isMultiplayer, playerColor, playerCss, playerName } from '../ui/players.js';
+import { isMultiplayer, playerColor, playerPhoto, playerCss, playerName } from '../ui/players.js';
+import { drawAvatar } from '../ui/avatar.js';
 
 const BAR_H = 52;
 /** CO2 levels (%) at which the scrubber tip is shown once each, while no scrubber stands (approved 2026-12-06). */
@@ -136,9 +137,7 @@ export class HudScene extends Phaser.Scene {
     if (!open) return;
     this.playerRows = sim.companies.map((c, k) => {
       const ry = y + 32 + k * rowH;
-      const g = ui.graphics();
-      g.fillStyle(playerColor(sim, c.id), 1);
-      g.fillCircle(x + 18, ry + rowH / 2, 6);
+      drawAvatar(ui, x + 18, ry + rowH / 2, Math.min(10, rowH / 2 - 2), playerColor(sim, c.id), playerPhoto(c.id));
       const me = c.id === sim.viewer;
       ui.text(x + 32, ry + rowH / 2, me ? `${playerName(sim, c.id)} (${P.you})` : playerName(sim, c.id), { size: 13, bold: me, origin: [0, 0.5] });
       const co2 = ui.text(x + w - 12, ry + rowH / 2, '', { size: 13, bold: true, origin: [1, 0.5] });

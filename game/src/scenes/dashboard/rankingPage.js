@@ -7,7 +7,8 @@ import { BALANCE } from '../../config/balance.js';
 import { CHAINS } from '../../config/buildings.js';
 import { rankingRows } from '../../session/ranking.js';
 import { S } from '../../strings.js';
-import { playerColor, playerName } from '../../ui/players.js';
+import { playerColor, playerPhoto, playerName } from '../../ui/players.js';
+import { drawAvatar } from '../../ui/avatar.js';
 
 export function buildRankingPage(ui, R, ctx) {
   const { sim, session } = ctx;
@@ -48,10 +49,8 @@ export function buildRankingPage(ui, R, ctx) {
       return ui.text(centred ? c.x + c.w / 2 : c.x, mid, '', { size: 14, origin: [centred ? 0.5 : 0, 0.5], ...opt });
     };
     ui.text(at.rank.x, mid, String(k + 1), { size: 15, bold: true, origin: [0, 0.5] });
-    const g = ui.graphics();
-    g.fillStyle(playerColor(sim, r.id), 1);
-    g.fillCircle(at.player.x + 7, mid, 7);
-    ui.text(at.player.x + 22, mid, mine ? `${playerName(sim, r.id)} (${S.players.you})` : playerName(sim, r.id), { size: 14, bold: true, origin: [0, 0.5] });
+    drawAvatar(ui, at.player.x + 8, mid, 11, playerColor(sim, r.id), playerPhoto(r.id));
+    ui.text(at.player.x + 26, mid, mine ? `${playerName(sim, r.id)} (${S.players.you})` : playerName(sim, r.id), { size: 14, bold: true, origin: [0, 0.5] });
     const cell = { money: t('money', { bold: true }), co2: t('co2', { bold: true }), income: t('income'), spec: t('spec', { size: 13 }), status: t('status', { size: 12, bold: true }) };
     for (const ch of CHAINS) cell[ch] = t(ch);
     ui.iconButton(at.go.x + 4, y + (rowH - 36) / 2, 36, 'goto', () => session.jumpToHome(r.id));
