@@ -155,11 +155,13 @@ export class NewGameScene extends Phaser.Scene {
       this.rooms = null;
       this.conn = null;
       this.myGame = null;
-      this.netError = '';
+      this.netError = this.deletedNote ?? '';
+      this.deletedNote = null;
       this.profileOpen = false;
+      this.deleteAsk = false;
     }
-    // The first sign-in: the player chooses a name before anything else.
-    if (a.uid && a.profileKnown && !a.profile && !this.profileOpen) this.openProfile();
+    // The first sign-in: the player chooses a name before anything else (not while the account is being deleted).
+    if (a.uid && a.profileKnown && !a.profile && !this.profileOpen && !this.deleting) this.openProfile();
     if (this.editProfile && a.profile && !this.profileOpen) { this.editProfile = false; this.openProfile(); }
     this.joinPending();
     this.needsBuild = true;
@@ -198,12 +200,40 @@ export class NewGameScene extends Phaser.Scene {
     this.profileName = p?.name ?? '';
     this.profileColor = p?.color ?? Math.floor(Math.random() * PLAYER_COLORS.length);
     this.profileError = '';
+    this.deleteAsk = false;
     this.needsBuild = true;
+  }
+
+  /**
+   * DELETE ACCOUNT, confirmed: Google confirms the account in a popup, then the account and all of its data go
+   * (net/account.js). The screen then shows the signed-out state with a note.
+   */
+  async deleteAccount() {
+    if (this.deleting) return;
+    const A = S.account;
+    this.deleting = true;
+    this.profileError = '';
+    this.needsBuild = true;
+    try {
+      const { deleteAccount } = await import('../net/connection.js');
+      this.deletedNote = A.deleted;
+      await deleteAccount();
+      if (!this.account.uid) { this.netError = A.deleted; this.deletedNote = null; }
+      this.profileOpen = false;
+      this.deleteAsk = false;
+    } catch (e) {
+      this.deletedNote = null;
+      this.profileError = e?.code === 'popup' ? A.deletePopup : A.deleteFailed;
+    } finally {
+      this.deleting = false;
+      this.needsBuild = true;
+    }
   }
 
   /** Closes the name window; not before the first name is chosen (multiplayer needs it). */
   closeProfile() {
-    if (!this.account.profile || this.profileBusy) return;
+    if (!this.account.profile || this.profileBusy || this.deleting) return;
+    if (this.deleteAsk) { this.deleteAsk = false; this.profileError = ''; this.needsBuild = true; return; }
     this.profileOpen = false;
     this.needsBuild = true;
   }
@@ -384,7 +414,7 @@ export class NewGameScene extends Phaser.Scene {
       ui.button(left, y, 360, 50, `${A.profileTitle}  >`, () => this.openProfile(), { style: 'filled', size: 16 });
       y += 70;
     }
-    if (this.netError) ui.text(left, y, this.netError, { size: 14, color: this.netError === this.linkNote ? T.c.accent : T.c.bad, wrap: contentW });
+    if (this.netError) ui.text(left, y, this.netError, { size: 14, color: this.netError === this.linkNote || this.netError === S.account.deleted ? T.c.accent : T.c.bad, wrap: contentW });
     if (useEmulator) ui.text(left, bottom - 34, S.newGameScreen.emulator, { size: 12, color: T.c.dim, wrap: contentW });
     ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
   }
@@ -397,7 +427,8 @@ export class NewGameScene extends Phaser.Scene {
     this.nameField = null;
     if (!this.profileOpen) return;
     const A = S.account;
-    const m = ui.modal(560, 380, { title: A.profileTitle });
+    if (this.deleteAsk) { this.buildDeleteAsk(); return; }
+    const m = ui.modal(560, this.account.profile ? 430 : 380, { title: A.profileTitle });
     this.nameField = textField(m.x + 24, m.y + 64, m.w - 48, 50, {
       value: this.profileName, size: 22, maxLength: NAME_MAX,
       onInput: (v) => { this.profileName = v; this.nameField?.setInvalid(false); },
@@ -416,9 +447,23 @@ export class NewGameScene extends Phaser.Scene {
       ui.zone(cx - 24, cy - 24, 48, 48).on('pointerdown', () => { this.profileColor = k; this.needsBuild = true; });
     });
     if (this.profileError) ui.text(m.x + 24, m.y + 268, this.profileError, { size: 14, color: T.c.bad, wrap: m.w - 48 });
+    // The account and all of its data can be deleted (spec/multiplayer.md#adatvédelem-fiók-törlése).
+    if (this.account.profile) ui.button(m.x + 24, m.y + 300, 220, 36, A.deleteAccount, () => { this.deleteAsk = true; this.profileError = ''; this.needsBuild = true; }, { style: 'danger', size: 13, enabled: !this.profileBusy });
     const bw = (m.w - 64) / 2, by = m.y + m.h - 66;
     if (this.account.profile) ui.button(m.x + 24, by, bw, 44, S.cancel, () => this.closeProfile(), { style: 'outline', enabled: !this.profileBusy });
     ui.button(m.x + 40 + bw, by, bw, 44, this.profileBusy ? '…' : A.save, () => this.saveProfile(), { style: 'filled', enabled: !this.profileBusy });
+  }
+
+  /** The confirmation of DELETE ACCOUNT: what goes, CANCEL and DELETE FOR GOOD. */
+  buildDeleteAsk() {
+    const ui = this.profileUi;
+    const A = S.account;
+    const m = ui.modal(560, 300, { title: A.deleteTitle });
+    ui.text(m.x + 24, m.y + 64, A.deleteNote, { size: 14, wrap: m.w - 48 });
+    if (this.profileError) ui.text(m.x + 24, m.y + 186, this.profileError, { size: 14, color: T.c.bad, wrap: m.w - 48 });
+    const bw = (m.w - 64) / 2, by = m.y + m.h - 66;
+    ui.button(m.x + 24, by, bw, 44, S.cancel, () => this.closeProfile(), { style: 'outline', enabled: !this.deleting });
+    ui.button(m.x + 40 + bw, by, bw, 44, this.deleting ? A.deleting : A.deleteConfirm, () => this.deleteAccount(), { style: 'danger', enabled: !this.deleting });
   }
 
   /**

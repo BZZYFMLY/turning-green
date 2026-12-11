@@ -2,7 +2,7 @@
 
 > **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/multiplayer-plan.md).
 >
-> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is (2026-12-11-ig névtelen belépéssel, azóta Google-fiókkal): szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba; **2026-12-11-től** Google-belépés, profil (név#címke és szín) és a választott nevek a lobbyban és a játékban. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. **2026-12-11-től** barátok és online állapot, meghívó barátnak, sebesség- és szünetszavazás, szobachat (a lobbyban indul, a játékban folytatódik), építés visszajelzése; szobanév és létszám, gyors játék, szobalink, `KÉSZ` jelzés, kirúgás, elküldött barátkérések; kiesés utáni szavazás, megfigyelő mód, eredménytábla „vitatott” jelzéssel. Lásd [Helyi tesztelés](#helyi-tesztelés).
+> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is (2026-12-11-ig névtelen belépéssel, azóta Google-fiókkal): szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba; **2026-12-11-től** Google-belépés, profil (név#címke és szín) és a választott nevek a lobbyban és a játékban. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. **2026-12-11-től** barátok és online állapot, meghívó barátnak, sebesség- és szünetszavazás, szobachat (a lobbyban indul, a játékban folytatódik), építés visszajelzése; szobanév és létszám, gyors játék, szobalink, `KÉSZ` jelzés, kirúgás, elküldött barátkérések; kiesés utáni szavazás, megfigyelő mód, eredménytábla „vitatott” jelzéssel; szabálytesztek csomópontonként, a fiók és adatai törlése, költség- és kapcsolatszám-becslés. Lásd [Helyi tesztelés](#helyi-tesztelés).
 
 Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Technológiai stack](./tech-stack.md) · [Főmenü](./main-menu.md) · [Pause menü](./pause-menu.md) · [Irányítópult](./dashboard.md)
 
@@ -160,6 +160,30 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
     - **Mi nincs a listán:** a népcsoportok neve és az enyhe szavak, hogy ne akadjanak fenn rendes mondatok. A listák a `game/src/net/profanity.js` fájlban bővíthetők.
     - **Ismert korlát:** az összevont betűk miatt az „ass” nem szűrhető (az „as”-sal esne egybe), és Niger ország neve is csillagos lesz (a „nigger” normalizált alakja).
 
+## Adatvédelem: fiók törlése
+
+**Megvalósítva (2026-12-11, 10. fázis):** a fiók és minden adata a játékból törölhető. Saját szerver nincs, így a böngésző végzi (`game/src/net/account.js`, `net/connection.js` `deleteAccount`).
+- **Hol:** a jobb felső sarokban a névre kattintva nyíló `JÁTÉKOSNEVED` ablakban `FIÓK TÖRLÉSE` (piros). Utána megerősítő ablak: `TÖRLÖD A FIÓKODAT?`, mi törlődik, `MÉGSE` / `VÉGLEGES TÖRLÉS`. Az első névválasztáskor a gomb nincs ott.
+- **Menete:**
+  1. A Google felugró ablakban megerősítteti a fiókot (a Firebase a fiók törléséhez friss belépést kér). Ha a játékos bezárja, semmi sem törlődik (`A megerősítő ablak bezárult: semmi sem törlődött.`).
+  2. Ha a játékos egy futó játékban van, kilép belőle (a cége a többi játékos gépén tovább fut, amíg a szoba él).
+  3. Egyetlen írással törlődik: a profil és a név#címke (a név újra szabad lesz), a felhős mentések, az online állapot, a barátságok **mindkét oldala**, a küldött és kapott barátkérések mindkét oldala, a tiltásai, a kapott meghívók és a barátainak küldött meghívók.
+  4. Végül a belépési (Firebase Auth) fiók. A képernyő kijelentkezett állapotba vált: `A fiókod és minden adata törlődött.`
+- **Ami marad:** más játékos tiltása erről a fiókról (a másik játékos adata, csak az azonosító van benne), és a még élő szobák naplója, chatje, hash-ei, játékoslistája; ezek a szobával együtt törlődnek, amikor mindenki kilépett.
+- Közvetlen üzenet nincs, így azt nem kell törölni.
+
+## Üzemeltetés: költség és kapcsolatok
+
+**Becslés (2026-12-11, 10. fázis):** a Realtime Database ingyenes (Spark) csomagjának korlátai: **100 egyidejű kapcsolat**, 1 GB tárolt adat, havi 10 GB letöltés.
+- **Kapcsolatok:** minden bejelentkezett böngészőlap, amely a Firebase-t megnyitotta (`ÚJ JÁTÉK` képernyő, lobby, többjátékos játék), egy kapcsolat. A 10 szoba × 8 játékos 80 kapcsolat, a menükben lévőkkel együtt a 100 elérhető. Ha betelt, az új böngésző nem kapcsolódik (a játék kapcsolódási hibát mutat), a bent lévők tovább játszanak. A fizetős (Blaze) csomagban adatbázisonként 200 000 a korlát.
+- **Letöltés:** a böngészők csak a saját szobájuk naplóját, szavazásait, napi hash-eit és chatjét követik; az ellenőrzőpontot (kb. 13 KB) csak a visszaálló vagy visszatérő böngésző tölti le. Egy parancs kb. 150 bájt. Ha egy 8 fős szobában mindenki percenként kb. 2 parancsot ad, a napló óránként kb. 150 KB, amit mind a 8 böngésző letölt: kb. **1,5 MB szobánként és óránként**. A havi 10 GB így kb. 6 000 teli szoba-óra.
+- **Tárolás:** egy szoba óránként kb. 0,5 MB-ot ír (napló és 30 ellenőrzőpont); ez a szobával együtt törlődik. A felhős mentések fiókonként legfeljebb 10 × kb. 50 KB.
+- **Figyelés (a projekt gazdájának teendője, élesítés előtt):**
+  - Firebase konzol → Realtime Database → **Használat** (Usage) lap: egyidejű kapcsolatok, tárolt adat, letöltés; érdemes hetente ránézni, és bármelyik korlát 80%-ánál dönteni a fizetős csomagról.
+  - A tényleges forgalom mérése egy játék közben: `npx --yes firebase-tools@latest database:profile` (a valódi projekten, csak olvas).
+  - Fizetős csomagnál: költségkeret-riasztás (Google Cloud Billing → Budgets & alerts) és a Cloud Monitoringban riasztás az aktív kapcsolatok számára.
+- A becslést az első éles játékok után a `database:profile` mérésével ellenőrizni kell.
+
 ## Nyitott kérdések (2026-12-11)
 
 1. ~~Kilépés és visszatérés~~ – eldöntve 2026-12-11: a gombbal kilépett is visszatérhet, amíg a szoba létezik ([visszatérés](#visszatérés-egy-futó-játékba)).
@@ -174,6 +198,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - Külön is indítható: `npm run emulators`, majd `npm run dev:game`.
 - Két böngészőlapban vagy két gépen: `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` → az egyikben `SZOBA LÉTREHOZÁSA`, a másikban csatlakozás a listából vagy a kóddal, aztán `JÁTÉK INDÍTÁSA`.
 - **`npm run nettest`** (futó emulátor mellett): két-három kliens a szobákat, a nyilvános listát, a láthatóságot, a parancsnaplót és a jogosultsági szabályokat ellenőrzi, és hogy a két kliens állapota ugyanannál a ticknél ugyanazt a hash-t adja.
+- **`npm run rulestest`** (futó emulátor mellett, 2026-12-11): a jogosultsági szabályok csomópontonként (minden felső szintű csomópont és a szoba minden ága): ki olvashatja és írhatja, és hogy idegen, más szoba játékosa vagy névtelen fiók nem; továbbá a fiók törlése. A `database.rules.json` minden módosítása után ezt és a `nettest`-et is futtatni kell.
 - A Firebase-beállítások helye `game/.env.local` (minta: `game/.env.example`); a `VITE_FIREBASE_EMULATOR=1` az emulátorra kapcsol. A jogosultsági szabályok a gyökér `database.rules.json`-jában vannak; az emulátor ezeket használja.
 
 ## Éles változat

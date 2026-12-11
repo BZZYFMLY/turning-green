@@ -287,7 +287,7 @@ A kétoldalú műveleteket **többútvonalas írás + a Rules `root` ellenőrzé
 | 7 | Chat (**a játék szobachatje kész, 2026-12-11:** a HUD játékoslistájában, profilképpel és idővel, görgethető; Rules: csak a szoba játékosai, 200 karakter, 1 üzenet/mp; nettest. **DM nem lesz** (a projekt gazdájának döntése); a lobbyban ugyanez a chat folytatódik a játékban) | szobachat, DM, trágárságszűrő, korlátok a Rules-ban | trágár szó csillagozva jelenik meg; 1 mp-en belüli második üzenetet a Rules elutasít | M |
 | 8 | Barátok és jelenlét (**kész, 2026-12-11:** kérés, elfogadás, elutasítás, törlés, tiltás, elküldött kérések listája és visszavonása (`sentRequests`), `status` csak barátoknak; `BARÁTOK` ablak a fiók sarkából; nettest) | 5.3 szerint, Rules-tesztekkel | tiltott játékos nem lát állapotot, nem küld kérést (teszt) | M |
 | 9 | Szavazások és eredmény (**kész, 2026-12-11:** sebesség- és szünetszavazás (`votes`/`ballots`, `session/timeline.js`, szavazóablak a HUD-on); kiesés utáni szavazás (`outs`/`outBallots`, a szimuláció a kiesés tickjénél megáll, 30 mp, elsőbbség), megfigyelő mód, eredménytábla (`MatchEndScene`) „vitatott” jelzéssel; nettest) | kiesés, sebesség, szünet szavazása a naplóban, `MatchResult` | 3 játékossal két kiesés, sebességszavazás nem szavazóval, helyes rangsor | M |
-| 10 | Megerősítés | Rules-tesztek minden csomópontra, költség- és kapcsolatszám-figyelés, adatvédelem (fiók és adatok törlése) | | M |
+| 10 | Megerősítés (**kész, 2026-12-11**: `npm run rulestest`, költség- és kapcsolatszám-becslés és figyelési teendők a [specben](../spec/multiplayer.md#üzemeltetés-költség-és-kapcsolatok), fiók és adatok törlése a játékból) | Rules-tesztek minden csomópontra, költség- és kapcsolatszám-figyelés, adatvédelem (fiók és adatok törlése) | | M |
 
 Becslés: kb. **9–12 hét** (a 3b és 4b fázissal együtt). A szimuláció átalakítása ugyanakkora, mint az A változatban, és a determinizmus is munka; cserébe nincs szerver és szerverdeploy.
 
@@ -297,7 +297,7 @@ Becslés: kb. **9–12 hét** (a 3b és 4b fázissal együtt). A szimuláció á
 - **Költség (becslés, ellenőrizendő):** a Realtime Database a tárolt és a letöltött adatmennyiség szerint számláz. A forgalom nagyon kicsi: ritka parancsok, naponta egy hash játékosonként, időnként egy néhány tíz KB-os ellenőrzőpont. Az ingyenes csomag **egyidejű kapcsolatszám-korlátját** ellenőrizni kell.
 - **Számítás a böngészőben:** minden böngésző legfeljebb 4 céget futtat; egy lépés ms alatti, így ez a gyengébb gépeken sem gond (a 30 kép/mp-es cél a rajzoláson múlik, nem ezen). A nagyobb utánszámolások a workerben futnak, így nem akasztják meg a képet (4.3).
 - **Régió:** EU-s Realtime Database példány; később nem költöztethető.
-- **Adatvédelem (GDPR):** adatvédelmi tájékoztató; a Google-fiókból csak az azonosító kell, név és kép nem jelenik meg; fiók törlése a kliensből (profil, barátságok mindkét oldala, `handles`, `status`, DM-ek, majd az Auth fiók).
+- **Adatvédelem (GDPR):** adatvédelmi tájékoztató; a Google-fiókból csak az azonosító kell, név és kép nem jelenik meg; fiók törlése a kliensből (profil, barátságok mindkét oldala, `handles`, `status`, majd az Auth fiók; DM nincs). **Kész (2026-12-11):** [spec](../spec/multiplayer.md#adatvédelem-fiók-törlése).
 - **Korhatár:** a játék nem kér korhatár-nyilatkozatot (jóváhagyva, 2026-12-08); a Google-fiók saját korhatár-szabályai érvényesek.
 - **Kötöttség:** a közösségi réteg Firebase-specifikus; a szimuláció és a parancsréteg ugyanaz, mint az A változatban, így a szinkronizáció később szerveresre cserélhető.
 

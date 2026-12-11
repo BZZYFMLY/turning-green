@@ -9,6 +9,7 @@
     "dev:ai": "vite --port 5180 --bypass-lock",
     "emulators": "node scripts/emulators.mjs",
     "nettest": "node scripts/netTest.mjs",
+    "rulestest": "node scripts/rulesTest.mjs",
     "mp": "node scripts/mp.mjs",
     "build": "vite build",
     "preview": "vite preview",
