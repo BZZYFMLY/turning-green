@@ -13,7 +13,8 @@ import { proposeVote, castBallot } from '../src/net/votes.js';
 import { VOTE_GAP_MS } from '../src/session/timeline.js';
 import { sendChat, watchChat } from '../src/net/chat.js';
 import { starProfanity, isProfane } from '../src/net/profanity.js';
-import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS } from '../src/net/rooms.js';
+import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS, setReady, isReady, canStart, kickPlayer, quickGame, roomNameProblem, QUICK_PLAYERS } from '../src/net/rooms.js';
+import { parseCode, roomLink } from '../src/net/roomLink.js';
 import { runLog, tickOf, stateHash, canonicalJson, hash53 } from '../src/sim/replay.js';
 import { decideDay } from '../src/session/consensus.js';
 import { awaitCheckpoint, latestCheckpoint } from '../src/net/checkpoints.js';
@@ -22,7 +23,7 @@ import { saveProfile, nameProblem, handleKey } from '../src/net/profile.js';
 import { rosterColors } from '../src/ui/players.js';
 import { safePhoto } from '../src/net/connection.js';
 import { sendInvite, removeInvite, watchInvites } from '../src/net/invites.js';
-import { sendFriendRequest, acceptFriend, declineFriend, removeFriend, blockPlayer, unblockPlayer, watchFriends, parseHandle } from '../src/net/friends.js';
+import { sendFriendRequest, cancelFriendRequest, acceptFriend, declineFriend, removeFriend, blockPlayer, unblockPlayer, watchFriends, parseHandle } from '../src/net/friends.js';
 import { writeCloudSave, loadCloudSave, removeCloudSave, watchCloudSaves, saveNameProblem, MAX_CLOUD_SAVES } from '../src/net/cloudSaves.js';
 
 const config = {
@@ -96,7 +97,7 @@ check(nameProblem('kurva') === 'profane' && nameProblem('Fuck3r') === 'profane' 
 }
 check(nameProblem('ab') === 'short' && nameProblem('a.b.c') === 'chars', 'too short or invalid characters are refused');
 let noProfileRoom = null;
-try { await createRoom(c.conn, 1, 'private'); } catch (e) { noProfileRoom = e; }
+try { await createRoom(c.conn, { seed: 1, visibility: 'private', name: 'Test room' }); } catch (e) { noProfileRoom = e; }
 check(noProfileRoom?.code === 'noProfile', 'a room needs a player name first');
 const pa = await saveProfile(a.conn, { name: 'Anna', color: 0 });
 const pb = await saveProfile(b.conn, { name: 'Bence', color: 0 });   // the same colour as Anna: the room gives him another
@@ -142,10 +143,18 @@ await deleteApp(anon.app);
   const offB = watchFriends(b.conn, (d) => { seenB = d; });
   const until = async (cond) => { for (let t = 0; t < 3000 && !cond(); t += 50) await sleep(50); return cond(); };
   check(await until(() => seenB?.requests.length === 1 && seenB.requests[0].profile?.name === 'Anna'), "B sees A's request with A's name");
+  /** @type {any} */
+  let seenA = null, seenC = null;
+  const offA = watchFriends(a.conn, (d) => { seenA = d; });
+  const offC = watchFriends(c.conn, (d) => { seenC = d; });
+  check(await until(() => seenA?.sent.length === 1 && seenA.sent[0].profile?.name === 'Bence'), 'A sees its sent request to B');
+  check(await refused(() => D.get(D.ref(b.conn.db, `sentRequests/${a.conn.uid}`))), "nobody else can read A's sent requests");
+  check(await refused(() => D.set(D.ref(c.conn.db, `sentRequests/${c.conn.uid}/${a.conn.uid}`), { at: D.serverTimestamp() })), 'no sent copy without a request');
   check(await refused(() => D.get(D.ref(c.conn.db, `friendRequests/${b.conn.uid}`))), "nobody else can read B's requests");
   check(await refused(() => D.set(D.ref(c.conn.db, `friends/${c.conn.uid}/${b.conn.uid}`), { since: D.serverTimestamp() })), "C cannot use A's request to befriend B");
   await acceptFriend(b.conn, a.conn.uid);
   check(await until(() => seenB?.friends.length === 1 && seenB.requests.length === 0 && seenB.friends[0].state === 'online'), "B accepted: A is B's friend, A's state is seen");
+  check(await until(() => seenA?.sent.length === 0 && seenA.friends.length === 1), "accepted: the request leaves A's sent list");
   check((await D.get(D.ref(a.conn.db, `status/${b.conn.uid}`))).val()?.state === 'game', "A sees B's state (in a game)");
   let already = null;
   try { await sendFriendRequest(a.conn, handleOf(b)); } catch (e) { already = e; }
@@ -155,8 +164,13 @@ await deleteApp(anon.app);
   // C asks B; B declines; C asks again; B blocks C: C cannot ask any more.
   await sendFriendRequest(c.conn, handleOf(b));
   check(await until(() => seenB?.requests.length === 1), 'C sends B a request');
+  check(await until(() => seenC?.sent.length === 1), 'C sees its sent request');
+  await cancelFriendRequest(c.conn, b.conn.uid);
+  check(await until(() => seenB?.requests.length === 0 && seenC?.sent.length === 0), 'C takes the request back: B no longer has it');
+  await sendFriendRequest(c.conn, handleOf(b));
+  await until(() => seenB?.requests.length === 1);
   await declineFriend(b.conn, c.conn.uid);
-  check(await until(() => seenB?.requests.length === 0), 'B declines it');
+  check(await until(() => seenB?.requests.length === 0 && seenC?.sent.length === 0), "B declines it: it leaves C's sent list too");
   await sendFriendRequest(c.conn, handleOf(b));
   await until(() => seenB?.requests.length === 1);
   await blockPlayer(b.conn, c.conn.uid);
@@ -170,6 +184,8 @@ await deleteApp(anon.app);
   check(await sendFriendRequest(c.conn, handleOf(b)) === 'accepted' && await until(() => seenB?.friends.length === 1 && seenB.blocked.length === 0), 'asking someone who asked us accepts their request');
   await removeFriend(c.conn, b.conn.uid);
   offB();
+  offA();
+  offC();
   await D.set(D.ref(a.conn.db, `status/${a.conn.uid}`), null);
   await D.set(D.ref(b.conn.db, `status/${b.conn.uid}`), null);
 }
@@ -215,8 +231,8 @@ await deleteApp(anon.app);
 let listed = [];
 const offList = watchPublicRooms(c.conn, (rooms) => { listed = rooms.map((r) => r.code); });
 const waitFor = async (cond, ms = 3000) => { for (let t = 0; t < ms && !cond(); t += 50) await sleep(50); return cond(); };
-const priv = await createRoom(c.conn, 7, 'private');
-const code = await createRoom(a.conn, 424242, 'public');
+const priv = await createRoom(c.conn, { seed: 7, visibility: 'private', name: 'Test room' });
+const code = await createRoom(a.conn, { seed: 424242, visibility: 'public', name: 'Test room' });
 check(/^[A-Z2-9]{6}$/.test(code), `room created: ${code}`);
 check(await waitFor(() => listed.includes(code)), 'the public room is in the list');
 check(!listed.includes(priv), 'the private room is not in the list');
@@ -226,7 +242,7 @@ check(!forgedEntry, "nobody can list someone else's private room");
 await joinRoom(b.conn, priv);
 const privPlayers = (await D.get(D.ref(c.conn.db, `rooms/${priv}/players`))).val();
 check(!!privPlayers?.[b.conn.uid], 'a private room can be joined with its code');
-await setVisibility(c.conn, priv, 'public', 7);
+await setVisibility(c.conn, priv, 'public', { seed: 7, name: 'Test room', maxPlayers: 8 });
 check(await waitFor(() => listed.includes(priv)), 'a room turned public appears in the list');
 await leaveRoom(c.conn, priv, true);
 check(await waitFor(() => !listed.includes(priv)), 'a room closed by its creator leaves the list');
@@ -276,6 +292,58 @@ check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only 
   check(got?.length === 0, 'C removes (declines) the invite');
   offInv();
   await removeFriend(a.conn, c.conn.uid);
+}
+// Lobby (phase 6): room name and size, READY, removing a player, at least 2 players, quick game, links.
+{
+  const ref = (conn, path) => D.ref(conn.db, `rooms/${code}/${path}`);
+  const m0 = (await D.get(ref(a.conn, 'meta'))).val();
+  const entry0 = (await D.get(D.ref(a.conn.db, `publicRooms/${code}`))).val();
+  check(m0.name === 'Test room' && m0.maxPlayers === 8 && entry0?.name === 'Test room' && entry0?.creatorName === `Anna#${pa.tag}`, 'the room and its list entry have a name, a size and the creator');
+  check(roomNameProblem('  ') === 'empty' && roomNameProblem('x'.repeat(25)) === 'long' && roomNameProblem('kurva szoba') === 'profane' && roomNameProblem('Zöld völgy') === null, 'room names: empty, too long and vulgar ones are refused');
+  check(parseCode(new URL(roomLink(code), 'https://x.test/').searchParams.get('room') ?? '') === code, 'the room link carries the code');
+  await setReady(b.conn, code, m0.seed, true);
+  let p = (await D.get(ref(a.conn, 'players'))).val();
+  check(isReady(m0, p[b.conn.uid]) && canStart(m0, p), 'B is READY: the creator can start');
+  let wrongReady = true;
+  try { await D.set(ref(b.conn, `players/${b.conn.uid}/ready`), m0.seed + 1); } catch { wrongReady = false; }
+  check(!wrongReady, 'READY only for the current seed');
+  const m1 = m0;
+  await setReady(b.conn, code, m1.seed, true);
+  // A small room: two places, removing a player, one player cannot start.
+  const small = await createRoom(c.conn, { seed: 3, visibility: 'private', name: 'Kicsi', maxPlayers: 2 });
+  await joinRoom(a.conn, small);
+  let full = null;
+  try { await joinRoom(b.conn, small); } catch (e) { full = e; }
+  check(full?.code === 'full', 'a room of 2 is full with 2 players');
+  let selfKick = true;
+  try { await kickPlayer(a.conn, small, c.conn.uid); } catch { selfKick = false; }
+  check(!selfKick, 'only the creator removes players');
+  await kickPlayer(c.conn, small, a.conn.uid);
+  check(!(await D.get(D.ref(c.conn.db, `rooms/${small}/players/${a.conn.uid}`))).val(), 'the creator removes a player');
+  let back = null;
+  try { await joinRoom(a.conn, small); } catch (e) { back = e; }
+  check(back?.code === 'kicked', 'a removed player cannot join again');
+  let alone = true;
+  try { await startRoom(c.conn, small, [c.conn.uid]); } catch { alone = false; }
+  check(!alone, 'a game cannot start with one player');
+  await leaveRoom(c.conn, small, true, (await D.get(D.ref(c.conn.db, `rooms/${small}/meta/slot`))).val());
+  // Quick game: the public lobby waiting longest; with none, a new public room of 4. Lobbies of someone testing in a
+  // browser meanwhile may be older: then quick game goes there, the test leaves it again and skips the second part.
+  const others = Object.keys((await D.get(D.ref(c.conn.db, 'publicRooms'))).val() ?? {}).filter((k) => k !== code);
+  const quick1 = await quickGame(c.conn, { name: 'Gyors', seed: 11 });
+  check(quick1 === code || others.includes(quick1), 'quick game joins an open public lobby');
+  await leaveRoom(c.conn, quick1, false);
+  check(!(await D.get(D.ref(a.conn.db, `rooms/${quick1}/players/${c.conn.uid}`))).val(), 'C left the lobby again');
+  if (others.length) console.log(`  --  quick game making a new room: skipped (${others.length} other public lobby is open)`);
+  else {
+    await setVisibility(a.conn, code, 'private', m1);
+    const quick2 = await quickGame(c.conn, { name: 'Gyors', seed: 11 });
+    const qm = (await D.get(D.ref(c.conn.db, `rooms/${quick2}/meta`))).val();
+    check(quick2 !== code && qm?.maxPlayers === QUICK_PLAYERS && qm.visibility === 'public' && qm.creator === c.conn.uid, 'quick game without an open lobby makes a public room of 4');
+    if (qm?.creator === c.conn.uid) await leaveRoom(c.conn, quick2, true, qm.slot);
+    else await leaveRoom(c.conn, quick2, false);
+    await setVisibility(a.conn, code, 'public', m1);
+  }
 }
 await startRoom(a.conn, code, order);
 const meta = (await D.get(D.ref(a.conn.db, `rooms/${code}/meta`))).val();
@@ -465,9 +533,9 @@ drvBack.dispose();
 const free = await sweepRooms(c.conn);
 check(free.length <= MAX_ROOMS - 1, `the running game holds a slot (${MAX_ROOMS - free.length} in use)`);
 const extra = [];
-for (let k = 0; k < free.length; k++) extra.push(await createRoom(c.conn, 100 + k, 'private'));
+for (let k = 0; k < free.length; k++) extra.push(await createRoom(c.conn, { seed: 100 + k, visibility: 'private', name: 'Test room' }));
 let busy = null;
-try { await createRoom(c.conn, 999, 'public'); } catch (e) { busy = e; }
+try { await createRoom(c.conn, { seed: 999, visibility: 'public', name: 'Test room' }); } catch (e) { busy = e; }
 check(busy?.code === 'busy', `room ${MAX_ROOMS + 1} is refused (busy)`);
 let stolen = true;
 try { await D.set(D.ref(c.conn.db, 'slots/0'), extra[0] ?? 'XXXXXX'); } catch { stolen = false; }

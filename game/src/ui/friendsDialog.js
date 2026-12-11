@@ -1,5 +1,6 @@
 // FRIENDS window (spec/multiplayer.md#közösség): add a friend by name#tag; the requests received (ACCEPT / DECLINE /
-// BLOCK), the friends with their state (REMOVE / BLOCK) and the blocked players (UNBLOCK), in one scrolling list.
+// BLOCK), the requests sent (CANCEL), the friends with their state (REMOVE / BLOCK) and the blocked players
+// (UNBLOCK), in one scrolling list.
 // Opened from the account corner (main menu, new game screen).
 import { Ui, T } from './Ui.js';
 import { S } from '../strings.js';
@@ -81,7 +82,7 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
     if (message) ui.text(m.x + 24, y, message, { size: 13, color: bad ? T.c.bad : T.c.good, wrap: m.w - 48 });
     y += 30;
 
-    // The list: requests, friends, blocked players.
+    // The list: requests received and sent, friends, blocked players.
     const lx = m.x + 24, lw = m.w - 48, ly = y, lh = m.y + m.h - 20 - y;
     listRect = { x: lx, y: ly, w: lw, h: lh };
     ui.rect(lx, ly, lw, lh, T.panel, 0.55, { radius: 8 });
@@ -114,6 +115,10 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
           [F.block, () => confirmDialog(scene, F.confirmBlock(handle(r.profile)), () => act((m2, net) => m2.blockPlayer(net, r.uid))), 'danger'],
         ]);
       }
+    }
+    if (d.sent.length) {
+      header(F.sentList(d.sent.length));
+      for (const r of d.sent) person(r.profile, F.pending, T.c.dim, [[F.cancel, () => act((m2, net) => m2.cancelFriendRequest(net, r.uid)), 'outline']]);
     }
     header(F.list(d.friends.length));
     if (!d.friends.length) rows.push({ h: 52, draw: (ry) => ui.text(lx + 14, ry + 4, F.none, { size: 13, color: T.c.dim, wrap: lw - 28 }) });

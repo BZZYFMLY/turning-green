@@ -3,7 +3,7 @@
 // the game at once (the room's meta turns to 'running' with the player order and the start time on the server).
 // LEAVE (or Esc) leaves the lobby and goes back to the new game screen; the creator's LEAVE closes the room, and the
 // others are sent back with a message. Closing the browser tab does the same (onDisconnect). The creator can switch
-// the room between public (in the list of open rooms) and private (code only).
+// the room between public (in the list of open rooms) and private (code only) and remove a player. The others say READY; START needs 2 players and everyone READY (spec/new-game.md#lobby).
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
@@ -12,8 +12,10 @@ import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 import { PLAYER_COLORS } from '../config/players.js';
 import { useEmulator } from '../net/config.js';
-import { MAX_PLAYERS } from '../sim/simulation.js';
-import { watchRoom, leaveRoom, startRoom, playerOrder, leaveOnDisconnect, setVisibility } from '../net/rooms.js';
+import {
+  watchRoom, leaveRoom, startRoom, playerOrder, leaveOnDisconnect, setVisibility, roomSize, setReady, isReady,
+  kickPlayer, canStart, roomLink, MIN_PLAYERS,
+} from '../net/rooms.js';
 import { rosterColors } from '../ui/players.js';
 import { drawAvatar } from '../ui/avatar.js';
 import { setPresence } from '../net/connection.js';
@@ -92,6 +94,14 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
     if (meta.state === 'running') { this.enterGame(); return; }
+    // The creator removed this player: back to the tab with a notice.
+    if (meta.state === 'lobby' && !players?.[this.conn.uid] && meta.creator !== this.conn.uid) {
+      this.left = true;
+      this.offDisconnect?.();
+      this.offDisconnect = null;
+      this.scene.start('NewGame', { tab: 'multi', notice: S.lobby.kicked });
+      return;
+    }
     this.offDisconnect ??= leaveOnDisconnect(this.conn, this.code, meta.creator === this.conn.uid, meta.slot);
     this.needsBuild = true;
   }
@@ -139,43 +149,55 @@ export class LobbyScene extends Phaser.Scene {
     ui.text(chatX, chatTop - 30, S.chat.title, { size: 15, bold: true, color: T.c.accent });
 
     let y = Math.max(40, Math.round(H * 0.08));
-    ui.text(left, y, L.title, { size: 44, bold: true, color: T.c.accent });
-    y += 90;
+    const title = ui.text(left, y, this.meta?.name || L.title, { size: 40, bold: true, color: T.c.accent });
+    if (title.width > contentW) title.setScale(contentW / title.width);
+    y += 78;
+    const lobby = this.meta?.state === 'lobby' && !this.left;
 
-    // Room code, large, with a copy button.
+    // Room code, large, with COPY, COPY LINK and E-MAIL.
     ui.text(left, y, L.code, { size: 15, bold: true, color: T.c.accent });
     y += 28;
     const codeText = ui.text(left, y, this.code, { size: 40, bold: true, color: T.c.text });
-    const copy = ui.button(Math.round(left + codeText.width + 20), y + 4, 130, 40, L.copy, () => {
-      copyText(this.code).then((ok) => {
-        if (!ok || !copy.label.scene) return;
-        copy.setLabel(L.copied);
-        this.time.delayedCall(1200, () => { if (copy.label.scene) copy.setLabel(L.copy); });
-      });
-    }, { style: 'outline', size: 14 });
+    let bx = Math.round(left + codeText.width + 20);
+    const copyBtn = (w, label, text) => {
+      const b = ui.button(bx, y + 4, w, 40, label, () => {
+        copyText(text()).then((ok) => {
+          if (!ok || !b.label.scene) return;
+          b.setLabel(L.copied);
+          this.time.delayedCall(1200, () => { if (b.label.scene) b.setLabel(label); });
+        });
+      }, { style: 'outline', size: 13 });
+      bx += w + 8;
+    };
+    copyBtn(110, L.copy, () => this.code);
+    copyBtn(160, L.copyLink, () => roomLink(this.code));
+    ui.button(bx, y + 4, 90, 40, L.email, () => this.email(), { style: 'outline', size: 13 });
     y += 60;
+
+    // The seed (set when the room was created).
     if (this.meta) ui.text(left, y, S.seedInfo(this.meta.seed), { size: 14, color: T.c.dim });
     y += 30;
     // Public (listed) or private (code only); the creator switches it.
     const isPublic = this.meta?.visibility === 'public';
-    const vis = ui.text(left, y, isPublic ? L.public : L.private, { size: 14, bold: true, color: isPublic ? T.c.accent : T.c.text });
-    if (this.isCreator && this.meta?.state === 'lobby') {
+    ui.text(left, y, isPublic ? L.public : L.private, { size: 14, bold: true, color: isPublic ? T.c.accent : T.c.text });
+    if (this.isCreator && lobby) {
       ui.button(right - BTN_W, y - 8, BTN_W, 32, isPublic ? L.makePrivate : L.makePublic, () => this.toggleVisibility(), { style: 'outline', size: 12, enabled: !this.switching });
     }
     y += 32;
     ui.text(left, y, L.hint, { size: 13, color: T.c.dim, wrap: contentW });
     y += 44;
 
-    // Players in the game's order: colour, name, creator / you.
+    // Players in the game's order: colour, name, creator / you, READY or WAITING; the creator can remove the others.
     const order = playerOrder(this.meta, this.players);
     const colors = rosterColors(order, this.players);
+    const size = roomSize(this.meta);
     const g = ui.graphics();
     g.lineStyle(2, T.accent, 1);
     g.lineBetween(left, y, right, y);
     y += 24;
-    ui.text(left, y, L.players(order.length, MAX_PLAYERS), { size: 15, bold: true, color: T.c.accent });
+    ui.text(left, y, L.players(order.length, size), { size: 15, bold: true, color: T.c.accent });
     // Any player of the room invites friends while it is in the lobby and has room.
-    if (this.meta?.state === 'lobby' && order.length < MAX_PLAYERS && !this.left) {
+    if (lobby && order.length < size) {
       ui.button(right - BTN_W, y - 10, BTN_W, 40, S.invites.inviteFriend, () => this.openInvites(), { style: 'outline', size: 14 });
     }
     y += 36;
@@ -185,14 +207,26 @@ export class LobbyScene extends Phaser.Scene {
       const tags = [id === this.meta?.creator ? L.creator : '', id === this.conn.uid ? S.players.you : ''].filter(Boolean);
       const name = this.players?.[id]?.name ?? S.players.name(k + 1);
       ui.text(left + 34, y, `${name}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: 18, bold: id === this.conn.uid, color: css(color) });
+      if (id !== this.meta?.creator) {
+        const ready = isReady(this.meta, this.players?.[id]);
+        const sx = this.isCreator && lobby ? right - 110 : right;
+        ui.text(sx, y + 11, ready ? L.isReady : L.isWaiting, { size: 14, bold: true, color: ready ? T.c.good : T.c.dim }).setOrigin(1, 0.5);
+        if (this.isCreator && lobby) ui.button(right - 96, y - 4, 96, 30, L.kick, () => this.kick(id), { style: 'outline', size: 11 });
+      }
       y += 34;
     });
     y += 20;
 
-    if (this.error) ui.text(left, y, this.error, { size: 15, color: T.c.bad, wrap: contentW });
-    else if (this.meta && !this.isCreator) ui.text(left, y, L.waiting, { size: 15, color: T.c.dim });
-    if (this.isCreator && !this.error) {
-      ui.button(right - BTN_W, y - 8, BTN_W, 50, `${L.start}  >`, () => this.start(), { style: 'filled', size: 18, enabled: !this.starting && order.length >= 1 });
+    // START for the creator (2 players, everyone READY); READY for the others.
+    const startable = canStart(this.meta, this.players);
+    if (this.error) ui.text(left, y, this.error, { size: 15, color: T.c.bad, wrap: contentW - BTN_W - 20 });
+    else if (this.isCreator && !startable) ui.text(left, y, order.length < MIN_PLAYERS ? L.needTwo : L.needReady, { size: 15, color: T.c.dim, wrap: contentW - BTN_W - 20 });
+    else if (this.meta && !this.isCreator) ui.text(left, y, L.waiting, { size: 15, color: T.c.dim, wrap: contentW - BTN_W - 20 });
+    if (this.isCreator) {
+      ui.button(right - BTN_W, y - 8, BTN_W, 50, `${L.start}  >`, () => this.start(), { style: 'filled', size: 18, enabled: !this.starting && startable });
+    } else if (lobby && this.meta) {
+      const me = isReady(this.meta, this.players?.[this.conn.uid]);
+      ui.button(right - BTN_W, y - 8, BTN_W, 50, me ? L.notReady : L.ready, () => this.toggleReady(), { style: me ? 'outline' : 'filled', size: 17, enabled: !this.switching });
     }
 
     ui.button(left, H - Math.max(32, Math.round(H * 0.06)) - 50, 180, 50, L.leave, () => this.leave(), { style: 'outline', size: 18 });
@@ -207,8 +241,38 @@ export class LobbyScene extends Phaser.Scene {
     });
   }
 
+  /** Opens the player's e-mail program with the room link (mailto:, nothing is sent from here). */
+  email() {
+    const L = S.lobby;
+    const name = this.meta?.name || this.code;
+    const href = `mailto:?subject=${encodeURIComponent(L.emailSubject(name))}&body=${encodeURIComponent(L.emailBody(name, this.code, roomLink(this.code)))}`;
+    window.location.href = href;
+  }
+
+  /** Runs a room write; an error goes to the status line. @param {() => Promise<any>} job */
+  write(job) {
+    if (this.switching) return;
+    this.switching = true;
+    this.needsBuild = true;
+    job()
+      .catch((e) => { this.error = S.newGameScreen.errors.offline(e?.message ?? e, useEmulator); })
+      .finally(() => { this.switching = false; this.needsBuild = true; });
+  }
+
+  toggleReady() {
+    if (this.isCreator || !this.meta) return;
+    const ready = isReady(this.meta, this.players?.[this.conn.uid]);
+    this.write(() => setReady(this.conn, this.code, this.meta.seed, !ready));
+  }
+
+  /** @param {string} who */
+  kick(who) {
+    if (!this.isCreator) return;
+    this.write(() => kickPlayer(this.conn, this.code, who));
+  }
+
   start() {
-    if (!this.isCreator || this.starting) return;
+    if (!this.isCreator || this.starting || !canStart(this.meta, this.players)) return;
     this.starting = true;
     this.needsBuild = true;
     this.startWrite = startRoom(this.conn, this.code, playerOrder(this.meta, this.players));
@@ -220,12 +284,8 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   toggleVisibility() {
-    if (!this.isCreator || this.switching || !this.meta) return;
-    this.switching = true;
-    this.needsBuild = true;
-    setVisibility(this.conn, this.code, this.meta.visibility === 'public' ? 'private' : 'public', this.meta.seed)
-      .catch((e) => { this.error = S.newGameScreen.errors.offline(e?.message ?? e, useEmulator); })
-      .finally(() => { this.switching = false; this.needsBuild = true; });
+    if (!this.isCreator || !this.meta) return;
+    this.write(() => setVisibility(this.conn, this.code, this.meta.visibility === 'public' ? 'private' : 'public', this.meta));
   }
 
   /** Leaves the room for the new game screen. @param {Record<string, any>} [next] its data (an invite: the room to join) */

@@ -207,8 +207,10 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 | `INVITES` (`MEGHÍVÓK`) | barátoktól kapott meghívók: elfogad (a lobbyba visz) vagy elutasít |
 | `PUBLIC ROOMS` (`NYILVÁNOS SZOBÁK`) | a lobbyban álló nyilvános szobák: név, létrehozó, létszám, seed; `JOIN` gomb, ha van szabad hely |
 
-- **Jóváhagyva:** a **seedet a szoba létrehozója állítja** (ugyanaz a mező kockával, mint egyjátékos módban), és a lobbyban még módosíthatja; a többiek látják.
-- **(javaslat)** Gyors játék: a legrégebben várakozó nyilvános szobába kerül a játékos, amelyben van szabad hely. Ha nincs ilyen, a játék létrehoz egy új nyilvános, 4 fős szobát véletlen seeddel, és a játékos lesz a létrehozója.
+- **Jóváhagyva:** a **seedet a szoba létrehozója állítja** (ugyanaz a mező kockával, mint egyjátékos módban), a szoba létrehozásakor. **A lobbyban nem módosítható** (a projekt gazdájának döntése, 2026-12-11); ott csak látszik.
+- **Gyors játék (megvalósítva, 2026-12-11):** a legrégebben várakozó nyilvános szobába kerül a játékos, amelyben van szabad hely (ahonnan kirúgták, azt kihagyja). Ha nincs ilyen, a játék létrehoz egy új nyilvános, 4 fős szobát véletlen seeddel, a játékos nevével (`Név szobája`), és a játékos lesz a létrehozója.
+- **Megvalósítva (2026-12-11) a fülön:** a bal oszlopban a seed, `SZOBA NEVE` (alapból `Név szobája`, legfeljebb 24 karakter, trágár szó nem lehet benne), `LÉTSZÁM` (− 2…8 +, alapból 8), a láthatóság, majd egy sorban `GYORS JÁTÉK` és mellette (jobbra) `SZOBA LÉTREHOZÁSA`. A jobb oszlopban felül a csatlakozás kóddal, alatta a nyilvános szobák: soronként a szoba neve, alatta `létrehozó · kód · seed · idő`, jobbra `n / max JÁTÉKOS` és `CSATLAKOZÁS`. A megtelt szoba (a saját létszáma szerint) nem látszik. A létrehozás külön ablak helyett a fülön történik.
+- **Szobalink (megvalósítva, 2026-12-11):** `https://…/turning-green/?room=KÓD`. Megnyitva a játék betöltés után a `TÖBBJÁTÉKOS` fülre visz, a kódot a kódmezőbe írja, és belép a szobába. Ha a játékos még nincs belépve vagy nincs neve, a fül kiírja: `A(z) KÓD szoba linkjével jöttél: lépj be, és válassz nevet, utána csatlakozol.`, és a belépés után csatlakozik. A címsorból a `?room=` eltűnik.
 - **(javaslat)** A szobák listája élőben frissül; egy szoba eltűnik belőle, amint elindult a játék, betelt, vagy a létrehozó bezárta.
 - **(javaslat)** Egy játékos egyszerre csak egy szobában lehet.
 
@@ -218,10 +220,10 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 
 **Megvalósítva (2026-12-08):**
 
-- Felül a szobakód nagy betűkkel, `MÁSOLÁS` gombbal; alatta a seed és a láthatóság (`NYILVÁNOS SZOBA: LÁTSZIK A NYITOTT SZOBÁK LISTÁJÁBAN` / `PRIVÁT SZOBA: CSAK KÓDDAL LEHET CSATLAKOZNI`).
+- Felül a szoba neve, alatta a szobakód nagy betűkkel, `MÁSOLÁS`, `LINK MÁSOLÁSA` és `E-MAIL` gombbal (az `E-MAIL` a játékos levelezőprogramját nyitja meg, `mailto:` linkkel, kitöltött tárggyal és a linkkel; a játék maga nem küld levelet); alatta a seed és a láthatóság (`NYILVÁNOS SZOBA: LÁTSZIK A NYITOTT SZOBÁK LISTÁJÁBAN` / `PRIVÁT SZOBA: CSAK KÓDDAL LEHET CSATLAKOZNI`).
 - A létrehozó a láthatóságot a lobbyban átállíthatja (`LEGYEN PRIVÁT` / `LEGYEN NYILVÁNOS`); a lista azonnal követi.
 - Játékoslista a játék sorrendjében (a létrehozó az első, utána a csatlakozás sorrendje), a játékos színével, `N. JÁTÉKOS` névvel, `(LÉTREHOZÓ)` és `(TE)` jelöléssel; a cím `JÁTÉKOSOK n / 8`.
-- A létrehozónál `JÁTÉK INDÍTÁSA` gomb, a többieknél `Várakozás, hogy a létrehozó elindítsa a játékot…`. A gomb egyelőre egy játékossal is indít (a `KÉSZ` jelzés és a legalább 2 játékos feltétel később jön).
+- A létrehozónál `JÁTÉK INDÍTÁSA` gomb, a többieknél `Várakozás, hogy a létrehozó elindítsa a játékot…`. **2026-12-11-től** a gomb csak akkor aktív, ha legalább 2 játékos van, és a létrehozón kívül mindenki `KÉSZ`; addig mellette `Legalább 2 játékos kell.` / `Mindenki legyen KÉSZ.` (a Rules is legalább 2 játékost kér az indításhoz).
 - Indításkor a játék **3 mp múlva** mindenkinél egyszerre indul, a lobby sorrendjével és a szoba seedjével.
 - `KILÉPÉS` (és `Esc`): vissza a `TÖBBJÁTÉKOS` fülre. Ha **a létrehozó** lép ki, a szoba törlődik, lekerül a listáról, a többiek `A létrehozó bezárta a szobát.` üzenettel visszakerülnek a fülre (a lenti javaslat szerint).
 - Ha egy játékos bezárja a böngészőlapját vagy elveszti a kapcsolatot a lobbyban, kikerül a szobából; a létrehozó lapjának bezárása a szobát is bezárja. A játék indulása után ez már nem érvényes: a cég tovább fut.
@@ -238,7 +240,10 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
   - **`ELUTASÍT`:** törli a meghívót, és bezárja az üzenetet.
   - **Adatok és szabályok:** `invites/{címzett}/{küldő} = { code, at }`. Csak barát küldheti, és csak egy olyan szobába, amelynek ő maga játékosa, és amely még lobby állapotú. A 10 percnél régebbi meghívó nem jelenik meg (a címzett törli).
 - **Szobachat (2026-12-11):** a lobby jobb oldalán `SZOBACHAT` oszlop; ugyanaz a beszélgetés folytatódik a játékban ([többjátékos spec](./multiplayer.md#közösség)). A lobby tartalma legfeljebb 680 px széles, így a `BARÁT MEGHÍVÁSA` és a `JÁTÉK INDÍTÁSA` gomb közelebb van a többi elemhez.
-- A `KÉSZ` jelzés, a link másolása, a seed módosítása a lobbyban és a kirúgás még nincs meg.
+- **`KÉSZ` és kirúgás (megvalósítva, 2026-12-11):**
+  - A létrehozón kívül mindenkinél `KÉSZ VAGYOK` / `MÉGSEM` gomb; a játékoslistában a nevek mellett `KÉSZ` (zöld) vagy `VÁR` (`players/{uid}/ready = seed`, a szoba seedje).
+  - A létrehozó a többiek sorában `KIRÚG` gombot lát. A kirúgott játékos `A létrehozó kirúgott a szobából.` üzenettel a fülre kerül, és nem csatlakozhat újra (`rooms/{kód}/kicked/{uid}`).
+  - A létszám a szoba létrehozásakor dől el (`meta.maxPlayers`, 2–8); a `BARÁT MEGHÍVÁSA` addig látszik, amíg van szabad hely.
 
 ```
    „Zöld völgy”      Kód: K7Q2MD [MÁSOL]  [LINK MÁSOLÁSA]        Seed: 991204 [🎲]
