@@ -33,9 +33,9 @@ export async function signOutQuietly() {
  * @param {import('./Ui.js').Ui} ui
  * @param {{ account: import('../net/connection.js').AccountState, busy: boolean, error?: string,
  *   onSignIn: () => void, onSignOut: () => void, onProfile: () => void,
- *   onHover?: (over: boolean) => void }} o
+ *   onHover?: (over: boolean) => void, requests?: number, onFriends?: () => void }} o
  */
-export function drawAccountCorner(ui, right, y, { account, busy, error = '', onSignIn, onSignOut, onProfile, onHover = () => {} }) {
+export function drawAccountCorner(ui, right, y, { account, busy, error = '', onSignIn, onSignOut, onProfile, onHover = () => {}, requests = 0, onFriends = null }) {
   if (!account.ready) return;
   const A = S.account;
   if (!account.uid) {
@@ -50,8 +50,15 @@ export function drawAccountCorner(ui, right, y, { account, busy, error = '', onS
     if (account.profileKnown) ui.button(right - bw - 12 - 200, y, 200, 42, A.profileTitle, onProfile, { style: 'filled', size: 14 });
     return;
   }
+  // FRIENDS, with the number of requests waiting (spec/multiplayer.md#közösség).
+  let x = right - bw;
+  if (onFriends) {
+    const fw = requests ? 170 : 130;
+    x -= 12 + fw;
+    ui.button(x, y, fw, 42, S.friends.button(requests), onFriends, { style: requests ? 'filled' : 'outline', size: 14 });
+  }
   const color = PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0];
-  const t = ui.text(right - bw - 18, y + 21, fullName(p), { size: 17, bold: true, color: css(color), origin: [1, 0.5] });
+  const t = ui.text(x - 18, y + 21, fullName(p), { size: 17, bold: true, color: css(color), origin: [1, 0.5] });
   drawAvatar(ui, Math.round(t.x - t.width - 22), y + 21, 15, color, account.photo);
   const z = ui.zone(Math.round(t.x - t.width - 40), y, Math.round(t.width + 44), 42);
   z.on('pointerdown', onProfile);

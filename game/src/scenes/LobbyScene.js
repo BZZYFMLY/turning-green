@@ -16,6 +16,8 @@ import { MAX_PLAYERS } from '../sim/simulation.js';
 import { watchRoom, leaveRoom, startRoom, playerOrder, leaveOnDisconnect, setVisibility } from '../net/rooms.js';
 import { rosterColors } from '../ui/players.js';
 import { drawAvatar } from '../ui/avatar.js';
+import { setPresence } from '../net/connection.js';
+import { openInvitePicker } from '../ui/invitePicker.js';
 
 const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -41,11 +43,15 @@ export class LobbyScene extends Phaser.Scene {
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
-    this.input.keyboard.on('keydown-ESC', () => this.leave());
+    /** the INVITE FRIENDS window */
+    this.picker = null;
+    this.input.keyboard.on('keydown-ESC', () => (this.picker ? this.picker.close() : this.leave()));
     this.offRoom = watchRoom(this.conn, this.code, (meta, players) => this.onRoom(meta, players));
     /** cancels the leave-on-disconnect (set once the creator is known) */
     this.offDisconnect = null;
+    setPresence('lobby');   // the friends see it (spec/multiplayer.md#közösség)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      setPresence('online');
       this.offRoom();
       this.offDisconnect?.();
       this.offLang();
@@ -61,6 +67,7 @@ export class LobbyScene extends Phaser.Scene {
     if (this.left) return;
     this.meta = meta;
     this.players = players;
+    this.picker?.refresh();   // who is in the room now
     // The creator deleted the room (or closed it, before rooms were deleted): back to the tab with a notice.
     if (!meta || meta.state === 'closed') {
       if (meta?.creator === this.conn.uid) return;
@@ -145,6 +152,10 @@ export class LobbyScene extends Phaser.Scene {
     g.lineBetween(left, y, right, y);
     y += 24;
     ui.text(left, y, L.players(order.length, MAX_PLAYERS), { size: 15, bold: true, color: T.c.accent });
+    // Any player of the room invites friends while it is in the lobby and has room.
+    if (this.meta?.state === 'lobby' && order.length < MAX_PLAYERS && !this.left) {
+      ui.button(right - 240, y - 10, 240, 40, S.invites.inviteFriend, () => this.openInvites(), { style: 'outline', size: 14 });
+    }
     y += 36;
     order.forEach((id, k) => {
       const color = PLAYER_COLORS[colors.get(id) ?? k % PLAYER_COLORS.length];
@@ -163,6 +174,14 @@ export class LobbyScene extends Phaser.Scene {
     }
 
     ui.button(left, H - Math.max(32, Math.round(H * 0.06)) - 50, 180, 50, L.leave, () => this.leave(), { style: 'outline', size: 18 });
+  }
+
+  openInvites() {
+    if (this.picker) return;
+    this.picker = openInvitePicker(this, this.conn, this.code, {
+      inRoom: () => new Set(Object.keys(this.players ?? {})),
+      onClose: () => { this.picker = null; },
+    });
   }
 
   start() {
@@ -186,12 +205,13 @@ export class LobbyScene extends Phaser.Scene {
       .finally(() => { this.switching = false; this.needsBuild = true; });
   }
 
-  leave() {
+  /** Leaves the room for the new game screen. @param {Record<string, any>} [next] its data (an invite: the room to join) */
+  leave(next = { tab: 'multi' }) {
     if (this.left) return;
     this.left = true;
     this.offDisconnect?.();
     this.offDisconnect = null;
     if (this.meta?.state === 'lobby') leaveRoom(this.conn, this.code, this.isCreator, this.meta.slot);
-    this.scene.start('NewGame', { tab: 'multi' });
+    this.scene.start('NewGame', next);
   }
 }

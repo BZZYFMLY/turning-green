@@ -9,6 +9,7 @@ import { World } from '../world/World.js';
 import { GameSession } from '../session/GameSession.js';
 import { BALANCE } from '../config/balance.js';
 import { rememberGame } from '../net/rooms.js';
+import { setPresence } from '../net/connection.js';
 import { setRoster } from '../ui/players.js';
 
 const DRAG_THRESHOLD = 6;
@@ -31,7 +32,7 @@ export class GameScene extends Phaser.Scene {
     const sim = net
       ? new Simulation(net.checkpoint ? JSON.parse(net.checkpoint.state) : newGameState(net.seed, net.order), { viewer: net.conn.uid })
       : new Simulation(this.initState ?? newGameState(this.seed));
-    if (net) rememberGame(net.conn, net.code);   // the player can return to the game from any browser (net/rooms.js)
+    if (net) { rememberGame(net.conn, net.code); setPresence('game'); }   // the player can return to the game from any browser (net/rooms.js)
     setRoster(net ? net.order : null, net?.roster ?? null);   // the players' names and colours (ui/players.js)
     const world = new World(services.worldRenderer, services.lib, sim);
     world.resize(this.scale.width, this.scale.height);
@@ -175,6 +176,7 @@ export class GameScene extends Phaser.Scene {
     this.initState = null;   // the loaded save, kept by the scene object until the next game otherwise
     this.net = null;
     setRoster(null);
+    setPresence('online');
     this.drag = null;
   }
 }

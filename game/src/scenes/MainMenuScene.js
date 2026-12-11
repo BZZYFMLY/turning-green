@@ -9,6 +9,8 @@ import { settings } from '../state/settingsStore.js';
 import { firebaseConfigured } from '../net/config.js';
 import { watchAccount, accountState } from '../net/connection.js';
 import { drawAccountCorner, signInMessage, signOutQuietly } from '../ui/accountCorner.js';
+import { openFriends } from '../ui/friendsDialog.js';
+import { followFriends } from '../net/friends.js';
 
 export class MainMenuScene extends Phaser.Scene {
   constructor() { super('MainMenu'); }
@@ -26,9 +28,18 @@ export class MainMenuScene extends Phaser.Scene {
     this.account = accountState();
     this.authBusy = false;
     this.authError = '';
+    // Invites from friends show on top of every screen (InviteScene), from here on.
+    if (firebaseConfigured() && !this.scene.isActive('Invite')) this.scene.launch('Invite');
     this.offAccount = firebaseConfigured() ? watchAccount((a) => { this.account = a; this.needsBuild = true; }) : null;
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.offAccount?.(); this.scale.off('resize', this.onResize); });
-    this.input.keyboard.on('keydown-ESC', () => { if (this.settingsOpen) { this.settingsOpen = false; this.needsBuild = true; } });
+    // The friend requests waiting, for the FRIENDS button; the FRIENDS window.
+    this.requests = 0;
+    this.friendsDlg = null;
+    this.offFriends = firebaseConfigured() ? followFriends((v) => {
+      const n = v.data?.requests.length ?? 0;
+      if (n !== this.requests) { this.requests = n; this.needsBuild = true; }
+    }) : null;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.offAccount?.(); this.offFriends?.(); this.scale.off('resize', this.onResize); });
+    this.input.keyboard.on('keydown-ESC', () => { if (this.friendsDlg) { this.friendsDlg.close(); return; } if (this.settingsOpen) { this.settingsOpen = false; this.needsBuild = true; } });
   }
 
   update() {
@@ -85,10 +96,16 @@ export class MainMenuScene extends Phaser.Scene {
         onSignIn: () => this.signIn(), onSignOut: () => signOutQuietly(),
         // The name window is on the new game screen; it opens there by itself while the name is missing.
         onProfile: () => this.scene.start('NewGame', { tab: 'multi', editProfile: true }),
+        requests: this.requests, onFriends: () => this.openFriends(),
       });
     }
 
     if (this.settingsOpen) this.buildSettingsModal();
+  }
+
+  openFriends() {
+    if (this.friendsDlg) return;
+    this.friendsDlg = openFriends(this, { onClose: () => { this.friendsDlg = null; } });
   }
 
   async signIn() {

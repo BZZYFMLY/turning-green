@@ -26,6 +26,8 @@ import { watchAccount, accountState } from '../net/connection.js';
 import { nameProblem, NAME_MAX } from '../net/profile.js';
 import { PLAYER_COLORS } from '../config/players.js';
 import { drawAccountCorner, signInMessage, signOutQuietly } from '../ui/accountCorner.js';
+import { openFriends } from '../ui/friendsDialog.js';
+import { followFriends } from '../net/friends.js';
 
 
 export class NewGameScene extends Phaser.Scene {
@@ -39,6 +41,8 @@ export class NewGameScene extends Phaser.Scene {
     this.notice = data?.notice ?? '';
     /** opened from the main menu's name: the name window opens */
     this.editProfile = !!data?.editProfile;
+    /** an accepted invite: this room is joined at once */
+    this.joinCode = typeof data?.joinCode === 'string' ? data.joinCode : null;
   }
 
   create() {
@@ -72,7 +76,7 @@ export class NewGameScene extends Phaser.Scene {
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
-    this.input.keyboard.on('keydown-ESC', () => (this.profileOpen ? this.closeProfile() : this.back()));
+    this.input.keyboard.on('keydown-ESC', () => (this.friendsDlg ? this.friendsDlg.close() : this.profileOpen ? this.closeProfile() : this.back()));
     // The Google account and the player's profile (only when Firebase is set).
     /** @type {import('../net/connection.js').AccountState} */
     this.account = accountState();
@@ -93,11 +97,24 @@ export class NewGameScene extends Phaser.Scene {
     this.cloudSel = null;
     this.cloudScroll = { top: 0 };
     this.loadingSave = false;
+    // The friend requests waiting, for the FRIENDS button; the FRIENDS window (its text field hides the screen's ones).
+    this.requests = 0;
+    this.friendsDlg = null;
+    this.offFriends = firebaseConfigured() ? followFriends((v) => {
+      const n = v.data?.requests.length ?? 0;
+      if (n !== this.requests) { this.requests = n; this.needsBuild = true; }
+    }) : null;
     this.offCloud = firebaseConfigured() ? followCloudSaves((v) => {
       this.cloud = v;
       if (this.cloudSel && !v.saves?.some((c) => c.id === this.cloudSel)) this.cloudSel = null;
       if (this.tab !== 'multi') this.needsBuild = true;
     }) : null;
+    // An accepted invite (InviteScene): join its room, which opens the lobby.
+    if (this.joinCode) {
+      const code = this.joinCode;
+      this.joinCode = null;
+      this.time.delayedCall(0, () => this.joinRoom(code));
+    }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.offLang();
       this.scale.off('resize', this.onResize);
@@ -111,6 +128,8 @@ export class NewGameScene extends Phaser.Scene {
       this.offAccount = null;
       this.offCloud?.();
       this.offCloud = null;
+      this.offFriends?.();
+      this.offFriends = null;
       this.nameField?.remove();
       this.nameField = null;
     });
@@ -192,7 +211,7 @@ export class NewGameScene extends Phaser.Scene {
   build() {
     this.buildScreen();
     // The name window covers the screen: the text fields below it (seed, room code) are hidden meanwhile.
-    for (const f of [this.field, this.codeField]) if (f) f.el.style.display = this.profileOpen ? 'none' : '';
+    for (const f of [this.field, this.codeField]) if (f) f.el.style.display = this.profileOpen || this.friendsDlg ? 'none' : '';
     this.buildProfile();
   }
 
@@ -311,6 +330,8 @@ export class NewGameScene extends Phaser.Scene {
       // A failed sign-in is told here on the SINGLE PLAYER tab (MULTIPLAYER shows it in the middle).
       error: this.tab !== 'multi' ? this.netError : '',
       onSignIn: () => this.signIn(), onSignOut: () => this.signOut(), onProfile: () => this.openProfile(),
+      requests: this.requests,
+      onFriends: () => { if (!this.friendsDlg) { this.friendsDlg = openFriends(this, { onClose: () => { this.friendsDlg = null; this.needsBuild = true; } }); this.needsBuild = true; } },
       onHover: (over) => (over ? this.hint?.setText(S.account.edit).setColor(T.c.dim) : this.refreshSeed()),
     });
   }
