@@ -168,7 +168,7 @@ export async function createRoom(net, settings) {
 
 /**
  * Joins a room that is still a lobby, public or private. A running game is entered again only by one of its players,
- * and only the game the player's profile remembers (rememberGame): after KILÉPÉS (quitting) there is no way back.
+ * and only the game the player's profile remembers (rememberGame), as long as the room exists.
  * @param {import('./connection.js').Connection} net @param {string} code
  * @returns {Promise<any>} null: in the lobby; the room's meta: a running game to return to (returnToGame)
  */
@@ -191,7 +191,7 @@ export async function joinRoom(net, code) {
 // ---------- returning to a running game ----------
 // The player's profile remembers the room of its running game (profiles/{uid}/game), so the game can be returned to
 // from any browser signed in with the same Google account: after reloading the page, losing the connection or on
-// another computer. KILÉPÉS A FŐMENÜBE forgets it, so quitting stays final. The room must still exist: an empty game
+// another computer, also after KILÉPÉS A FŐMENÜBE (2026-12-11); only the end of the game forgets it. The room must still exist: an empty game
 // (isEmptyRoom) is deleted by the next browser that sweeps the slots, except the one its player remembers.
 
 /** The room code of the running game the player can return to, if any. @param {import('./connection.js').Connection} net */
@@ -203,7 +203,7 @@ export function rememberGame(net, code) {
   return net.D.set(net.D.ref(net.db, `profiles/${net.uid}/game`), code).catch(() => {});
 }
 
-/** The player left the game for good (or the game is gone). @param {import('./connection.js').Connection} net */
+/** The game ended (or is gone): it is not offered any more. @param {import('./connection.js').Connection} net */
 export function forgetGame(net) {
   return net.D.remove(net.D.ref(net.db, `profiles/${net.uid}/game`)).catch(() => {});
 }
@@ -263,7 +263,7 @@ export function markOnline(net, code) {
   });
 }
 
-/** Leaves a running game for good: removes the online mark, and the room if nobody is in it any more. */
+/** Leaves a running game (KILÉPÉS): removes the online mark, and the room if nobody is in it any more. */
 export async function leaveGame(net, code) {
   const { D, db, uid } = net;
   const ref = D.ref(db, `rooms/${code}/online/${uid}`);

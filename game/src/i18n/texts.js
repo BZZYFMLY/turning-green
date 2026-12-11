@@ -75,7 +75,7 @@ const en = {
     failed: 'The invite could not be sent.',
     title: 'INVITE', from: (h) => `${h} invites you to a game.`, room: (c) => `ROOM ${c}`,
     leaveGame: 'Accepting it leaves your current game (an unsaved single player game is lost).',
-    leaveMulti: 'Accepting it leaves your current multiplayer game for good.',
+    leaveMulti: 'Accepting it leaves your current multiplayer game (you can return while its room exists).',
     accept: 'ACCEPT', decline: 'DECLINE',
   },
   account: {
@@ -83,6 +83,12 @@ const en = {
     needed: 'MULTIPLAYER NEEDS A GOOGLE ACCOUNT.',
     neededHint: 'Others see the player name and colour you choose and your Google profile picture, never your Google name or e-mail.',
     profileTitle: 'YOUR PLAYER NAME', color: 'COLOUR', save: 'SAVE', edit: 'Click to change your name or colour',
+    deleteAccount: 'DELETE ACCOUNT', deleteTitle: 'DELETE YOUR ACCOUNT?',
+    deleteNote: 'Your player name, friends, friend requests, invites, blocks, cloud saves and online state are deleted, then your sign-in. You leave a running multiplayer game. This cannot be undone.\n\nGoogle asks you to confirm your account first.',
+    deleteConfirm: 'DELETE FOR GOOD', deleting: 'DELETING…',
+    deleted: 'Your account and all of its data were deleted.',
+    deletePopup: 'The confirmation window was closed: nothing was deleted.',
+    deleteFailed: 'The account could not be deleted. Try again.',
     profileHint: '3–16 characters: letters, digits, space, _ or -. A number tag (#1234) is added, so the name does not have to be unique.',
     nameErrors: {
       short: 'At least 3 characters.', long: 'At most 16 characters.', chars: 'Only letters, digits, single spaces, _ and -.',
@@ -126,7 +132,7 @@ const en = {
   saveBeforeQuit: 'SAVE BEFORE QUITTING?',
   leaveGame: {
     title: 'DO YOU REALLY WANT TO LEAVE?',
-    note: 'A multiplayer game cannot be saved. Your company keeps running without you, and you cannot return to this game.',
+    note: 'A multiplayer game cannot be saved. Your company keeps running without you. You can return while the room exists (NEW GAME → MULTIPLAYER); if nobody is left in it, it is deleted.',
     leave: 'LEAVE',
   },
   thanksNah: 'THANKS, NAH',
@@ -504,7 +510,7 @@ const hu = {
     failed: 'A meghívót nem lehetett elküldeni.',
     title: 'MEGHÍVÁS', from: (h) => `${h} meghívott egy játékba.`, room: (c) => `SZOBA: ${c}`,
     leaveGame: 'Ha elfogadod, kilépsz a mostani játékodból (a mentetlen egyjátékos haladás elvész).',
-    leaveMulti: 'Ha elfogadod, végleg kilépsz a mostani többjátékos játékodból.',
+    leaveMulti: 'Ha elfogadod, kilépsz a mostani többjátékos játékodból (visszatérhetsz, amíg a szobája létezik).',
     accept: 'ELFOGAD', decline: 'ELUTASÍT',
   },
   account: {
@@ -512,6 +518,12 @@ const hu = {
     needed: 'A TÖBBJÁTÉKOS JÁTÉKHOZ GOOGLE-FIÓKKAL KELL BELÉPNI.',
     neededHint: 'A többiek a választott játékosnevedet és színedet, valamint a Google-profilképedet látják, a Google-neved és e-mail-címed soha.',
     profileTitle: 'JÁTÉKOSNEVED', color: 'SZÍN', save: 'MENTÉS', edit: 'Kattints a név vagy a szín módosításához',
+    deleteAccount: 'FIÓK TÖRLÉSE', deleteTitle: 'TÖRLÖD A FIÓKODAT?',
+    deleteNote: 'Törlődik a játékosneved, a barátaid, a barátkérések, a meghívók, a tiltások, a felhős mentéseid és az online állapotod, végül a belépésed. Egy futó többjátékos játékból kilépsz. Ez nem vonható vissza.\n\nElőbb a Google megerősítteti veled a fiókodat.',
+    deleteConfirm: 'VÉGLEGES TÖRLÉS', deleting: 'TÖRLÉS…',
+    deleted: 'A fiókod és minden adata törlődött.',
+    deletePopup: 'A megerősítő ablak bezárult: semmi sem törlődött.',
+    deleteFailed: 'A fiókot nem sikerült törölni. Próbáld újra.',
     profileHint: '3–16 karakter: betű, számjegy, szóköz, _ vagy -. A név mögé számcímke kerül (#1234), így nem kell egyedinek lennie.',
     nameErrors: {
       short: 'Legalább 3 karakter.', long: 'Legfeljebb 16 karakter.', chars: 'Csak betű, számjegy, egyes szóköz, _ és - lehet benne.',
@@ -555,7 +567,7 @@ const hu = {
   saveBeforeQuit: 'MENTSÜNK KILÉPÉS ELŐTT?',
   leaveGame: {
     title: 'BIZTOSAN KILÉPSZ?',
-    note: 'A többjátékos játékot nem lehet menteni. A céged nélküled is tovább működik, és ebbe a játékba nem térhetsz vissza.',
+    note: 'A többjátékos játékot nem lehet menteni. A céged nélküled is tovább működik. Visszatérhetsz, amíg a szoba létezik (ÚJ JÁTÉK → TÖBBJÁTÉKOS); ha senki sem marad benne, törlődik.',
     leave: 'KILÉPÉS',
   },
   thanksNah: 'KÖSZI, NEM',

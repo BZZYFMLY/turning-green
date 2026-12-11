@@ -2,7 +2,7 @@
 
 > **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/multiplayer-plan.md).
 >
-> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is (2026-12-11-ig névtelen belépéssel, azóta Google-fiókkal): szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba; **2026-12-11-től** Google-belépés, profil (név#címke és szín) és a választott nevek a lobbyban és a játékban. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. **2026-12-11-től** barátok és online állapot, meghívó barátnak, sebesség- és szünetszavazás, szobachat (a lobbyban indul, a játékban folytatódik), építés visszajelzése; szobanév és létszám, gyors játék, szobalink, `KÉSZ` jelzés, kirúgás, elküldött barátkérések; kiesés utáni szavazás, megfigyelő mód, eredménytábla „vitatott” jelzéssel. Lásd [Helyi tesztelés](#helyi-tesztelés).
+> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is (2026-12-11-ig névtelen belépéssel, azóta Google-fiókkal): szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba; **2026-12-11-től** Google-belépés, profil (név#címke és szín) és a választott nevek a lobbyban és a játékban. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. **2026-12-11-től** barátok és online állapot, meghívó barátnak, sebesség- és szünetszavazás, szobachat (a lobbyban indul, a játékban folytatódik), építés visszajelzése; szobanév és létszám, gyors játék, szobalink, `KÉSZ` jelzés, kirúgás, elküldött barátkérések; kiesés utáni szavazás, megfigyelő mód, eredménytábla „vitatott” jelzéssel; szabálytesztek csomópontonként, a fiók és adatai törlése, költség- és kapcsolatszám-becslés. Lásd [Helyi tesztelés](#helyi-tesztelés).
 
 Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Technológiai stack](./tech-stack.md) · [Főmenü](./main-menu.md) · [Pause menü](./pause-menu.md) · [Irányítópult](./dashboard.md)
 
@@ -32,7 +32,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
   - A távolság a `game/src/config/balance.js` `homeSpacing` értéke. A kezdőhelyek egy ekkora rácson vannak: az 1. játékos a (0, 0)-n, a 2–4. az első négyzet többi sarkán, az 5–8. a harmadik oszlopban és sorban (3 × 3-as rács, egy sarok üres). A seed tengelyenként legfeljebb `homeJitter` (100) mezővel tolja őket, úgy, hogy két kezdőhely sosem kerül közelebb a beállított távolságnál. Négy játékosig a kezdőhelyek ugyanazok, mint a 8 fős rács előtt.
   - A kezdőhelyek a szoba `seed`-jéből és a játékosok számából számolódnak.
 - Minden kezdőhely rajta van az úthálózaton: a kezdőépületek akkor is bekötést kapnak a legközelebbi települési úthoz, ha az 600 m-nél messzebb van, legfeljebb 2 km-re ([ipari utak](./buildings-and-tech-tree.md#települések-és-utak)).
-- A játékosok sorrendje a lobby sorrendje (a létrehozó az első); ez adja a színüket (kék, narancs, lila, sárga, türkiz, rózsaszín, fehér, barna) és a nevüket (`N. JÁTÉKOS`), amíg nincsenek profilok.
+- A játékosok sorrendje a lobby sorrendje (a létrehozó az első). A név és a szín a játékos profiljából jön (név#címke, a választott szín; ha ketten ugyanazt a színt választották, lásd [Közösség](#közösség)); profil nélküli régi szobában `N. JÁTÉKOS` és a sorrend szerinti szín (kék, narancs, lila, sárga, türkiz, rózsaszín, fehér, barna).
 - **Nincs saját terület:** bárki építhet a másik játékos környékére is. Csak a foglalt mező és a meglévő távolsági szabály korlátoz. Ha ketten ugyanoda építenének, aki előbb adta ki a parancsot, az nyer; a másik hibaüzenetet kap.
 - A kamera kezdetben a **saját területen** áll. A HUD kis játékoslistájáról és az irányítópult [`RANKING`](./dashboard.md#ranking-csak-többjátékos-módban) lapjáról a kamera **odaugorhat** bármelyik játékos kezdőhelyére.
 - A HUD épületjelölői (a `BUILDINGS` oldal szem ikonja) **csak a saját épületeket** mutatják.
@@ -41,7 +41,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 - Egyéni szünet nincs: a pause menü megnyitása többjátékos módban **nem állítja meg** a játékot (eltér az egyjátékos [pause menütől](./pause-menu.md)).
 - **Nincs mentés (jóváhagyva, 2026-12-11):** a többjátékos játékot nem lehet menteni, a pause menüben nincs `MENTÉS` gomb. A `KILÉPÉS A FŐMENÜBE` csak azt kérdezi, hogy a játékos biztosan kilép-e (`MÉGSE` / `KILÉPÉS`), a mentésre nem ([pause menü](./pause-menu.md#többjátékos-módban)).
-- **Sebességváltás (1×/2×/5×), közös szünet és folytatás szavazással:** bármelyik bent lévő játékos javasolhatja; 20 mp a szavazásra **(javaslat)**; **aki nem szavaz, igennel szavaz**; a bent lévők többsége kell; egyenlőségnél marad a régi állapot. Egyszerre egy szavazás fut; a kiesés utáni szavazás elsőbbséget kap.
+- **Sebességváltás (1×/2×/5×), közös szünet és folytatás szavazással:** bármelyik bent lévő játékos javasolhatja; 20 mp a szavazásra; **aki nem szavaz, igennel szavaz**; a bent lévők többsége kell; egyenlőségnél marad a régi állapot. Egyszerre egy szavazás fut; a kiesés utáni szavazás elsőbbséget kap.
 - **Kiesés és visszatérés (jóváhagyva, 2026-12-11, a projekt gazdájának döntése):**
   - Aki **kilépett, vagy megszakadt a kapcsolata**, bármikor visszatérhet a játékba; a cége addig tovább fut. A játék nem vár rá (a korábbi 60 mp-es várakozás javaslata elmaradt).
   - Aki a **20% CO₂ miatt esett ki**, nem térhet vissza játékosként. **Megfigyelőként** bent maradhat: chatelhet, nézheti a többi játékost (a kamera bárhová mehet), de nem építhet, nem adhat el a piacon, nem javasolhat és nem szavazhat. Az épületei leállnak, nem termelnek.
@@ -68,16 +68,18 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 ## Távollét
 
 - A távol lévő játékos cége **tovább működik**: termel, fogy a készlete, nő a CO₂-ja, és ha eléri a 20%-ot, kiesik.
-- A távollét önmagában nem kiesés. Csak a 20% CO₂ vagy a `KILÉPÉS` gomb ejti ki a játékost.
-- Ha senki nincs jelen, a játék áll.
+- A távollét és a kilépés nem kiesés: **csak a 20% CO₂** ejti ki a játékost (a projekt gazdájának döntése, 2026-12-11). A `KILÉPÉS A FŐMENÜBE` után a cég tovább termel, és a játékos akár nyerhet is; amíg a szoba létezik, vissza is térhet. Ezért két játékosnál a kilépés után a játék nem ér véget magától.
+- **Elég, ha egy játékos bent van (a projekt gazdájának döntése, 2026-12-11):** a játék addig megy, amíg legalább egy játékos bent van; bárki bármikor visszaléphet. Ha a szoba létrehozója (host) lép ki a futó játékból, és más még bent van, a játék folytatódik. **Ha mindenki kilépett, a szoba megszűnik** (korábban: „ha senki nincs jelen, a játék áll”).
+  - A játékidő a szoba órája (a szerveridő az indítás óta, a szavazásokkal); a visszatérő játékos gyorsítva utoléri a közben eltelt időt.
+  - Megszűnés: aki utolsóként lép ki a `KILÉPÉS A FŐMENÜBE` gombbal, az törli a szobát. Ha az utolsó csak bezárta a lapját, a szoba 30 mp után üresnek számít, és a következő takarítás törli ([közösség](#közösség)).
 
 ## Kiesés és a játék vége
 
-1. Akinek a CO₂-ja eléri a 20%-ot, **kiesik**: a `GAME OVER` ablak jelenik meg neki (a túlélt napokkal, mentés és `FOLYTATÁS` gomb nélkül), a cége leáll, a pénze rögzül. Nézőként maradhat és chatelhet, vagy kiléphet.
+1. Akinek a CO₂-ja eléri a 20%-ot, **kiesik**: a `KIESTÉL` ablak jelenik meg neki (a túlélt napokkal), a cége leáll, a pénze rögzül. Megfigyelőként maradhat és chatelhet, vagy kiléphet (a projekt gazdájának döntése, 2026-12-11; részletek lent). Ha a játék a kiesésével ér véget (egy játékos maradt), az eredménytáblát kapja.
 2. **Minden kiesésnél** a játék megáll, és megkérdezi a bent maradtakat: „X kiesett. Folytatjátok a játékot?” (`FOLYTATÁS` / `BEFEJEZÉS`). A többség dönt; egyenlőségnél vége; aki 30 mp-ig nem szavaz, az folytatásnak számít.
 3. Ha **csak egy játékos maradt**, a játék automatikusan véget ér.
 4. A végén az eredménytábla az **összes** játékost (a kiesetteket is) a **pillanatnyi pénz** szerint rangsorolja; egyenlőségnél a több túlélt nap dönt. Oszlopok: helyezés, név, pénz, túlélt napok, CO₂ %, kiesett-e.
-5. Aki a `KILÉPÉS` gombbal végleg kilép, kiesettnek számít a kilépéskori értékeivel.
+5. Aki a `KILÉPÉS` gombbal kilép, **nem esik ki** (a projekt gazdájának döntése, 2026-12-11; korábban kiesettnek számított volna): a cége tovább termel, a rangsorban a többiekkel együtt szerepel, és amíg a szoba létezik, visszatérhet.
 
 **Megvalósítva (2026-12-11):**
 - **Megállás:** ha egy cég eléri a 20%-ot, és legalább két játékos marad versenyben, a játék minden böngészőben **ugyanannál a ticknél** megáll (a szimuláció maga áll meg, nem az óra). Az első böngésző, amely odaér, megnyitja a szavazást: `rooms/{kód}/outs/{tick} = { by, players: { uid: true }, n, at }`, a szavazatok `outBallots/{tick}/{uid} = { yes, at }` (igen = `FOLYTATÁS`). `n` a versenyben lévő, a játékban jelen lévő játékosok száma. Az óra a kiesés tickjénél áll, amíg a szavazás el nem dől (`session/timeline.js`).
@@ -128,7 +130,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
     - A barát meghívása szobába: [lobby](./new-game.md#lobby) (2026-12-11).
     - **Elküldött kérések (2026-12-11):** a `BARÁTOK` ablakban `ELKÜLDÖTT KÉRÉSEK (n)` szakasz, soronként a címzett, `válaszra vár` és `VISSZAVON`. Elfogadáskor, elutasításkor és tiltáskor a sor eltűnik; a visszavont kérés a címzettnél is eltűnik.
 - **Szobák:** létrehozás (név, láthatóság, 2–8 játékos, seed), meghívás barátnak vagy kóddal/linkkel, gyors játék, nyilvános szobalista, lobby „kész” jelzéssel ([új játék képernyő és lobby](./new-game.md#többjátékos-fül)).
-  - **Most (2026-12-08):** létrehozás seeddel és láthatósággal (nyilvános / privát), csatlakozás kóddal (nyilvános és privát szobához is), a nyilvános lobbyk görgethető, élő listája, lobby a létrehozó indításával. A létrehozó kilépése vagy lapjának bezárása megszünteti a szobát.
+  - **Megvalósítva (2026-12-11):** létrehozás névvel, létszámmal (2–8), seeddel és láthatósággal; csatlakozás kóddal, szobalinkkel (`?room=KÓD`) vagy a nyilvános listából; gyors játék; meghívó barátnak (felugró üzenet); lobby `KÉSZ` jelzéssel, kirúgással, indítás legalább 2 játékossal. A seed a lobbyban **nem** módosítható (a projekt gazdájának döntése). A létrehozó kilépése vagy lapjának bezárása megszünteti a szobát. Részletek: [új játék képernyő és lobby](./new-game.md#többjátékos-fül).
 - **Legfeljebb 10 szoba egyszerre (jóváhagyva, 2026-12-08):** lobbyk és futó játékok együtt. Ha mind foglalt, a `SZOBA LÉTREHOZÁSA` hibaüzenetet ad (`Mind a 10 szoba foglalt. Csatlakozz egyhez a listából, vagy próbáld újra később.`); meglévő szobához csatlakozni ilyenkor is lehet. A korlátot a jogosultsági szabályok őrzik (10 szobahely, `slots/0..9`), nem csak a felület.
 - **Az üres szoba törlődik (jóváhagyva, 2026-12-08):** ha mindenki kilépett, a szoba a naplójával, hash-eivel és listabejegyzésével együtt törlődik, a helye felszabadul. Üres a szoba, ha:
   - a lobbyban nincs játékos, vagy a létrehozó kilépett belőle (vagy bezárta a lapját): ez azonnal törli;
@@ -141,7 +143,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 - **Megvalósítva (2026-12-11):** a játékos profilja megjegyzi a futó játéka szobakódját (`profiles/{uid}/game`), így bármelyik böngészőből és gépről vissza lehet térni ugyanazzal a Google-fiókkal. Az oldal újratöltése, a kapcsolat megszakadása vagy egy másik gépen való belépés után az `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` fülön a nyilvános szobák felett sáv jelenik meg: `A(Z) KÓD JÁTÉKOD MÉG FUT` és `VISSZATÉRÉS A JÁTÉKBA`. Ugyanez a szobakóddal is működik.
 - A visszatérő böngésző a legutóbbi érvényes ellenőrzőpontból indul (ha még nincs, a seedből), csak az utána következő naplót olvassa, és gyorsítva utoléri a szobát.
-- A `KILÉPÉS A FŐMENÜBE` gomb végleges: utána a játék nem kínálja fel a visszatérést, és kóddal sem lehet visszalépni.
+- **A `KILÉPÉS A FŐMENÜBE` után is vissza lehet térni (a projekt gazdájának döntése, 2026-12-11), amíg a szoba létezik:** a profil továbbra is megjegyzi a játékot, így a fülön ott a `VISSZATÉRÉS A JÁTÉKBA` sáv, és kóddal is vissza lehet lépni. Ha utolsóként lép ki (senki sem marad bent), a szoba törlődik, és nincs hová visszatérni. A játék vége (eredménytábla) után a profil elfelejti a játékot. A kilépés előtti kérdés ezt írja: `… Visszatérhetsz, amíg a szoba létezik …`.
 - **Chat:** szobachat (lobby és játék), max. 200 karakter, 1 üzenet/mp. **Közvetlen (privát) üzenet nincs (a projekt gazdájának döntése, 2026-12-11).**
   - **Megvalósítva (2026-12-11):**
     - **Egy beszélgetés:** nincs külön lobby chat (a projekt gazdájának döntése, 2026-12-11). A szoba chatje a lobbyban indul, és a játékban ugyanaz folytatódik.
@@ -158,6 +160,37 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
     - **Mi nincs a listán:** a népcsoportok neve és az enyhe szavak, hogy ne akadjanak fenn rendes mondatok. A listák a `game/src/net/profanity.js` fájlban bővíthetők.
     - **Ismert korlát:** az összevont betűk miatt az „ass” nem szűrhető (az „as”-sal esne egybe), és Niger ország neve is csillagos lesz (a „nigger” normalizált alakja).
 
+## Adatvédelem: fiók törlése
+
+**Megvalósítva (2026-12-11, 10. fázis):** a fiók és minden adata a játékból törölhető. Saját szerver nincs, így a böngésző végzi (`game/src/net/account.js`, `net/connection.js` `deleteAccount`).
+- **Hol:** a jobb felső sarokban a névre kattintva nyíló `JÁTÉKOSNEVED` ablakban `FIÓK TÖRLÉSE` (piros). Utána megerősítő ablak: `TÖRLÖD A FIÓKODAT?`, mi törlődik, `MÉGSE` / `VÉGLEGES TÖRLÉS`. Az első névválasztáskor a gomb nincs ott.
+- **Menete:**
+  1. A Google felugró ablakban megerősítteti a fiókot (a Firebase a fiók törléséhez friss belépést kér). Ha a játékos bezárja, semmi sem törlődik (`A megerősítő ablak bezárult: semmi sem törlődött.`).
+  2. Ha a játékos egy futó játékban van, kilép belőle (a cége a többi játékos gépén tovább fut, amíg a szoba él).
+  3. Egyetlen írással törlődik: a profil és a név#címke (a név újra szabad lesz), a felhős mentések, az online állapot, a barátságok **mindkét oldala**, a küldött és kapott barátkérések mindkét oldala, a tiltásai, a kapott meghívók és a barátainak küldött meghívók.
+  4. Végül a belépési (Firebase Auth) fiók. A képernyő kijelentkezett állapotba vált: `A fiókod és minden adata törlődött.`
+- **Ami marad:** más játékos tiltása erről a fiókról (a másik játékos adata, csak az azonosító van benne), és a még élő szobák naplója, chatje, hash-ei, játékoslistája; ezek a szobával együtt törlődnek, amikor mindenki kilépett.
+- Közvetlen üzenet nincs, így azt nem kell törölni.
+
+## Üzemeltetés: költség és kapcsolatok
+
+**Becslés (2026-12-11, 10. fázis):** a Realtime Database ingyenes (Spark) csomagjának korlátai: **100 egyidejű kapcsolat**, 1 GB tárolt adat, havi 10 GB letöltés.
+- **Kapcsolatok:** minden bejelentkezett böngészőlap, amely a Firebase-t megnyitotta (`ÚJ JÁTÉK` képernyő, lobby, többjátékos játék), egy kapcsolat. A 10 szoba × 8 játékos 80 kapcsolat, a menükben lévőkkel együtt a 100 elérhető. Ha betelt, az új böngésző nem kapcsolódik (a játék kapcsolódási hibát mutat), a bent lévők tovább játszanak. A fizetős (Blaze) csomagban adatbázisonként 200 000 a korlát.
+- **Letöltés:** a böngészők csak a saját szobájuk naplóját, szavazásait, napi hash-eit és chatjét követik; az ellenőrzőpontot (kb. 13 KB) csak a visszaálló vagy visszatérő böngésző tölti le. Egy parancs kb. 150 bájt. Ha egy 8 fős szobában mindenki percenként kb. 2 parancsot ad, a napló óránként kb. 150 KB, amit mind a 8 böngésző letölt: kb. **1,5 MB szobánként és óránként**. A havi 10 GB így kb. 6 000 teli szoba-óra.
+- **Tárolás:** egy szoba óránként kb. 0,5 MB-ot ír (napló és 30 ellenőrzőpont); ez a szobával együtt törlődik. A felhős mentések fiókonként legfeljebb 10 × kb. 50 KB.
+- **Figyelés (a projekt gazdájának teendője, élesítés előtt):**
+  - Firebase konzol → Realtime Database → **Használat** (Usage) lap: egyidejű kapcsolatok, tárolt adat, letöltés; érdemes hetente ránézni, és bármelyik korlát 80%-ánál dönteni a fizetős csomagról.
+  - A tényleges forgalom mérése egy játék közben: `npx --yes firebase-tools@latest database:profile` (a valódi projekten, csak olvas).
+  - Fizetős csomagnál: költségkeret-riasztás (Google Cloud Billing → Budgets & alerts) és a Cloud Monitoringban riasztás az aktív kapcsolatok számára.
+- A becslést az első éles játékok után a `database:profile` mérésével ellenőrizni kell.
+
+## Nyitott kérdések (2026-12-11)
+
+1. ~~Kilépés és visszatérés~~ – eldöntve 2026-12-11: a gombbal kilépett is visszatérhet, amíg a szoba létezik ([visszatérés](#visszatérés-egy-futó-játékba)).
+2. ~~A kilépő kiesik-e?~~ – eldöntve 2026-12-11: nem esik ki, a cége tovább termel, nyerhet is ([távollét](#távollét)).
+3. ~~Ha senki nincs jelen~~ – eldöntve 2026-12-11: elég, ha egy játékos bent van; ha mindenki kilépett, a szoba megszűnik ([távollét](#távollét)).
+4. **Egy játékos egyszerre egy szobában (javaslat, [új játék](./new-game.md#belépve)).** Nincs kikényszerítve: egy játékos több lobbyban is lehet egyszerre.
+
 ## Helyi tesztelés
 
 - A `game/` mappában az **`npm run dev`** (régi neve `npm run mp`, az is működik) egy terminálban elindítja a Firebase-emulátort (Auth 9099, Realtime Database 9000, felület 4000; Java 11+ kell) és a játékot (`npm run dev:game`). Ha az emulátor már fut, csak a játékot indítja; ha a `.env.local`-ban nincs `VITE_FIREBASE_EMULATOR=1`, vagy az emulátor nem indul el (pl. nincs Java), a játék emulátor nélkül indul. Ctrl+C mindkettőt leállítja.
@@ -165,6 +198,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - Külön is indítható: `npm run emulators`, majd `npm run dev:game`.
 - Két böngészőlapban vagy két gépen: `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` → az egyikben `SZOBA LÉTREHOZÁSA`, a másikban csatlakozás a listából vagy a kóddal, aztán `JÁTÉK INDÍTÁSA`.
 - **`npm run nettest`** (futó emulátor mellett): két-három kliens a szobákat, a nyilvános listát, a láthatóságot, a parancsnaplót és a jogosultsági szabályokat ellenőrzi, és hogy a két kliens állapota ugyanannál a ticknél ugyanazt a hash-t adja.
+- **`npm run rulestest`** (futó emulátor mellett, 2026-12-11): a jogosultsági szabályok csomópontonként (minden felső szintű csomópont és a szoba minden ága): ki olvashatja és írhatja, és hogy idegen, más szoba játékosa vagy névtelen fiók nem; továbbá a fiók törlése. A `database.rules.json` minden módosítása után ezt és a `nettest`-et is futtatni kell.
 - A Firebase-beállítások helye `game/.env.local` (minta: `game/.env.example`); a `VITE_FIREBASE_EMULATOR=1` az emulátorra kapcsol. A jogosultsági szabályok a gyökér `database.rules.json`-jában vannak; az emulátor ezeket használja.
 
 ## Éles változat

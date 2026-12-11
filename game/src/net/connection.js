@@ -160,6 +160,34 @@ export async function signOut() {
 }
 
 /**
+ * Deletes the signed-in account and all of its data (net/account.js). Google confirms the account first (a fresh
+ * sign-in in a popup, which Firebase needs to delete an account), then the data goes, then the Auth account.
+ * AuthError 'popup': the confirmation was closed, nothing was deleted; 'failed': otherwise.
+ */
+export async function deleteAccount() {
+  const { A, auth } = await firebase();
+  const user = auth.currentUser;
+  if (!user) throw new AuthError('signedOut');
+  try {
+    await A.reauthenticateWithPopup(user, new A.GoogleAuthProvider());
+  } catch (e) {
+    const code = String(e?.code ?? '');
+    console.warn('[auth] confirming the account failed:', code || e);
+    throw new AuthError(code.includes('popup') || code.includes('cancelled') ? 'popup' : 'failed', code);
+  }
+  const net = await connect();
+  writePresence = null;   // the status must not be written back while the data goes
+  const { eraseAccountData } = await import('./account.js');
+  try {
+    await eraseAccountData(net);
+    await A.deleteUser(user);
+  } catch (e) {
+    console.warn('[auth] deleting the account failed:', e?.code || e);
+    throw new AuthError('failed', String(e?.code ?? ''));
+  }
+}
+
+/**
  * The database connection of the signed-in player. AuthError 'signedOut' without a Google account.
  * @returns {Promise<Connection>}
  */
