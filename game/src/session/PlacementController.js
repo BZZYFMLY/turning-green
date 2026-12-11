@@ -89,16 +89,25 @@ export class PlacementController {
   place(ndc, keepPlacing) {
     const slug = this.slug;
     if (!slug) return;
-    let res;
+    let res, pose = null;
     if (isAttachment(slug)) {
       const host = this.hostUnder(ndc)?.id;
+      const chk = this.sim.canAttach(slug, host);
+      // Refused here at once (multiplayer would send it and learn it a second later).
+      if (!chk.ok) { this.session.toast(reasonText(chk.reason), 'bad'); return; }
+      pose = this.world.slotPose(chk.host, chk.slot, slug);
       res = this.session.command({ type: 'build', slug, i: 0, j: 0, ...(host ? { host } : {}) });
     } else {
       const a = this.world.anchorUnder(ndc.x, ndc.y, slug, this.rot);
       if (!a) return;
+      const chk = this.sim.canPlace(slug, a.i, a.j, this.rot);
+      if (!chk.ok) { this.session.toast(reasonText(chk.reason), 'bad'); return; }
+      pose = this.world.poseAt(slug, a.i, a.j, this.rot);
       res = this.session.command({ type: 'build', slug, i: a.i, j: a.j, r: this.rot });
     }
     if (!res.ok) { this.session.toast(reasonText(res.reason), 'bad'); return; }
+    // Multiplayer: the command runs about a second later; until then the building is shown as placed.
+    if (res.pending && res.key && pose) this.world.pending.add(res.key, slug, pose);
     this.session.emit('placed', slug);
     if (keepPlacing) this.update(ndc); else this.stop();
   }

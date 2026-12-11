@@ -237,7 +237,8 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
   - **`ELFOGAD`:** a játékos kilép a mostani képernyőről (játékból a menübe, lobbyból a szobából), az új játék képernyő `TÖBBJÁTÉKOS` fülére kerül, és csatlakozik a szobához, amely a lobbyját nyitja. Ha a szoba közben megtelt vagy elindult, a fül a szokásos hibát mutatja.
   - **`ELUTASÍT`:** törli a meghívót, és bezárja az üzenetet.
   - **Adatok és szabályok:** `invites/{címzett}/{küldő} = { code, at }`. Csak barát küldheti, és csak egy olyan szobába, amelynek ő maga játékosa, és amely még lobby állapotú. A 10 percnél régebbi meghívó nem jelenik meg (a címzett törli).
-- A chat, a `KÉSZ` jelzés, a link másolása, a seed módosítása a lobbyban és a kirúgás még nincs meg.
+- **Szobachat (2026-12-11):** a lobby jobb oldalán `SZOBACHAT` oszlop; ugyanaz a beszélgetés folytatódik a játékban ([többjátékos spec](./multiplayer.md#közösség)). A lobby tartalma legfeljebb 680 px széles, így a `BARÁT MEGHÍVÁSA` és a `JÁTÉK INDÍTÁSA` gomb közelebb van a többi elemhez.
+- A `KÉSZ` jelzés, a link másolása, a seed módosítása a lobbyban és a kirúgás még nincs meg.
 
 ```
    „Zöld völgy”      Kód: K7Q2MD [MÁSOL]  [LINK MÁSOLÁSA]        Seed: 991204 [🎲]

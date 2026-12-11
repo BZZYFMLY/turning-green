@@ -2,7 +2,7 @@
 
 > **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/multiplayer-plan.md).
 >
-> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is (2026-12-11-ig névtelen belépéssel, azóta Google-fiókkal): szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba; **2026-12-11-től** Google-belépés, profil (név#címke és szín) és a választott nevek a lobbyban és a játékban. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. Hátra van: szavazások (sebesség, szünet, kiesés), a „vitatott” jelzés az eredménytáblán, chat, meghívók. **2026-12-11-től** barátok és online állapot. Lásd [Helyi tesztelés](#helyi-tesztelés).
+> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is (2026-12-11-ig névtelen belépéssel, azóta Google-fiókkal): szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba; **2026-12-11-től** Google-belépés, profil (név#címke és szín) és a választott nevek a lobbyban és a játékban. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. Hátra van: a kiesés utáni szavazás, a „vitatott” jelzés az eredménytáblán. **2026-12-11-től** barátok és online állapot, meghívó barátnak, sebesség- és szünetszavazás, szobachat (a lobbyban indul, a játékban folytatódik), építés visszajelzése. Lásd [Helyi tesztelés](#helyi-tesztelés).
 
 Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Technológiai stack](./tech-stack.md) · [Főmenü](./main-menu.md) · [Pause menü](./pause-menu.md) · [Irányítópult](./dashboard.md)
 
@@ -43,7 +43,25 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - **Nincs mentés (jóváhagyva, 2026-12-11):** a többjátékos játékot nem lehet menteni, a pause menüben nincs `MENTÉS` gomb. A `KILÉPÉS A FŐMENÜBE` csak azt kérdezi, hogy a játékos biztosan kilép-e (`MÉGSE` / `KILÉPÉS`), a mentésre nem ([pause menü](./pause-menu.md#többjátékos-módban)).
 - **Sebességváltás (1×/2×/5×), közös szünet és folytatás szavazással:** bármelyik bent lévő játékos javasolhatja; 20 mp a szavazásra **(javaslat)**; **aki nem szavaz, igennel szavaz**; a bent lévők többsége kell; egyenlőségnél marad a régi állapot. Egyszerre egy szavazás fut; a kiesés utáni szavazás elsőbbséget kap.
 - Ha egy játékos kapcsolata megszakad, a játék legfeljebb 60 mp-re megáll **(javaslat)**, aztán folytatódik nélküle.
-- **Most:** a szavazás még nincs meg, ezért többjátékos módban a játék mindig **1×** sebességgel megy, és nem lehet megállítani. A sebesség- és szünetgombok (és az 1/2/3 billentyű) helyett üzenet jelenik meg: `Többjátékos módban egyelőre 1× sebességgel megy a játék…`. A pause menü megnyitása nem állítja meg a játékot. A játékidő a szerver órájából számolódik a szoba indításától, így minden böngészőben ugyanott tart.
+- **Megvalósítva (2026-12-11, a projekt gazdájának kérésére):**
+  - **Javaslat:** a HUD sebességgombja (1×/2×/5×), a szünet/folytatás gombja, valamint az 1/2/3 billentyű többjátékos módban **szavazást indít**, nem vált azonnal. A javasló üzenetet kap: `Szavazás indítva…`. A már futó sebességre nem lehet javasolni, és kiesett játékos nem javasolhat.
+  - **A szavazóablak:** a HUD-sáv alatt, középen, mindenkinél: `Név#1234 javasolja: 5× sebesség` (vagy `szünet` / `folytatás`), az eddigi szavazatok (`1 igen, 0 nem (2 játékosból)`), a hátralévő idő, és aki még nem szavazott, annak `NEM` / `IGEN` gomb. A javasló szavazata igen.
+  - **Döntés:** a szavazók száma a javaslatkor a játékban lévő, ki nem esett játékosok száma. Elfogadva, ha az igenek több mint a fele; elutasítva, ha a nemek legalább a fele (egyenlőségnél marad a régi). 20 mp után a hiányzó szavazatok igennek számítanak. Az eredményről mindenki üzenetet kap (`Elfogadva: 5× sebesség` / `Elutasítva: szünet (X javaslata)`).
+  - **Hatás:** a döntés pillanata után 1,5 mp-cel, mindenkinél ugyanattól a tickből. Az idő minden böngészőben a szoba indításából és az elfogadott szavazásokból számolódik (`session/timeline.js`). Szünetben a HUD `SZÜNET` feliratot mutat, és az épületek animációja is áll.
+  - **Egyszerre egy:** a következő szavazás csak az előző után 21,5 mp-cel indulhat. Ha valaki közben javasolna, üzenetet kap: `Már fut egy szavazás`.
+  - **Adatok és szabályok:** `rooms/{kód}/voteSeq`, `votes/{k} = { by, kind, value, n, at }`, `ballots/{k}/{uid} = { yes, at }`. Csak a szoba játékosai írhatják. Egy játékos egyszer szavazhat, és csak a 20 mp-en belül.
+  - **A parancsok ideje:** egy parancs akkor számít, ha a tickje a szoba órája szerint a beírás pillanatában (`at`, szerveridő) még előttünk volt. Ezt korábban a szabályok ellenőrizték 1× sebességre, most minden böngésző maga dönti el, ugyanúgy, és a késve írt parancsot mindenki kihagyja.
+  - **Nincs meg még:** a kiesés utáni szavazás és az elsőbbsége, valamint a 60 mp-es várakozás kapcsolatvesztéskor.
+- A pause menü megnyitása nem állítja meg a játékot.
+
+### Építés visszajelzése
+
+**Megvalósítva (2026-12-11, a projekt gazdájának kérésére):** a lerakott épület parancsa a hálózattól függően kb. 1 mp múlva fut le. Addig a játékos nem marad visszajelzés nélkül:
+- **Ellenőrzés helyben:** kattintáskor a játék helyben ellenőrzi a helyet és a pénzt, mint egyjátékos módban. Ha nem jó, azonnal üzenet jön, és a parancs el sem megy.
+- **Megjelenés:** az épület valódi modellje azonnal megjelenik a helyén, 500 ms alatt 20%-ról teljes átlátszatlanságra nő, utána úgy áll, mintha már felépült volna. Ugyanez érvényes a rátétekre (kotró, járművek) is.
+- **Engedély:** amikor a parancs lefut, a helyére a valódi épület kerül.
+- **Elutasítás:** ha a parancs elbukik (közben más foglalta el a helyet, elfogyott a pénz, a szerver elutasította, vagy túl későn ért oda), az épület pirosra vált, 200 ms alatt elhalványul, és üzenet jelenik meg az okkal.
+- **Válasz nélkül:** ha 15 mp alatt sem jön válasz, az épület ugyanígy eltűnik.
 
 ## Távollét
 
@@ -115,7 +133,15 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - **Megvalósítva (2026-12-11):** a játékos profilja megjegyzi a futó játéka szobakódját (`profiles/{uid}/game`), így bármelyik böngészőből és gépről vissza lehet térni ugyanazzal a Google-fiókkal. Az oldal újratöltése, a kapcsolat megszakadása vagy egy másik gépen való belépés után az `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` fülön a nyilvános szobák felett sáv jelenik meg: `A(Z) KÓD JÁTÉKOD MÉG FUT` és `VISSZATÉRÉS A JÁTÉKBA`. Ugyanez a szobakóddal is működik.
 - A visszatérő böngésző a legutóbbi érvényes ellenőrzőpontból indul (ha még nincs, a seedből), csak az utána következő naplót olvassa, és gyorsítva utoléri a szobát.
 - A `KILÉPÉS A FŐMENÜBE` gomb végleges: utána a játék nem kínálja fel a visszatérést, és kóddal sem lehet visszalépni.
-- **Chat:** szobachat (lobby és játék), közvetlen üzenet barátok között; max. 200 karakter, 1 üzenet/mp. **Kötelező trágárságszűrő:** a trágár szavak csillagozva jelennek meg, trágár játékosnév nem választható. A közvetlen üzenetek **30 napig** maradnak meg.
+- **Chat:** szobachat (lobby és játék), max. 200 karakter, 1 üzenet/mp. **Közvetlen (privát) üzenet nincs (a projekt gazdájának döntése, 2026-12-11).**
+  - **Megvalósítva (2026-12-11):**
+    - **Egy beszélgetés:** nincs külön lobby chat (a projekt gazdájának döntése, 2026-12-11). A szoba chatje a lobbyban indul, és a játékban ugyanaz folytatódik.
+    - **A lobbyban:** `SZOBACHAT` oszlop a képernyő jobb oldalán (240–300 px széles). A `BARÁTOK MEGHÍVÁSA` ablak alatt a mező el van rejtve.
+    - **A játékban:** a HUD összecsukható játékoslistájában, a játékosnevek alatt. A lista többjátékos módban szélesebb (300 px).
+    - **Üzenetek:** a küldő profilképe (nincs név), alatta az időpont (`14:05`) és a szöveg. A legújabb van alul; görgővel lehet a régebbiekhez görgetni, a `▾` gomb visszaugrik a legújabbhoz. A szoba utolsó 50 üzenete látszik.
+    - **Írás:** a lista alján lévő mezőbe, Enterrel lehet küldeni. A mező menük és az irányítópult alatt el van rejtve. Összecsukott listánál a fejléc mutatja az olvasatlan üzeneteket: `JÁTÉKOSOK · 3 új`.
+    - **Adatok és szabályok:** `rooms/{kód}/chat/{id} = { uid, body, at }`, `chatAt/{uid}`. Csak a szoba játékosai írhatják; 1–200 karakter, legfeljebb 1 üzenet/mp. A trágár szavak megjelenítéskor csillagozva látszanak. A kiesett játékos is írhat.
+  - **Kötelező trágárságszűrő:** a trágár szavak csillagozva jelennek meg, trágár játékosnév nem választható.
 
 ## Helyi tesztelés
 
@@ -132,7 +158,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - **A jogosultsági szabályok változtak (2026-12-11):** a napi szavazat `{ h, m }` lett, és új az `checkpoints` csomópont. Az éles projektben ezek csak a `firebase deploy --only database` után működnek; addig az éles változatban a szavazatokat és az ellenőrzőpontokat a szerver elutasítja (a játék fut, de nincs visszaállás).
 - A GitHub Pages build a repó **változóiból** (Settings → Secrets and variables → Actions → Variables: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`) kapja a Firebase-beállításokat. Ezek nem titkok: a projektet azonosítják, a hozzáférést a szabályok védik. Ahol nincsenek beállítva (pl. egy másik fork), a játék egyjátékos marad.
 - Projekt: `turning-green-game`, Realtime Database `europe-west1`. A szabályokat (`database.rules.json`) a `firebase deploy --only database` teszi ki; csak a projekt gazdájának kérésére.
-- **Ismert korlátok (2026-12-11):** fix 1× sebesség szünet nélkül; a háttérbe tett lapon a játék nem fut (visszatéréskor utoléri a szobát); legfeljebb 10 szoba × 8 játékos; az ingyenes (Spark) csomag legfeljebb 100 egyidejű kapcsolatot enged.
+- **Ismert korlátok (2026-12-11):** a háttérbe tett lapon a játék nem fut (visszatéréskor utoléri a szobát); legfeljebb 10 szoba × 8 játékos; az ingyenes (Spark) csomag legfeljebb 100 egyidejű kapcsolatot enged.
 
 ## Elfogadási feltételek
 

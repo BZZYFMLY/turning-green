@@ -3,11 +3,13 @@
 // but a command goes into the room's command log, rooms/{code}/log/{pushId} = { uid, cmd, tick, at }.
 // Every browser applies every entry in its `tick`; entries of one tick run in push-key order, so the order is the
 // same everywhere. The writer chooses the tick: its current tick + K (K = 1 s), the time the entry has to reach
-// every browser. The rules accept the entry only if that tick is 0.2–5 s ahead of the server's clock, so nobody can
-// write a command into the past. (A server timestamp cannot be used for this: the writer's own browser keeps its
-// local estimate of it, which differs from the stored value by a few ms, so the writer would pick another tick.)
+// every browser. An entry is applied only if its tick is ahead of the room's clock at the server time it was written
+// (`at`), so nobody can write a command into the past: every browser skips a late entry the same way
+// (session/timeline.js onTime). (The tick itself cannot be the server's: the writer's own browser keeps its local
+// estimate of the timestamp, which differs from the stored value by a few ms, so the writer would pick another tick.)
 // The game time is the server's clock since the room's start (rooms/{code}/meta/startAt, a few seconds after START):
-// one tick per 100 ms, at speed 1×, with no pause (speed and pause become votes later). A browser that falls behind
+// one tick per 100 ms at 1×; speed (1×/2×/5×) and pause change by votes of the players (net/votes.js), which every
+// browser turns into the same clock segments (session/timeline.js). A browser that falls behind
 // (a slow tab, a late join) catches up by running the log fast. At the end of every game day it writes its state
 // vote, { h: state hash, m: median money }, to rooms/{code}/hashes/{day}/{uid}; session/consensus.js decides the valid
 // hash once every player in the room (rooms/{code}/online) voted, or VOTE_WAIT_MS after the day's end (a tab in the
@@ -15,19 +17,18 @@
 // state as a checkpoint (net/checkpoints.js); a browser with another hash calls onDesync(day, hash), and the session
 // restores the checkpoint. A browser that starts from a checkpoint (returning to the game, a restart) gets a
 // simulation already at the checkpoint's tick and reads only the log entries after it.
-// An entry that arrives after its tick already ran here (more than K late), or one that the server refused after it
-// ran here, means this browser no longer matches the others: onStale(tick) restarts the game from the latest valid
+// An entry that arrives (on time) after its tick already ran here, or one that the server refused after it ran here, means this browser no longer matches the others: onStale(tick) restarts the game from the latest valid
 // checkpoint before that tick (or the seed) and replays the log from there.
 import { parseCommand } from '../sim/commands.js';
 import { runLog, tickOf, canonicalJson, hash53, TICK, TICKS_PER_DAY } from '../sim/replay.js';
 import { markOnline, leaveGame } from '../net/rooms.js';
 import { writeCheckpoint } from '../net/checkpoints.js';
 import { decideDay, medianMoney } from './consensus.js';
+import { buildTimeline, tickAt, segmentAt, onTime, delayTicks, VOTE_GAP_MS, VOTE_MS } from './timeline.js';
+import { proposeVote, castBallot } from '../net/votes.js';
 
-/** Real milliseconds per tick (1× speed). database.rules.json uses the same 100. */
+/** Real milliseconds per tick (1× speed). */
 export const TICK_MS = Math.round(TICK * 1000);
-/** K = 1 s in ticks: the time an entry has to reach every browser before it is applied. */
-export const DELAY_TICKS = Math.round(1 / TICK);
 /** Most ticks run in one frame while catching up (about 5 game minutes). */
 const MAX_CATCHUP = 3000;
 /** A day is decided with the votes there are this long after its end, even if a player in the room has not voted. */
@@ -36,6 +37,15 @@ export const VOTE_WAIT_MS = 120000;
 const VOTE_FOLLOW_MS = 300000;
 /** Between the uploads of the browsers with the valid hash, in their player order (usually only the first uploads). */
 const UPLOAD_STAGGER_MS = 2000;
+
+/** A database list (an array, or an object with keys 0, 1, …) as an array by index. @param {any} v @returns {any[]} */
+function byIndex(v) {
+  if (!v) return [];
+  if (Array.isArray(v)) return v;
+  const out = [];
+  for (const [k, x] of Object.entries(v)) if (/^\d+$/.test(k)) out[Number(k)] = x;
+  return out;
+}
 
 /** The database cannot store Infinity ("sell everything"): it travels as the string 'inf'. */
 const encode = (cmd) => Object.fromEntries(Object.entries(cmd).map(([k, v]) => [k, v === Infinity ? 'inf' : v]));
@@ -49,7 +59,11 @@ const decode = (cmd) => (cmd && typeof cmd === 'object' ? Object.fromEntries(Obj
  *   checkpoint: the game starts from this state instead of the seed; notice: a HUD message once the game is open;
  *   restoredDay: the last day this browser restored to the majority's state (no second restore for it)
  * @typedef {{ onRejected?: (reason: string) => void, onStale?: (tick: number) => void,
- *   onDesync?: (day: number, hash: string) => void }} LedgerHooks
+ *   onDesync?: (day: number, hash: string) => void,
+ *   onSettled?: (key: string, ok: boolean) => void,
+ *   onVoteResult?: (vote: import('./timeline.js').Vote, verdict: import('./timeline.js').Verdict) => void }} LedgerHooks
+ * @typedef {{ k: number, vote: import('./timeline.js').Vote, yes: number, no: number, mine: boolean | null,
+ *   endsAt: number }} OpenVote  mine: this player's ballot (null: not voted)
  */
 
 export class LedgerDriver {
@@ -63,7 +77,7 @@ export class LedgerDriver {
     this.game = game;
     this.net = game.conn;
     this.hooks = hooks;
-    /** @type {(import('../sim/replay.js').LogEntry & { key: string })[]} sorted by tick, then key */
+    /** @type {(import('../sim/replay.js').LogEntry & { key: string, at?: number, used?: boolean })[]} sorted by tick, then key; used: it counted when it ran */
     this.log = [];
     this.keys = new Set();
     /** the smallest tick of an entry that arrived after its tick ran here (Infinity: none) */
@@ -83,6 +97,16 @@ export class LedgerDriver {
     /** this browser is more than a few ticks behind the room's clock */
     this.catchingUp = true;
     this.disposed = false;
+    /** @type {import('./timeline.js').Vote[]} speed and pause votes, by k */
+    this.votes = [];
+    /** @type {import('./timeline.js').Ballots[]} */
+    this.ballots = [];
+    this.timeline = buildTimeline(game.startAt, [], []);
+    this.timelineKey = '';
+    /** votes whose result was already told (or decided before this browser came) */
+    this.told = -1;
+    /** a proposal or ballot of this browser on its way */
+    this.sending = false;
 
     const { D, db } = this.net;
     this.logRef = D.ref(db, `rooms/${game.code}/log`);
@@ -93,6 +117,7 @@ export class LedgerDriver {
       const k = this.log.findIndex((e) => e.key === s.key);
       if (k < 0) return;
       if (this.log[k].tick <= tickOf(this.sim)) this.staleTick = Math.min(this.staleTick, this.log[k].tick);
+      if (this.log[k].uid === this.net.uid) this.hooks.onSettled?.(/** @type {string} */ (s.key), false);
       this.log.splice(k, 1);
       this.keys.delete(s.key);
     };
@@ -106,23 +131,126 @@ export class LedgerDriver {
         this.onlineKnown = true;
         for (const check of [...this.dayChecks]) check();
       }),
+      // The writer's own entry first has a local estimate of `at`; the server's value follows.
+      D.onChildChanged(logQuery, (s) => this.retime(s.key, s.val())),
+      D.onValue(D.ref(db, `rooms/${game.code}/votes`), (s) => { this.votes = byIndex(s.val()); this.refreshTimeline(); }),
+      D.onValue(D.ref(db, `rooms/${game.code}/ballots`), (s) => { this.ballots = byIndex(s.val()); this.refreshTimeline(); }),
     ];
-    // The listener delivers the log written so far first; the game runs once that has arrived.
-    D.get(logQuery).then((snap) => {
+    // The listener delivers the log written so far first; the game runs once that and the votes have arrived.
+    Promise.all([
+      D.get(logQuery),
+      D.get(D.ref(db, `rooms/${game.code}/votes`)),
+      D.get(D.ref(db, `rooms/${game.code}/ballots`)),
+    ]).then(([snap, votes, ballots]) => {
       snap.forEach((c) => { this.add(c.key, c.val()); });
+      this.votes = byIndex(votes.val());
+      this.ballots = byIndex(ballots.val());
+      this.refreshTimeline();
+      this.told = this.timeline.verdicts.length - 1 - (this.timeline.open ? 1 : 0);
       this.ready = true;
     }).catch(() => { this.hooks.onRejected?.('offline'); });
   }
 
   /** The tick the room's clock is at now. */
-  get clockTick() { return Math.floor((this.net.serverNow() - this.game.startAt) / TICK_MS); }
+  get clockTick() { return tickAt(this.timeline.segments, this.net.serverNow()); }
+
+  /** The clock's speed and pause now. */
+  get clock() { return segmentAt(this.timeline.segments, this.net.serverNow()); }
+
+  /** An entry counts: it was written before its tick (every browser decides it the same way). @param {any} e */
+  onTime(e) { return typeof e.at === 'number' && onTime(this.timeline.segments, e.at, e.tick); }
+
+  /**
+   * Rebuilds the clock from the votes. If that changes whether an entry that already ran counts, this browser
+   * replays from there. Tells the results of newly decided votes.
+   */
+  refreshTimeline() {
+    const tl = buildTimeline(this.game.startAt, this.votes, this.ballots, this.net.serverNow());
+    const key = tl.segments.map((s) => `${s.t0}:${s.tick0}:${s.speed}:${s.paused}`).join(',');
+    this.timeline = tl;
+    if (key !== this.timelineKey) {
+      this.timelineKey = key;
+      this.recheck();
+    }
+    const seg = this.clock;
+    this.sim.setSpeed(seg.speed);
+    this.sim.setPaused(seg.paused);
+    if (!this.ready) return;
+    for (let k = this.told + 1; k < tl.verdicts.length; k++) {
+      const v = tl.verdicts[k];
+      if (!v) break;
+      this.told = k;
+      this.hooks.onVoteResult?.(this.votes[k], v);
+    }
+  }
+
+  /** The entries that already ran here and changed whether they count: replay from the first. */
+  recheck() {
+    const now = tickOf(this.sim);
+    for (const e of this.log) {
+      if (e.tick > now) break;
+      if (e.used !== undefined && e.used !== this.onTime(e)) this.staleTick = Math.min(this.staleTick, e.tick);
+    }
+  }
+
+  /** The server's `at` of an entry arrived. @param {string | null} key @param {any} v */
+  retime(key, v) {
+    const e = this.log.find((x) => x.key === key);
+    if (!e || typeof v?.at !== 'number' || e.at === v.at) return;
+    e.at = v.at;
+    if (e.used !== undefined && e.used !== this.onTime(e)) this.staleTick = Math.min(this.staleTick, e.tick);
+  }
+
+  /** The vote open now, for the HUD (null: none). @returns {OpenVote | null} */
+  get openVote() {
+    const open = this.timeline.open;
+    if (!open) return null;
+    const ballots = this.ballots[open.k] ?? {};
+    let yes = 0, no = 0;
+    for (const b of Object.values(ballots)) if (b?.yes) yes++; else if (b) no++;
+    const mine = ballots[this.net.uid];
+    return { k: open.k, vote: open.vote, yes, no, mine: mine ? !!mine.yes : null, endsAt: open.vote.at + VOTE_MS };
+  }
+
+  /**
+   * Proposes a speed or pause vote (instead of changing it at once, as in single player).
+   * @param {'speed' | 'pause'} kind @param {number | boolean} value @returns {import('../sim/commands.js').CommandResult}
+   */
+  propose(kind, value) {
+    if (this.sim.me.out) return { ok: false, reason: 'out' };
+    if (!this.ready || this.sending) return { ok: false, reason: 'voteBusy' };
+    const now = this.net.serverNow();
+    const last = this.votes[this.votes.length - 1];
+    if (this.timeline.open || (last && now < last.at + VOTE_GAP_MS)) return { ok: false, reason: 'voteBusy' };
+    const seg = this.clock;
+    if (kind === 'speed' && seg.speed === value) return { ok: false, reason: 'voteSame' };
+    // The players in the game now who are still in the race.
+    const n = Math.max(1, this.sim.companies.filter((c) => !c.out && (this.online.has(c.id) || c.id === this.net.uid)).length);
+    this.sending = true;
+    proposeVote(this.net, this.game.code, this.votes.length, { kind, value, n })
+      .catch(() => { if (!this.disposed) this.hooks.onRejected?.('voteBusy'); })
+      .finally(() => { this.sending = false; });
+    return { ok: true, pending: true };
+  }
+
+  /** This player's ballot on the open vote. @param {boolean} yes */
+  vote(yes) {
+    const open = this.openVote;
+    if (!open || open.mine !== null || this.sim.me.out || this.sending) return;
+    this.sending = true;
+    castBallot(this.net, this.game.code, open.k, yes)
+      .catch(() => {})
+      .finally(() => { this.sending = false; });
+  }
 
   /** Adds a log entry (once). @param {string | null} key @param {any} v */
   add(key, v) {
     if (!key || this.keys.has(key) || !v || !Number.isInteger(v.tick) || typeof v.uid !== 'string') return;
     this.keys.add(key);
-    const entry = { tick: v.tick, cmd: decode(v.cmd), uid: v.uid, key };
-    if (entry.tick <= tickOf(this.sim)) this.staleTick = Math.min(this.staleTick, entry.tick);
+    /** @type {import('../sim/replay.js').LogEntry & { key: string, at?: number, used?: boolean }} */
+    const entry = { tick: v.tick, cmd: decode(v.cmd), uid: v.uid, key, at: typeof v.at === 'number' ? v.at : undefined };
+    // A late entry is skipped everywhere; an entry on time whose tick already ran here means a replay.
+    if (entry.tick <= tickOf(this.sim) && this.onTime(entry)) this.staleTick = Math.min(this.staleTick, entry.tick);
     let k = this.log.length;
     while (k > 0 && (this.log[k - 1].tick > entry.tick || (this.log[k - 1].tick === entry.tick && this.log[k - 1].key > key))) k--;
     this.log.splice(k, 0, entry);
@@ -135,18 +263,21 @@ export class LedgerDriver {
   submit(cmd) {
     const c = parseCommand(cmd);
     if (!c) return { ok: false, reason: 'invalidCommand' };
-    if (c.type === 'setSpeed' || c.type === 'togglePause') return { ok: false, reason: 'mpFixedSpeed' };
+    if (c.type === 'setSpeed') return this.propose('speed', c.speed);
+    if (c.type === 'togglePause') return this.propose('pause', !this.clock.paused);
     if (this.sim.me.out) return { ok: false, reason: 'out' };
     const { D } = this.net;
-    const tick = Math.max(this.clockTick, tickOf(this.sim)) + DELAY_TICKS;
-    D.push(this.logRef, { uid: this.net.uid, cmd: encode(c), tick, at: D.serverTimestamp() })
-      .catch(() => { if (!this.disposed) this.hooks.onRejected?.('offline'); });
-    return { ok: true, pending: true };
+    const tick = Math.max(this.clockTick, tickOf(this.sim)) + delayTicks(this.clock);
+    const ref = D.push(this.logRef, { uid: this.net.uid, cmd: encode(c), tick, at: D.serverTimestamp() });
+    const key = /** @type {string} */ (ref.key);
+    ref.catch(() => { if (!this.disposed) { this.hooks.onRejected?.('offline'); this.hooks.onSettled?.(key, false); } });
+    return { ok: true, pending: true, key };
   }
 
   /** Runs the game up to the room's clock (each frame). */
   update() {
     if (!this.ready || this.disposed) return;
+    this.refreshTimeline();
     if (this.staleTick !== Infinity) {
       const t = this.staleTick;
       this.staleTick = Infinity;
@@ -158,9 +289,23 @@ export class LedgerDriver {
     const to = Math.min(target, from + MAX_CATCHUP);
     this.catchingUp = target - to > 20;
     if (to <= from) return;
-    runLog(this.sim, this.log, to, {
+    // The entries of the ticks to run that count (a late one is skipped by every browser).
+    let i = this.log.length;
+    while (i > 0 && this.log[i - 1].tick > from) i--;
+    const due = [];
+    for (; i < this.log.length && this.log[i].tick <= to; i++) {
+      const e = this.log[i];
+      e.used = this.onTime(e);
+      if (e.used) due.push(e);
+      else if (e.uid === this.net.uid) { this.hooks.onRejected?.('late'); this.hooks.onSettled?.(e.key, false); }
+    }
+    runLog(this.sim, due, to, {
       onTick: (t) => { if (t % TICKS_PER_DAY === 0) this.dayHash(t / TICKS_PER_DAY); },
-      onResult: (e, res) => { if (!res.ok && e.uid === this.net.uid) this.hooks.onRejected?.(res.reason ?? 'invalidCommand'); },
+      onResult: (e, res) => {
+        if (e.uid !== this.net.uid) return;
+        if (!res.ok) this.hooks.onRejected?.(res.reason ?? 'invalidCommand');
+        this.hooks.onSettled?.(/** @type {any} */ (e).key, res.ok);
+      },
     });
   }
 

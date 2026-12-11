@@ -25,6 +25,7 @@ import { SmokeSystem } from '../fx/SmokeSystem.js';
 import { WorldEffects } from '../fx/WorldEffects.js';
 import { addSnow, snowUniform } from './snow.js';
 import { isAttachment } from '../config/attachments.js';
+import { PendingBuilds } from './PendingBuilds.js';
 import { settings, PARTICLE_CAP, RENDER_METRES } from '../state/settingsStore.js';
 
 /** Settings the world follows; the others (volumes, language) do not touch it. */
@@ -71,6 +72,8 @@ export class World {
 
     this.root = new THREE.Group();
     this.scene.add(this.root);
+    /** buildings sent to the room's log, shown until the command runs (multiplayer) */
+    this.pending = new PendingBuilds(this.root, lib);
     this.frame = 0;
 
     this.smoke = new SmokeSystem(4000);
@@ -228,6 +231,16 @@ export class World {
     this.ghostMat.color.setHex(state === 'bad' ? 0xff5a5a : state === 'warn' ? 0xffc857 : 0x7cf29c);
   }
 
+  /**
+   * Pose of a building turned r quarter turns at anchor (i, j): the same place the real one will have.
+   * @param {string} slug @param {number} i @param {number} j @param {number} [r]
+   */
+  poseAt(slug, i, j, r = 0) {
+    const s = footprintOf(slug, r);
+    const c = footprintCenter(i, j, s.w, s.d);
+    return { pos: new THREE.Vector3(c.x, 0, c.z), rot: yawOf(r) };
+  }
+
   // ---------- picking ----------
   /** Ground point under normalised device coordinates, or null. */
   groundAt(ndcX, ndcY) {
@@ -304,6 +317,7 @@ export class World {
     this.ground.position.set(Math.round(t.x / CELL) * CELL, 0, Math.round(t.z / CELL) * CELL);
 
     const view = { frustum: this.frustum, camPos: this.camera.position, farDistance: this.renderDistance };
+    this.pending.update();
     this.units.update(dt, { running, frustum: this.frustum, camPos: this.camera.position, renderDistance: this.renderDistance, frame: this.frame });
     if (running) {
       this.smoke.setScale(this.height, this.camera.fov);
@@ -343,6 +357,7 @@ export class World {
     this.offSim?.();
     this.offSettings?.();
     this.units.dispose();
+    this.pending.dispose();
     this.owners.dispose();
     this.decor.dispose();
     this.settlements.dispose();

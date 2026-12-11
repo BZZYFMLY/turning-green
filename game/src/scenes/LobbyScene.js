@@ -18,6 +18,10 @@ import { rosterColors } from '../ui/players.js';
 import { drawAvatar } from '../ui/avatar.js';
 import { setPresence } from '../net/connection.js';
 import { openInvitePicker } from '../ui/invitePicker.js';
+import { ChatView } from '../ui/chatView.js';
+
+/** The buttons on the right (public/private, invite a friend, start) share one column and width. */
+const BTN_W = 240;
 
 const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -50,8 +54,19 @@ export class LobbyScene extends Phaser.Scene {
     /** cancels the leave-on-disconnect (set once the creator is known) */
     this.offDisconnect = null;
     setPresence('lobby');   // the friends see it (spec/multiplayer.md#közösség)
+    // The room chat: the same conversation goes on in the game.
+    this.chat = new ChatView(this, this.conn, this.code, {
+      depth: 5, me: this.conn.uid,
+      avatar: (uid) => {
+        const order = playerOrder(this.meta, this.players);
+        const k = rosterColors(order, this.players).get(uid);
+        return { color: PLAYER_COLORS[k ?? 0], photo: this.players?.[uid]?.photo ?? null };
+      },
+      onError: (text) => { this.error = text; this.needsBuild = true; this.time.delayedCall(2500, () => { if (this.error === text) { this.error = ''; this.needsBuild = true; } }); },
+    });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       setPresence('online');
+      this.chat.destroy();
       this.offRoom();
       this.offDisconnect?.();
       this.offLang();
@@ -61,6 +76,7 @@ export class LobbyScene extends Phaser.Scene {
 
   update() {
     if (this.needsBuild) { this.needsBuild = false; this.build(); }
+    this.chat.cover(!!this.picker);   // the INVITE FRIENDS window covers it
   }
 
   onRoom(meta, players) {
@@ -113,8 +129,14 @@ export class LobbyScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     gridBackground(ui, W, H);
     const left = Math.max(32, Math.round(W * 0.08));
-    const contentW = Math.min(W - left * 2, 980);
+    // The room chat takes a column on the right.
+    const chatW = Math.min(300, Math.max(240, Math.round(W * 0.2)));
+    const contentW = Math.min(W - left * 2 - chatW - 40, 680);
     const right = left + contentW;
+    const chatX = right + 40, chatTop = Math.max(40, Math.round(H * 0.08)) + 90;
+    const chatBottom = H - Math.max(32, Math.round(H * 0.06));
+    ui.rect(chatX - 12, chatTop - 40, chatW + 24, chatBottom - chatTop + 52, T.navy, 0.85, { radius: 10 });
+    ui.text(chatX, chatTop - 30, S.chat.title, { size: 15, bold: true, color: T.c.accent });
 
     let y = Math.max(40, Math.round(H * 0.08));
     ui.text(left, y, L.title, { size: 44, bold: true, color: T.c.accent });
@@ -138,7 +160,7 @@ export class LobbyScene extends Phaser.Scene {
     const isPublic = this.meta?.visibility === 'public';
     const vis = ui.text(left, y, isPublic ? L.public : L.private, { size: 14, bold: true, color: isPublic ? T.c.accent : T.c.text });
     if (this.isCreator && this.meta?.state === 'lobby') {
-      ui.button(Math.round(left + vis.width + 16), y - 8, 220, 32, isPublic ? L.makePrivate : L.makePublic, () => this.toggleVisibility(), { style: 'outline', size: 12, enabled: !this.switching });
+      ui.button(right - BTN_W, y - 8, BTN_W, 32, isPublic ? L.makePrivate : L.makePublic, () => this.toggleVisibility(), { style: 'outline', size: 12, enabled: !this.switching });
     }
     y += 32;
     ui.text(left, y, L.hint, { size: 13, color: T.c.dim, wrap: contentW });
@@ -154,7 +176,7 @@ export class LobbyScene extends Phaser.Scene {
     ui.text(left, y, L.players(order.length, MAX_PLAYERS), { size: 15, bold: true, color: T.c.accent });
     // Any player of the room invites friends while it is in the lobby and has room.
     if (this.meta?.state === 'lobby' && order.length < MAX_PLAYERS && !this.left) {
-      ui.button(right - 240, y - 10, 240, 40, S.invites.inviteFriend, () => this.openInvites(), { style: 'outline', size: 14 });
+      ui.button(right - BTN_W, y - 10, BTN_W, 40, S.invites.inviteFriend, () => this.openInvites(), { style: 'outline', size: 14 });
     }
     y += 36;
     order.forEach((id, k) => {
@@ -170,10 +192,11 @@ export class LobbyScene extends Phaser.Scene {
     if (this.error) ui.text(left, y, this.error, { size: 15, color: T.c.bad, wrap: contentW });
     else if (this.meta && !this.isCreator) ui.text(left, y, L.waiting, { size: 15, color: T.c.dim });
     if (this.isCreator && !this.error) {
-      ui.button(right - 240, y - 8, 240, 50, `${L.start}  >`, () => this.start(), { style: 'filled', size: 18, enabled: !this.starting && order.length >= 1 });
+      ui.button(right - BTN_W, y - 8, BTN_W, 50, `${L.start}  >`, () => this.start(), { style: 'filled', size: 18, enabled: !this.starting && order.length >= 1 });
     }
 
     ui.button(left, H - Math.max(32, Math.round(H * 0.06)) - 50, 180, 50, L.leave, () => this.leave(), { style: 'outline', size: 18 });
+    this.chat.layout({ x: chatX, y: chatTop, w: chatW, h: chatBottom - chatTop });
   }
 
   openInvites() {
