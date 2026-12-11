@@ -343,6 +343,13 @@ export class Simulation {
     for (const c of this.companies) if (!c.out && c.gameOver) c.p.out = this.state.elapsed;
     /** The game is over (see isOver). Set once; a loaded save that is already over starts ended. */
     this.ended = this.isOver();
+    /**
+     * Multiplayer: companies went out at this tick and at least two players are left. The game waits here for the
+     * vote of the others (session/timeline.js); the driver clears it once the vote is in the room's data. Runtime only:
+     * it changes no state, so a replay or a restored game stops at the same tick again.
+     * @type {{ tick: number, players: string[] } | null}
+     */
+    this.halt = null;
     this.acc = 0;
     /** Fog bucket of the current game time; derived from the saved time, so it survives a load. */
     this.lastBucket = Math.floor(this.state.elapsed / BALANCE.fogBucketSeconds);
@@ -377,6 +384,14 @@ export class Simulation {
   isOver() {
     const left = this.activeCompanies.length;
     return this.companies.length === 1 ? left === 0 : left <= 1;
+  }
+
+  /** The players voted to END the game after an elimination (multiplayer): it is over for everyone. */
+  endByVote() {
+    if (this.ended) return;
+    this.ended = true;
+    this.halt = null;
+    this.emit('gameover', { day: this.day, co2: this.me.co2Percent, vote: true });
   }
 
   // ---------- pause ----------
@@ -573,9 +588,12 @@ export class Simulation {
     // Saturated markets recover: half of the recent sales are forgotten every BALANCE.marketHalfLife seconds (J2).
     const decay = dPow(0.5, dt / BALANCE.marketHalfLife);
     for (const p of PRODUCTS) this.state.market[p.key] *= decay;
+    /** @type {string[]} */
+    const wentOut = [];
     for (const c of this.companies) {
       if (c.out || !c.gameOver) continue;
       c.p.out = this.state.elapsed;
+      wentOut.push(c.id);
       this.emit('out', { player: c.id, day: this.day, co2: c.co2Percent });
     }
     if (!this.ended && this.isOver()) {
@@ -584,6 +602,9 @@ export class Simulation {
     }
     const dayBefore = Math.floor(this.state.elapsed / BALANCE.secondsPerDay);
     this.state.elapsed += dt;
+    if (wentOut.length && this.companies.length > 1 && !this.ended) {
+      this.halt = { tick: Math.round(this.state.elapsed / BALANCE.simStep), players: wentOut };
+    }
     // A new game day: each company's sales of the day become its last whole day's sales.
     if (Math.floor(this.state.elapsed / BALANCE.secondsPerDay) !== dayBefore) {
       for (const { p } of this.companies) { p.salesPrev = p.salesDay; p.salesDay = 0; p.salesDays++; }

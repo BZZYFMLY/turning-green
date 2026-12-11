@@ -62,7 +62,10 @@ export function tickOf(sim) {
  * @param {Simulation} sim
  * @param {LogEntry[]} log sorted by tick (entries before the current tick are skipped)
  * @param {number} toTick
- * @param {{ onTick?: (tick: number) => void, onResult?: (entry: LogEntry, result: import('./commands.js').CommandResult) => void }} [hooks]
+ * @param {{ onTick?: (tick: number) => void, onResult?: (entry: LogEntry, result: import('./commands.js').CommandResult) => void,
+ *   stopAtHalt?: boolean }} [hooks]  stopAtHalt: stop after the tick where the game waits for an elimination vote
+ *   (sim.halt); a run without it goes on (the halt changes no state)
+ * @returns {number} the tick it stopped at
  */
 export function runLog(sim, log, toTick, hooks = {}) {
   let t = tickOf(sim);
@@ -78,7 +81,9 @@ export function runLog(sim, log, toTick, hooks = {}) {
       hooks.onResult?.(entry, res);
     }
     hooks.onTick?.(t);
+    if (hooks.stopAtHalt && sim.halt?.tick === t) break;
   }
+  return t;
 }
 
 /**

@@ -30,7 +30,7 @@ function voteResultText(sim, vote, verdict) {
 }
 
 /** Screens launched on top of the game, stopped when the session ends. */
-const OVERLAYS = ['Pause', 'Dashboard', 'Hud', 'GameOver'];
+const OVERLAYS = ['Pause', 'Dashboard', 'Hud', 'GameOver', 'MatchEnd'];
 
 export class GameSession extends Phaser.Events.EventEmitter {
   /**
@@ -57,6 +57,8 @@ export class GameSession extends Phaser.Events.EventEmitter {
         // A sent build ran (the real building replaces the pending one) or was refused (it fades out in red).
         onSettled: (key, ok) => this.world.pending.settle(key, ok),
         onVoteResult: (vote, verdict) => this.emit('toast', voteResultText(sim, vote, verdict), verdict.passed ? 'info' : 'bad', 4000),
+        // After an elimination: CONTINUE is told here; END closes the game (the 'gameover' event below).
+        onOutResult: (o) => { if (o.verdict?.passed) this.emit('toast', S.outs.continued(o.verdict.yes, o.verdict.no), 'info', 4000); },
       })
       : new LocalDriver(sim);
     /** A menu (pause, game over) stops the game; the dashboard does not. */
@@ -81,14 +83,31 @@ export class GameSession extends Phaser.Events.EventEmitter {
     // Lethal CO2 ends the game (spec/game-dilemma.md): everything stops and the GAME OVER window opens.
     // Energy rule: when the stored energy runs out, the switched-off consumers are announced on the HUD.
     const offShutdown = sim.on('shutdown', (e) => { if (e.player === sim.viewer) this.emit('toast', S.hud.shutdown(e.units.length), 'bad', 7000); });
-    const offGameOver = sim.on('gameover', () => {
+    const offGameOver = sim.on('gameover', (e) => {
       this.placement.stop();
       this.toggleDashboard(false);
       this.scenes.stop('Pause');
+      // Multiplayer: the final ranking of every player (spec/multiplayer.md#kiesés-és-a-játék-vége).
+      if (this.net) {
+        this.scenes.stop('MatchEnd');
+        this.scenes.launch('MatchEnd', { session: this, mode: 'result', byVote: !!e?.vote });
+        return;
+      }
       this.setMenuPaused(true);
       this.scenes.launch('GameOver', { session: this });
     });
-    this.offSim = () => { offDestroy(); offShutdown(); offGameOver(); };
+    // Multiplayer: a company reached the lethal CO2. The others are told; this player becomes a spectator, unless the
+    // game ends with it (one player left). A replay of an old elimination (catching up) shows nothing.
+    const offOut = sim.on('out', (e) => {
+      if (!this.net || /** @type {any} */ (this.driver).catchingUp) return;
+      if (e.player !== sim.viewer) { this.emit('toast', S.outs.someone(playerName(sim, e.player)), 'bad', 5000); return; }
+      queueMicrotask(() => {
+        if (this.disposed || sim.ended) return;
+        this.placement.stop();
+        this.scenes.launch('MatchEnd', { session: this, mode: 'out' });
+      });
+    });
+    this.offSim = () => { offDestroy(); offShutdown(); offGameOver(); offOut(); };
   }
 
   /** @param {boolean} v */

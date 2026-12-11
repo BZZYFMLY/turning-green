@@ -24,8 +24,8 @@ import { runLog, tickOf, canonicalJson, hash53, TICK, TICKS_PER_DAY } from '../s
 import { markOnline, leaveGame } from '../net/rooms.js';
 import { writeCheckpoint } from '../net/checkpoints.js';
 import { decideDay, medianMoney } from './consensus.js';
-import { buildTimeline, tickAt, segmentAt, onTime, delayTicks, VOTE_GAP_MS, VOTE_MS } from './timeline.js';
-import { proposeVote, castBallot } from '../net/votes.js';
+import { buildTimeline, tickAt, segmentAt, onTime, delayTicks, VOTE_GAP_MS, VOTE_MS, OUT_VOTE_MS } from './timeline.js';
+import { proposeVote, castBallot, proposeOut, castOutBallot } from '../net/votes.js';
 
 /** Real milliseconds per tick (1× speed). */
 export const TICK_MS = Math.round(TICK * 1000);
@@ -61,7 +61,10 @@ const decode = (cmd) => (cmd && typeof cmd === 'object' ? Object.fromEntries(Obj
  * @typedef {{ onRejected?: (reason: string) => void, onStale?: (tick: number) => void,
  *   onDesync?: (day: number, hash: string) => void,
  *   onSettled?: (key: string, ok: boolean) => void,
- *   onVoteResult?: (vote: import('./timeline.js').Vote, verdict: import('./timeline.js').Verdict) => void }} LedgerHooks
+ *   onVoteResult?: (vote: import('./timeline.js').Vote, verdict: import('./timeline.js').Verdict) => void,
+ *   onOutResult?: (out: import('./timeline.js').OutState) => void }} LedgerHooks
+ * @typedef {{ tick: number, players: string[], n: number, yes: number, no: number, mine: boolean | null, endsAt: number,
+ *   canVote: boolean }} OpenOut  the vote after an elimination; mine: this player's ballot (null: not voted)
  * @typedef {{ k: number, vote: import('./timeline.js').Vote, yes: number, no: number, mine: boolean | null,
  *   endsAt: number }} OpenVote  mine: this player's ballot (null: not voted)
  */
@@ -105,6 +108,14 @@ export class LedgerDriver {
     this.timelineKey = '';
     /** votes whose result was already told (or decided before this browser came) */
     this.told = -1;
+    /** @type {Record<string, any>} eliminations by tick (rooms/{code}/outs) and their ballots */
+    this.outs = {};
+    /** @type {Record<string, any>} */
+    this.outBallots = {};
+    /** elimination votes whose result was already told, by tick */
+    this.outsTold = new Set();
+    /** the elimination ticks this browser tried to open a vote for */
+    this.outsSent = new Set();
     /** a proposal or ballot of this browser on its way */
     this.sending = false;
 
@@ -135,18 +146,25 @@ export class LedgerDriver {
       D.onChildChanged(logQuery, (s) => this.retime(s.key, s.val())),
       D.onValue(D.ref(db, `rooms/${game.code}/votes`), (s) => { this.votes = byIndex(s.val()); this.refreshTimeline(); }),
       D.onValue(D.ref(db, `rooms/${game.code}/ballots`), (s) => { this.ballots = byIndex(s.val()); this.refreshTimeline(); }),
+      D.onValue(D.ref(db, `rooms/${game.code}/outs`), (s) => { this.outs = s.val() ?? {}; this.refreshTimeline(); }),
+      D.onValue(D.ref(db, `rooms/${game.code}/outBallots`), (s) => { this.outBallots = s.val() ?? {}; this.refreshTimeline(); }),
     ];
     // The listener delivers the log written so far first; the game runs once that and the votes have arrived.
     Promise.all([
       D.get(logQuery),
       D.get(D.ref(db, `rooms/${game.code}/votes`)),
       D.get(D.ref(db, `rooms/${game.code}/ballots`)),
-    ]).then(([snap, votes, ballots]) => {
+      D.get(D.ref(db, `rooms/${game.code}/outs`)),
+      D.get(D.ref(db, `rooms/${game.code}/outBallots`)),
+    ]).then(([snap, votes, ballots, outs, outBallots]) => {
       snap.forEach((c) => { this.add(c.key, c.val()); });
       this.votes = byIndex(votes.val());
       this.ballots = byIndex(ballots.val());
+      this.outs = outs.val() ?? {};
+      this.outBallots = outBallots.val() ?? {};
       this.refreshTimeline();
       this.told = this.timeline.verdicts.length - 1 - (this.timeline.open ? 1 : 0);
+      for (const o of this.timeline.outs) if (o.verdict) this.outsTold.add(o.tick);
       this.ready = true;
     }).catch(() => { this.hooks.onRejected?.('offline'); });
   }
@@ -165,8 +183,9 @@ export class LedgerDriver {
    * replays from there. Tells the results of newly decided votes.
    */
   refreshTimeline() {
-    const tl = buildTimeline(this.game.startAt, this.votes, this.ballots, this.net.serverNow());
-    const key = tl.segments.map((s) => `${s.t0}:${s.tick0}:${s.speed}:${s.paused}`).join(',');
+    const outs = Object.entries(this.outs).map(([tick, vote]) => ({ tick: Number(tick), vote, ballots: this.outBallots[tick] }));
+    const tl = buildTimeline(this.game.startAt, this.votes, this.ballots, this.net.serverNow(), outs);
+    const key = tl.segments.map((s) => `${s.t0}:${s.tick0}:${s.speed}:${s.paused}`).join(',') + (tl.ended ? `|end${tl.ended.tick}` : '');
     this.timeline = tl;
     if (key !== this.timelineKey) {
       this.timelineKey = key;
@@ -182,6 +201,41 @@ export class LedgerDriver {
       this.told = k;
       this.hooks.onVoteResult?.(this.votes[k], v);
     }
+    for (const o of tl.outs) {
+      if (!o.verdict || this.outsTold.has(o.tick)) continue;
+      this.outsTold.add(o.tick);
+      this.hooks.onOutResult?.(o);
+    }
+  }
+
+  /** The vote after an elimination, open now (null: none), for the HUD. @returns {OpenOut | null} */
+  get openOut() {
+    const o = this.timeline.outs.find((x) => !x.verdict);
+    if (!o) return null;
+    const vote = this.outs[o.tick];
+    const ballots = this.outBallots[o.tick] ?? {};
+    let yes = 0, no = 0;
+    for (const b of Object.values(ballots)) if (b?.yes) yes++; else if (b) no++;
+    const mine = ballots[this.net.uid];
+    return {
+      tick: o.tick, players: o.players, n: Number(vote?.n) || 1, yes, no, mine: mine ? !!mine.yes : null,
+      endsAt: Number(vote?.at) + OUT_VOTE_MS, canVote: !this.sim.me.out && !mine,
+    };
+  }
+
+  /** This player's ballot after an elimination: yes = CONTINUE, no = END. @param {boolean} yes */
+  voteOut(yes) {
+    const open = this.openOut;
+    if (!open || !open.canVote || this.sending) return;
+    this.sending = true;
+    castOutBallot(this.net, this.game.code, open.tick, yes)
+      .catch(() => {})
+      .finally(() => { this.sending = false; });
+  }
+
+  /** The players in the game now who are still in the race (they vote). */
+  voters() {
+    return Math.max(1, this.sim.companies.filter((c) => !c.out && (this.online.has(c.id) || c.id === this.net.uid)).length);
   }
 
   /** The entries that already ran here and changed whether they count: replay from the first. */
@@ -221,11 +275,11 @@ export class LedgerDriver {
     if (!this.ready || this.sending) return { ok: false, reason: 'voteBusy' };
     const now = this.net.serverNow();
     const last = this.votes[this.votes.length - 1];
-    if (this.timeline.open || (last && now < last.at + VOTE_GAP_MS)) return { ok: false, reason: 'voteBusy' };
+    if (this.timeline.open || this.openOut || this.sim.halt || (last && now < last.at + VOTE_GAP_MS)) return { ok: false, reason: 'voteBusy' };
     const seg = this.clock;
     if (kind === 'speed' && seg.speed === value) return { ok: false, reason: 'voteSame' };
     // The players in the game now who are still in the race.
-    const n = Math.max(1, this.sim.companies.filter((c) => !c.out && (this.online.has(c.id) || c.id === this.net.uid)).length);
+    const n = this.voters();
     this.sending = true;
     proposeVote(this.net, this.game.code, this.votes.length, { kind, value, n })
       .catch(() => { if (!this.disposed) this.hooks.onRejected?.('voteBusy'); })
@@ -284,6 +338,18 @@ export class LedgerDriver {
       this.hooks.onStale?.(t);
       return;
     }
+    // An elimination: the game waits at its tick for the vote (the first browser there opens it); once the vote is
+    // in the room's data the clock holds the game, and an END stops it there.
+    const halt = this.sim.halt;
+    if (halt && halt.tick === tickOf(this.sim)) {
+      if (!this.outs[halt.tick]) { this.openOutVote(halt); return; }
+      this.sim.halt = null;
+    }
+    const ended = this.timeline.ended;
+    if (ended && tickOf(this.sim) >= ended.tick) {
+      if (!this.sim.ended) this.sim.endByVote();
+      return;
+    }
     const target = this.clockTick;
     const from = tickOf(this.sim);
     const to = Math.min(target, from + MAX_CATCHUP);
@@ -295,11 +361,14 @@ export class LedgerDriver {
     const due = [];
     for (; i < this.log.length && this.log[i].tick <= to; i++) {
       const e = this.log[i];
+      const first = e.used === undefined;
       e.used = this.onTime(e);
       if (e.used) due.push(e);
-      else if (e.uid === this.net.uid) { this.hooks.onRejected?.('late'); this.hooks.onSettled?.(e.key, false); }
+      else if (first && e.uid === this.net.uid) { this.hooks.onRejected?.('late'); this.hooks.onSettled?.(e.key, false); }
     }
-    runLog(this.sim, due, to, {
+    // Entries after an elimination's tick wait: the run stops there (they are marked again next time).
+    const stopped = runLog(this.sim, due, to, {
+      stopAtHalt: true,
       onTick: (t) => { if (t % TICKS_PER_DAY === 0) this.dayHash(t / TICKS_PER_DAY); },
       onResult: (e, res) => {
         if (e.uid !== this.net.uid) return;
@@ -307,6 +376,14 @@ export class LedgerDriver {
         this.hooks.onSettled?.(/** @type {any} */ (e).key, res.ok);
       },
     });
+    if (stopped < to) for (const e of this.log) if (e.tick > stopped && e.tick <= to) delete e.used;
+  }
+
+  /** Opens the vote after an elimination (once; another browser may be first). @param {{ tick: number, players: string[] }} halt */
+  openOutVote(halt) {
+    if (this.outsSent.has(halt.tick)) return;
+    this.outsSent.add(halt.tick);
+    proposeOut(this.net, this.game.code, halt.tick, { players: halt.players, n: this.voters() }).catch(() => {});
   }
 
   /**

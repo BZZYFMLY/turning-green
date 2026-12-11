@@ -20,6 +20,7 @@ import { HudScene } from './scenes/HudScene.js';
 import { DashboardScene } from './scenes/DashboardScene.js';
 import { PauseScene } from './scenes/PauseScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
+import { MatchEndScene } from './scenes/MatchEndScene.js';
 import { InviteScene } from './scenes/InviteScene.js';
 
 services.root = document.getElementById('root');
@@ -35,7 +36,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
   input: { mouse: { preventDefaultWheel: true } },
   disableContextMenu: true,
-  scene: [BootScene, MainMenuScene, NewGameScene, LobbyScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene, InviteScene],
+  scene: [BootScene, MainMenuScene, NewGameScene, LobbyScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene, MatchEndScene, InviteScene],
 });
 
 // Sharp UI on high-DPI screens: the Phaser canvas renders at CSS size × devicePixelRatio (see ui/hidpi.js).
