@@ -189,23 +189,24 @@ export async function joinRoom(net, code) {
 }
 
 // ---------- returning to a running game ----------
-// The player's profile remembers the room of its running game (profiles/{uid}/game), so the game can be returned to
+// The player's private node remembers the room of its running game (private/{uid}/game, readable by the player only:
+// a public profile would tell anybody which game a player is in), so the game can be returned to
 // from any browser signed in with the same Google account: after reloading the page, losing the connection or on
 // another computer, also after KILÉPÉS A FŐMENÜBE (2026-12-11); only the end of the game forgets it. The room must still exist: an empty game
 // (isEmptyRoom) is deleted by the next browser that sweeps the slots, except the one its player remembers.
 
 /** The room code of the running game the player can return to, if any. @param {import('./connection.js').Connection} net */
-export const rememberedGame = (net) => net.profile?.game ?? null;
+export const rememberedGame = (net) => net.game ?? null;
 
 /** The player entered a running game. @param {import('./connection.js').Connection} net @param {string} code */
 export function rememberGame(net, code) {
-  if (net.profile?.game === code) return Promise.resolve();
-  return net.D.set(net.D.ref(net.db, `profiles/${net.uid}/game`), code).catch(() => {});
+  if (net.game === code) return Promise.resolve();
+  return net.D.set(net.D.ref(net.db, `private/${net.uid}/game`), code).catch(() => {});
 }
 
 /** The game ended (or is gone): it is not offered any more. @param {import('./connection.js').Connection} net */
 export function forgetGame(net) {
-  return net.D.remove(net.D.ref(net.db, `profiles/${net.uid}/game`)).catch(() => {});
+  return net.D.remove(net.D.ref(net.db, `private/${net.uid}/game`)).catch(() => {});
 }
 
 /**

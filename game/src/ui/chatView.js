@@ -8,6 +8,9 @@ import { drawAvatar } from './avatar.js';
 import { S } from '../strings.js';
 import { watchChat, sendChat, CHAT_MAX, CHAT_GAP_MS } from '../net/chat.js';
 
+/** The avatar of a sender who is not (or no longer) in the room: grey, so the message is not taken for a player's. */
+export const UNKNOWN_SENDER_COLOR = 0x556677;
+
 /** Height of the text field under the messages. */
 export const CHAT_FIELD_H = 30;
 
@@ -60,8 +63,13 @@ export class ChatView {
   /** @param {import('../net/chat.js').ChatMessage[]} list */
   onMessages(list) {
     const first = this.seenAt === null;
-    // Keep the window on the same messages while scrolled back; follow the newest otherwise.
-    if (this.scroll && list.length > this.messages.length) this.scroll = Math.min(this.scroll + list.length - this.messages.length, Math.max(0, list.length - 1));
+    // Keep the window on the same messages while scrolled back (found by key: past CHAT_KEEP the oldest drop off
+    // as new ones come); follow the newest otherwise.
+    if (this.scroll) {
+      const key = this.messages[this.messages.length - 1 - this.scroll]?.key;
+      const at = key ? list.findIndex((m) => m.key === key) : -1;
+      this.scroll = Math.max(0, Math.min(at >= 0 ? list.length - 1 - at : this.scroll, list.length - 1));
+    }
     this.messages = list;
     if (first || this.box) this.markRead();
     if (this.box) this.draw();
@@ -132,9 +140,11 @@ export class ChatView {
     if (now - this.sent < CHAT_GAP_MS) { this.opt.onError?.(S.chat.tooFast); return; }
     this.sent = now;
     const text = f.value;
-    f.value = '';
     this.scroll = 0;
-    sendChat(this.conn, this.code, text).catch(() => this.opt.onError?.(S.chat.refused));
+    // The field is emptied once the message went (a refused one stays, to be sent again).
+    sendChat(this.conn, this.code, text)
+      .then(() => { if (this.field?.value === text) this.field.value = ''; })
+      .catch(() => this.opt.onError?.(S.chat.refused));
   }
 
   /** Hides the field while something covers the window (a menu, a dialog). @param {boolean} covered */

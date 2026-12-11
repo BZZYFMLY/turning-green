@@ -76,6 +76,7 @@ const en = {
     title: 'INVITE', from: (h) => `${h} invites you to a game.`, room: (c) => `ROOM ${c}`,
     leaveGame: 'Accepting it leaves your current game (an unsaved single player game is lost).',
     leaveMulti: 'Accepting it leaves your current multiplayer game (you can return while its room exists).',
+    hosting: 'You created the room you are in: leaving it would close it for the others. Leave your lobby first to accept.',
     accept: 'ACCEPT', decline: 'DECLINE',
   },
   account: {
@@ -511,6 +512,7 @@ const hu = {
     title: 'MEGHÍVÁS', from: (h) => `${h} meghívott egy játékba.`, room: (c) => `SZOBA: ${c}`,
     leaveGame: 'Ha elfogadod, kilépsz a mostani játékodból (a mentetlen egyjátékos haladás elvész).',
     leaveMulti: 'Ha elfogadod, kilépsz a mostani többjátékos játékodból (visszatérhetsz, amíg a szobája létezik).',
+    hosting: 'Te hoztad létre a szobát, amelyben vagy: ha kilépnél, a többieknek megszűnne. Az elfogadáshoz előbb lépj ki a lobbydból.',
     accept: 'ELFOGAD', decline: 'ELUTASÍT',
   },
   account: {

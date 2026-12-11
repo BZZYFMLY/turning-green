@@ -9,6 +9,7 @@ import { confirmDialog } from './dialogs.js';
 import { drawAvatar } from './avatar.js';
 import { PLAYER_COLORS } from '../config/players.js';
 import { followFriends } from '../net/friends.js';
+import { starHandle } from '../net/profanity.js';
 
 const ROW = 48;
 const HEAD = 34;
@@ -36,7 +37,7 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
   };
   scene.input.on('wheel', onWheel);
 
-  const handle = (p) => (p ? `${p.name}#${p.tag}` : F.unknown);
+  const handle = (p) => (p ? starHandle(`${p.name}#${p.tag}`) : F.unknown);
   /** Runs a friends action; errors and results go to the message line. */
   const act = async (fn, done = '') => {
     if (busy || !view.net) return;

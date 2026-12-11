@@ -38,7 +38,10 @@ async function client(name, { google = true } = {}) {
   /** @type {any} */
   let profile = null;
   D.onValue(D.ref(db, `profiles/${user.uid}`), (s) => { profile = s.val(); });
-  return { app, auth, conn: { D, db, uid: user.uid, photo: null, serverNow: () => Date.now() + offset, get profile() { return profile; } } };
+  /** @type {string | null} */
+  let game = null;
+  if (google) D.onValue(D.ref(db, `private/${user.uid}/game`), (s) => { game = s.val(); });
+  return { app, auth, conn: { D, db, uid: user.uid, photo: null, serverNow: () => Date.now() + offset, get profile() { return profile; }, get game() { return game; } } };
 }
 
 /** True if the operation is allowed. */
@@ -47,6 +50,8 @@ const r = (cl, p) => D.ref(cl.conn.db, p);
 const read = (cl, p) => D.get(r(cl, p));
 const set = (cl, p, v) => D.set(r(cl, p), v);
 const now = D.serverTimestamp();
+/** A page's key under status/{uid} (a push key: 20 characters). */
+const CONN = 'c0000000000000000000';
 const waitFor = async (cond, ms = 3000) => { for (let t = 0; t < ms && !cond(); t += 50) await sleep(50); return cond(); };
 
 const timeout = setTimeout(() => { console.error('FAIL  timed out (is the emulator running? npm run emulators)'); process.exit(1); }, 120000);
@@ -62,16 +67,29 @@ check(!(await can(() => read(a, '/'))) && !(await can(() => set(a, 'other', 1)))
 for (const p of ['publicRooms', 'slots', `profiles/${A}`, `handles/${handleKey('Rules A', pa.tag)}`]) {
   check(!(await can(() => read(anon, p))), `anonymous: cannot read ${p.split('/')[0]}`);
 }
-check(!(await can(() => set(anon, `status/${anon.conn.uid}`, { state: 'online', at: now }))), 'anonymous: cannot write its own status');
+check(!(await can(() => set(anon, `status/${anon.conn.uid}/${CONN}`, { state: 'online', at: now }))), 'anonymous: cannot write its own status');
 
 // ── profiles, handles ───────────────────────────────────────────────────────────────────────────────────────────
 check(await can(() => read(s, `profiles/${A}`)), 'profiles: a signed-in player reads any profile (names in rooms and lists)');
 check(!(await can(() => set(s, `profiles/${A}/color`, 3))), "profiles: nobody writes another player's profile");
 check(!(await can(() => set(a, `profiles/${A}/admin`, true))), 'profiles: no unknown field');
-check(!(await can(() => set(a, `profiles/${A}/game`, 'TOOLONG1'))), 'profiles: game is a room code (6 characters)');
+check(!(await can(() => set(a, `profiles/${A}/game`, 'ABCDEF'))), 'profiles: the running game is not kept in the public profile');
+check(await can(() => set(a, `private/${A}/game`, 'ABCDEF')) && await can(() => read(a, `private/${A}`)), 'private: the player writes and reads the own running game');
+check(!(await can(() => read(s, `private/${A}`))) && !(await can(() => read(s, `private/${A}/game`))), "private: nobody else reads which game a player is in");
+check(!(await can(() => set(s, `private/${A}/game`, 'ZZZZZZ'))), "private: nobody writes another player's game");
+check(!(await can(() => set(a, `private/${A}/game`, 'TOOLONG1'))) && !(await can(() => set(a, `private/${A}/extra`, 1))), 'private: game is a room code (6 characters), no unknown field');
+await set(a, `private/${A}/game`, null);
 check(!(await can(() => set(a, `profiles/${A}/photo`, 'https://evil.example.com/x.png'))), 'profiles: only a Google picture');
 check(!(await can(() => D.remove(r(s, `handles/${handleKey('Rules A', pa.tag)}`)))), "handles: nobody removes another player's name#tag");
 check(!(await can(() => set(s, 'handles/free_0001', A))), 'handles: nobody claims a name#tag for another player');
+{
+  // A vulgar name is refused by the rules too (a short list of stems), not only by the name picker.
+  // A fresh tag each run: the emulator keeps the handles of earlier runs.
+  const tag = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+  const rename = (name) => can(() => D.update(D.ref(s.conn.db), { [`handles/${handleKey(name, tag)}`]: X, [`profiles/${X}/name`]: name, [`profiles/${X}/tag`]: tag }));
+  check(!(await rename('Fuck Me')) && !(await rename('KURVA')) && !(await rename('Köcsög')), 'profiles: a vulgar name is refused (any case, accented)');
+  check(await rename(`Rules S${tag}`), 'profiles: an ordinary name is accepted');
+}
 
 // ── saves, saveStates ───────────────────────────────────────────────────────────────────────────────────────────
 const solo = new Simulation(newGameState(7));
@@ -82,9 +100,12 @@ check(!(await can(() => set(a, `saveStates/${A}/s10`, '{}'))) && !(await can(() 
 check(!(await can(() => set(a, `saveStates/${A}/s9`, '{}'))), 'saves: a state needs its list entry (same write)');
 
 // ── status, blocks, friendRequests, sentRequests, friends, invites ─────────────────────────────────────────────
-check(await can(() => set(a, `status/${A}`, { state: 'online', at: now })), 'status: the player writes their own');
-check(!(await can(() => set(s, `status/${A}`, { state: 'game', at: now }))), "status: nobody writes another player's status");
-check(!(await can(() => set(a, `status/${A}`, { state: 'away', at: now }))), 'status: only online, lobby or game');
+check(await can(() => set(a, `status/${A}/${CONN}`, { state: 'online', at: now })), 'status: the player writes the entry of a page');
+check(!(await can(() => set(a, `status/${A}`, { state: 'online', at: now }))), 'status: not one entry for the player, one per page');
+check(!(await can(() => set(a, `status/${A}/short`, { state: 'online', at: now }))), 'status: a page entry has a push key');
+check(!(await can(() => set(s, `status/${A}/${CONN}`, { state: 'game', at: now }))), "status: nobody writes another player's status");
+check(!(await can(() => set(a, `status/${A}/${CONN}`, { state: 'away', at: now }))), 'status: only online, lobby or game');
+check(!(await can(() => set(s, `status/${A}`, null))), "status: nobody removes another player's status");
 check(!(await can(() => read(s, `status/${A}`))), 'status: a stranger cannot read it');
 check(!(await can(() => set(s, `blocks/${A}/${X}`, true))) && !(await can(() => read(s, `blocks/${A}`))), "blocks: nobody writes or reads another player's blocks");
 check(!(await can(() => set(a, `blocks/${A}/${A}`, true))), 'blocks: nobody blocks themselves');
@@ -106,12 +127,19 @@ check(!(await can(() => set(a, `publicRooms/${lobby}/extra`, 1))), 'publicRooms:
 check(!(await can(() => set(s, `publicRooms/ZZZZZZ`, { creator: X, seed: 1, createdAt: now }))), 'publicRooms: no entry without its room');
 check(!(await can(() => set(s, `rooms/${lobby}/meta/name`, 'Hijacked'))), "meta: nobody changes another player's room");
 check(!(await can(() => set(a, `rooms/${lobby}/meta/maxPlayers`, 8))), 'meta: the size is fixed once the room exists');
+check(!(await can(() => set(a, `rooms/${lobby}/meta/name`, 'Kurva szoba'))) && !(await can(() => set(a, `rooms/${lobby}/meta/name`, 'FUCK room'))), 'meta: a vulgar room name is refused');
+check(!(await can(() => set(a, `publicRooms/${lobby}/name`, 'Geci szoba'))), 'publicRooms: a vulgar room name is refused');
+check(await can(() => set(a, `rooms/${lobby}/meta/name`, 'Zöld völgy')) && await can(() => set(a, `publicRooms/${lobby}/name`, 'Zöld völgy')), 'meta, publicRooms: an ordinary room name is accepted');
 check(!(await can(() => set(a, `rooms/${lobby}/meta/creator`, B))), 'meta: the creator cannot hand the room over');
 check(!(await can(() => set(s, 'rooms/QQQQQQ/meta', { ...lobbyMeta, creator: X, createdAt: now, slot: lobbyMeta.slot }))), 'meta: no new room without its own slot');
 check(!(await can(() => D.remove(r(s, `rooms/${lobby}`)))), 'rooms: a stranger cannot delete a lobby with players');
 check(!(await can(() => set(s, `rooms/${lobby}/players/${B}/color`, 5))), "players: nobody changes another player's entry");
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/admin`, true))), 'players: no unknown field');
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, 'x'))), 'players: the name is name#tag (8–21 characters)');
+check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, `Rules A#${pa.tag}`))), "players: nobody takes another player's name#tag");
+check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, 'Kurva B#1234'))), 'players: the name is the one of the profile');
+check(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, `Rules B#${pb.tag}`)), 'players: the own name#tag is accepted');
+check(!(await can(() => set(a, `publicRooms/${lobby}/creatorName`, `Rules B#${pb.tag}`))), "publicRooms: the creator's name is the one of the profile");
 check(!(await can(() => set(b, `rooms/${lobby}/kicked/${A}`, true))), 'kicked: only the creator removes players');
 check(!(await can(() => set(a, `rooms/${lobby}/kicked/${A}`, true))), 'kicked: the creator cannot remove themselves');
 check(!(await can(() => set(a, `rooms/${lobby}/log/x`, { uid: A, cmd: { type: 'build' }, tick: 1, at: now }))), 'log: nothing is written before the start');
@@ -156,7 +184,7 @@ await Promise.all([leaveGame(a.conn, game), leaveGame(b.conn, game)]);
   await sendFriendRequest(g.conn, `${pd.name}#${pd.tag}`);
   await blockPlayer(d.conn, X);
   await writeCloudSave(d.conn, null, 'Törlendő', solo.snapshot(), { day: 0, money: solo.money, co2: 0 });
-  await set(d, `status/${Dd}`, { state: 'online', at: now });
+  await set(d, `status/${Dd}/${CONN}`, { state: 'online', at: now });
   const room = await createRoom(e.conn, { seed: 31, visibility: 'private', name: 'Del room', maxPlayers: 2 });
   await joinRoom(d.conn, room);
   await sendInvite(d.conn, E, room);
@@ -164,13 +192,13 @@ await Promise.all([leaveGame(a.conn, game), leaveGame(b.conn, game)]);
   await startRoom(e.conn, room, [E, Dd]);
   await rememberGame(d.conn, room);
   await set(d, `rooms/${room}/online/${Dd}`, true);
-  await waitFor(() => d.conn.profile?.game === room);
+  await waitFor(() => d.conn.game === room);
 
   const paths = accountDataPaths(Dd, { profile: d.conn.profile, friends: { [E]: {} }, requests: { [G]: {} }, sent: { [F]: {} }, blocks: { [X]: true }, invites: { [E]: {} } });
   check(paths[`friends/${E}/${Dd}`] === null && paths[`sentRequests/${G}/${Dd}`] === null && paths[`friendRequests/${F}/${Dd}`] === null && paths[`handles/${handleKey(pd.name, pd.tag)}`] === null, 'delete: the paths cover both sides of friendships and requests');
   await eraseAccountData(d.conn);
   const gone = async (cl, p) => (await read(cl, p)).val() === null;
-  const own = ['profiles', 'saves', 'saveStates', 'status', 'friends', 'friendRequests', 'sentRequests', 'blocks', 'invites'];
+  const own = ['profiles', 'private', 'saves', 'saveStates', 'status', 'friends', 'friendRequests', 'sentRequests', 'blocks', 'invites'];
   const left = [];
   for (const n of own) if (!(await gone(d, `${n}/${Dd}`))) left.push(n);
   check(left.length === 0, `delete: nothing of the player is left${left.length ? ` (left: ${left.join(', ')})` : ''}`);

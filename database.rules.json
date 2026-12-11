@@ -20,10 +20,10 @@
           ".validate": "newData.isString()"
         },
         "name": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24 && !newData.val().matches(/(fuck|kurv|geci|nigg|picsa|whore|bitch|ribanc|hitler|k[oö]cs[oö]g)/i)"
         },
         "creatorName": {
-          ".validate": "newData.isString() && newData.val().length <= 21"
+          ".validate": "newData.isString() && (newData.val() === '' || newData.val() === root.child('profiles').child(auth.uid).child('name').val() + '#' + root.child('profiles').child(auth.uid).child('tag').val())"
         },
         "maxPlayers": {
           ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 2 && newData.val() <= 8"
@@ -68,7 +68,7 @@
             ".validate": "newData.isString() && newData.val().matches(/^[0-9]$/) && (!data.exists() || newData.val() === data.val())"
           },
           "name": {
-            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24 && !newData.val().matches(/(fuck|kurv|geci|nigg|picsa|whore|bitch|ribanc|hitler|k[oö]cs[oö]g)/i)"
           },
           "maxPlayers": {
             ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 2 && newData.val() <= 8 && (!data.exists() || newData.val() === data.val())"
@@ -85,7 +85,7 @@
               ".validate": "newData.val() === now"
             },
             "name": {
-              ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 21"
+              ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 21 && newData.val() === root.child('profiles').child($uid).child('name').val() + '#' + root.child('profiles').child($uid).child('tag').val()"
             },
             "color": {
               ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 7"
@@ -304,7 +304,7 @@
         ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid",
         ".validate": "newData.hasChildren(['name', 'tag', 'color']) && newData.parent().parent().child('handles').child(newData.child('name').val().toLowerCase() + '_' + newData.child('tag').val()).val() === $uid",
         "name": {
-          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 16 && newData.val().matches(/^[^.#$\\/\\[\\]]+$/)"
+          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 16 && newData.val().matches(/^[^.#$\\/\\[\\]]+$/) && !newData.val().matches(/(fuck|kurv|geci|nigg|picsa|whore|bitch|ribanc|hitler|k[oö]cs[oö]g)/i)"
         },
         "tag": {
           ".validate": "newData.isString() && newData.val().matches(/^[0-9][0-9][0-9][0-9]$/)"
@@ -312,11 +312,20 @@
         "color": {
           ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 7"
         },
-        "game": {
-          ".validate": "newData.isString() && newData.val().length === 6"
-        },
         "photo": {
           ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "private": {
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid",
+        "game": {
+          ".validate": "newData.isString() && newData.val().length === 6"
         },
         "$other": {
           ".validate": false
@@ -405,11 +414,14 @@
     "status": {
       "$uid": {
         ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && (auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).exists())",
-        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['state', 'at'])",
-        "state": { ".validate": "newData.isString() && newData.val().matches(/^(online|lobby|game)$/)" },
-        "at": { ".validate": "newData.val() === now" },
-        "$other": { ".validate": false }
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid && !newData.exists()",
+        "$conn": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid && $conn.matches(/^[-_A-Za-z0-9]{20}$/)",
+          ".validate": "newData.hasChildren(['state', 'at'])",
+          "state": { ".validate": "newData.isString() && newData.val().matches(/^(online|lobby|game)$/)" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
       }
     },
     "invites": {
