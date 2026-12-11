@@ -43,7 +43,9 @@ const decode = (cmd) => (cmd && typeof cmd === 'object' ? Object.fromEntries(Obj
 
 /**
  * @typedef {{ code: string, seed: number, order: string[], startAt: number, conn: import('../net/connection.js').Connection,
- *   checkpoint?: import('../net/checkpoints.js').Checkpoint | null, notice?: string, restoredDay?: number }} NetGame
+ *   checkpoint?: import('../net/checkpoints.js').Checkpoint | null, notice?: string, restoredDay?: number,
+ *   roster?: import('../ui/players.js').Roster | null }} NetGame
+ *   roster: the room's players with their names and colours (rooms/{code}/players);
  *   checkpoint: the game starts from this state instead of the seed; notice: a HUD message once the game is open;
  *   restoredDay: the last day this browser restored to the majority's state (no second restore for it)
  * @typedef {{ onRejected?: (reason: string) => void, onStale?: (tick: number) => void,

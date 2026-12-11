@@ -5,7 +5,7 @@
 // Checkpoints (phase 4): the majority rule, a desynced client restoring the valid state of a day, and a player
 // returning to the running game from the latest checkpoint.
 import { initializeApp, deleteApp } from 'firebase/app';
-import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymously } from 'firebase/auth';
+import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymously, signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
 import * as D from 'firebase/database';
 import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { LedgerDriver } from '../src/session/LedgerDriver.js';
@@ -14,12 +14,9 @@ import { runLog, tickOf, stateHash, canonicalJson, hash53 } from '../src/sim/rep
 import { decideDay } from '../src/session/consensus.js';
 import { awaitCheckpoint, latestCheckpoint } from '../src/net/checkpoints.js';
 import { rememberGame, forgetGame } from '../src/net/rooms.js';
-
-// The tab's memory of its running game (net/rooms.js) is sessionStorage in the browser.
-const memory = new Map();
-globalThis.sessionStorage ??= /** @type {any} */ ({
-  getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, String(v)); }, removeItem: (k) => { memory.delete(k); },
-});
+import { saveProfile, nameProblem, handleKey } from '../src/net/profile.js';
+import { rosterColors } from '../src/ui/players.js';
+import { writeCloudSave, loadCloudSave, removeCloudSave, watchCloudSaves, saveNameProblem, MAX_CLOUD_SAVES } from '../src/net/cloudSaves.js';
 
 const config = {
   apiKey: 'demo-key', projectId: 'turning-green-game', appId: 'demo',
@@ -29,16 +26,26 @@ let failed = 0;
 const check = (ok, label) => { console.log(`${ok ? '  ok ' : 'FAIL '} ${label}`); if (!ok) failed++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function client(name) {
+/**
+ * A signed-in client. Google on the emulator: it takes an unsigned test token. google false: an anonymous account,
+ * which the rules must refuse everywhere.
+ */
+async function client(name, { google = true } = {}) {
   const app = initializeApp(config, name);
   const auth = initializeAuth(app, { persistence: inMemoryPersistence });
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   const db = D.getDatabase(app);
   D.connectDatabaseEmulator(db, '127.0.0.1', 9000);
-  const user = (await signInAnonymously(auth)).user;
+  const token = JSON.stringify({ sub: `${name}-${Date.now()}`, email: `${name}-${Date.now()}@example.com`, email_verified: true });
+  const user = google
+    ? (await signInWithCredential(auth, GoogleAuthProvider.credential(token))).user
+    : (await signInAnonymously(auth)).user;
   let offset = 0;
   D.onValue(D.ref(db, '.info/serverTimeOffset'), (s) => { offset = Number(s.val()) || 0; });
-  return { app, conn: { D, db, uid: user.uid, serverNow: () => Date.now() + offset } };
+  /** @type {any} */
+  let profile = null;
+  D.onValue(D.ref(db, `profiles/${user.uid}`), (s) => { profile = s.val(); });
+  return { app, conn: { D, db, uid: user.uid, serverNow: () => Date.now() + offset, get profile() { return profile; } } };
 }
 
 /** A build command the company can afford on a free place near home (tried on a copy of the game). */
@@ -69,6 +76,72 @@ const a = await client('a');
 const b = await client('b');
 const c = await client('c');
 console.log(`clients signed in: ${a.conn.uid.slice(0, 6)}, ${b.conn.uid.slice(0, 6)}, ${c.conn.uid.slice(0, 6)}`);
+
+// Profiles (phase 5): name#tag and colour; only Google accounts; a vulgar name cannot be chosen.
+check(nameProblem('kurva') === 'profane' && nameProblem('Fuck3r') === 'profane' && nameProblem('Anna') === null, 'a vulgar name is refused');
+check(nameProblem('ab') === 'short' && nameProblem('a.b.c') === 'chars', 'too short or invalid characters are refused');
+let noProfileRoom = null;
+try { await createRoom(c.conn, 1, 'private'); } catch (e) { noProfileRoom = e; }
+check(noProfileRoom?.code === 'noProfile', 'a room needs a player name first');
+const pa = await saveProfile(a.conn, { name: 'Anna', color: 0 });
+const pb = await saveProfile(b.conn, { name: 'Bence', color: 0 });   // the same colour as Anna: the room gives him another
+await saveProfile(c.conn, { name: 'Cili', color: 2 });
+check(/^[0-9]{4}$/.test(pa.tag) && pb.name === 'Bence', `profiles saved: Anna#${pa.tag}, Bence#${pb.tag}`);
+const waitFor0 = async (cond, ms = 3000) => { for (let t = 0; t < ms && !cond(); t += 50) await sleep(50); return cond(); };
+check(await waitFor0(() => a.conn.profile?.name === 'Anna' && b.conn.profile && c.conn.profile), 'the clients follow their profiles');
+let stolenHandle = true;
+try { await D.set(D.ref(c.conn.db, `handles/${handleKey('Anna', pa.tag)}`), c.conn.uid); } catch { stolenHandle = false; }
+check(!stolenHandle, "nobody can take another player's name#tag");
+let unhandled = true;
+try { await D.set(D.ref(c.conn.db, `profiles/${c.conn.uid}`), { name: 'Zed', tag: '0000', color: 1 }); } catch { unhandled = false; }
+check(!unhandled, 'a profile needs its own name#tag entry');
+const renamed = await saveProfile(c.conn, { name: 'Cecília', color: 2 });
+check(renamed.name === 'Cecília' && (await D.get(D.ref(a.conn.db, `handles/${handleKey('Cili', renamed.tag)}`))).val() === null, 'renaming frees the old name#tag');
+const anon = await client('anon', { google: false });
+let anonProfile = true;
+try { await D.update(D.ref(anon.conn.db), { [`handles/anon_0001`]: anon.conn.uid, [`profiles/${anon.conn.uid}`]: { name: 'anon', tag: '0001', color: 1 } }); } catch { anonProfile = false; }
+check(!anonProfile, 'an anonymous account cannot write (Google only)');
+let anonRead = true;
+try { await D.get(D.ref(anon.conn.db, 'slots')); } catch { anonRead = false; }
+check(!anonRead, 'an anonymous account cannot read the rooms');
+await deleteApp(anon.app);
+
+// Cloud saves (phase 5): at most 10 named single-player saves of the account; only the owner reads them.
+{
+  const solo = new Simulation(newGameState(424242));
+  for (let k = 0; k < 30; k++) solo.step(0.1);
+  const info = { day: solo.day, money: solo.money, co2: solo.co2Percent };
+  check(saveNameProblem('') === 'name' && saveNameProblem('x'.repeat(41)) === 'name' && saveNameProblem('Szar játék') === 'profane' && saveNameProblem('Játék – 3. nap') === null, 'save names: empty, too long and vulgar are refused');
+  const id = await writeCloudSave(a.conn, null, 'Első játék', solo.snapshot(), info);
+  const loaded = await loadCloudSave(a.conn, id);
+  check(stateHash(new Simulation(loaded)) === stateHash(solo), `a cloud save loads back the same game (${id})`);
+  /** @type {any} */
+  let list = null;
+  const offList = watchCloudSaves(a.conn, (l) => { list = l; });
+  const waitList = async (cond) => { for (let t = 0; t < 3000 && !(list && cond(list)); t += 50) await sleep(50); return !!(list && cond(list)); };
+  check(await waitList((l) => l.length === 1 && l[0].name === 'Első játék' && l[0].seed === 424242 && l[0].savedAt > 0), 'the list shows the name, seed and time');
+  let foreign = true;
+  try { await D.get(D.ref(b.conn.db, `saveStates/${a.conn.uid}/${id}`)); } catch { foreign = false; }
+  check(!foreign, "nobody can read another player's cloud save");
+  let foreignWrite = true;
+  try { await D.set(D.ref(b.conn.db, `saves/${a.conn.uid}/s5`), { name: 'x', day: 0, money: 0, co2: 0, savedAt: 0 }); } catch { foreignWrite = false; }
+  check(!foreignWrite, "nobody can write another player's saves");
+  let metaOnly = true;
+  try { await D.set(D.ref(a.conn.db, `saves/${a.conn.uid}/s9`), { name: 'x', day: 0, money: 0, co2: 0, savedAt: 0 }); } catch { metaOnly = false; }
+  check(!metaOnly, 'a list entry needs its saved game');
+  let eleventh = true;
+  try { await D.update(D.ref(a.conn.db), { [`saves/${a.conn.uid}/s10`]: { name: 'x', day: 0, money: 0, co2: 0, savedAt: 0 }, [`saveStates/${a.conn.uid}/s10`]: '{}' }); } catch { eleventh = false; }
+  check(!eleventh, 'no place beyond the ten');
+  for (let k = 1; k < MAX_CLOUD_SAVES; k++) await writeCloudSave(a.conn, null, `Mentés ${k}`, solo.snapshot(), info);
+  let full = null;
+  try { await writeCloudSave(a.conn, null, 'Tizenegyedik', solo.snapshot(), info); } catch (e) { full = e; }
+  check(full?.code === 'full', 'the eleventh save is refused (list full)');
+  await writeCloudSave(a.conn, id, 'Felülírva', solo.snapshot(), info);
+  check(await waitList((l) => l.length === MAX_CLOUD_SAVES && l[0].name === 'Felülírva'), 'overwriting keeps the place and comes first (newest)');
+  for (const k of Array.from({ length: MAX_CLOUD_SAVES }, (_, n) => `s${n}`)) await removeCloudSave(a.conn, k);
+  check(await waitList((l) => l.length === 0) && (await D.get(D.ref(a.conn.db, `saveStates/${a.conn.uid}`))).val() === null, 'removed saves leave nothing behind');
+  offList();
+}
 
 // Public and private rooms: only public lobbies are listed; any room can be joined with its code.
 let listed = [];
@@ -101,6 +174,12 @@ check(!forgedMeta, 'a joined player cannot change the room settings');
 const room0 = (await D.get(D.ref(a.conn.db, `rooms/${code}`))).val();
 const order = playerOrder(room0.meta, room0.players);
 check(order[0] === a.conn.uid && order[1] === b.conn.uid, 'player order: creator first');
+check(room0.players[a.conn.uid]?.name === `Anna#${pa.tag}` && room0.players[b.conn.uid]?.color === 0, "the room shows the players' names and colours");
+const colors = rosterColors(order, room0.players);
+check(colors.get(a.conn.uid) === 0 && colors.get(b.conn.uid) === 1, 'the same colour twice: the later player gets the first free one');
+let fakeName = true;
+try { await D.set(D.ref(b.conn.db, `rooms/${code}/players/${b.conn.uid}/name`), 'x'); } catch { fakeName = false; }
+check(!fakeName, 'a player entry needs a proper name');
 await startRoom(a.conn, code, order);
 const meta = (await D.get(D.ref(a.conn.db, `rooms/${code}/meta`))).val();
 check(meta.state === 'running' && typeof meta.startAt === 'number', 'room started with a server start time');
@@ -206,17 +285,19 @@ check(await waitFor(() => desync.b.length === before + 1, 8000), "A's later vote
 
 // B reloads its tab and returns to the running game: only the game the tab remembers, from the latest checkpoint,
 // reading only the log after it.
-forgetGame();
+await forgetGame(b.conn);
+await waitFor(() => !b.conn.profile?.game);
 let notRemembered = null;
 try { await joinRoom(b.conn, code); } catch (e) { notRemembered = e; }
 check(notRemembered?.code === 'started', 'a game the tab does not remember (quit) cannot be entered again');
-rememberGame(code);
+await rememberGame(b.conn, code);
+check(await waitFor(() => b.conn.profile?.game === code), "the running game is remembered in the player's profile");
 const back = await joinRoom(b.conn, code);
 check(back?.state === 'running', 'the remembered game can be entered again');
 let stranger = null;
 try { await joinRoom(c.conn, code); } catch (e) { stranger = e; }
 check(stranger?.code === 'started', 'someone who is not a player of the game cannot enter it');
-forgetGame();
+await forgetGame(b.conn);
 const simBack = new Simulation(JSON.parse(latest?.state ?? canonicalJson(simA.state)), { viewer: b.conn.uid });
 const drvBack = new LedgerDriver(simBack, game(b.conn), {});
 await waitFor(() => drvBack.ready, 3000);

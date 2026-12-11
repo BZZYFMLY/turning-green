@@ -175,6 +175,9 @@ export class GameSession extends Phaser.Events.EventEmitter {
   /** Serializable copy of the game for a save slot. */
   snapshot() { return this.sim.snapshot(); }
 
+  /** The list data of a cloud save (spec/new-game.md#felhős-mentések-belépve). */
+  saveInfo() { return { day: this.sim.day, money: this.sim.money, co2: this.sim.co2Percent }; }
+
   /** Replaces the running game with a loaded save (from the GAME OVER window). */
   loadGame(state, slot) {
     this.stopOverlays();
@@ -220,7 +223,7 @@ export class GameSession extends Phaser.Events.EventEmitter {
   quitToMenu() {
     // Multiplayer: leaving for good; the last player to leave deletes the room (net/rooms.js).
     if (this.net) {
-      forgetGame();   // quitting is final: this tab is not offered the game again
+      forgetGame(this.net.conn);   // quitting is final: the game is not offered again
       /** @type {any} */ (this.driver).leave().catch(() => {});
     }
     this.stopOverlays();

@@ -4,7 +4,7 @@
 //                                  createdAt, order?: [uid], startAt? }
 //     startAt: the server time (ms) of tick 0, written as a plain number a few seconds after START (the rules check
 //     it against the server's clock); never a server timestamp, whose local estimate differs in the creator's browser
-//   rooms/{code}/players/{uid} = { joinedAt }
+//   rooms/{code}/players/{uid} = { joinedAt, name, color }   name: "Name#1234" and colour index from the player's profile
 //   rooms/{code}/online/{uid}  = true while the player's browser is in the running game (removed on disconnect)
 //   publicRooms/{code}         = { creator, seed, createdAt }   the list of open public rooms: only lobbies; an entry
 //                                  goes when the game starts, the room turns private or the creator closes it
@@ -19,6 +19,7 @@
 // Closing a browser tab in the lobby leaves the room (onDisconnect); the creator's tab deletes it.
 import { MAX_PLAYERS } from '../sim/simulation.js';
 import { withTimeout } from './connection.js';
+import { fullName } from './profile.js';
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 6;
@@ -35,7 +36,7 @@ export function parseCode(text) {
 
 /** Thrown with a code the screens translate (S.newGameScreen.errors). */
 export class RoomError extends Error {
-  /** @param {'noRoom' | 'started' | 'full' | 'failed' | 'busy'} code */
+  /** @param {'noRoom' | 'started' | 'full' | 'failed' | 'busy' | 'noProfile'} code */
   constructor(code) { super(code); this.code = code; }
 }
 
@@ -74,12 +75,12 @@ async function readRoom(net, code) {
 }
 
 /**
- * Deletes the empty rooms of the slots and returns the free slots. The running game this tab can return to is kept
- * (rememberedGame): its player is about to enter it again.
+ * Deletes the empty rooms of the slots and returns the free slots. The running game the player can return to is
+ * kept (rememberedGame): its player is about to enter it again.
  * @param {import('./connection.js').Connection} net @param {string | null} [keep] a room code not to delete
  * @returns {Promise<string[]>}
  */
-export async function sweepRooms(net, keep = rememberedGame()) {
+export async function sweepRooms(net, keep = rememberedGame(net)) {
   const { D, db } = net;
   const slots = (await withTimeout(D.get(D.ref(db, 'slots')))).val() ?? {};
   const free = [];
@@ -101,6 +102,16 @@ export async function deleteIfEmpty(net, code) {
   if (r && isEmptyRoom(r.meta, r.players, r.online, net.serverNow())) await deleteRoom(net, code, r.meta?.slot).catch(() => {});
 }
 
+/**
+ * This player's entry in a room: when it joined, its name#tag and colour (net/profile.js).
+ * RoomError 'noProfile' before the player chose a name. @param {import('./connection.js').Connection} net
+ */
+function playerEntry(net) {
+  const p = net.profile;
+  if (!p) throw new RoomError('noProfile');
+  return { joinedAt: net.D.serverTimestamp(), name: fullName(p), color: p.color };
+}
+
 /** The list entry of a public room. */
 const listEntry = (net, seed) => ({ creator: net.uid, seed, createdAt: net.D.serverTimestamp() });
 
@@ -111,6 +122,7 @@ const listEntry = (net, seed) => ({ creator: net.uid, seed, createdAt: net.D.ser
  */
 export async function createRoom(net, seed, visibility) {
   const { D, db, uid } = net;
+  const entry = playerEntry(net);
   for (let attempt = 0; attempt < 5; attempt++) {
     const free = await sweepRooms(net);
     if (!free.length) throw new RoomError('busy');
@@ -123,7 +135,7 @@ export async function createRoom(net, seed, visibility) {
       if (String(e?.message).includes('timeout')) throw e;
       continue;
     }
-    await withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}`), { joinedAt: D.serverTimestamp() }));
+    await withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}`), entry));
     if (visibility === 'public') await withTimeout(D.set(D.ref(db, `publicRooms/${code}`), listEntry(net, seed)));
     return code;
   }
@@ -132,7 +144,7 @@ export async function createRoom(net, seed, visibility) {
 
 /**
  * Joins a room that is still a lobby, public or private. A running game is entered again only by one of its players,
- * and only the game this browser tab remembers (rememberGame): after KILÉPÉS (quitting) there is no way back.
+ * and only the game the player's profile remembers (rememberGame): after KILÉPÉS (quitting) there is no way back.
  * @param {import('./connection.js').Connection} net @param {string} code
  * @returns {Promise<any>} null: in the lobby; the room's meta: a running game to return to (returnToGame)
  */
@@ -142,48 +154,45 @@ export async function joinRoom(net, code) {
   const meta = metaSnap.val(), players = playersSnap.val() ?? {};
   if (!meta || meta.state === 'closed') throw new RoomError('noRoom');
   if (players[uid] && meta.state === 'lobby') return null;
-  if (meta.state === 'running' && rememberedGame() === code && Array.isArray(meta.order) && meta.order.includes(uid)) return meta;
+  if (meta.state === 'running' && rememberedGame(net) === code && Array.isArray(meta.order) && meta.order.includes(uid)) return meta;
   if (meta.state !== 'lobby') throw new RoomError('started');
   if (Object.keys(players).length >= MAX_PLAYERS) throw new RoomError('full');
-  await withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}`), { joinedAt: D.serverTimestamp() }));
+  await withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}`), playerEntry(net)));
   return null;
 }
 
 // ---------- returning to a running game ----------
-// The anonymous sign-in lasts as long as the browser tab (net/connection.js), so a game can be returned to from the
-// same tab: after reloading the page or losing the connection. The tab remembers the room of its running game
-// (sessionStorage); KILÉPÉS A FŐMENÜBE forgets it, so quitting stays final. The room must still exist: an empty game
-// (isEmptyRoom) is deleted by the next browser that sweeps the slots.
-const GAME_KEY = 'turning-green.mpGame';
-const storage = () => /** @type {Storage | null} */ (globalThis.sessionStorage ?? null);
+// The player's profile remembers the room of its running game (profiles/{uid}/game), so the game can be returned to
+// from any browser signed in with the same Google account: after reloading the page, losing the connection or on
+// another computer. KILÉPÉS A FŐMENÜBE forgets it, so quitting stays final. The room must still exist: an empty game
+// (isEmptyRoom) is deleted by the next browser that sweeps the slots, except the one its player remembers.
 
-/** The room code of the running game this tab is a player of, if any. */
-export function rememberedGame() {
-  try { return storage()?.getItem(GAME_KEY) ?? null; } catch { return null; }
+/** The room code of the running game the player can return to, if any. @param {import('./connection.js').Connection} net */
+export const rememberedGame = (net) => net.profile?.game ?? null;
+
+/** The player entered a running game. @param {import('./connection.js').Connection} net @param {string} code */
+export function rememberGame(net, code) {
+  if (net.profile?.game === code) return Promise.resolve();
+  return net.D.set(net.D.ref(net.db, `profiles/${net.uid}/game`), code).catch(() => {});
 }
 
-/** The tab entered a running game. @param {string} code */
-export function rememberGame(code) {
-  try { storage()?.setItem(GAME_KEY, code); } catch { /* private mode: no return */ }
-}
-
-/** The tab left its game for good (or the game is gone). */
-export function forgetGame() {
-  try { storage()?.removeItem(GAME_KEY); } catch { /* nothing remembered */ }
+/** The player left the game for good (or the game is gone). @param {import('./connection.js').Connection} net */
+export function forgetGame(net) {
+  return net.D.remove(net.D.ref(net.db, `profiles/${net.uid}/game`)).catch(() => {});
 }
 
 /**
- * The running game this tab can return to: its code and meta, or null (and then it is forgotten).
+ * The running game the player can return to: its code and meta, or null (and then it is forgotten).
  * @param {import('./connection.js').Connection} net
  * @returns {Promise<{ code: string, meta: any } | null>}
  */
 export async function findMyGame(net) {
-  const code = rememberedGame();
+  const code = rememberedGame(net);
   if (!code) return null;
   const r = await readRoom(net, code);
   // An empty room not deleted yet can still be entered: being in it again keeps it.
   const ok = r.meta?.state === 'running' && Array.isArray(r.meta.order) && r.meta.order.includes(net.uid);
-  if (!ok) { forgetGame(); return null; }
+  if (!ok) { forgetGame(net); return null; }
   return { code, meta: r.meta };
 }
 

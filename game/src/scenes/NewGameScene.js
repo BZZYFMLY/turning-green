@@ -4,12 +4,17 @@
 // MULTIPLAYER (only when Firebase is set, src/net/config.js): on the left, create a room (seed, public or private)
 // or join any room by its code; on the right, the scrolling, live list of open public rooms with a JOIN button
 // each. All of them go to the lobby (LobbyScene). If this tab is a player of a running game (after a reload), a bar
-// above the list returns to it (net/rooms.js findMyGame). Local testing runs on the Firebase emulator. The account corner, cloud saves,
+// above the list returns to it (net/rooms.js findMyGame).
+// The Google account (spec/new-game.md#fiók-jobb-felső-sarok) is in the top right corner on both tabs: SIGN IN WITH
+// GOOGLE, or the player's colour, name#tag (click: change them) and SIGN OUT. MULTIPLAYER needs the account and a
+// player name: signed out the tab only offers the sign-in, and after the first sign-in the name window opens. Local testing runs on the Firebase emulator. The account corner, cloud saves,
 // quick match and public rooms come with phases 5–6. Without Firebase this screen has no tabs.
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
-import { drawSaveCards } from '../ui/dialogs.js';
+import { drawSaveCards, confirmDialog } from '../ui/dialogs.js';
+import { drawCloudList, cloudListHeight } from '../ui/cloudList.js';
+import { followCloudSaves } from '../net/cloudSaves.js';
 import { textField } from '../ui/domInput.js';
 import { slotInfo, loadSlot } from '../state/saveStore.js';
 import { S } from '../strings.js';
@@ -17,6 +22,11 @@ import { settings } from '../state/settingsStore.js';
 import { parseSeed, randomSeed } from '../state/seed.js';
 import { firebaseConfigured, useEmulator } from '../net/config.js';
 import { MAX_PLAYERS } from '../sim/simulation.js';
+import { watchAccount, accountState } from '../net/connection.js';
+import { nameProblem, fullName, NAME_MAX } from '../net/profile.js';
+import { PLAYER_COLORS } from '../config/players.js';
+
+const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
 export class NewGameScene extends Phaser.Scene {
   constructor() { super('NewGame'); }
@@ -60,7 +70,32 @@ export class NewGameScene extends Phaser.Scene {
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
-    this.input.keyboard.on('keydown-ESC', () => this.back());
+    this.input.keyboard.on('keydown-ESC', () => (this.profileOpen ? this.closeProfile() : this.back()));
+    // The Google account and the player's profile (only when Firebase is set).
+    /** @type {import('../net/connection.js').AccountState} */
+    this.account = accountState();
+    this.authBusy = false;
+    this.profileOpen = false;
+    this.profileName = '';
+    this.profileColor = 0;
+    this.profileError = '';
+    this.profileBusy = false;
+    this.nameField = null;
+    /** the name window, above everything */
+    this.profileUi = new Ui(this, 50);
+    this.offAccount = firebaseConfigured() ? watchAccount((a) => this.onAccount(a)) : null;
+    // The account's cloud saves above the local cards (spec/new-game.md#felhős-mentések-belépve).
+    /** @type {import('../net/cloudSaves.js').CloudView} */
+    this.cloud = { uid: null, net: null, saves: undefined };
+    /** @type {string | null} the selected cloud save (a local card and a cloud row are never both selected) */
+    this.cloudSel = null;
+    this.cloudScroll = { top: 0 };
+    this.loadingSave = false;
+    this.offCloud = firebaseConfigured() ? followCloudSaves((v) => {
+      this.cloud = v;
+      if (this.cloudSel && !v.saves?.some((c) => c.id === this.cloudSel)) this.cloudSel = null;
+      if (this.tab !== 'multi') this.needsBuild = true;
+    }) : null;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.offLang();
       this.scale.off('resize', this.onResize);
@@ -70,7 +105,89 @@ export class NewGameScene extends Phaser.Scene {
       this.codeField = null;
       this.offRooms?.();
       this.offRooms = null;
+      this.offAccount?.();
+      this.offAccount = null;
+      this.offCloud?.();
+      this.offCloud = null;
+      this.nameField?.remove();
+      this.nameField = null;
     });
+  }
+
+  /** The account changed (sign-in, sign-out, profile). @param {import('../net/connection.js').AccountState} a */
+  onAccount(a) {
+    const before = this.account?.uid ?? null;
+    this.account = a;
+    if (a.uid !== before) {
+      // Another account (or none): the connection, the room list and the remembered game were the old one's.
+      this.offRooms?.();
+      this.offRooms = null;
+      this.rooms = null;
+      this.conn = null;
+      this.myGame = null;
+      this.netError = '';
+      this.profileOpen = false;
+    }
+    // The first sign-in: the player chooses a name before anything else.
+    if (a.uid && a.profileKnown && !a.profile && !this.profileOpen) this.openProfile();
+    this.needsBuild = true;
+  }
+
+  async signIn() {
+    if (this.authBusy) return;
+    this.authBusy = true;
+    this.netError = '';
+    this.needsBuild = true;
+    try {
+      const { signIn } = await import('../net/connection.js');
+      await signIn();
+    } catch (e) {
+      if (this.sys.isActive()) this.netError = S.account.errors[e?.code] ?? S.account.errors.failed;
+    } finally {
+      this.authBusy = false;
+      this.needsBuild = true;
+    }
+  }
+
+  async signOut() {
+    const { signOut } = await import('../net/connection.js');
+    await signOut().catch(() => {});
+  }
+
+  openProfile() {
+    const p = this.account.profile;
+    this.profileOpen = true;
+    this.profileName = p?.name ?? '';
+    this.profileColor = p?.color ?? Math.floor(Math.random() * PLAYER_COLORS.length);
+    this.profileError = '';
+    this.needsBuild = true;
+  }
+
+  /** Closes the name window; not before the first name is chosen (multiplayer needs it). */
+  closeProfile() {
+    if (!this.account.profile || this.profileBusy) return;
+    this.profileOpen = false;
+    this.needsBuild = true;
+  }
+
+  async saveProfile() {
+    if (this.profileBusy) return;
+    const A = S.account;
+    const problem = nameProblem(this.profileName);
+    if (problem) { this.profileError = A.nameErrors[problem]; this.nameField?.setInvalid(true); this.needsBuild = true; return; }
+    this.profileBusy = true;
+    this.profileError = '';
+    this.needsBuild = true;
+    try {
+      const [{ connect }, { saveProfile }] = await Promise.all([import('../net/connection.js'), import('../net/profile.js')]);
+      await saveProfile(await connect(), { name: this.profileName, color: this.profileColor });
+      this.profileOpen = false;
+    } catch (e) {
+      this.profileError = e?.message === 'taken' ? A.nameErrors.taken : A.nameErrors.failed;
+    } finally {
+      this.profileBusy = false;
+      this.needsBuild = true;
+    }
   }
 
   update() {
@@ -78,6 +195,14 @@ export class NewGameScene extends Phaser.Scene {
   }
 
   build() {
+    this.buildScreen();
+    // The name window covers the screen: the text fields below it (seed, room code) are hidden meanwhile.
+    for (const f of [this.field, this.codeField]) if (f) f.el.style.display = this.profileOpen ? 'none' : '';
+    this.buildProfile();
+  }
+
+  buildScreen() {
+    this.hint = null;
     const ui = this.ui;
     const N = S.newGameScreen;
     const hadFocus = this.field && document.activeElement === this.field.el;
@@ -98,6 +223,7 @@ export class NewGameScene extends Phaser.Scene {
 
     let y = Math.max(40, Math.round(H * 0.08));
     ui.text(left, y, N.title, { size: 44, bold: true, color: T.c.accent });
+    this.buildAccount(right, y + 6);
     y += 90;
 
     // Tabs (only with Firebase): SINGLE PLAYER | MULTIPLAYER.
@@ -108,6 +234,12 @@ export class NewGameScene extends Phaser.Scene {
           { style: this.tab === key ? 'filled' : 'outline', size: 15 });
       });
       y += 40;
+    }
+
+    // MULTIPLAYER needs a Google account and a player name.
+    if (this.tab === 'multi' && !(this.account.uid && this.account.profile)) {
+      this.buildSignedOut(left, y, contentW, H);
+      return;
     }
 
     // Seed: whole number, random by default, the dice draws a new one (spec/new-game.md#seed).
@@ -132,22 +264,130 @@ export class NewGameScene extends Phaser.Scene {
     this.hint = ui.text(left, y + rowH + 10, '', { size: 13 });
     this.refreshSeed();
 
-    // Saves of this computer and CONTINUE (spec/new-game.md#mentések).
+    // Cloud saves (signed in), the saves of this computer and CONTINUE (spec/new-game.md#mentések).
     y += rowH + 64;
     const g = ui.graphics();
     g.lineStyle(2, T.accent, 1);
     g.lineBetween(left, y, right, y);
     y += 28;
+    const bottom = H - Math.max(32, Math.round(H * 0.06)) - 50;
+    const cloud = !!this.cloud.uid;
+    let cardH = Math.max(110, Math.min(150, H - y - 150));
+    if (cloud) {
+      cardH = 96;
+      const listH = Math.max(cloudListHeight(1), Math.min(cloudListHeight(5), bottom - 30 - y - (32 + cardH)));
+      drawCloudList(ui, left, y, contentW, listH, this.cloud, {
+        selected: this.cloudSel,
+        onSelect: (id) => { this.cloudSel = id; this.selected = null; this.error = ''; this.needsBuild = true; },
+        onRemove: (c) => this.removeCloud(c),
+        scroll: this.cloudScroll,
+        rebuild: () => { this.needsBuild = true; },
+      });
+      y += listH + 8;
+    }
     ui.text(left, y, N.saves, { size: 15, bold: true, color: T.c.accent });
     y += 32;
-    const cardH = Math.max(110, Math.min(150, H - y - 150));
-    drawSaveCards(ui, left, y, contentW, cardH, this.selected, (slot) => { this.selected = slot; this.error = ''; this.needsBuild = true; });
-    y += cardH + 20;
-    if (this.error) ui.text(left, y, this.error, { size: 15, color: T.c.bad, wrap: contentW - 240 });
-    const canContinue = this.selected !== null && !!slotInfo(this.selected);
-    ui.button(right - 200, y, 200, 50, S.continue, () => this.continueGame(), { style: 'outline', size: 18, enabled: canContinue });
+    drawSaveCards(ui, left, y, contentW, cardH, this.selected, (slot) => { this.selected = slot; this.cloudSel = null; this.error = ''; this.needsBuild = true; });
+    if (this.error) ui.text(left, bottom - 30, this.error, { size: 14, color: T.c.bad, wrap: contentW - 240 });
+    const canContinue = !this.loadingSave && ((this.selected !== null && !!slotInfo(this.selected)) || this.cloudSel !== null);
+    ui.button(right - 200, bottom, 200, 50, this.loadingSave ? S.cloud.loading : S.continue, () => this.continueGame(), { style: 'outline', size: 18, enabled: canContinue });
 
-    ui.button(left, H - Math.max(32, Math.round(H * 0.06)) - 50, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
+    ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
+  }
+
+  /** Removes a cloud save after asking. @param {import('../net/cloudSaves.js').CloudSave} c */
+  removeCloud(c) {
+    confirmDialog(this, S.cloud.confirmRemove(c.name), async () => {
+      try {
+        const { removeCloudSave } = await import('../net/cloudSaves.js');
+        if (this.cloud.net) await removeCloudSave(this.cloud.net, c.id);
+      } catch {
+        this.error = S.cloud.errors.failed;
+        this.needsBuild = true;
+      }
+    });
+  }
+
+  /** Top right: SIGN IN WITH GOOGLE, or colour, name#tag (click: change) and SIGN OUT. */
+  buildAccount(right, y) {
+    if (!firebaseConfigured() || !this.account.ready) return;
+    const ui = this.ui;
+    const A = S.account;
+    if (!this.account.uid) {
+      ui.button(right - 280, y, 280, 42, this.authBusy ? A.signingIn : A.signIn, () => this.signIn(), { style: 'outline', size: 14, enabled: !this.authBusy });
+      return;
+    }
+    const bw = 130;
+    ui.button(right - bw, y, bw, 42, A.signOut, () => this.signOut(), { style: 'outline', size: 14 });
+    const p = this.account.profile;
+    if (!p) return;
+    const color = PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0];
+    const t = ui.text(right - bw - 18, y + 21, fullName(p), { size: 17, bold: true, color: css(color), origin: [1, 0.5] });
+    const dot = ui.graphics();
+    dot.fillStyle(color, 1);
+    dot.fillCircle(Math.round(t.x - t.width - 16), y + 21, 8);
+    const z = ui.zone(Math.round(t.x - t.width - 28), y, Math.round(t.width + 32), 42);
+    z.on('pointerdown', () => this.openProfile());
+    z.on('pointerover', () => this.hint?.setText(A.edit).setColor(T.c.dim));
+    z.on('pointerout', () => this.refreshSeed());
+  }
+
+  /** MULTIPLAYER without an account (or a name yet): what it needs and the button for it. */
+  buildSignedOut(left, y, contentW, H) {
+    const ui = this.ui;
+    const A = S.account;
+    const bottom = H - Math.max(32, Math.round(H * 0.06)) - 50;
+    y += 20;
+    if (!this.account.ready) {
+      ui.text(left, y, A.signingIn, { size: 16, color: T.c.dim });
+    } else if (!this.account.uid) {
+      ui.text(left, y, A.needed, { size: 22, bold: true, wrap: contentW });
+      y += 44;
+      ui.text(left, y, A.neededHint, { size: 14, color: T.c.dim, wrap: Math.min(640, contentW) });
+      y += 56;
+      ui.button(left, y, 360, 56, this.authBusy ? A.signingIn : `${A.signIn}  >`, () => this.signIn(), { style: 'filled', size: 18, enabled: !this.authBusy });
+      y += 76;
+    } else {
+      ui.text(left, y, S.newGameScreen.errors.noProfile, { size: 18, bold: true, wrap: contentW });
+      y += 44;
+      ui.button(left, y, 360, 50, `${A.profileTitle}  >`, () => this.openProfile(), { style: 'filled', size: 16 });
+      y += 70;
+    }
+    if (this.netError) ui.text(left, y, this.netError, { size: 14, color: T.c.bad, wrap: contentW });
+    if (useEmulator) ui.text(left, bottom - 34, S.newGameScreen.emulator, { size: 12, color: T.c.dim, wrap: contentW });
+    ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
+  }
+
+  /** The name window: name field, colour swatches, SAVE (and CANCEL once a name exists). */
+  buildProfile() {
+    const ui = this.profileUi;
+    ui.clear();
+    this.nameField?.remove();
+    this.nameField = null;
+    if (!this.profileOpen) return;
+    const A = S.account;
+    const m = ui.modal(560, 380, { title: A.profileTitle });
+    this.nameField = textField(m.x + 24, m.y + 64, m.w - 48, 50, {
+      value: this.profileName, size: 22, maxLength: NAME_MAX,
+      onInput: (v) => { this.profileName = v; this.nameField?.setInvalid(false); },
+      onEnter: () => this.saveProfile(),
+    });
+    if (this.profileError) this.nameField.setInvalid(true);
+    this.nameField.el.focus();
+    ui.text(m.x + 24, m.y + 126, A.profileHint, { size: 12, color: T.c.dim, wrap: m.w - 48 });
+    ui.text(m.x + 24, m.y + 180, A.color, { size: 14, bold: true, color: T.c.accent });
+    const g = ui.graphics();
+    PLAYER_COLORS.forEach((c, k) => {
+      const cx = m.x + 44 + k * 60, cy = m.y + 228;
+      g.fillStyle(c, 1);
+      g.fillCircle(cx, cy, 17);
+      if (k === this.profileColor) { g.lineStyle(3, 0xffffff, 1); g.strokeCircle(cx, cy, 23); }
+      ui.zone(cx - 24, cy - 24, 48, 48).on('pointerdown', () => { this.profileColor = k; this.needsBuild = true; });
+    });
+    if (this.profileError) ui.text(m.x + 24, m.y + 268, this.profileError, { size: 14, color: T.c.bad, wrap: m.w - 48 });
+    const bw = (m.w - 64) / 2, by = m.y + m.h - 66;
+    if (this.account.profile) ui.button(m.x + 24, by, bw, 44, S.cancel, () => this.closeProfile(), { style: 'outline', enabled: !this.profileBusy });
+    ui.button(m.x + 40 + bw, by, bw, 44, this.profileBusy ? '…' : A.save, () => this.saveProfile(), { style: 'filled', enabled: !this.profileBusy });
   }
 
   /**
@@ -331,9 +571,13 @@ export class NewGameScene extends Phaser.Scene {
    */
   async enterRunning(conn, code, meta) {
     const { latestCheckpoint } = await import('../net/checkpoints.js');
-    const checkpoint = await latestCheckpoint(conn, code, meta.order).catch(() => null);
+    const { D, db } = conn;
+    const [checkpoint, players] = await Promise.all([
+      latestCheckpoint(conn, code, meta.order).catch(() => null),
+      D.get(D.ref(db, `rooms/${code}/players`)).then((s) => s.val()).catch(() => null),
+    ]);
     if (!this.sys.isActive()) return;
-    this.scene.start('Game', { net: { conn, code, seed: meta.seed, order: meta.order, startAt: meta.startAt, checkpoint } });
+    this.scene.start('Game', { net: { conn, code, seed: meta.seed, order: meta.order, startAt: meta.startAt, checkpoint, roster: players } });
   }
 
   /** Valid seed: dim hint, START enabled; invalid: red border, explanation, START disabled. */
@@ -351,12 +595,32 @@ export class NewGameScene extends Phaser.Scene {
   }
 
   continueGame() {
+    if (this.cloudSel !== null) { this.continueCloud(this.cloudSel); return; }
     try {
       const state = loadSlot(this.selected);
       if (!state) return;
       this.scene.start('Game', { state, slot: this.selected });
     } catch (e) {
       this.error = S.menu.loadFailed(this.selected, e.message);
+      this.needsBuild = true;
+    }
+  }
+
+  /** Loads a cloud save (another computer's too) and starts it. @param {string} id */
+  async continueCloud(id) {
+    const c = this.cloud.saves?.find((x) => x.id === id);
+    if (!c || !this.cloud.net || this.loadingSave) return;
+    this.loadingSave = true;
+    this.error = '';
+    this.needsBuild = true;
+    try {
+      const { loadCloudSave } = await import('../net/cloudSaves.js');
+      const state = await loadCloudSave(this.cloud.net, id);
+      if (this.sys.isActive()) this.scene.start('Game', { state, slot: null });
+    } catch (e) {
+      this.error = e?.code ? S.cloud.errors[e.code] ?? S.cloud.errors.failed : S.cloud.loadFailed(c.name, e?.message ?? '');
+    } finally {
+      this.loadingSave = false;
       this.needsBuild = true;
     }
   }

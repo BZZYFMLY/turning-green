@@ -2,7 +2,7 @@
 
 > **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/multiplayer-plan.md).
 >
-> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is, névtelen belépéssel: szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba (ugyanabból a böngészőlapból). A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. Hátra van: Google-belépés és profilok, szavazások (sebesség, szünet, kiesés), a „vitatott” jelzés az eredménytáblán, chat, barátok. Lásd [Helyi tesztelés](#helyi-tesztelés).
+> **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is (2026-12-11-ig névtelen belépéssel, azóta Google-fiókkal): szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba; **2026-12-11-től** Google-belépés, profil (név#címke és szín) és a választott nevek a lobbyban és a játékban. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. Hátra van: szavazások (sebesség, szünet, kiesés), a „vitatott” jelzés az eredménytáblán, chat, barátok. Lásd [Helyi tesztelés](#helyi-tesztelés).
 
 Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Játékmeneti dilemma](./game-dilemma.md) · [Technológiai stack](./tech-stack.md) · [Főmenü](./main-menu.md) · [Pause menü](./pause-menu.md) · [Irányítópult](./dashboard.md)
 
@@ -11,7 +11,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - A többjátékos mód **kiegészíti** az egyjátékos módot, nem váltja ki. Az egyjátékos mód továbbra is szerver nélkül, a GitHub Pagesről működik.
 - 2–8 játékos játszik **egy közös pályán**, valós időben (jóváhagyva 2026-12-08; korábban 2–4). Mindenki a saját **cégét** építi.
 - Belépés **csak Google-fiókkal**. Vendég és e-mail/jelszó belépés nincs. Korhatár-nyilatkozat nincs; a Google-fiók saját szabályai érvényesek.
-  - **Most (jóváhagyva, 2026-12-08, átmenetileg):** névtelen belépés (Firebase Anonymous Authentication), helyben az emulátoron és élesben is. Minden böngészőlap új játékos; a lap újratöltése után a játékos ugyanaz marad, és visszatérhet a futó játékába ([visszatérés](#visszatérés-egy-futó-játékba)); egy bezárt lap játékosa nem tér vissza. A Google-belépés az 5. fázisban jön, és felváltja a névtelent.
+  - **Megvalósítva (2026-12-11):** a névtelen belépés megszűnt; a jogosultsági szabályok csak Google-fiókkal belépett játékost engednek olvasni és írni (`auth.token.firebase.sign_in_provider === 'google.com'`). Élesben a böngésző a belépést megjegyzi; az emulátoron csak a böngészőlap idejére, így két lap két teszt-fiók lehet (a belépési ablakban `Add new account`).
 - A háttérszolgáltatás a **Firebase** (Authentication + Realtime Database); saját játékszerver nincs.
 
 ## Mi saját és mi közös
@@ -82,6 +82,9 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 ## Közösség
 
 - **Profil:** az első belépéskor választott játékosnév (név#címke) és szín; a Google-fiók valódi neve és képe nem jelenik meg mások előtt **(javaslat)**.
+  - **Megvalósítva (2026-12-11):** `profiles/{uid} = { name, tag, color, game? }`, `handles/{név_címke} = uid` (kisbetűs kulcs; a név#címke egyedi). A név 3–16 karakter: betű (ékezetes is), számjegy, egyes szóköz, `_` és `-`; trágár név nem választható (`net/profanity.js`, csak a kliensen). A címke négy véletlen számjegy; névváltáskor a régi címke marad, ha szabad. A szín a 8 játékosszín egyike.
+  - Az első belépés után a névválasztó ablak nyílik, és amíg nincs név, a `TÖBBJÁTÉKOS` fül csak ezt kínálja. Később a jobb felső sarokban a névre kattintva a név és a szín módosítható.
+  - A szobához csatlakozáskor a játékos neve és színe a szoba játékoslistájába kerül (`rooms/{kód}/players/{uid} = { joinedAt, name, color }`); a lobby, a HUD játékoslistája, a `RANKING` lap és a tulajdonos-jelzés ezt mutatja. Ha ketten ugyanazt a színt választották, a szoba sorrendjében az első megtartja, a következő az első szabad színt kapja (mindenkinél ugyanígy).
 - **Barátok:** jelölés név#címke alapján, elfogadás, elutasítás, törlés, tiltás; online állapot (offline / online / lobbyban / játékban), csak barátoknak látható.
 - **Szobák:** létrehozás (név, láthatóság, 2–8 játékos, seed), meghívás barátnak vagy kóddal/linkkel, gyors játék, nyilvános szobalista, lobby „kész” jelzéssel ([új játék képernyő és lobby](./new-game.md#többjátékos-fül)).
   - **Most (2026-12-08):** létrehozás seeddel és láthatósággal (nyilvános / privát), csatlakozás kóddal (nyilvános és privát szobához is), a nyilvános lobbyk görgethető, élő listája, lobby a létrehozó indításával. A létrehozó kilépése vagy lapjának bezárása megszünteti a szobát.
@@ -95,9 +98,9 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 ### Visszatérés egy futó játékba
 
-- **Megvalósítva (2026-12-11):** a böngészőlap megjegyzi a futó játéka szobakódját (`sessionStorage`). Az oldal újratöltése vagy a kapcsolat megszakadása után az `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` fülön a nyilvános szobák felett sáv jelenik meg: `A(Z) KÓD JÁTÉKOD MÉG FUT` és `VISSZATÉRÉS A JÁTÉKBA`. Ugyanez a szobakóddal is működik.
+- **Megvalósítva (2026-12-11):** a játékos profilja megjegyzi a futó játéka szobakódját (`profiles/{uid}/game`), így bármelyik böngészőből és gépről vissza lehet térni ugyanazzal a Google-fiókkal. Az oldal újratöltése, a kapcsolat megszakadása vagy egy másik gépen való belépés után az `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` fülön a nyilvános szobák felett sáv jelenik meg: `A(Z) KÓD JÁTÉKOD MÉG FUT` és `VISSZATÉRÉS A JÁTÉKBA`. Ugyanez a szobakóddal is működik.
 - A visszatérő böngésző a legutóbbi érvényes ellenőrzőpontból indul (ha még nincs, a seedből), csak az utána következő naplót olvassa, és gyorsítva utoléri a szobát.
-- A `KILÉPÉS A FŐMENÜBE` gomb végleges: utána a lap nem kínálja fel a játékot, és kóddal sem lehet visszalépni. Más böngészőből vagy egy bezárt lap helyett nem lehet visszatérni, mert a névtelen játékos a lappal együtt megszűnik (a Google-belépéssel ez változik).
+- A `KILÉPÉS A FŐMENÜBE` gomb végleges: utána a játék nem kínálja fel a visszatérést, és kóddal sem lehet visszalépni.
 - **Chat:** szobachat (lobby és játék), közvetlen üzenet barátok között; max. 200 karakter, 1 üzenet/mp. **Kötelező trágárságszűrő:** a trágár szavak csillagozva jelennek meg, trágár játékosnév nem választható. A közvetlen üzenetek **30 napig** maradnak meg.
 
 ## Helyi tesztelés
@@ -111,10 +114,11 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 ## Éles változat
 
+- **Google-belépés élesben (2026-12-11):** a Firebase-konzolban (Authentication → Sign-in method) a **Google** szolgáltatót be kell kapcsolni, a névtelent ki lehet kapcsolni, és az Authorized domains közé fel kell venni a GitHub Pages domainjét (és a `localhost`-ot). Utána a szabályokat ki kell tenni (`firebase deploy --only database`); addig az éles változat többjátékos része nem működik az új kóddal.
 - **A jogosultsági szabályok változtak (2026-12-11):** a napi szavazat `{ h, m }` lett, és új az `checkpoints` csomópont. Az éles projektben ezek csak a `firebase deploy --only database` után működnek; addig az éles változatban a szavazatokat és az ellenőrzőpontokat a szerver elutasítja (a játék fut, de nincs visszaállás).
 - A GitHub Pages build a repó **változóiból** (Settings → Secrets and variables → Actions → Variables: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`) kapja a Firebase-beállításokat. Ezek nem titkok: a projektet azonosítják, a hozzáférést a szabályok védik. Ahol nincsenek beállítva (pl. egy másik fork), a játék egyjátékos marad.
 - Projekt: `turning-green-game`, Realtime Database `europe-west1`. A szabályokat (`database.rules.json`) a `firebase deploy --only database` teszi ki; csak a projekt gazdájának kérésére.
-- **Ismert korlátok (2026-12-11):** fix 1× sebesség szünet nélkül; visszatérni csak ugyanabból a böngészőlapból lehet; a háttérbe tett lapon a játék nem fut (visszatéréskor utoléri a szobát); legfeljebb 10 szoba × 8 játékos; az ingyenes (Spark) csomag legfeljebb 100 egyidejű kapcsolatot enged.
+- **Ismert korlátok (2026-12-11):** fix 1× sebesség szünet nélkül; a háttérbe tett lapon a játék nem fut (visszatéréskor utoléri a szobát); legfeljebb 10 szoba × 8 játékos; az ingyenes (Spark) csomag legfeljebb 100 egyidejű kapcsolatot enged.
 
 ## Elfogadási feltételek
 

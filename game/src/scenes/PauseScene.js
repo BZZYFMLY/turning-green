@@ -46,7 +46,7 @@ export class PauseScene extends Phaser.Scene {
     const bw = (m.w - 56 - 12 * (n - 1)) / n;
     const x = (k) => m.x + 28 + k * (bw + 12);
     ui.button(x(0), by, bw, 46, S.resume, () => this.session.closePause(), { style: 'outline', size: 15 });
-    if (!multi) ui.button(x(1), by, bw, 46, S.createSave, () => saveDialog(this, () => this.session.snapshot()), { style: 'filled', size: 15 });
+    if (!multi) ui.button(x(1), by, bw, 46, S.createSave, () => saveDialog(this, () => this.session.snapshot(), { getInfo: () => this.session.saveInfo() }), { style: 'filled', size: 15 });
     ui.button(x(n - 1), by, bw, 46, S.quitToMenu, () => (multi ? this.askLeave() : this.askQuit()), { style: 'outline', size: 14 });
     // The running game's seed with a copy button (spec/pause-menu.md#elrendezés).
     seedLine(ui, m.x + 28, by + 66, this.session.sim.state.seed);
@@ -75,7 +75,7 @@ export class PauseScene extends Phaser.Scene {
     ui.button(m.x + 40 + bw, m.y + m.h - 66, bw, 44, S.yesSure, () => {
       close();
       // After a successful save the game returns to the main menu; closing the window goes back to the pause menu.
-      saveDialog(this, () => this.session.snapshot(), { onSaved: () => this.time.delayedCall(600, () => this.session.quitToMenu()) });
+      saveDialog(this, () => this.session.snapshot(), { getInfo: () => this.session.saveInfo(), onSaved: () => this.time.delayedCall(600, () => this.session.quitToMenu()) });
     }, { style: 'filled' });
   }
 }

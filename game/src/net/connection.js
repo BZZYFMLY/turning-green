@@ -1,32 +1,56 @@
 // @ts-check
-// The Firebase connection, loaded lazily: the SDK is a separate chunk that only the MULTIPLAYER tab downloads, so a
-// single player game never loads it (plans/multiplayer-plan-firebase-only.md, 3.).
-// Sign-in: anonymous on the emulator, kept per browser tab (sessionStorage), so two tabs are two players.
-// The Google sign-in of the real project comes with phase 5.
+// The Firebase connection and the player's account, loaded lazily: the SDK is a separate chunk that only the new game
+// screen downloads (and only when Firebase is set), so a single player game started elsewhere never loads it
+// (plans/multiplayer-plan-firebase-only.md, 3.).
+// Sign-in: Google only (spec/multiplayer.md#áttekintés, plan 5.1). In the real project the account stays signed in in
+// this browser (local persistence); on the emulator it lasts as long as the browser tab (session persistence), so two
+// tabs can be two test accounts. The account's profile (net/profile.js) is followed live: name#tag, colour and the
+// running game it can return to.
 import { firebaseConfig, useEmulator } from './config.js';
 
 /**
+ * @typedef {{ name: string, tag: string, color: number, game?: string }} Profile
  * @typedef {{
  *   D: typeof import('firebase/database'),
  *   db: import('firebase/database').Database,
  *   uid: string,
  *   serverNow: () => number,
+ *   readonly profile: Profile | null,
  * }} Connection
- *   D: the Realtime Database functions (ref, set, onValue, …); serverNow: the server's clock in ms
+ *   D: the Realtime Database functions (ref, set, onValue, …); serverNow: the server's clock in ms;
+ *   profile: the signed-in player's profile as it is now (null: not chosen yet)
+ * @typedef {{ ready: boolean, uid: string | null, profile: Profile | null, profileKnown: boolean }} AccountState
+ *   ready: the sign-in state is known; profileKnown: the profile of the signed-in account has been read
  */
 
-/** @type {Promise<Connection> | null} */
-let opening = null;
-
-/** The connection, opened on the first call. A failed attempt is forgotten, so the next call tries again. */
-export function connect() {
-  opening ??= open().catch((e) => { opening = null; throw e; });
-  return opening;
+/** Thrown with a code the screens translate (S.account.errors). */
+export class AuthError extends Error {
+  /** @param {'signedOut' | 'popup' | 'failed'} code */
+  constructor(code) { super(code); this.code = code; }
 }
 
 /** Rejects after ms milliseconds: an unreachable server (emulator not running) must not hang the screen. */
 export function withTimeout(promise, ms = 6000) {
   return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
+}
+
+/** @type {AccountState} */
+const state = { ready: false, uid: null, profile: null, profileKnown: false };
+/** @type {Set<(s: AccountState) => void>} */
+const listeners = new Set();
+const notify = () => { for (const fn of listeners) fn({ ...state }); };
+
+/**
+ * @typedef {{ A: typeof import('firebase/auth'), D: typeof import('firebase/database'),
+ *   auth: import('firebase/auth').Auth, db: import('firebase/database').Database, serverNow: () => number }} Firebase
+ */
+/** @type {Promise<Firebase> | null} */
+let opening = null;
+
+/** The Firebase app, opened on the first call. A failed attempt is forgotten, so the next call tries again. */
+function firebase() {
+  opening ??= open().catch((e) => { opening = null; throw e; });
+  return opening;
 }
 
 /** The emulators' host: the page's host (an IPv6 address in brackets), 127.0.0.1 for localhost or outside a page. */
@@ -39,7 +63,10 @@ function emulatorHost() {
 async function open() {
   const [{ initializeApp }, A, D] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/database')]);
   const app = initializeApp(firebaseConfig);
-  const auth = A.initializeAuth(app, { persistence: A.browserSessionPersistence });
+  const auth = A.initializeAuth(app, {
+    persistence: useEmulator ? A.browserSessionPersistence : A.browserLocalPersistence,
+    popupRedirectResolver: A.browserPopupRedirectResolver,
+  });
   const db = D.getDatabase(app);
   if (useEmulator) {
     // The emulators run on the machine that serves the page (npm run dev --host): from another computer of the
@@ -48,12 +75,82 @@ async function open() {
     A.connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
     D.connectDatabaseEmulator(db, host, 9000);
   }
-  await auth.authStateReady();
-  if (!auth.currentUser) await withTimeout(A.signInAnonymously(auth));
-  const user = auth.currentUser;
-  if (!user) throw new Error('not signed in');
   // The server's clock: the game time of a room runs from its start time on the server, the same for everyone.
   let offset = 0;
   D.onValue(D.ref(db, '.info/serverTimeOffset'), (s) => { offset = Number(s.val()) || 0; });
-  return { D, db, uid: user.uid, serverNow: () => Date.now() + offset };
+  /** @type {(() => void) | null} */
+  let offProfile = null;
+  A.onAuthStateChanged(auth, (user) => {
+    offProfile?.();
+    offProfile = null;
+    // Only Google accounts play (an anonymous session of an older version is signed out).
+    if (user && !user.providerData.some((p) => p.providerId === 'google.com')) { A.signOut(auth).catch(() => {}); return; }
+    state.ready = true;
+    state.uid = user?.uid ?? null;
+    state.profile = null;
+    state.profileKnown = !user;
+    notify();
+    if (!user) return;
+    offProfile = D.onValue(D.ref(db, `profiles/${user.uid}`), (s) => {
+      if (state.uid !== user.uid) return;
+      state.profile = parseProfile(s.val());
+      state.profileKnown = true;
+      notify();
+    }, () => { state.profileKnown = true; notify(); });
+  });
+  return { A, D, auth, db, serverNow: () => Date.now() + offset };
+}
+
+/** A stored profile, or null if it has the wrong shape. @param {any} v @returns {Profile | null} */
+function parseProfile(v) {
+  if (!v || typeof v.name !== 'string' || typeof v.tag !== 'string' || !Number.isInteger(v.color)) return null;
+  return { name: v.name, tag: v.tag, color: v.color, ...(typeof v.game === 'string' ? { game: v.game } : {}) };
+}
+
+/**
+ * Follows the account: called at once with the current state, then on every change (sign-in, sign-out, profile).
+ * Opens Firebase if it is not open yet. @param {(s: AccountState) => void} fn @returns {() => void} stops following
+ */
+export function watchAccount(fn) {
+  listeners.add(fn);
+  fn({ ...state });
+  firebase().catch(() => { state.ready = true; notify(); });
+  return () => { listeners.delete(fn); };
+}
+
+/** The account state now (without opening Firebase). */
+export const accountState = () => ({ ...state });
+
+/** Google sign-in in a popup. AuthError 'popup': the player closed it or the browser blocked it. */
+export async function signIn() {
+  const { A, auth } = await firebase();
+  try {
+    await A.signInWithPopup(auth, new A.GoogleAuthProvider());
+  } catch (e) {
+    const code = String(e?.code ?? '');
+    throw new AuthError(code.includes('popup') || code.includes('cancelled') ? 'popup' : 'failed');
+  }
+}
+
+export async function signOut() {
+  const { A, auth } = await firebase();
+  await A.signOut(auth);
+}
+
+/**
+ * The database connection of the signed-in player. AuthError 'signedOut' without a Google account.
+ * @returns {Promise<Connection>}
+ */
+export async function connect() {
+  const { D, db, auth, serverNow } = await firebase();
+  await withTimeout(auth.authStateReady());
+  const user = auth.currentUser;
+  if (!user || !user.providerData.some((p) => p.providerId === 'google.com')) throw new AuthError('signedOut');
+  const uid = user.uid;
+  if (state.uid === uid && !state.profileKnown) {
+    // The profile listener has not answered yet: read it once, so a room can be joined with the name at once.
+    const snap = await withTimeout(D.get(D.ref(db, `profiles/${uid}`)));
+    if (state.uid === uid && !state.profileKnown) { state.profile = parseProfile(snap.val()); state.profileKnown = true; notify(); }
+  }
+  return { D, db, uid, serverNow, get profile() { return state.uid === uid ? state.profile : null; } };
 }

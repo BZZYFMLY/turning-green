@@ -1,6 +1,6 @@
 # Új játék képernyő
 
-> **Állapot:** a projekt gazdája 2026-12-08-án jóváhagyta a képernyő felépítését. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket még nem hagyott jóvá. Az `EGYJÁTÉKOS` fül a seeddel és a helyi mentésekkel elkészült. A `TÖBBJÁTÉKOS` fül és a lobby alapváltozata is elkészült (2026-12-08): szoba létrehozása nyilvánosan vagy privátan, csatlakozás kóddal, a nyilvános szobák listája, lobby és közös indítás ([megvalósított rész](#megvalósítva-2026-12-08)). Helyben a Firebase-emulátoron, élesben a GitHub Pages változatban fut, átmenetileg névtelen belépéssel. A Google-belépés és a felhős mentések a [C terv](../plans/multiplayer-plan-firebase-only.md) 5. fázisában, a gyors játék, a meghívók, a szobanév és a lobby többi része a 6. fázisban készül el.
+> **Állapot:** a projekt gazdája 2026-12-08-án jóváhagyta a képernyő felépítését. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket még nem hagyott jóvá. Az `EGYJÁTÉKOS` fül a seeddel és a helyi mentésekkel elkészült. A `TÖBBJÁTÉKOS` fül és a lobby alapváltozata is elkészült (2026-12-08): szoba létrehozása nyilvánosan vagy privátan, csatlakozás kóddal, a nyilvános szobák listája, lobby és közös indítás ([megvalósított rész](#megvalósítva-2026-12-08)). Helyben a Firebase-emulátoron, élesben a GitHub Pages változatban fut. A Google-belépés, a profil ([fiók](#fiók-jobb-felső-sarok)) és a [felhős mentések](#felhős-mentések-belépve) elkészültek (2026-12-11); a gyors játék, a meghívók, a szobanév és a lobby többi része a 6. fázisban készül el.
 
 A felület szövegei angolul és magyarul jelennek meg (a nyelv a [beállításokban](./pause-menu.md#settings) választható).
 
@@ -41,7 +41,11 @@ Kapcsolódó specek: [Főmenü](./main-menu.md) · [Menürendszer](./ui_menu-sys
 - Egyjátékos módhoz **nem kell** belépni; a többjátékos módhoz kötelező.
 - **(javaslat)** A Google-fiók profilképe és valódi neve nem jelenik meg, csak a választott név és szín (a [többjátékos spec](./multiplayer.md#közösség) javaslata szerint).
 - **(javaslat)** Az első belépés után egy kis ablak kéri a játékosnevet és a színt, mielőtt bármi mást lehetne csinálni a többjátékos fülön.
-- A belépés a Firebase Authenticationnel készül (C terv, 5. fázis). Addig a gomb nem látszik.
+- A belépés a Firebase Authenticationnel készül (C terv, 5. fázis). Firebase-beállítás nélkül a fiókrész nem látszik.
+- **Megvalósítva (2026-12-11):**
+  - Kilépve a jobb felső sarokban `BELÉPÉS GOOGLE-LEL`; a Google felugró ablakban kér fiókot. Ha az ablakot bezárják vagy a böngésző letiltja, piros üzenet jelzi.
+  - Belépve: színes pötty, `Név#1234` a választott színnel (rákattintva a névválasztó ablak nyílik) és `KILÉPÉS`.
+  - **Névválasztó ablak:** `JÁTÉKOSNEVED`, névmező, rövid szabály, a 8 szín, `MENTÉS` (és `MÉGSE`, ha már van név). Az első belépéskor magától nyílik, és nem zárható be, amíg nincs név. Hibák: túl rövid, túl hosszú, nem engedett karakter, trágár név, nincs szabad címke, mentési hiba.
 
 ## Egyjátékos fül
 
@@ -112,6 +116,12 @@ Belépve (két külön rész, jóváhagyva):
 - **(javaslat)** A lista a fiókból töltődik be; amíg tölt, `LOADING…` (`BETÖLTÉS…`) áll a helyén. Kapcsolat nélkül: `CLOUD SAVES ARE NOT AVAILABLE` (`A FELHŐS MENTÉSEK NEM ÉRHETŐK EL`); a helyi mentések ilyenkor is használhatók.
 - **(javaslat)** A felhős mentést más gépen is be lehet tölteni ugyanazzal a fiókkal; a játék ugyanúgy folytatódik, mert a mentés a teljes játékállapotot tartalmazza.
 - Tárolás: a Firebase Realtime Database-ben, a játékos saját ágában (`saves/{uid}/{mentésId}`): a név, a lista adatai és a teljes mentés (`GameState`). Csak a játékos maga olvashatja és írhatja ([C terv, 5.2](../plans/multiplayer-plan-firebase-only.md)).
+- **Megvalósítva (2026-12-11):**
+  - Két ág: `saves/{uid}/{id} = { name, day, money, co2, seed, savedAt }` a listához, és `saveStates/{uid}/{id}` = a játékállapot JSON-szövegként, amely csak betöltéskor töltődik le. A helyek azonosítója `s0`–`s9`, így a 10-es korlátot a jogosultsági szabályok is tartják; a listasor csak a hozzá tartozó mentéssel együtt írható.
+  - A név legfeljebb 40 karakter, nem üres és nem trágár (a trágárságszűrő csak a kliensen fut). A pénz lefelé kerekítve, ahogy a HUD mutatja.
+  - Az `EGYJÁTÉKOS` fülön belépve a seed alatt a `FELHŐS MENTÉSEK (n / 10)` lista, alatta a helyi kártyák (belépve alacsonyabbak). Ötnél több sornál ▲ ▼ görget. A sor végén a kuka megerősítés után töröl. Tölt: `BETÖLTÉS…`; olvasási hiba: `A FELHŐS MENTÉSEK NEM ÉRHETŐK EL` pirossal.
+  - A `FOLYTATÁS` belépve és kilépve is a `VISSZA` gombbal egy sorban, jobbra van (2026-12-11 előtt a kártyák alatt volt); a hibaüzenet felette.
+  - A `GAME OVER` ablak „másik mentés” választójában belépve a felhős lista is ott van (kuka nélkül).
 
 ### Folytatás
 
@@ -129,7 +139,7 @@ A fül csak akkor jelenik meg, ha a Firebase be van állítva (`game/.env.local`
 
 ### Megvalósítva (2026-12-08)
 
-Helyben a Firebase-emulátoron fut (`npm run mp` a `game/` mappában), élesben a GitHub Pages változatban ([éles változat](./multiplayer.md#éles-változat)). Google-belépés helyett átmenetileg névtelen belépés van: minden böngészőlap külön játékos.
+Helyben a Firebase-emulátoron fut (`npm run dev` a `game/` mappában), élesben a GitHub Pages változatban ([éles változat](./multiplayer.md#éles-változat)). **2026-12-11-től** Google-fiókkal kell belépni: kilépve a fül közepén `A TÖBBJÁTÉKOS JÁTÉKHOZ GOOGLE-FIÓKKAL KELL BELÉPNI.`, alatta rövid magyarázat és nagy `BELÉPÉS GOOGLE-LEL` gomb; belépve, de név nélkül `Előbb válassz játékosnevet.` és egy `JÁTÉKOSNEVED` gomb.
 
 ```
    ÚJ JÁTÉK
@@ -163,7 +173,7 @@ Helyben a Firebase-emulátoron fut (`npm run mp` a `game/` mappában), élesben 
 - **Legfeljebb 10 szoba** lehet egyszerre; ha mind foglalt, a létrehozás hibaüzenetet ad, csatlakozni továbbra is lehet. Az üres szobák törlődnek ([többjátékos mód](./multiplayer.md#közösség)).
 - **Visszatérés (2026-12-11):** ha a böngészőlapnak van futó játéka (újratöltés után), a nyilvános szobák felett sáv jelenik meg: `A(Z) KÓD JÁTÉKOD MÉG FUT` és `VISSZATÉRÉS A JÁTÉKBA` ([visszatérés](./multiplayer.md#visszatérés-egy-futó-játékba)). A szobakóddal is vissza lehet lépni; a `KILÉPÉS A FŐMENÜBE` után nem.
 - **Hibák** a csatlakozás alatt, piros szöveggel: nincs ilyen szoba (vagy bezárták), a játék már elindult, a szoba megtelt, mind a 10 szoba foglalt, hibás kód, nincs kapcsolat a szerverrel (fut-e az emulátor).
-- Az emulátoros változatban alul halvány megjegyzés: `HELYI TESZT: FIREBASE-EMULÁTOR … MINDEN BÖNGÉSZŐLAP ÚJ JÁTÉKOS.`
+- Az emulátoros változatban alul halvány megjegyzés: `HELYI TESZT: FIREBASE-EMULÁTOR … MINDEN BÖNGÉSZŐLAP KÜLÖN TESZT-FIÓKKAL LÉP BE …`
 
 ### A teljes változat (Google-belépéssel, C terv 5–6. fázis)
 

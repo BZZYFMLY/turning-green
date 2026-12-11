@@ -88,6 +88,8 @@ Külön ablakban ugyanaz a három mentési kártya jelenik meg, mint az [új já
 
 **Jóváhagyva (2026-12-08):** belépve az ablak két külön részből áll: felül a fiók mentéseinek listája, alatta a három helyi kártya ([felhős mentések](./new-game.md#felhős-mentések-belépve)). A felhős részben `NEW SAVE` (`ÚJ MENTÉS`) névmezővel ment (legfeljebb 10 mentés), vagy egy kiválasztott sort `OVERWRITE` felülír; mindkét rész törlése és felülírása megerősítéssel jár.
 
+**Megvalósítva (2026-12-11):** belépve felül `A FELHŐS MENTÉS NEVE` mező (alapból `Játék – 42. nap`) és mellette `ÚJ MENTÉS`; alatta a felhős lista, majd `MENTÉSEK EZEN A GÉPEN` a három kártyával. Egy felhős sort kiválasztva a neve a mezőbe kerül; a jobb alsó `FELÜLÍRÁS` (megerősítés után) a mező nevével írja felül. A felhős sort a sor végi kuka törli. Tele listánál (10) az `ÚJ MENTÉS` inaktív. Az eredmény (zöld) vagy a hiba (piros) bal alul látszik. A `MENTSD EL KILÉPÉS ELŐTT?` → `IGEN` után egy felhős mentés is visszavisz a főmenübe.
+
 | Kiválasztott hely | Jobb alsó gombok |
 |---|---|
 | Üres | `SAVE GAME` |
