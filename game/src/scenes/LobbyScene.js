@@ -21,6 +21,7 @@ import { drawAvatar } from '../ui/avatar.js';
 import { setPresence } from '../net/connection.js';
 import { openInvitePicker } from '../ui/invitePicker.js';
 import { ChatView } from '../ui/chatView.js';
+import { starProfanity, starHandle } from '../net/profanity.js';
 
 /** The buttons on the right (public/private, invite a friend, start) share one column and width. */
 const BTN_W = 240;
@@ -149,7 +150,7 @@ export class LobbyScene extends Phaser.Scene {
     ui.text(chatX, chatTop - 30, S.chat.title, { size: 15, bold: true, color: T.c.accent });
 
     let y = Math.max(40, Math.round(H * 0.08));
-    const title = ui.text(left, y, this.meta?.name || L.title, { size: 40, bold: true, color: T.c.accent });
+    const title = ui.text(left, y, this.meta?.name ? starProfanity(this.meta.name) : L.title, { size: 40, bold: true, color: T.c.accent });
     if (title.width > contentW) title.setScale(contentW / title.width);
     y += 78;
     const lobby = this.meta?.state === 'lobby' && !this.left;
@@ -205,7 +206,7 @@ export class LobbyScene extends Phaser.Scene {
       const color = PLAYER_COLORS[colors.get(id) ?? k % PLAYER_COLORS.length];
       drawAvatar(ui, left + 11, y + 11, 13, color, this.players?.[id]?.photo);
       const tags = [id === this.meta?.creator ? L.creator : '', id === this.conn.uid ? S.players.you : ''].filter(Boolean);
-      const name = this.players?.[id]?.name ?? S.players.name(k + 1);
+      const name = typeof this.players?.[id]?.name === 'string' ? starHandle(this.players[id].name) : S.players.name(k + 1);
       ui.text(left + 34, y, `${name}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: 18, bold: id === this.conn.uid, color: css(color) });
       if (id !== this.meta?.creator) {
         const ready = isReady(this.meta, this.players?.[id]);

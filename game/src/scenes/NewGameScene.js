@@ -23,6 +23,7 @@ import { parseSeed, randomSeed } from '../state/seed.js';
 import { firebaseConfigured, useEmulator } from '../net/config.js';
 import { MAX_PLAYERS } from '../sim/simulation.js';
 import { MIN_PLAYERS, ROOM_NAME_MAX, roomNameProblem } from '../net/rooms.js';
+import { starProfanity, starHandle } from '../net/profanity.js';
 import { watchAccount, accountState } from '../net/connection.js';
 import { nameProblem, NAME_MAX } from '../net/profile.js';
 import { PLAYER_COLORS } from '../config/players.js';
@@ -576,8 +577,8 @@ export class NewGameScene extends Phaser.Scene {
         for (let n = full.length - 1; t.width > textW && n > 3; n--) t.setText(`${full.slice(0, n)}…`);
         return t;
       };
-      fit(ui.text(r.x + 22, y + 7, room.name || room.code, { size: 17, bold: true }));
-      const by = room.creatorName ? `${room.creatorName} · ` : '';
+      fit(ui.text(r.x + 22, y + 7, room.name ? starProfanity(room.name) : room.code, { size: 17, bold: true }));
+      const by = room.creatorName ? `${starHandle(room.creatorName)} · ` : '';
       fit(ui.text(r.x + 22, y + 31, `${by}${room.code} · ${S.seedInfo(room.seed)} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: 12, color: T.c.dim }));
       ui.text(r.x + r.w - 160, y + 27, N.roomPlayers(room.players, room.maxPlayers), { size: 14, bold: true, color: T.c.accent }).setOrigin(1, 0.5);
       ui.button(r.x + r.w - 150, y + 9, 134, 36, N.join, () => this.joinRoom(room.code), { style: 'outline', size: 14, enabled: !this.busy });

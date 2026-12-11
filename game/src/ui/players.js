@@ -6,6 +6,7 @@
 // Without a roster (single player, or an entry without a name) a player is "PLAYER n" in the colour of its place.
 import { PLAYER_COLORS } from '../config/players.js';
 import { S } from '../strings.js';
+import { starHandle } from '../net/profanity.js';
 
 /** @typedef {import('../sim/simulation.js').Simulation} Simulation */
 /** @typedef {Record<string, { name?: string, color?: number, photo?: string }>} Roster   rooms/{code}/players */
@@ -40,7 +41,7 @@ export function setRoster(order, roster = null) {
   const names = new Map();
   const photos = new Map();
   for (const id of order) {
-    if (typeof roster?.[id]?.name === 'string') names.set(id, /** @type {string} */ (roster[id].name));
+    if (typeof roster?.[id]?.name === 'string') names.set(id, starHandle(/** @type {string} */ (roster[id].name)));   // a vulgar name is shown starred
     if (typeof roster?.[id]?.photo === 'string') photos.set(id, /** @type {string} */ (roster[id].photo));
   }
   current = { names, colors: rosterColors(order, roster), photos };

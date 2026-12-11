@@ -19,11 +19,11 @@ const ascii = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const STEMS = [
   // English
   'fuck', 'fuk', 'fck', 'fvck', 'phuck', 'motherf', 'shit', 'cunt', 'dick', 'cock', 'pussy', 'bitch', 'whore', 'slut',
-  'bastard', 'asshole', 'arsehole', 'wank', 'twat', 'prick', 'nigg', 'retard', 'rape', 'nazi', 'hitler', 'porn',
+  'bastard', 'asshole', 'arsehole', 'wank', 'twat', 'prick', 'nigg', 'retard', 'rape', 'hitler', 'porn',
   'penis', 'vagina', 'bollock', 'jerkoff', 'dildo', 'tranny', 'skank', 'molest', 'pedo', 'cumshot', 'blowjob',
   // Hungarian
   'kurv', 'geci', 'fasz', 'pina', 'picsa', 'picsá', 'punci', 'buzi', 'szar', 'basz', 'bazd', 'bazm', 'köcsög', 'csicska',
-  'ribanc', 'lotyó', 'ringyó', 'szop', 'húgy', 'buzeráns', 'faszkalap',
+  'ribanc', 'lotyó', 'ringyó', 'leszop', 'húgy', 'buzeráns', 'faszkalap',
 ];
 
 /** Only as a whole word, with one of its endings ('' is the bare word). */
@@ -36,6 +36,10 @@ const WHOLE = /** @type {Record<string, string[]>} */ ({
   piss: ['', 'ed', 'es', 'ing', 'er'],
   fos: ['', 'om', 'od', 'sa', 'os', 't', 'ul', 'ik'],
   pöcs: ['', 'öm', 'öd', 'e', 'ök'],
+  // Inside words these are ordinary too often ("gimnázium", "Ignazio"; "szoprán", "szoba"), so only whole words.
+  nazi: ['', 's', 'k', 'kat', 'zmus', 'zmust', 'sta', 'sták'],
+  neonazi: ['', 's', 'k', 'kat'],
+  szop: ['', 'ik', 'd', 'ja', 'jad', 'jon', 'jál', 'ott', 'tam', 'tál', 'tad', 'ni', 'ás', 'ós', 'ok', 'unk', 'nak', 'hat'],
 });
 
 /**
@@ -52,6 +56,9 @@ const ALLOWED = [
   'dickens', 'dickins', 'benedick', 'cocktail', 'cockpit', 'cockroach', 'peacock', 'hancock', 'hitchcock', 'cockatoo',
   'woodcock', 'shuttlecock', 'prickle', 'prickly', 'grape', 'drape', 'scrape', 'parapet', 'trapez', 'rapeseed',
   'therapist', 'pedometer', 'torpedo', 'encyclopedia', 'shiitake', 'scunthorpe', 'fukar', 'snigger', 'penistone', 'night', 'nigel', 'nigeria', 'speedo', 'swank',
+  // wood ("fa") compounds, music, places and technical words
+  'faszerkezet', 'faszerszám', 'faszállít', 'faszobor', 'faszobr', 'faszék', 'faszekrény', 'basszus', 'basszista', 'pinakotéka',
+  'tiszar', 'wankel', 'babcock', 'stopcock', 'cockney', 'retardant', 'pedolog',
 ].map(ascii);
 
 const SWAPS = /** @type {Record<string, string>} */ ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', $: 's', '!': 'i', '€': 'e' });
@@ -108,6 +115,17 @@ function wordsOf(text) {
 export function isProfane(text) {
   const words = wordsOf(text);
   return words.some(vulgarWord) || (words.length > 1 && words.length <= 4 && vulgarWord(words.join('')));
+}
+
+/**
+ * A player name as shown: "Name#1234" with the name part starred if it is vulgar (the tag stays). Names are checked
+ * when chosen, but the rules cannot run this filter, so every name from the database is shown through this.
+ * @param {string} text
+ */
+export function starHandle(text) {
+  const s = String(text ?? '');
+  const k = s.lastIndexOf('#');
+  return k < 0 ? starProfanity(s) : starProfanity(s.slice(0, k)) + s.slice(k);
 }
 
 /**

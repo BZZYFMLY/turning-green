@@ -72,6 +72,14 @@ check(!(await can(() => set(a, `profiles/${A}/game`, 'TOOLONG1'))), 'profiles: g
 check(!(await can(() => set(a, `profiles/${A}/photo`, 'https://evil.example.com/x.png'))), 'profiles: only a Google picture');
 check(!(await can(() => D.remove(r(s, `handles/${handleKey('Rules A', pa.tag)}`)))), "handles: nobody removes another player's name#tag");
 check(!(await can(() => set(s, 'handles/free_0001', A))), 'handles: nobody claims a name#tag for another player');
+{
+  // A vulgar name is refused by the rules too (a short list of stems), not only by the name picker.
+  // A fresh tag each run: the emulator keeps the handles of earlier runs.
+  const tag = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+  const rename = (name) => can(() => D.update(D.ref(s.conn.db), { [`handles/${handleKey(name, tag)}`]: X, [`profiles/${X}/name`]: name, [`profiles/${X}/tag`]: tag }));
+  check(!(await rename('Fuck Me')) && !(await rename('KURVA')) && !(await rename('Köcsög')), 'profiles: a vulgar name is refused (any case, accented)');
+  check(await rename(`Rules S${tag}`), 'profiles: an ordinary name is accepted');
+}
 
 // ── saves, saveStates ───────────────────────────────────────────────────────────────────────────────────────────
 const solo = new Simulation(newGameState(7));
@@ -106,12 +114,19 @@ check(!(await can(() => set(a, `publicRooms/${lobby}/extra`, 1))), 'publicRooms:
 check(!(await can(() => set(s, `publicRooms/ZZZZZZ`, { creator: X, seed: 1, createdAt: now }))), 'publicRooms: no entry without its room');
 check(!(await can(() => set(s, `rooms/${lobby}/meta/name`, 'Hijacked'))), "meta: nobody changes another player's room");
 check(!(await can(() => set(a, `rooms/${lobby}/meta/maxPlayers`, 8))), 'meta: the size is fixed once the room exists');
+check(!(await can(() => set(a, `rooms/${lobby}/meta/name`, 'Kurva szoba'))) && !(await can(() => set(a, `rooms/${lobby}/meta/name`, 'FUCK room'))), 'meta: a vulgar room name is refused');
+check(!(await can(() => set(a, `publicRooms/${lobby}/name`, 'Geci szoba'))), 'publicRooms: a vulgar room name is refused');
+check(await can(() => set(a, `rooms/${lobby}/meta/name`, 'Zöld völgy')) && await can(() => set(a, `publicRooms/${lobby}/name`, 'Zöld völgy')), 'meta, publicRooms: an ordinary room name is accepted');
 check(!(await can(() => set(a, `rooms/${lobby}/meta/creator`, B))), 'meta: the creator cannot hand the room over');
 check(!(await can(() => set(s, 'rooms/QQQQQQ/meta', { ...lobbyMeta, creator: X, createdAt: now, slot: lobbyMeta.slot }))), 'meta: no new room without its own slot');
 check(!(await can(() => D.remove(r(s, `rooms/${lobby}`)))), 'rooms: a stranger cannot delete a lobby with players');
 check(!(await can(() => set(s, `rooms/${lobby}/players/${B}/color`, 5))), "players: nobody changes another player's entry");
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/admin`, true))), 'players: no unknown field');
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, 'x'))), 'players: the name is name#tag (8–21 characters)');
+check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, `Rules A#${pa.tag}`))), "players: nobody takes another player's name#tag");
+check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, 'Kurva B#1234'))), 'players: the name is the one of the profile');
+check(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, `Rules B#${pb.tag}`)), 'players: the own name#tag is accepted');
+check(!(await can(() => set(a, `publicRooms/${lobby}/creatorName`, `Rules B#${pb.tag}`))), "publicRooms: the creator's name is the one of the profile");
 check(!(await can(() => set(b, `rooms/${lobby}/kicked/${A}`, true))), 'kicked: only the creator removes players');
 check(!(await can(() => set(a, `rooms/${lobby}/kicked/${A}`, true))), 'kicked: the creator cannot remove themselves');
 check(!(await can(() => set(a, `rooms/${lobby}/log/x`, { uid: A, cmd: { type: 'build' }, tick: 1, at: now }))), 'log: nothing is written before the start');

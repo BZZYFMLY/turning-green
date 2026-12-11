@@ -10,6 +10,7 @@ import { drawAvatar } from '../ui/avatar.js';
 import { PLAYER_COLORS } from '../config/players.js';
 import { watchAccount, connect } from '../net/connection.js';
 import { watchInvites, removeInvite } from '../net/invites.js';
+import { starHandle } from '../net/profanity.js';
 
 export class InviteScene extends Phaser.Scene {
   constructor() { super('Invite'); }
@@ -86,7 +87,7 @@ export class InviteScene extends Phaser.Scene {
     this.scene.bringToTop();
     const I = S.invites;
     const p = this.profiles.get(inv.from);
-    const handle = p?.name ? `${p.name}#${p.tag}` : '…';
+    const handle = p?.name ? starHandle(`${p.name}#${p.tag}`) : '…';
     const color = PLAYER_COLORS[p?.color] ?? PLAYER_COLORS[0];
     const { inGame } = this.current();
     const game = inGame ? /** @type {any} */ (this.scene.get('Game')) : null;
