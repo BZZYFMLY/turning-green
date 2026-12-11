@@ -29,14 +29,24 @@ export function withTimeout(promise, ms = 6000) {
   return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
 }
 
+/** The emulators' host: the page's host (an IPv6 address in brackets), 127.0.0.1 for localhost or outside a page. */
+function emulatorHost() {
+  const h = globalThis.location?.hostname;
+  if (!h || h === 'localhost') return '127.0.0.1';
+  return h.includes(':') && !h.startsWith('[') ? `[${h}]` : h;
+}
+
 async function open() {
   const [{ initializeApp }, A, D] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/database')]);
   const app = initializeApp(firebaseConfig);
   const auth = A.initializeAuth(app, { persistence: A.browserSessionPersistence });
   const db = D.getDatabase(app);
   if (useEmulator) {
-    A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    D.connectDatabaseEmulator(db, '127.0.0.1', 9000);
+    // The emulators run on the machine that serves the page (npm run dev --host): from another computer of the
+    // network that is the page's own host, not 127.0.0.1.
+    const host = emulatorHost();
+    A.connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
+    D.connectDatabaseEmulator(db, host, 9000);
   }
   await auth.authStateReady();
   if (!auth.currentUser) await withTimeout(A.signInAnonymously(auth));

@@ -3,7 +3,8 @@
 // CONTINUE (moved here from the main menu).
 // MULTIPLAYER (only when Firebase is set, src/net/config.js): on the left, create a room (seed, public or private)
 // or join any room by its code; on the right, the scrolling, live list of open public rooms with a JOIN button
-// each. All of them go to the lobby (LobbyScene). Local testing runs on the Firebase emulator. The account corner, cloud saves,
+// each. All of them go to the lobby (LobbyScene). If this tab is a player of a running game (after a reload), a bar
+// above the list returns to it (net/rooms.js findMyGame). Local testing runs on the Firebase emulator. The account corner, cloud saves,
 // quick match and public rooms come with phases 5–6. Without Firebase this screen has no tabs.
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
@@ -38,6 +39,8 @@ export class NewGameScene extends Phaser.Scene {
     this.visibility = 'public';
     /** @type {import('../net/rooms.js').PublicRoom[] | null} the open public rooms (null: loading) */
     this.rooms = null;
+    /** @type {{ code: string, meta: any } | null} the running game this tab can return to */
+    this.myGame = null;
     this.roomScroll = 0;
     this.conn = null;
     this.offRooms = null;
@@ -192,9 +195,17 @@ export class NewGameScene extends Phaser.Scene {
     if (this.busy) ui.text(left, y, N.connecting, { size: 14, color: T.c.dim });
     else if (this.netError) ui.text(left, y, this.netError, { size: 14, color: T.c.bad, wrap: colW });
 
-    // Public rooms on the right.
+    // Public rooms on the right; above them the running game of this tab, if any.
     const listX = left + colW + 40;
-    this.listRect = { x: listX, y: seedY - 28, w: left + contentW - listX, h: bottom - 24 - (seedY - 28) };
+    let listY = seedY - 28;
+    if (this.myGame) {
+      const w = left + contentW - listX, bw = Math.min(260, Math.round(w * 0.5));
+      ui.rect(listX, listY - 10, w, 62, T.panel2, 1, { radius: 8 });
+      ui.text(listX + 16, listY + 10, N.myGame(this.myGame.code), { size: 14, bold: true, color: T.c.accent, wrap: w - bw - 40 });
+      ui.button(listX + w - bw - 10, listY, bw, 42, `${N.rejoin}  >`, () => this.returnToGame(), { style: 'filled', size: 14, enabled: !this.busy });
+      listY += 80;
+    }
+    this.listRect = { x: listX, y: listY, w: left + contentW - listX, h: bottom - 24 - listY };
     this.buildRoomList();
     this.watchRooms();
 
@@ -244,10 +255,15 @@ export class NewGameScene extends Phaser.Scene {
     if (this.offRooms || this.watching) return;
     this.watching = true;
     try {
-      const [{ connect }, { watchPublicRooms, sweepRooms }] = await Promise.all([import('../net/connection.js'), import('../net/rooms.js')]);
+      const [{ connect }, { watchPublicRooms, sweepRooms, findMyGame }] = await Promise.all([import('../net/connection.js'), import('../net/rooms.js')]);
       const conn = await connect();
       if (!this.sys.isActive() || this.tab !== 'multi') return;
       this.conn = conn;
+      findMyGame(conn).then((g) => {
+        if (!g || !this.sys.isActive()) return;
+        this.myGame = g;
+        this.needsBuild = true;
+      }).catch(() => {});
       sweepRooms(conn).catch(() => {});   // rooms nobody is in any more are deleted
       this.offRooms = watchPublicRooms(conn, (rooms) => {
         this.rooms = rooms;
@@ -296,9 +312,28 @@ export class NewGameScene extends Phaser.Scene {
     const code = listed ?? parseCode(this.codeText);
     if (!code) { this.codeField?.setInvalid(true); this.netError = S.newGameScreen.errors.badCode; this.needsBuild = true; return; }
     this.withConnection(async (conn) => {
-      await joinRoom(conn, code);
-      this.scene.start('Lobby', { conn, code });
+      const running = await joinRoom(conn, code);
+      if (running) await this.enterRunning(conn, code, running);
+      else this.scene.start('Lobby', { conn, code });
     });
+  }
+
+  /** Back into this tab's running game (the bar above the public rooms). */
+  returnToGame() {
+    const g = this.myGame;
+    if (!g) return;
+    this.withConnection((conn) => this.enterRunning(conn, g.code, g.meta));
+  }
+
+  /**
+   * Opens a running game of the room from its latest valid checkpoint (or the seed); the log does the rest.
+   * @param {import('../net/connection.js').Connection} conn @param {string} code @param {any} meta
+   */
+  async enterRunning(conn, code, meta) {
+    const { latestCheckpoint } = await import('../net/checkpoints.js');
+    const checkpoint = await latestCheckpoint(conn, code, meta.order).catch(() => null);
+    if (!this.sys.isActive()) return;
+    this.scene.start('Game', { net: { conn, code, seed: meta.seed, order: meta.order, startAt: meta.startAt, checkpoint } });
   }
 
   /** Valid seed: dim hint, START enabled; invalid: red border, explanation, START disabled. */

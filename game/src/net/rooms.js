@@ -74,16 +74,19 @@ async function readRoom(net, code) {
 }
 
 /**
- * Deletes the empty rooms of the slots and returns the free slots.
- * @param {import('./connection.js').Connection} net @returns {Promise<string[]>}
+ * Deletes the empty rooms of the slots and returns the free slots. The running game this tab can return to is kept
+ * (rememberedGame): its player is about to enter it again.
+ * @param {import('./connection.js').Connection} net @param {string | null} [keep] a room code not to delete
+ * @returns {Promise<string[]>}
  */
-export async function sweepRooms(net) {
+export async function sweepRooms(net, keep = rememberedGame()) {
   const { D, db } = net;
   const slots = (await withTimeout(D.get(D.ref(db, 'slots')))).val() ?? {};
   const free = [];
   await Promise.all(Array.from({ length: MAX_ROOMS }, async (_, n) => {
     const slot = String(n), code = slots[slot];
     if (typeof code !== 'string') { free.push(slot); return; }
+    if (code === keep) return;
     const r = await readRoom(net, code);
     if (!isEmptyRoom(r.meta, r.players, r.online, net.serverNow())) return;
     await deleteRoom(net, code, slot).catch(() => {});
@@ -127,16 +130,61 @@ export async function createRoom(net, seed, visibility) {
   throw new RoomError('failed');
 }
 
-/** Joins a room that is still a lobby, public or private. @param {import('./connection.js').Connection} net @param {string} code */
+/**
+ * Joins a room that is still a lobby, public or private. A running game is entered again only by one of its players,
+ * and only the game this browser tab remembers (rememberGame): after KILÉPÉS (quitting) there is no way back.
+ * @param {import('./connection.js').Connection} net @param {string} code
+ * @returns {Promise<any>} null: in the lobby; the room's meta: a running game to return to (returnToGame)
+ */
 export async function joinRoom(net, code) {
   const { D, db, uid } = net;
   const [metaSnap, playersSnap] = await withTimeout(Promise.all([D.get(D.ref(db, `rooms/${code}/meta`)), D.get(D.ref(db, `rooms/${code}/players`))]));
   const meta = metaSnap.val(), players = playersSnap.val() ?? {};
   if (!meta || meta.state === 'closed') throw new RoomError('noRoom');
-  if (players[uid] && meta.state === 'lobby') return;
+  if (players[uid] && meta.state === 'lobby') return null;
+  if (meta.state === 'running' && rememberedGame() === code && Array.isArray(meta.order) && meta.order.includes(uid)) return meta;
   if (meta.state !== 'lobby') throw new RoomError('started');
   if (Object.keys(players).length >= MAX_PLAYERS) throw new RoomError('full');
   await withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}`), { joinedAt: D.serverTimestamp() }));
+  return null;
+}
+
+// ---------- returning to a running game ----------
+// The anonymous sign-in lasts as long as the browser tab (net/connection.js), so a game can be returned to from the
+// same tab: after reloading the page or losing the connection. The tab remembers the room of its running game
+// (sessionStorage); KILÉPÉS A FŐMENÜBE forgets it, so quitting stays final. The room must still exist: an empty game
+// (isEmptyRoom) is deleted by the next browser that sweeps the slots.
+const GAME_KEY = 'turning-green.mpGame';
+const storage = () => /** @type {Storage | null} */ (globalThis.sessionStorage ?? null);
+
+/** The room code of the running game this tab is a player of, if any. */
+export function rememberedGame() {
+  try { return storage()?.getItem(GAME_KEY) ?? null; } catch { return null; }
+}
+
+/** The tab entered a running game. @param {string} code */
+export function rememberGame(code) {
+  try { storage()?.setItem(GAME_KEY, code); } catch { /* private mode: no return */ }
+}
+
+/** The tab left its game for good (or the game is gone). */
+export function forgetGame() {
+  try { storage()?.removeItem(GAME_KEY); } catch { /* nothing remembered */ }
+}
+
+/**
+ * The running game this tab can return to: its code and meta, or null (and then it is forgotten).
+ * @param {import('./connection.js').Connection} net
+ * @returns {Promise<{ code: string, meta: any } | null>}
+ */
+export async function findMyGame(net) {
+  const code = rememberedGame();
+  if (!code) return null;
+  const r = await readRoom(net, code);
+  // An empty room not deleted yet can still be entered: being in it again keeps it.
+  const ok = r.meta?.state === 'running' && Array.isArray(r.meta.order) && r.meta.order.includes(net.uid);
+  if (!ok) { forgetGame(); return null; }
+  return { code, meta: r.meta };
 }
 
 /** What leaving a lobby writes: the creator deletes the room (with its list entry and slot), the others leave it. */

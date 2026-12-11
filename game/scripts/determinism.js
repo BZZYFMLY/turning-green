@@ -4,13 +4,13 @@
 //     except on lines marked `det-ok`.
 //  2. A bot plays a few game hours (alone, and as four players on one map) and records its commands as a log; a
 //     second simulation replays only the log. Every game day's state hash must match.
-//  3. Restoring a checkpoint (a saved state) and continuing the log must give the same hashes as running on.
+//  3. Restoring a checkpoint (the state as canonical JSON text) and continuing the log must give the same hashes as running on.
 // The final hashes are printed: the browser study (study/multiplayer-ledger/) must print the single-player one.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newGameState } from '../src/sim/simulation.js';
-import { runLog, restore, stateHash, TICKS_PER_DAY } from '../src/sim/replay.js';
+import { runLog, restore, stateHash, canonicalJson, hash53, TICKS_PER_DAY } from '../src/sim/replay.js';
 import { playBot } from './detBot.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
@@ -74,7 +74,10 @@ ${label}`);
   const checkpointDay = Math.floor(bot.hashes.length / 2);
   const cp = restore(newGameState(seed, bot.players));
   runLog(cp, bot.log, checkpointDay * TICKS_PER_DAY);
-  const resumed = restore(structuredClone(cp.state));
+  // A checkpoint travels as canonical JSON text (net/checkpoints.js): the game continues from the parsed text.
+  const cpText = canonicalJson(cp.state);
+  check('a checkpoint text has the state hash', hash53(cpText) === stateHash(cp));
+  const resumed = restore(JSON.parse(cpText));
   check('a restored checkpoint has the same hash', stateHash(resumed) === stateHash(cp), `day ${checkpointDay}`);
   const resumedHashes = [];
   runLog(resumed, bot.log, bot.end, { onTick: (t) => { if (t % TICKS_PER_DAY === 0) resumedHashes.push(stateHash(resumed)); } });

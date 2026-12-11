@@ -14,6 +14,8 @@ import { PlacementController } from './PlacementController.js';
 import { LocalDriver } from './LocalDriver.js';
 import { LedgerDriver } from './LedgerDriver.js';
 import { S, reasonText } from '../strings.js';
+import { latestCheckpoint, awaitCheckpoint } from '../net/checkpoints.js';
+import { forgetGame } from '../net/rooms.js';
 
 /** Screens launched on top of the game, stopped when the session ends. */
 const OVERLAYS = ['Pause', 'Dashboard', 'Hud', 'GameOver'];
@@ -38,8 +40,8 @@ export class GameSession extends Phaser.Events.EventEmitter {
     this.driver = net
       ? new LedgerDriver(sim, net, {
         onRejected: (reason) => this.emit('toast', reasonText(reason), 'bad'),
-        onStale: () => this.restartNet(),
-        onDesync: (day) => this.emit('toast', S.net.desync(day), 'bad', 8000),
+        onStale: (tick) => this.restartNet(tick),
+        onDesync: (day, hash) => this.restoreMajority(day, hash),
       })
       : new LocalDriver(sim);
     /** A menu (pause, game over) stops the game; the dashboard does not. */
@@ -52,6 +54,10 @@ export class GameSession extends Phaser.Events.EventEmitter {
     this.playerListOpen = true;
     /** Buildings whose marker the HUD shows (eye switched on, BUILDINGS page); for this session only. */
     this.tracked = new Set();
+    /** multiplayer: a restart (checkpoint or seed) is on its way */
+    this.restarting = false;
+    /** the session ended (its scene shut down) */
+    this.disposed = false;
 
     const offDestroy = sim.on('destroy', (e) => {
       if (e.unit.id === this.selection?.id) this.deselect();
@@ -175,15 +181,48 @@ export class GameSession extends Phaser.Events.EventEmitter {
     this.scenes.restart({ state, slot });
   }
 
-  /** Multiplayer: this browser fell out of step with the room; the game restarts from the seed and replays the log. */
-  restartNet() {
+  /**
+   * Multiplayer: a log entry arrived after its tick ran here. The game restarts from the latest valid checkpoint
+   * before that tick (or from the seed) and replays the log from there. @param {number} [beforeTick]
+   */
+  async restartNet(beforeTick) {
+    const net = this.net;
+    if (!net || this.restarting) return;
+    this.restarting = true;
+    const cp = await latestCheckpoint(net.conn, net.code, net.order, beforeTick).catch(() => null);
+    if (this.disposed) return;
     this.stopOverlays();
-    this.scenes.restart({ net: this.net });
+    this.scenes.restart({ net: { ...net, checkpoint: cp, notice: undefined } });
+  }
+
+  /**
+   * Multiplayer: this browser's state differs from the valid one of a day (session/consensus.js). It waits for that
+   * day's checkpoint, then restarts from it and catches up with the log. Once per day: a second difference on the
+   * same day only reports the desync. @param {number} day @param {string} hash the valid hash
+   */
+  async restoreMajority(day, hash) {
+    const net = this.net;
+    if (!net || this.restarting) return;
+    if ((net.restoredDay ?? -1) >= day) { this.emit('toast', S.net.desync(day), 'bad', 8000); return; }
+    this.restarting = true;
+    this.emit('toast', S.net.restoring(day), 'bad', 6000);
+    const cp = await awaitCheckpoint(net.conn, net.code, day, hash).catch(() => null);
+    if (this.disposed) return;
+    if (!cp) {
+      this.restarting = false;
+      this.emit('toast', S.net.desync(day), 'bad', 8000);
+      return;
+    }
+    this.stopOverlays();
+    this.scenes.restart({ net: { ...net, checkpoint: cp, restoredDay: day, notice: S.net.restored(day) } });
   }
 
   quitToMenu() {
     // Multiplayer: leaving for good; the last player to leave deletes the room (net/rooms.js).
-    if (this.net) /** @type {any} */ (this.driver).leave().catch(() => {});
+    if (this.net) {
+      forgetGame();   // quitting is final: this tab is not offered the game again
+      /** @type {any} */ (this.driver).leave().catch(() => {});
+    }
     this.stopOverlays();
     this.scenes.start('MainMenu');
   }
@@ -191,6 +230,7 @@ export class GameSession extends Phaser.Events.EventEmitter {
   stopOverlays() { for (const k of OVERLAYS) this.scenes.stop(k); }
 
   dispose() {
+    this.disposed = true;
     this.driver.dispose();
     this.offSim();
     this.placement.stop();

@@ -161,6 +161,7 @@ Helyben a Firebase-emulátoron fut (`npm run mp` a `game/` mappában), élesben 
   - A lista legfeljebb az 50 legújabb nyilvános szobát mutatja.
   - A szoba neve és a létrehozó neve a profilokkal (5. fázis) kerül a listába; addig a szobakód azonosítja a szobát.
 - **Legfeljebb 10 szoba** lehet egyszerre; ha mind foglalt, a létrehozás hibaüzenetet ad, csatlakozni továbbra is lehet. Az üres szobák törlődnek ([többjátékos mód](./multiplayer.md#közösség)).
+- **Visszatérés (2026-12-11):** ha a böngészőlapnak van futó játéka (újratöltés után), a nyilvános szobák felett sáv jelenik meg: `A(Z) KÓD JÁTÉKOD MÉG FUT` és `VISSZATÉRÉS A JÁTÉKBA` ([visszatérés](./multiplayer.md#visszatérés-egy-futó-játékba)). A szobakóddal is vissza lehet lépni; a `KILÉPÉS A FŐMENÜBE` után nem.
 - **Hibák** a csatlakozás alatt, piros szöveggel: nincs ilyen szoba (vagy bezárták), a játék már elindult, a szoba megtelt, mind a 10 szoba foglalt, hibás kód, nincs kapcsolat a szerverrel (fut-e az emulátor).
 - Az emulátoros változatban alul halvány megjegyzés: `HELYI TESZT: FIREBASE-EMULÁTOR … MINDEN BÖNGÉSZŐLAP ÚJ JÁTÉKOS.`
 

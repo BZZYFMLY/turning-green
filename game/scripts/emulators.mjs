@@ -1,5 +1,6 @@
 // Starts the Firebase emulators of the multiplayer (Auth 9099, Realtime Database 9000, UI 4000) for local testing:
-// `npm run emulators`, then `npm run dev` with VITE_FIREBASE_EMULATOR=1 in game/.env.local.
+// `npm run emulators`, then `npm run dev:game` with VITE_FIREBASE_EMULATOR=1 in game/.env.local (`npm run dev` does both).
+// They listen on every network interface (firebase.json host 0.0.0.0), so the game opened from another computer works.
 // The database emulator needs Java 11+. If `java` is not on the PATH (e.g. a shell opened before Java was installed),
 // a JDK is looked up in JAVA_HOME and the usual install folders (Eclipse Adoptium / Temurin, Microsoft, Zulu).
 import { spawn, spawnSync } from 'node:child_process';

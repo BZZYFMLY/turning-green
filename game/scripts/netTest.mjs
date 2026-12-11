@@ -2,13 +2,24 @@
 // Two clients (two Firebase apps, anonymous sign-in) create and join a room, the creator starts it, both send
 // commands into the shared log through LedgerDriver, and at the end both simulations must be at the same tick with
 // the same state hash. Also checks the database rules: a forged log entry, a join after the start, a second meta.
+// Checkpoints (phase 4): the majority rule, a desynced client restoring the valid state of a day, and a player
+// returning to the running game from the latest checkpoint.
 import { initializeApp, deleteApp } from 'firebase/app';
 import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymously } from 'firebase/auth';
 import * as D from 'firebase/database';
 import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { LedgerDriver } from '../src/session/LedgerDriver.js';
 import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS } from '../src/net/rooms.js';
-import { runLog, tickOf, stateHash } from '../src/sim/replay.js';
+import { runLog, tickOf, stateHash, canonicalJson, hash53 } from '../src/sim/replay.js';
+import { decideDay } from '../src/session/consensus.js';
+import { awaitCheckpoint, latestCheckpoint } from '../src/net/checkpoints.js';
+import { rememberGame, forgetGame } from '../src/net/rooms.js';
+
+// The tab's memory of its running game (net/rooms.js) is sessionStorage in the browser.
+const memory = new Map();
+globalThis.sessionStorage ??= /** @type {any} */ ({
+  getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, String(v)); }, removeItem: (k) => { memory.delete(k); },
+});
 
 const config = {
   apiKey: 'demo-key', projectId: 'turning-green-game', appId: 'demo',
@@ -41,7 +52,19 @@ function buildNearHome(sim, player, slug) {
   throw new Error(`no place for ${slug}`);
 }
 
-const timeout = setTimeout(() => { console.error('FAIL  timed out (is the emulator running? npm run emulators)'); process.exit(1); }, 120000);
+// The majority rule of the day hashes (session/consensus.js), without the network.
+{
+  const v = (h, m) => ({ h, m });
+  const o4 = ['c', 'x', 'y', 'z'];
+  check(decideDay({ c: v('A', 1), x: v('B', 1), y: v('B', 1) }, o4)?.hash === 'B', 'majority: the hash most players have wins');
+  const two = decideDay({ c: v('A', 9), x: v('B', 1) }, ['c', 'x']);
+  check(two?.hash === 'A' && two.disputed, "two players: the creator's state wins (disputed)");
+  check(decideDay({ c: v('A', 9), x: v('A', 9), y: v('B', 5), z: v('B', 5) }, o4)?.hash === 'B', '2–2: the smaller median money wins');
+  check(decideDay({ c: v('A', 5), x: v('A', 5), y: v('B', 5), z: v('B', 5) }, o4)?.hash === 'A', "2–2 with equal medians: the creator's state");
+  check(decideDay({ q: v('A', 1) }, o4) === null, 'only the players of the room vote');
+}
+
+const timeout = setTimeout(() => { console.error('FAIL  timed out (is the emulator running? npm run emulators)'); process.exit(1); }, 150000);
 const a = await client('a');
 const b = await client('b');
 const c = await client('c');
@@ -92,8 +115,10 @@ const rejected = { a: [], b: [] };
 const simA = new Simulation(newGameState(meta.seed, meta.order), { viewer: a.conn.uid });
 const simB = new Simulation(newGameState(meta.seed, meta.order), { viewer: b.conn.uid });
 const stale = { a: 0, b: 0 };
-const drvA = new LedgerDriver(simA, game(a.conn), { onRejected: (r) => rejected.a.push(r), onStale: () => stale.a++ });
-const drvB = new LedgerDriver(simB, game(b.conn), { onRejected: (r) => rejected.b.push(r), onStale: () => stale.b++ });
+/** @type {{ a: { day: number, hash: string }[], b: { day: number, hash: string }[] }} */
+const desync = { a: [], b: [] };
+const drvA = new LedgerDriver(simA, game(a.conn), { onRejected: (r) => rejected.a.push(r), onStale: () => stale.a++, onDesync: (day, hash) => desync.a.push({ day, hash }) });
+const drvB = new LedgerDriver(simB, game(b.conn), { onRejected: (r) => rejected.b.push(r), onStale: () => stale.b++, onDesync: (day, hash) => desync.b.push({ day, hash }) });
 const pump = setInterval(() => { drvA.update(); drvB.update(); }, 16);
 check(drvA.game.startAt === drvB.game.startAt && meta.startAt > Date.now() - 5000, 'same start time in both browsers');
 await sleep(Math.max(0, meta.startAt - b.conn.serverNow()) + 200);   // the clock starts START_DELAY_MS after START
@@ -142,6 +167,70 @@ const drvLate = new LedgerDriver(simLate, game(b.conn), {});
 await sleep(500);
 runLog(simLate, drvLate.log, to);
 check(stateHash(simLate) === hA, 'a replay from the seed gives the same hash');
+
+// Checkpoints. The end of a game day is two real minutes away, so the test ends "day 1" by hand at the current tick.
+// B's state is spoiled first: with two players the creator's (A's) state is valid, A uploads it, B restores it.
+const fineB = stateHash(simB);
+simB.company(b.conn.uid).p.money += 1;
+check(stateHash(simB) !== fineB, "B's state is spoiled on purpose");
+let badVote = true;
+try { await D.set(D.ref(b.conn.db, `rooms/${code}/hashes/9/${b.conn.uid}`), 'abc'); } catch { badVote = false; }
+check(!badVote, 'a day vote without { h, m } is refused');
+drvA.dayHash(1);
+drvB.dayHash(1);
+check(await waitFor(() => desync.b.length === 1, 8000), 'B is told that its day differs from the valid state');
+check(desync.a.length === 0, 'A (the creator, valid state) is not');
+const cp = desync.b[0] ? await awaitCheckpoint(b.conn, code, 1, desync.b[0].hash, 10000) : null;
+check(!!cp && cp.hash === hA && cp.tick === to, 'A uploaded the checkpoint of the valid state; it checks out');
+let overwrite = true;
+try { await D.set(D.ref(b.conn.db, `rooms/${code}/checkpoints/1`), { hash: hash53('x'), tick: 1, state: 'x' }); } catch { overwrite = false; }
+check(!overwrite, 'a checkpoint cannot be overwritten');
+let unvoted = true;
+try { await D.set(D.ref(b.conn.db, `rooms/${code}/checkpoints/2`), { hash: hA, tick: to, state: canonicalJson(simA.state) }); } catch { unvoted = false; }
+check(!unvoted, 'a checkpoint needs the same hash from its writer for that day');
+let outsiderCp = true;
+try { await D.set(D.ref(c.conn.db, `rooms/${code}/checkpoints/3`), { hash: hA, tick: to, state: canonicalJson(simA.state) }); } catch { outsiderCp = false; }
+check(!outsiderCp, 'someone outside the room cannot write a checkpoint');
+const restored = cp ? new Simulation(JSON.parse(cp.state), { viewer: b.conn.uid }) : null;
+check(!!restored && stateHash(restored) === hA && tickOf(restored) === to, "B restored from the checkpoint has A's state");
+const latest = await latestCheckpoint(c.conn, code, meta.order);
+check(latest?.day === 1, 'the latest valid checkpoint is found');
+check((await latestCheckpoint(c.conn, code, meta.order, to)) === null, 'no checkpoint before it: start from the seed');
+// A tab in the background does not run and votes late: the others wait for every player in the room.
+const before = desync.b.length;
+drvB.dayHash(4);
+await sleep(1500);
+check(desync.b.length === before, "B does not decide alone while A is in the room");
+drvA.dayHash(4);
+check(await waitFor(() => desync.b.length === before + 1, 8000), "A's later vote decides the day: B differs");
+
+// B reloads its tab and returns to the running game: only the game the tab remembers, from the latest checkpoint,
+// reading only the log after it.
+forgetGame();
+let notRemembered = null;
+try { await joinRoom(b.conn, code); } catch (e) { notRemembered = e; }
+check(notRemembered?.code === 'started', 'a game the tab does not remember (quit) cannot be entered again');
+rememberGame(code);
+const back = await joinRoom(b.conn, code);
+check(back?.state === 'running', 'the remembered game can be entered again');
+let stranger = null;
+try { await joinRoom(c.conn, code); } catch (e) { stranger = e; }
+check(stranger?.code === 'started', 'someone who is not a player of the game cannot enter it');
+forgetGame();
+const simBack = new Simulation(JSON.parse(latest?.state ?? canonicalJson(simA.state)), { viewer: b.conn.uid });
+const drvBack = new LedgerDriver(simBack, game(b.conn), {});
+await waitFor(() => drvBack.ready, 3000);
+check(drvBack.ready && drvBack.log.length === 0, 'the returning browser reads only the log after the checkpoint');
+check(drvA.submit({ type: 'sell', product: 'oil', amount: 1 }).pending === true, 'A: a command after B returned');
+const pump2 = setInterval(() => { drvA.update(); drvBack.update(); }, 16);
+await sleep(2500);
+clearInterval(pump2);
+const to2 = Math.max(tickOf(simA), tickOf(simBack)) + 1;
+runLog(simA, drvA.log, to2);
+runLog(simBack, drvBack.log, to2);
+check(drvBack.log.length === 1, `the returning browser got the new command (${drvBack.log.length})`);
+check(stateHash(simBack) === stateHash(simA), `the returning browser has the same hash at tick ${to2}`);
+drvBack.dispose();
 
 // At most MAX_ROOMS rooms at a time: the running game holds a slot, the rest are filled until the next one is refused.
 const free = await sweepRooms(c.conn);
