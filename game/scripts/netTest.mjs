@@ -12,6 +12,7 @@ import { LedgerDriver } from '../src/session/LedgerDriver.js';
 import { proposeVote, castBallot } from '../src/net/votes.js';
 import { VOTE_GAP_MS } from '../src/session/timeline.js';
 import { sendChat, watchChat } from '../src/net/chat.js';
+import { starProfanity, isProfane } from '../src/net/profanity.js';
 import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS } from '../src/net/rooms.js';
 import { runLog, tickOf, stateHash, canonicalJson, hash53 } from '../src/sim/replay.js';
 import { decideDay } from '../src/session/consensus.js';
@@ -85,6 +86,14 @@ console.log(`clients signed in: ${a.conn.uid.slice(0, 6)}, ${b.conn.uid.slice(0,
 
 // Profiles (phase 5): name#tag and colour; only Google accounts; a vulgar name cannot be chosen.
 check(nameProblem('kurva') === 'profane' && nameProblem('Fuck3r') === 'profane' && nameProblem('Anna') === null, 'a vulgar name is refused');
+{
+  // The chat's two-language filter: inflected, compound, disguised and spaced-out forms; ordinary words stay.
+  const vulgar = ['kibaszott', 'seggfej', 'szarság', 'faszfej', 'köcsög', 'motherfucker', 'bullshit', 'Fuuuck', 'k u r v a', 'f.u.c.k', 'SZAAAR', 'kúúrva', 'picsába'];
+  const plain = ['császár', 'szarvas', 'egység', 'segéd', 'fagyi', 'fagott', 'cocktail', 'knight', 'faszén', 'spinát', 'class', 'as', 'title', 'Dickens', 'fosszilis', 'szoptatás', 'Scunthorpe'];
+  check(vulgar.every((w) => starProfanity(w) !== w), 'chat filter: vulgar English and Hungarian forms are starred');
+  check(plain.every((w) => starProfanity(w) === w && !isProfane(w)), 'chat filter: ordinary words that contain a stem are left alone');
+  check(starProfanity('ez egy k u r v a jó játék') === 'ez egy * * * * * jó játék', 'chat filter: letters written apart are starred together');
+}
 check(nameProblem('ab') === 'short' && nameProblem('a.b.c') === 'chars', 'too short or invalid characters are refused');
 let noProfileRoom = null;
 try { await createRoom(c.conn, 1, 'private'); } catch (e) { noProfileRoom = e; }

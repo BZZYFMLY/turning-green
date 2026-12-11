@@ -141,7 +141,13 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
     - **Üzenetek:** a küldő profilképe (nincs név), alatta az időpont (`14:05`) és a szöveg. A legújabb van alul; görgővel lehet a régebbiekhez görgetni, a `▾` gomb visszaugrik a legújabbhoz. A szoba utolsó 50 üzenete látszik.
     - **Írás:** a lista alján lévő mezőbe, Enterrel lehet küldeni. A mező menük és az irányítópult alatt el van rejtve. Összecsukott listánál a fejléc mutatja az olvasatlan üzeneteket: `JÁTÉKOSOK · 3 új`.
     - **Adatok és szabályok:** `rooms/{kód}/chat/{id} = { uid, body, at }`, `chatAt/{uid}`. Csak a szoba játékosai írhatják; 1–200 karakter, legfeljebb 1 üzenet/mp. A trágár szavak megjelenítéskor csillagozva látszanak. A kiesett játékos is írhat.
-  - **Kötelező trágárságszűrő:** a trágár szavak csillagozva jelennek meg, trágár játékosnév nem választható.
+  - **Kötelező trágárságszűrő, két nyelven (angol és magyar):** a trágár szavak csillagozva jelennek meg, trágár játékosnév és mentésnév nem választható. **Megerősítve 2026-12-11 (a projekt gazdájának kérésére):**
+    - **Ragozott és összetett alakok:** a szótöveket a szó belsejében is keresi, így a ragozott és összetett alakokat is megfogja („kibaszott”, „faszfej”, „szarság”, „motherfucker”).
+    - **Kivétellista:** az ártatlan szavak, amelyekben egy szótő benne van, nem csillagozódnak („császár”, „szarvas”, „faszén”, „cocktail”, „knight”).
+    - **Rövid tövek:** csak önálló szóként számítanak, a felsorolt végződéseikkel („seggfej”, „seggbe”, de nem „egység”, „segéd”).
+    - **Álcázás:** a betűcseréket (`0→o`, `4→a`, `$→s` …), a kis- és nagybetűt, az ékezeteket és az ismételt betűket figyelmen kívül hagyja („kúúrva”, „SZAAAR”). A szétírt betűket („k u r v a”, „f.u.c.k”) együtt olvassa és csillagozza.
+    - **Mi nincs a listán:** a népcsoportok neve és az enyhe szavak, hogy ne akadjanak fenn rendes mondatok. A listák a `game/src/net/profanity.js` fájlban bővíthetők.
+    - **Ismert korlát:** az összevont betűk miatt az „ass” nem szűrhető (az „as”-sal esne egybe), és Niger ország neve is csillagos lesz (a „nigger” normalizált alakja).
 
 ## Helyi tesztelés
 
