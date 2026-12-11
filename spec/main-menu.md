@@ -62,7 +62,7 @@ A játék **csak asztali számítógépen** működik, mobilra nincs optimalizá
 
 - **(javaslat)** A képernyő szövege: `THIS GAME ONLY WORKS ON A DESKTOP COMPUTER.`
 - **(javaslat)** Megjelenése a főmenüt követi: sötétkék háttér fehér négyzethálóval, felül a `TURNIN' GREEN` cím, alatta középen a szöveg. Álló és fekvő tájolásban is olvasható, gombok nélkül.
-- **(javaslat)** Felismerés: az oldal egy kis belépő szkripttel indul. Mobilnak számít az eszköz, ha a `navigator.userAgentData.mobile` igaz, vagy a user agent mobil eszközre utal, vagy az elsődleges mutatóeszköz érintés (`matchMedia('(hover: none) and (pointer: coarse)')`). A játék kódja (Phaser, Three.js) és eszközei csak asztali gépen töltődnek be, dinamikus `import()`-tal.
+- **(javaslat)** Felismerés: az oldal egy kis belépő szkripttel indul. Mobilnak számít az eszköz, ha a `navigator.userAgentData.mobile` igaz, vagy a user agent mobil eszközre utal, vagy az elsődleges mutatóeszköz érintés (`matchMedia('(hover: none) and (pointer: coarse)')`), nincs pontos mutatóeszköz (`(any-pointer: fine)` nem teljesül), **és** a böngésző nem jelzi, hogy asztali rendszeren fut (`navigator.userAgentData.mobile === false`, vagy ennek hiányában Windows, Linux-asztal vagy ChromeOS a user agentben). **2026-12-11:** az érintőképernyős notebook számítógépnek számít, akkor is, ha a böngésző az érintést jelenti elsődlegesnek, a touchpadot pedig nem jelzi (Chrome és Brave Windowson). A játék kódja (Phaser, Three.js) és eszközei csak asztali gépen töltődnek be, dinamikus `import()`-tal.
 - **(javaslat)** Az ablak szélessége önmagában nem számít: a keskenyre húzott asztali böngészőablak és az érintőképernyős laptop (egér vagy touchpad az elsődleges) nem mobil.
 - **Jóváhagyva:** a táblagép is mobilnak számít.
 

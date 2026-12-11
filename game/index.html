@@ -67,10 +67,15 @@
       return browserHu;
     };
     const ua = navigator.userAgent || '';
+    // A desktop system: the browser says it is not a mobile device, or (without userAgentData, e.g. Firefox) the user
+    // agent names Windows, a Linux desktop or ChromeOS. Android tablets are caught by the user agent test below.
+    const desktopOs = navigator.userAgentData ? navigator.userAgentData.mobile === false : /Windows NT|X11|CrOS/.test(ua);
     const mobile = navigator.userAgentData?.mobile === true
       || /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|PlayBook|BB10|Opera Mini|IEMobile/i.test(ua)
       || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)   // iPadOS reports itself as a Mac
-      || matchMedia('(hover: none) and (pointer: coarse)').matches;
+      // Touch as the primary pointer counts only when the browser does not say it runs on a computer: a touchscreen
+      // laptop often reports touch as primary and its touchpad not at all (Chrome/Brave on Windows), but it is a computer.
+      || (!desktopOs && matchMedia('(hover: none) and (pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
     if (mobile) {
       if (browserHu) document.querySelector('#mobile p').textContent = 'EZ A JÁTÉK CSAK ASZTALI SZÁMÍTÓGÉPEN MŰKÖDIK.';
       document.getElementById('loading').remove();
