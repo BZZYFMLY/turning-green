@@ -59,7 +59,7 @@ A `main` ágra küldött commitok után a GitHub Actions felépíti a `game/` pr
 | [`plans/`](./plans/) | megvalósítási terv |
 | [`assets/`](./assets/) | 3D modellek (`models/<modell>/`: `.blend`, `.glb`, Blender-szkript), zene, hangeffektek, ikonok |
 | [`study/`](./study/) | kísérletek: modellenként egy kis Vite projekt, és az `all-assets` méretösszehasonlító oldal |
-| [`SCREENS/`](./SCREENS/) | képernyőtervek |
+| [`screens/`](./screens/) | képernyőtervek |
 | [`AGENTS.md`](./AGENTS.md) | közös utasítások az AI kódoló ügynököknek |
 
 ## Hogyan készült

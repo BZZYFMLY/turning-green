@@ -35,9 +35,10 @@ Tizenhárom hang van; mindegyik elkészült.
 - **Zeneválasztás (2026-12-08):** három zeneszám van; a beállításokban (`ZENESZÁM`) választható, a választás megmarad.
 - **Eső (2026-12-08):** az eső hangja a szimuláció időjárását követi (minden részecskeszinten): az eső erősségével együtt erősödik és halkul, viharban kicsit hangosabb. Szünetben és nyitott pause menüben fél hangerővel szól tovább.
 - **Vihar (2026-12-08):** a záporok egy része zivatar ([Részecske-extrák](./lighting-shadows-particles.md#részecske-extrák-megvalósítva)). Minden villám után 0,3–1,8 s késéssel szól a mennydörgés, az esőhang fölött, véletlen hangerővel és hangmagassággal.
-- **Repülő (2026-12-08):** minden repülőgép egyszer szól, kb. 2 mp-cel azelőtt, hogy a kamerához a legközelebb ér, így a hang csúcsa az elhaladásra esik. A hangerő a legkisebb távolsággal csökken; 220 m-en túl nem hallatszik.
+- **Repülő (2026-12-08):** minden repülőgép egyszer szól, kb. 2 mp-cel azelőtt, hogy a kamerához a legközelebb ér, így a hang csúcsa az elhaladásra esik. A hangerő a legkisebb távolsággal csökken; 220 m-en túl nem hallatszik. A repülő alaphangereje a korábbi 50%-a (0,4), mert hangosabban zavaró volt.
 - **Szél (2026-12-08):** játék közben 30–90 mp-enként véletlenszerűen egy széllökés, kicsit eltérő hangerővel és hangmagassággal.
 - Az eső, a mennydörgés, a repülő és a szél effekt: az `SFX VOLUME` állítja. Szünetben új mennydörgés, repülő és szél nem indul.
+- **Fájlformátum (2026-12-09):** minden hang MP3, **joint stereo**, 48 kHz; bitráta: zene 112–128 kb/s, effekt 80–96 kb/s (a rövid, mono lerakáshang marad). Új hang ilyen beállítással kerüljön be (pl. `ffmpeg -i be.wav -c:a libmp3lame -b:a 96k -joint_stereo 1 ki.mp3`); 320 kb/s-os forrást ne commitoljunk, a böngészőnek ez csak felesleges letöltés.
 - A böngésző csak felhasználói művelet után enged hangot: a zene az első kattintás vagy billentyűleütés után indul.
 
 ## Elfogadási feltételek
