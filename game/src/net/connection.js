@@ -16,17 +16,26 @@ import { firebaseConfig, useEmulator } from './config.js';
  *   uid: string,
  *   serverNow: () => number,
  *   readonly profile: Profile | null,
+ *   photo: string | null,
  * }} Connection
  *   D: the Realtime Database functions (ref, set, onValue, …); serverNow: the server's clock in ms;
  *   profile: the signed-in player's profile as it is now (null: not chosen yet)
- * @typedef {{ ready: boolean, uid: string | null, profile: Profile | null, profileKnown: boolean }} AccountState
+ * @typedef {{ ready: boolean, uid: string | null, photo: string | null, profile: Profile | null, profileKnown: boolean }} AccountState
  *   ready: the sign-in state is known; profileKnown: the profile of the signed-in account has been read
  */
 
 /** Thrown with a code the screens translate (S.account.errors). */
+/**
+ * The Google profile picture, if it is one (https on googleusercontent.com, as the rules accept it); else null.
+ * @param {string | null | undefined} url
+ */
+export function safePhoto(url) {
+  return typeof url === 'string' && url.length <= 500 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(url) ? url : null;
+}
+
 export class AuthError extends Error {
-  /** @param {'signedOut' | 'popup' | 'failed'} code */
-  constructor(code) { super(code); this.code = code; }
+  /** @param {'signedOut' | 'popup' | 'domain' | 'failed'} code @param {string} [detail] the Firebase error code */
+  constructor(code, detail = '') { super(code); this.code = code; this.detail = detail; }
 }
 
 /** Rejects after ms milliseconds: an unreachable server (emulator not running) must not hang the screen. */
@@ -35,7 +44,7 @@ export function withTimeout(promise, ms = 6000) {
 }
 
 /** @type {AccountState} */
-const state = { ready: false, uid: null, profile: null, profileKnown: false };
+const state = { ready: false, uid: null, photo: null, profile: null, profileKnown: false };
 /** @type {Set<(s: AccountState) => void>} */
 const listeners = new Set();
 const notify = () => { for (const fn of listeners) fn({ ...state }); };
@@ -87,6 +96,7 @@ async function open() {
     if (user && !user.providerData.some((p) => p.providerId === 'google.com')) { A.signOut(auth).catch(() => {}); return; }
     state.ready = true;
     state.uid = user?.uid ?? null;
+    state.photo = safePhoto(user?.photoURL);
     state.profile = null;
     state.profileKnown = !user;
     notify();
@@ -128,7 +138,9 @@ export async function signIn() {
     await A.signInWithPopup(auth, new A.GoogleAuthProvider());
   } catch (e) {
     const code = String(e?.code ?? '');
-    throw new AuthError(code.includes('popup') || code.includes('cancelled') ? 'popup' : 'failed');
+    console.warn('[auth] Google sign-in failed:', code || e);
+    if (code === 'auth/unauthorized-domain') throw new AuthError('domain', code);
+    throw new AuthError(code.includes('popup') || code.includes('cancelled') ? 'popup' : 'failed', code);
   }
 }
 
@@ -152,5 +164,6 @@ export async function connect() {
     const snap = await withTimeout(D.get(D.ref(db, `profiles/${uid}`)));
     if (state.uid === uid && !state.profileKnown) { state.profile = parseProfile(snap.val()); state.profileKnown = true; notify(); }
   }
-  return { D, db, uid, serverNow, get profile() { return state.uid === uid ? state.profile : null; } };
+  const photo = safePhoto(user.photoURL);
+  return { D, db, uid, serverNow, photo, get profile() { return state.uid === uid ? state.profile : null; } };
 }

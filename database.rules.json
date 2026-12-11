@@ -75,6 +75,9 @@
             "color": {
               ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 7"
             },
+            "photo": {
+              ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//)"
+            },
             "$other": {
               ".validate": false
             }

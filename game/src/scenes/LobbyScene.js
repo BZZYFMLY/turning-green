@@ -15,6 +15,7 @@ import { useEmulator } from '../net/config.js';
 import { MAX_PLAYERS } from '../sim/simulation.js';
 import { watchRoom, leaveRoom, startRoom, playerOrder, leaveOnDisconnect, setVisibility } from '../net/rooms.js';
 import { rosterColors } from '../ui/players.js';
+import { drawAvatar } from '../ui/avatar.js';
 
 const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -147,12 +148,10 @@ export class LobbyScene extends Phaser.Scene {
     y += 36;
     order.forEach((id, k) => {
       const color = PLAYER_COLORS[colors.get(id) ?? k % PLAYER_COLORS.length];
-      const dot = ui.graphics();
-      dot.fillStyle(color, 1);
-      dot.fillCircle(left + 9, y + 11, 7);
+      drawAvatar(ui, left + 11, y + 11, 13, color, this.players?.[id]?.photo);
       const tags = [id === this.meta?.creator ? L.creator : '', id === this.conn.uid ? S.players.you : ''].filter(Boolean);
       const name = this.players?.[id]?.name ?? S.players.name(k + 1);
-      ui.text(left + 28, y, `${name}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: 18, bold: id === this.conn.uid, color: css(color) });
+      ui.text(left + 34, y, `${name}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: 18, bold: id === this.conn.uid, color: css(color) });
       y += 34;
     });
     y += 20;

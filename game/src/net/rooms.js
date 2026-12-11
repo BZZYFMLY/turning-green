@@ -109,7 +109,8 @@ export async function deleteIfEmpty(net, code) {
 function playerEntry(net) {
   const p = net.profile;
   if (!p) throw new RoomError('noProfile');
-  return { joinedAt: net.D.serverTimestamp(), name: fullName(p), color: p.color };
+  const entry = { joinedAt: net.D.serverTimestamp(), name: fullName(p), color: p.color };
+  return net.photo ? { ...entry, photo: net.photo } : entry;
 }
 
 /** The list entry of a public room. */

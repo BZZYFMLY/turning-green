@@ -23,10 +23,10 @@ import { parseSeed, randomSeed } from '../state/seed.js';
 import { firebaseConfigured, useEmulator } from '../net/config.js';
 import { MAX_PLAYERS } from '../sim/simulation.js';
 import { watchAccount, accountState } from '../net/connection.js';
-import { nameProblem, fullName, NAME_MAX } from '../net/profile.js';
+import { nameProblem, NAME_MAX } from '../net/profile.js';
 import { PLAYER_COLORS } from '../config/players.js';
+import { drawAccountCorner, signInMessage, signOutQuietly } from '../ui/accountCorner.js';
 
-const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
 export class NewGameScene extends Phaser.Scene {
   constructor() { super('NewGame'); }
@@ -37,6 +37,8 @@ export class NewGameScene extends Phaser.Scene {
     this.tab = firebaseConfigured() && data?.tab === 'multi' ? 'multi' : 'single';
     /** a message from the lobby (e.g. the creator closed the room) */
     this.notice = data?.notice ?? '';
+    /** opened from the main menu's name: the name window opens */
+    this.editProfile = !!data?.editProfile;
   }
 
   create() {
@@ -130,6 +132,7 @@ export class NewGameScene extends Phaser.Scene {
     }
     // The first sign-in: the player chooses a name before anything else.
     if (a.uid && a.profileKnown && !a.profile && !this.profileOpen) this.openProfile();
+    if (this.editProfile && a.profile && !this.profileOpen) { this.editProfile = false; this.openProfile(); }
     this.needsBuild = true;
   }
 
@@ -138,21 +141,13 @@ export class NewGameScene extends Phaser.Scene {
     this.authBusy = true;
     this.netError = '';
     this.needsBuild = true;
-    try {
-      const { signIn } = await import('../net/connection.js');
-      await signIn();
-    } catch (e) {
-      if (this.sys.isActive()) this.netError = S.account.errors[e?.code] ?? S.account.errors.failed;
-    } finally {
-      this.authBusy = false;
-      this.needsBuild = true;
-    }
+    const error = await signInMessage();
+    if (this.sys.isActive()) this.netError = error;
+    this.authBusy = false;
+    this.needsBuild = true;
   }
 
-  async signOut() {
-    const { signOut } = await import('../net/connection.js');
-    await signOut().catch(() => {});
-  }
+  signOut() { signOutQuietly(); }
 
   openProfile() {
     const p = this.account.profile;
@@ -310,26 +305,14 @@ export class NewGameScene extends Phaser.Scene {
 
   /** Top right: SIGN IN WITH GOOGLE, or colour, name#tag (click: change) and SIGN OUT. */
   buildAccount(right, y) {
-    if (!firebaseConfigured() || !this.account.ready) return;
-    const ui = this.ui;
-    const A = S.account;
-    if (!this.account.uid) {
-      ui.button(right - 280, y, 280, 42, this.authBusy ? A.signingIn : A.signIn, () => this.signIn(), { style: 'outline', size: 14, enabled: !this.authBusy });
-      return;
-    }
-    const bw = 130;
-    ui.button(right - bw, y, bw, 42, A.signOut, () => this.signOut(), { style: 'outline', size: 14 });
-    const p = this.account.profile;
-    if (!p) return;
-    const color = PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0];
-    const t = ui.text(right - bw - 18, y + 21, fullName(p), { size: 17, bold: true, color: css(color), origin: [1, 0.5] });
-    const dot = ui.graphics();
-    dot.fillStyle(color, 1);
-    dot.fillCircle(Math.round(t.x - t.width - 16), y + 21, 8);
-    const z = ui.zone(Math.round(t.x - t.width - 28), y, Math.round(t.width + 32), 42);
-    z.on('pointerdown', () => this.openProfile());
-    z.on('pointerover', () => this.hint?.setText(A.edit).setColor(T.c.dim));
-    z.on('pointerout', () => this.refreshSeed());
+    if (!firebaseConfigured()) return;
+    drawAccountCorner(this.ui, right, y, {
+      account: this.account, busy: this.authBusy,
+      // A failed sign-in is told here on the SINGLE PLAYER tab (MULTIPLAYER shows it in the middle).
+      error: this.tab !== 'multi' ? this.netError : '',
+      onSignIn: () => this.signIn(), onSignOut: () => this.signOut(), onProfile: () => this.openProfile(),
+      onHover: (over) => (over ? this.hint?.setText(S.account.edit).setColor(T.c.dim) : this.refreshSeed()),
+    });
   }
 
   /** MULTIPLAYER without an account (or a name yet): what it needs and the button for it. */

@@ -6,6 +6,9 @@ import { gridBackground } from '../ui/background.js';
 import { buildSettings, settingsHeight } from '../ui/SettingsPanel.js';
 import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
+import { firebaseConfigured } from '../net/config.js';
+import { watchAccount, accountState } from '../net/connection.js';
+import { drawAccountCorner, signInMessage, signOutQuietly } from '../ui/accountCorner.js';
 
 export class MainMenuScene extends Phaser.Scene {
   constructor() { super('MainMenu'); }
@@ -19,7 +22,12 @@ export class MainMenuScene extends Phaser.Scene {
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.scale.off('resize', this.onResize); });
+    // The Google account in the top right corner, as on the new game screen (only when Firebase is set).
+    this.account = accountState();
+    this.authBusy = false;
+    this.authError = '';
+    this.offAccount = firebaseConfigured() ? watchAccount((a) => { this.account = a; this.needsBuild = true; }) : null;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.offAccount?.(); this.scale.off('resize', this.onResize); });
     this.input.keyboard.on('keydown-ESC', () => { if (this.settingsOpen) { this.settingsOpen = false; this.needsBuild = true; } });
   }
 
@@ -71,7 +79,27 @@ export class MainMenuScene extends Phaser.Scene {
       leftLabel(ui.button(left, by, bw, btnH, labels[k + 1], onClick, { style: 'plain', size: 18 }));
     });
 
+    if (firebaseConfigured()) {
+      drawAccountCorner(ui, W - left, Math.max(24, Math.round(H * 0.05)), {
+        account: this.account, busy: this.authBusy, error: this.authError,
+        onSignIn: () => this.signIn(), onSignOut: () => signOutQuietly(),
+        // The name window is on the new game screen; it opens there by itself while the name is missing.
+        onProfile: () => this.scene.start('NewGame', { tab: 'multi', editProfile: true }),
+      });
+    }
+
     if (this.settingsOpen) this.buildSettingsModal();
+  }
+
+  async signIn() {
+    if (this.authBusy) return;
+    this.authBusy = true;
+    this.authError = '';
+    this.needsBuild = true;
+    const error = await signInMessage();
+    if (this.sys.isActive()) this.authError = error;
+    this.authBusy = false;
+    this.needsBuild = true;
   }
 
   buildSettingsModal() {

@@ -53,6 +53,7 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 ## Mentés tárolása és fiók
 
 - **Jelenleg:** a mentés bejelentkezés nélkül, a böngészőben (`localStorage`) tárolódik.
+- **Jóváhagyva (2026-12-11):** a főmenü **jobb felső sarkában** is ott a Google-fiók, ugyanúgy, mint az [új játék képernyőn](./new-game.md#fiók-jobb-felső-sarok). Kilépve `BELÉPÉS GOOGLE-LEL` (sikertelen belépésnél alatta pirosan a hiba). Belépve a profilkép a választott szín gyűrűjében, `Név#1234` és `KILÉPÉS`; a névre kattintva az új játék képernyő nyílik a névválasztó ablakkal. Belépve, de név nélkül a név helyén `JÁTÉKOSNEVED` gomb áll, amely ugyanígy a névválasztóhoz visz. Firebase-beállítás nélkül a sarok üres.
 - **Jóváhagyva (2026-12-08):** Google-belépés után a játék a fiókba (Firebase) is ment, legfeljebb 10 névvel ellátott mentést; a helyi mentések ettől külön megmaradnak. Részletek: [új játék képernyő, felhős mentések](./new-game.md#felhős-mentések-belépve).
 
 ## Mobil eszközök
