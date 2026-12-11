@@ -13,6 +13,10 @@ import { listRates, perMin, fmtAmount } from '../ui/describe.js';
 import { BALANCE } from '../config/balance.js';
 import { isMultiplayer, playerColor, playerPhoto, playerCss, playerName } from '../ui/players.js';
 import { drawAvatar } from '../ui/avatar.js';
+import { ChatView } from '../ui/chatView.js';
+
+/** Height of the chat window (messages and field) in the player list. */
+const CHAT_H = 230;
 
 const BAR_H = 52;
 /** CO2 levels (%) at which the scrubber tip is shown once each, while no scrubber stands (approved 2026-12-06). */
@@ -33,6 +37,8 @@ export class HudScene extends Phaser.Scene {
     this.toastUi = new Ui(this, 60);
     this.markerUi = new Ui(this, 30);
     this.playersUi = new Ui(this, 35);
+    this.voteUi = new Ui(this, 55);
+    this.voteKey = null;
     this.markers = [];
     this.markerKey = null;
     this.markerPos = new THREE.Vector3();
@@ -51,12 +57,21 @@ export class HudScene extends Phaser.Scene {
     const onToast = (text, kind, ms) => this.toast(text, kind, ms);
     const onTracked = () => { this.markerKey = null; };
     s.on('select', onSelect).on('deselect', onDeselect).on('toast', onToast).on('tracked', onTracked);
+    // Room chat (multiplayer): the same conversation as in the lobby, under the player list.
+    this.chat = s.net ? new ChatView(this, s.net.conn, s.net.code, {
+      depth: 36, me: s.sim.viewer,
+      avatar: (uid) => ({ color: playerColor(this.sim, uid), photo: playerPhoto(uid) }),
+      onChange: () => { if (this.session && !this.session.playerListOpen) this.buildPlayers(); },   // the unread count
+      onError: (text) => this.toast(text, 'bad'),
+    }) : null;
     // A new language redraws everything.
     this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; this.hint = null; this.infoLayout = null; if (this.info) this.refreshInfo(); } });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off('resize', this.onResize);
       s.off('select', onSelect).off('deselect', onDeselect).off('toast', onToast).off('tracked', onTracked);
       this.offSettings();
+      this.chat?.destroy();
+      this.chat = null;
       // The scene object outlives the game: let go of the session (its Simulation and World) and the destroyed objects.
       this.session = null;
       this.markers = [];
@@ -127,14 +142,23 @@ export class HudScene extends Phaser.Scene {
     const sim = this.sim, s = this.session;
     if (!isMultiplayer(sim)) return;
     const P = S.players;
-    const w = 220, rowH = 26, x = this.scale.width - w - 16, y = BAR_H + 8;
+    this.chat?.layout(null);
+    const chat = !!this.chat;
+    const w = chat ? 300 : 220, rowH = 26, x = this.scale.width - w - 16, y = BAR_H + 8;
     const open = s.playerListOpen;
-    const h = 32 + (open ? sim.companies.length * rowH + 6 : 0);
+    const chatH = chat ? CHAT_H + 14 : 0;
+    const h = 32 + (open ? sim.companies.length * rowH + 6 + chatH : 0);
     ui.rect(x, y, w, h, T.navy, 0.85, { radius: 8 });
     ui.blocker(x, y, w, h);
-    ui.text(x + 12, y + 9, P.title, { size: 12, bold: true, color: T.c.dim });
+    const unread = chat && !open ? this.chat.unread : 0;
+    ui.text(x + 12, y + 9, unread ? `${P.title} · ${S.chat.unread(unread)}` : P.title, { size: 12, bold: true, color: unread ? T.c.warn : T.c.dim });
     ui.button(x + w - 34, y + 4, 28, 24, open ? '▾' : '▸', () => { s.playerListOpen = !open; this.buildPlayers(); }, { style: 'plain', size: 14, fit: false });
     if (!open) return;
+    if (chat) {
+      const cy = y + 32 + sim.companies.length * rowH + 6;
+      ui.rect(x + 8, cy, w - 16, 1, T.line, 1);
+      this.chat.layout({ x: x + 8, y: cy + 6, w: w - 16, h: CHAT_H });
+    }
     this.playerRows = sim.companies.map((c, k) => {
       const ry = y + 32 + k * rowH;
       drawAvatar(ui, x + 18, ry + rowH / 2, Math.min(10, rowH / 2 - 2), playerColor(sim, c.id), playerPhoto(c.id));
@@ -146,6 +170,12 @@ export class HudScene extends Phaser.Scene {
       return { id: c.id, co2, last: '' };
     });
     this.refreshPlayers();
+  }
+
+  /** The chat field is hidden while a menu or the dashboard covers the game. */
+  updateChatField() {
+    if (!this.chat) return;
+    this.chat.cover(this.scene.manager.getScenes(true).some((sc) => !['Game', 'Hud', 'Invite'].includes(sc.scene.key)));
   }
 
   /** CO2 % of the list's rows; red from the warning level, dim once the player is out. */
@@ -207,6 +237,8 @@ export class HudScene extends Phaser.Scene {
       const st = this.session.world.stats;
       this.debugText.setText(`${Math.round(this.game.loop.actualFps)} fps · ${st.calls} draw calls · ${Math.round(st.triangles / 1000)}k triangles · particle cap ${st.particles} · fog ${sim.fogLevel().toFixed(2)}`);
     }
+    this.updateVote();
+    this.updateChatField();
     this.updateHint();
     // Real time: Phaser smooths `delta` on slow frames, which would make the popup lag behind the game.
     if (this.info && time - (this.infoRefreshed ?? 0) > 400) { this.infoRefreshed = time; this.refreshInfo(); }
@@ -472,6 +504,39 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ---------- toasts ----------
+  // ---------- speed and pause votes (multiplayer) ----------
+  /**
+   * The open vote under the bar (spec/multiplayer.md#idő-sebesség-szünet): who proposed what, the ballots so far and
+   * the time left, with YES / NO for a player who has not voted. Redrawn only when one of these changes.
+   */
+  updateVote() {
+    const drv = this.session.net ? /** @type {any} */ (this.session.driver) : null;
+    /** @type {import('../session/LedgerDriver.js').OpenVote | null} */
+    const open = drv?.openVote ?? null;
+    if (!open) { if (this.voteKey !== null) { this.voteKey = null; this.voteUi.clear(); } return; }
+    const left = Math.max(0, Math.ceil((open.endsAt - this.session.net.conn.serverNow()) / 1000));
+    const canVote = open.mine === null && !this.sim.me.out;
+    const key = `${open.k}|${open.yes}|${open.no}|${open.mine}|${left}|${canVote}|${this.scale.width}|${S.hud.paused}`;
+    if (key === this.voteKey) return;
+    this.voteKey = key;
+    const V = S.votes, ui = this.voteUi;
+    ui.clear();
+    const W = this.scale.width, w = 440, h = canVote ? 112 : 74, x = (W - w) / 2, y = BAR_H + 74;
+    ui.rect(x, y, w, h, T.navy, 0.94, { stroke: 1, radius: 10 });
+    ui.blocker(x, y, w, h);
+    const v = open.vote;
+    const who = playerName(this.sim, v.by);
+    const what = v.kind === 'speed' ? V.speed(who, v.value) : v.value ? V.pause(who) : V.resume(who);
+    ui.text(x + 16, y + 12, what, { size: 16, bold: true, wrap: w - 32 });
+    const mine = open.mine === null ? '' : ` · ${open.mine ? V.youYes : V.youNo}`;
+    ui.text(x + 16, y + 42, `${V.tally(open.yes, open.no, v.n)} · ${V.left(left)}${mine}`, { size: 13, color: T.c.dim });
+    if (canVote) {
+      const bw = (w - 44) / 2;
+      ui.button(x + 16, y + 66, bw, 34, V.no, () => drv.vote(false), { style: 'outline', size: 14 });
+      ui.button(x + 28 + bw, y + 66, bw, 34, V.yes, () => drv.vote(true), { style: 'filled', size: 14 });
+    }
+  }
+
   toast(message, kind = 'info', ms = 1800) {
     this.toastUi.clear();
     const W = this.scale.width;

@@ -9,6 +9,9 @@ import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymo
 import * as D from 'firebase/database';
 import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { LedgerDriver } from '../src/session/LedgerDriver.js';
+import { proposeVote, castBallot } from '../src/net/votes.js';
+import { VOTE_GAP_MS } from '../src/session/timeline.js';
+import { sendChat, watchChat } from '../src/net/chat.js';
 import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS } from '../src/net/rooms.js';
 import { runLog, tickOf, stateHash, canonicalJson, hash53 } from '../src/sim/replay.js';
 import { decideDay } from '../src/session/consensus.js';
@@ -74,7 +77,7 @@ function buildNearHome(sim, player, slug) {
   check(decideDay({ q: v('A', 1) }, o4) === null, 'only the players of the room vote');
 }
 
-const timeout = setTimeout(() => { console.error('FAIL  timed out (is the emulator running? npm run emulators)'); process.exit(1); }, 150000);
+const timeout = setTimeout(() => { console.error('FAIL  timed out (is the emulator running? npm run emulators)'); process.exit(1); }, 220000);
 const a = await client('a');
 const b = await client('b');
 const c = await client('c');
@@ -293,9 +296,10 @@ check(!forged, 'a log entry in another player\'s name is refused');
 let outsider = true;
 try { await D.set(D.push(D.ref(c.conn.db, `rooms/${code}/log`)), { uid: c.conn.uid, cmd: { type: 'sellAll' }, tick: drvB.clockTick + 10, at: D.serverTimestamp() }); } catch { outsider = false; }
 check(!outsider, 'someone outside the room cannot write to its log');
-let past = true;
-try { await D.set(D.push(D.ref(b.conn.db, `rooms/${code}/log`)), { uid: b.conn.uid, cmd: { type: 'sellAll' }, tick: Math.max(0, drvB.clockTick - 5), at: D.serverTimestamp() }); } catch { past = false; }
-check(!past, 'a command written into the past is refused');
+// A command written into the past is stored, but every browser skips it (its tick is behind the clock at its `at`).
+await sleep(600);   // past tick 1: the drivers read the log from tick 1
+const pastRef = D.push(D.ref(b.conn.db, `rooms/${code}/log`));
+await D.set(pastRef, { uid: b.conn.uid, cmd: { type: 'sellAll' }, tick: drvB.clockTick - 1, at: D.serverTimestamp() });
 
 await sleep(300);
 const cmdA = buildNearHome(simA, a.conn.uid, 'warehouse');
@@ -304,24 +308,25 @@ check(drvA.submit(cmdA).pending === true, 'A: build accepted as pending');
 check(drvB.submit(cmdB).pending === true, 'B: build accepted as pending');
 const foreign = simA.units.find((u) => u.owner === b.conn.uid);
 drvA.submit({ type: 'destroy', id: foreign.id });
-check(drvA.submit({ type: 'setSpeed', speed: 5 }).reason === 'mpFixedSpeed', 'speed change refused in multiplayer (for now)');
 drvA.submit({ type: 'sell', product: 'oil', amount: Infinity });
 await sleep(2500);
 clearInterval(pump);
 
 // Same tick for both, then compare.
 const to = Math.max(tickOf(simA), tickOf(simB)) + 1;
-runLog(simA, drvA.log, to);
-runLog(simB, drvB.log, to);
+const counted = (drv) => drv.log.filter((e) => drv.onTime(e));
+runLog(simA, counted(drvA), to);
+runLog(simB, counted(drvB), to);
 const count = (sim, id) => sim.units.filter((u) => u.owner === id && u.slug === 'warehouse').length;
 check(count(simA, a.conn.uid) === 2 && count(simA, b.conn.uid) === 2, 'both new warehouses are in A\'s game');
 check(count(simB, a.conn.uid) === 2 && count(simB, b.conn.uid) === 2, 'both new warehouses are in B\'s game');
 check(simA.units.some((u) => u.id === foreign.id), 'A could not destroy B\'s building');
 check(rejected.a.includes('notOwner'), 'A was told why (notOwner)');
-check(drvA.log.length === 4 && drvB.log.length === 4, `both logs have the 4 entries (${drvA.log.length}, ${drvB.log.length})`);
+check(drvA.log.length === 5 && drvB.log.length === 5, `both logs have the 5 entries (${drvA.log.length}, ${drvB.log.length})`);
+const pastA = drvA.log.find((e) => e.key === pastRef.key), pastB = drvB.log.find((e) => e.key === pastRef.key);
+check(!!pastA && !drvA.onTime(pastA) && !!pastB && !drvB.onTime(pastB), 'a command written into the past is skipped by every browser');
 check(drvA.log.every((e, k) => e.key === drvB.log[k].key && e.tick === drvB.log[k].tick), 'same entries at the same ticks in both logs');
-// B saw its own refused, backdated test write for a moment (the SDK shows writes at once), so only A counts here.
-check(stale.a === 0, 'no entry arrived late');
+check(stale.a === 0 && stale.b === 0, 'no replay was needed');
 const hA = stateHash(simA), hB = stateHash(simB);
 check(hA === hB, `same state hash at tick ${to}: ${hA} / ${hB}`);
 
@@ -329,7 +334,7 @@ check(hA === hB, `same state hash at tick ${to}: ${hA} / ${hB}`);
 const simLate = new Simulation(newGameState(meta.seed, meta.order), { viewer: b.conn.uid });
 const drvLate = new LedgerDriver(simLate, game(b.conn), {});
 await sleep(500);
-runLog(simLate, drvLate.log, to);
+runLog(simLate, counted(drvLate), to);
 check(stateHash(simLate) === hA, 'a replay from the seed gives the same hash');
 
 // Checkpoints. The end of a game day is two real minutes away, so the test ends "day 1" by hand at the current tick.
@@ -392,10 +397,59 @@ const pump2 = setInterval(() => { drvA.update(); drvBack.update(); }, 16);
 await sleep(2500);
 clearInterval(pump2);
 const to2 = Math.max(tickOf(simA), tickOf(simBack)) + 1;
-runLog(simA, drvA.log, to2);
-runLog(simBack, drvBack.log, to2);
+runLog(simA, counted(drvA), to2);
+runLog(simBack, counted(drvBack), to2);
 check(drvBack.log.length === 1, `the returning browser got the new command (${drvBack.log.length})`);
 check(stateHash(simBack) === stateHash(simA), `the returning browser has the same hash at tick ${to2}`);
+
+// Speed and pause votes (spec/multiplayer.md#idő-sebesség-szünet): A and B (returned) are in the game.
+{
+  const refusedV = async (fn) => { try { await fn(); return false; } catch { return true; } };
+  const pump3 = setInterval(() => { drvA.update(); drvBack.update(); }, 16);
+  check(drvA.submit({ type: 'setSpeed', speed: 1 }).reason === 'voteSame', 'a vote for the speed the game already has is refused');
+  check(drvA.submit({ type: 'setSpeed', speed: 5 }).pending === true, 'A proposes 5× speed');
+  await waitFor(() => drvBack.openVote?.vote.value === 5);
+  const open = drvBack.openVote;
+  check(open?.vote.n === 2 && open.yes === 1 && open.mine === null, "B sees A's proposal with A's yes, 2 voters");
+  check(drvA.submit({ type: 'togglePause' }).reason === 'voteBusy', 'one vote at a time');
+  check(await refusedV(() => castBallot(c.conn, code, 0, false)), 'someone outside the room cannot vote');
+  check(await refusedV(() => castBallot(a.conn, code, 0, false)), 'nobody votes twice');
+  check(drvA.clock.speed === 1, 'still 1× while the vote is open (1 of 2 is not a majority)');
+  drvBack.vote(true);
+  await waitFor(() => drvA.clock.speed === 5 && drvBack.clock.speed === 5, 4000);
+  check(drvA.clock.speed === 5 && drvBack.clock.speed === 5 && drvA.timelineKey === drvBack.timelineKey, 'B voted yes: both browsers run at 5× from the same moment');
+  const t1 = drvA.clockTick;
+  await sleep(1000);
+  check(drvA.clockTick - t1 >= 45, `the clock runs 5× fast (${drvA.clockTick - t1} ticks in 1 s)`);
+  check(await refusedV(() => proposeVote(b.conn, code, 1, { kind: 'pause', value: true, n: 2 })), 'the next vote is refused until the gap is over');
+  check(drvA.submit({ type: 'sell', product: 'oil', amount: 1 }).pending === true, 'A: a command at 5×');
+  await sleep(VOTE_GAP_MS - 1000);
+  // A pause vote where B votes no: 1–1 is a tie, the game goes on.
+  check(drvBack.submit({ type: 'togglePause' }).pending === true, 'B proposes a pause');
+  await waitFor(() => drvA.openVote?.vote.kind === 'pause');
+  drvA.vote(false);
+  await waitFor(() => drvA.timeline.verdicts[1] && drvBack.timeline.verdicts[1], 4000);
+  check(drvA.timeline.verdicts[1]?.passed === false && drvBack.timeline.verdicts[1]?.passed === false && !drvA.clock.paused, 'A voted no: a tie fails, the game is not paused');
+  await sleep(500);
+  clearInterval(pump3);
+  const to3 = Math.max(tickOf(simA), tickOf(simBack)) + 1;
+  runLog(simA, counted(drvA), to3);
+  runLog(simBack, counted(drvBack), to3);
+  check(stateHash(simBack) === stateHash(simA), `same hash after the votes at tick ${to3}`);
+
+  // Room chat: only the players, one message a second, at most 200 characters, vulgar words starred when shown.
+  let seen = [];
+  const offChat = watchChat(b.conn, code, (list) => { seen = list; });
+  await sendChat(a.conn, code, '  hello   there  ');
+  check(await waitFor(() => seen.length === 1 && seen[0].body === 'hello there' && seen[0].uid === a.conn.uid), 'B gets A\'s chat message (one line, trimmed)');
+  check(await refusedV(() => sendChat(a.conn, code, 'again')), 'a second message within a second is refused');
+  check(await refusedV(() => sendChat(c.conn, code, 'hi')), 'someone outside the room cannot write to its chat');
+  await sleep(1100);
+  check(await refusedV(() => D.set(D.ref(a.conn.db, `rooms/${code}/chat/x`), { uid: a.conn.uid, body: 'x'.repeat(201), at: D.serverTimestamp() })), 'a message over 200 characters is refused');
+  await sendChat(b.conn, code, 'te kurva');
+  check(await waitFor(() => seen.length === 2 && seen[1].body === 'te *****'), 'a vulgar word is starred when shown');
+  offChat();
+}
 drvBack.dispose();
 
 // At most MAX_ROOMS rooms at a time: the running game holds a slot, the rest are filled until the next one is refused.

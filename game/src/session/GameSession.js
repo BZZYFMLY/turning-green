@@ -16,6 +16,18 @@ import { LedgerDriver } from './LedgerDriver.js';
 import { S, reasonText } from '../strings.js';
 import { latestCheckpoint, awaitCheckpoint } from '../net/checkpoints.js';
 import { forgetGame } from '../net/rooms.js';
+import { playerName } from '../ui/players.js';
+
+/**
+ * "Accepted: 5× speed (3 yes, 1 no)" for the result of a speed or pause vote.
+ * @param {import('../sim/simulation.js').Simulation} sim @param {import('./timeline.js').Vote} vote
+ * @param {import('./timeline.js').Verdict} verdict
+ */
+function voteResultText(sim, vote, verdict) {
+  const V = S.votes;
+  const what = vote.kind === 'speed' ? V.speedShort(vote.value) : vote.value ? V.pauseShort : V.resumeShort;
+  return verdict.passed ? V.passed(what) : V.failed(what, playerName(sim, vote.by));
+}
 
 /** Screens launched on top of the game, stopped when the session ends. */
 const OVERLAYS = ['Pause', 'Dashboard', 'Hud', 'GameOver'];
@@ -42,6 +54,9 @@ export class GameSession extends Phaser.Events.EventEmitter {
         onRejected: (reason) => this.emit('toast', reasonText(reason), 'bad'),
         onStale: (tick) => this.restartNet(tick),
         onDesync: (day, hash) => this.restoreMajority(day, hash),
+        // A sent build ran (the real building replaces the pending one) or was refused (it fades out in red).
+        onSettled: (key, ok) => this.world.pending.settle(key, ok),
+        onVoteResult: (vote, verdict) => this.emit('toast', voteResultText(sim, vote, verdict), verdict.passed ? 'info' : 'bad', 4000),
       })
       : new LocalDriver(sim);
     /** A menu (pause, game over) stops the game; the dashboard does not. */
@@ -84,7 +99,7 @@ export class GameSession extends Phaser.Events.EventEmitter {
   }
 
   /** The game advances (no menu open, not paused by the player, not over). Multiplayer: menus do not stop it. */
-  get running() { return this.net ? !this.sim.ended : !this.menuPaused && !this.sim.paused; }
+  get running() { return this.net ? !this.sim.paused : !this.menuPaused && !this.sim.paused; }
   isOpen(key) { return this.scenes.isActive(key); }
 
   start() { this.scenes.launch('Hud', { session: this }); }
@@ -95,7 +110,15 @@ export class GameSession extends Phaser.Events.EventEmitter {
    * @param {import('../sim/commands.js').Command} cmd
    * @returns {import('../sim/commands.js').CommandResult}
    */
-  command(cmd) { return this.driver.submit(cmd); }
+  command(cmd) {
+    const res = this.driver.submit(cmd);
+    // Multiplayer: speed and pause are votes; tell the player it started, or why not.
+    if (this.net && (cmd.type === 'setSpeed' || cmd.type === 'togglePause')) {
+      if (res.ok) this.emit('toast', S.votes.proposed, 'info');
+      else this.emit('toast', reasonText(res.reason), 'bad');
+    }
+    return res;
+  }
 
   togglePause() { this.command({ type: 'togglePause' }); }
 

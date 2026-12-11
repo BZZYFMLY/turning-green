@@ -97,7 +97,7 @@
               ".validate": "newData.val() === now"
             },
             "tick": {
-              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() * 100 + root.child('rooms').child($room).child('meta/startAt').val() >= now + 200 && newData.val() * 100 + root.child('rooms').child($room).child('meta/startAt').val() <= now + 5000"
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
             },
             "cmd": {
               ".validate": "newData.hasChild('type') && newData.child('type').isString()"
@@ -148,6 +148,87 @@
             },
             "$other": {
               ".validate": false
+            }
+          }
+        },
+        "voteSeq": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta/state').val() === 'running' && root.child('rooms').child($room).child('players').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['k', 'at']) && newData.child('at').val() === now && newData.child('k').isNumber() && (data.exists() ? newData.child('k').val() === data.child('k').val() + 1 && data.child('at').val() + 21500 <= now : newData.child('k').val() === 0) && newData.parent().child('votes').child('' + newData.child('k').val()).exists()",
+          "k": {
+            ".validate": "newData.val() % 1 === 0 && newData.val() >= 0"
+          },
+          "at": {
+            ".validate": true
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "votes": {
+          "$k": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta/state').val() === 'running' && root.child('rooms').child($room).child('players').child(auth.uid).exists() && !data.exists()",
+            ".validate": "newData.hasChildren(['by', 'kind', 'value', 'n', 'at']) && newData.parent().parent().child('voteSeq/k').val() + '' === $k",
+            "by": {
+              ".validate": "newData.val() === auth.uid"
+            },
+            "kind": {
+              ".validate": "newData.val() === 'speed' || newData.val() === 'pause'"
+            },
+            "value": {
+              ".validate": "newData.parent().child('kind').val() === 'speed' ? (newData.val() === 1 || newData.val() === 2 || newData.val() === 5) : newData.isBoolean()"
+            },
+            "n": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 8"
+            },
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "chat": {
+          ".indexOn": [
+            "at"
+          ],
+          "$id": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('players').child(auth.uid).exists() && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['uid', 'body', 'at']) && newData.parent().parent().child('chatAt').child(auth.uid).val() === now",
+            "uid": {
+              ".validate": "newData.val() === auth.uid"
+            },
+            "body": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+            },
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "chatAt": {
+          "$uid": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('players').child(auth.uid).exists() && auth.uid === $uid",
+            ".validate": "newData.val() === now && (!data.exists() || data.val() + 1000 <= now)"
+          }
+        },
+        "ballots": {
+          "$k": {
+            "$uid": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta/state').val() === 'running' && root.child('rooms').child($room).child('players').child(auth.uid).exists() && auth.uid === $uid && !data.exists()",
+              ".validate": "newData.hasChildren(['yes', 'at']) && newData.parent().parent().parent().child('votes').child($k).exists() && now <= newData.parent().parent().parent().child('votes').child($k).child('at').val() + 20000",
+              "yes": {
+                ".validate": "newData.isBoolean()"
+              },
+              "at": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           }
         }
