@@ -20,7 +20,7 @@ import { rosterColors } from '../ui/players.js';
 import { drawAvatar } from '../ui/avatar.js';
 import { setPresence } from '../net/connection.js';
 import { openInvitePicker } from '../ui/invitePicker.js';
-import { ChatView } from '../ui/chatView.js';
+import { ChatView, UNKNOWN_SENDER_COLOR } from '../ui/chatView.js';
 import { starProfanity, starHandle } from '../net/profanity.js';
 
 /** The buttons on the right (public/private, invite a friend, start) share one column and width. */
@@ -61,6 +61,7 @@ export class LobbyScene extends Phaser.Scene {
     this.chat = new ChatView(this, this.conn, this.code, {
       depth: 5, me: this.conn.uid,
       avatar: (uid) => {
+        if (!this.players?.[uid]) return { color: UNKNOWN_SENDER_COLOR, photo: null };   // left or was kicked
         const order = playerOrder(this.meta, this.players);
         const k = rosterColors(order, this.players).get(uid);
         return { color: PLAYER_COLORS[k ?? 0], photo: this.players?.[uid]?.photo ?? null };

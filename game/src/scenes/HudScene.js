@@ -13,7 +13,7 @@ import { listRates, perMin, fmtAmount } from '../ui/describe.js';
 import { BALANCE } from '../config/balance.js';
 import { isMultiplayer, playerColor, playerPhoto, playerCss, playerName } from '../ui/players.js';
 import { drawAvatar } from '../ui/avatar.js';
-import { ChatView } from '../ui/chatView.js';
+import { ChatView, UNKNOWN_SENDER_COLOR } from '../ui/chatView.js';
 
 /** Height of the chat window (messages and field) in the player list. */
 const CHAT_H = 230;
@@ -60,7 +60,9 @@ export class HudScene extends Phaser.Scene {
     // Room chat (multiplayer): the same conversation as in the lobby, under the player list.
     this.chat = s.net ? new ChatView(this, s.net.conn, s.net.code, {
       depth: 36, me: s.sim.viewer,
-      avatar: (uid) => ({ color: playerColor(this.sim, uid), photo: playerPhoto(uid) }),
+      avatar: (uid) => (this.sim.companies.some((c) => c.id === uid)
+        ? { color: playerColor(this.sim, uid), photo: playerPhoto(uid) }
+        : { color: UNKNOWN_SENDER_COLOR, photo: null }),
       onChange: () => { if (this.session && !this.session.playerListOpen) this.buildPlayers(); },   // the unread count
       onError: (text) => this.toast(text, 'bad'),
     }) : null;

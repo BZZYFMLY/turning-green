@@ -9,6 +9,7 @@
 //                                            friends only; the friend's state is the highest of them
 // Names, colours and pictures are read from the players' profiles, so a renamed friend shows the new name.
 import { handleKey } from './profile.js';
+import { withTimeout } from './connection.js';
 
 /** @typedef {import('./connection.js').Connection} Connection */
 /** @typedef {import('./connection.js').Profile} Profile */
@@ -31,27 +32,36 @@ export function parseHandle(text) {
   return m ? { name: m[1].trim(), tag: m[2] } : null;
 }
 
+/** The database refused the write (a rule), not the network. @param {any} e */
+const isDenied = (e) => /permission[_ ]denied/i.test(`${e?.code ?? ''} ${e?.message ?? ''}`);
+
 /**
  * Sends a friend request to name#tag. If that player already asked us, the request is accepted instead.
+ * FriendError 'refused': the rules refused it (the receiver blocked us; they do not tell which); 'failed': no answer
+ * from the server (offline, timeout) or another error.
  * @param {Connection} net @param {string} text @returns {Promise<'sent' | 'accepted'>}
  */
 export async function sendFriendRequest(net, text) {
   const { D, db, uid } = net;
   const h = parseHandle(text);
   if (!h) throw new FriendError('format');
-  const them = (await D.get(D.ref(db, `handles/${handleKey(h.name, h.tag)}`))).val();
+  const read = (path) => withTimeout(D.get(D.ref(db, path))).catch(() => { throw new FriendError('failed'); });
+  const them = (await read(`handles/${handleKey(h.name, h.tag)}`)).val();
   if (typeof them !== 'string') throw new FriendError('notFound');
   if (them === uid) throw new FriendError('self');
-  if ((await D.get(D.ref(db, `friends/${uid}/${them}`))).exists()) throw new FriendError('already');
-  if ((await D.get(D.ref(db, `blocks/${uid}/${them}`))).exists()) throw new FriendError('youBlocked');
-  if ((await D.get(D.ref(db, `friendRequests/${uid}/${them}`))).exists()) { await acceptFriend(net, them); return 'accepted'; }
+  if ((await read(`friends/${uid}/${them}`)).exists()) throw new FriendError('already');
+  if ((await read(`blocks/${uid}/${them}`)).exists()) throw new FriendError('youBlocked');
+  if ((await read(`friendRequests/${uid}/${them}`)).exists()) {
+    await withTimeout(acceptFriend(net, them)).catch(() => { throw new FriendError('failed'); });
+    return 'accepted';
+  }
   try {
-    await D.update(D.ref(db), {
+    await withTimeout(D.update(D.ref(db), {
       [`friendRequests/${them}/${uid}`]: { at: D.serverTimestamp() },
       [`sentRequests/${uid}/${them}`]: { at: D.serverTimestamp() },
-    });
-  } catch {
-    throw new FriendError('refused');   // blocked by them (the rules do not tell which)
+    }));
+  } catch (e) {
+    throw new FriendError(isDenied(e) ? 'refused' : 'failed');
   }
   return 'sent';
 }
