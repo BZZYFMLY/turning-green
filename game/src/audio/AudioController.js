@@ -38,7 +38,7 @@ const AMBIENT = {
   rain: 0.55, stormRain: 0.7, rainEase: 1.5, pausedRain: 0.5,
   thunder: 0.85,
   wind: 0.4, windEvery: /** @type {[number, number]} */ ([30, 90]),
-  plane: 0.8,
+  plane: 0.4,
 };
 const PLANE_HEAR = 220, PLANE_LEAD = 2.2;
 const between = ([a, b]) => a + Math.random() * (b - a);

@@ -2,6 +2,10 @@
 import { Ui, T } from './Ui.js';
 import { S } from '../strings.js';
 import { SLOTS, slotInfo, saveSlot, removeSlot } from '../state/saveStore.js';
+import { textField } from './domInput.js';
+import { drawCloudList } from './cloudList.js';
+import { followCloudSaves, MAX_CLOUD_SAVES, SAVE_NAME_MAX } from '../net/cloudSaves.js';
+import { firebaseConfigured } from '../net/config.js';
 
 /** Three equal save cards side by side (spec/new-game.md#helyi-mentések-ezen-a-gépen): name, days, seed. */
 export function drawSaveCards(ui, x, y, w, h, selected, onSelect) {
@@ -35,30 +39,109 @@ export function confirmDialog(scene, message, onYes, { yes = null, no = null, on
 
 /**
  * CREATE SAVE window (spec/pause-menu.md#create-save): pick a card, then act with the bottom-right buttons.
+ * Signed in (Firebase set), the account's cloud saves are on top: a name field with NEW SAVE, and a selected row can be
+ * overwritten or removed (spec/new-game.md#felhős-mentések-belépve).
  * @param {() => object} getState  serializable game state
- * @param {{ onSaved?: () => void, onClose?: () => void }} cb
+ * @param {{ onSaved?: () => void, onClose?: () => void, getInfo?: () => import('../net/cloudSaves.js').SaveInfo }} cb
  */
-export function saveDialog(scene, getState, { onSaved = () => {}, onClose = () => {} } = {}) {
+export function saveDialog(scene, getState, { onSaved = () => {}, onClose = () => {}, getInfo = null } = {}) {
   const ui = new Ui(scene, 1500);
-  let selected = null, message = '';
-  const rebuild = () => scene.time.delayedCall(0, build);
-  const close = () => scene.time.delayedCall(0, () => ui.clear());
+  /** @type {number | null} */
+  let selected = null;
+  /** @type {string | null} */
+  let cloudSel = null;
+  let message = '', bad = false, busy = false;
+  /** @type {import('../net/cloudSaves.js').CloudView} */
+  let cloud = { uid: null, net: null, saves: undefined };
+  const scroll = { top: 0 };
+  let field = null, offCloud = null, closed = false;
+  const defaultName = () => S.cloud.defaultName(getInfo ? getInfo().day : 0);
+  const rebuild = () => scene.time.delayedCall(0, () => { if (!closed) build(); });
+  const dispose = () => { closed = true; offCloud?.(); offCloud = null; field?.remove(); field = null; };
+  const close = () => { dispose(); scene.time.delayedCall(0, () => ui.clear()); };
+  scene.events.once('shutdown', dispose);
+  const say = (text, isBad = false) => { message = text; bad = isBad; rebuild(); };
   const write = (slot) => {
-    if (saveSlot(slot, getState())) { message = S.dialogs.saved(slot); rebuild(); onSaved(slot); } else { message = S.dialogs.refused; rebuild(); }
+    if (saveSlot(slot, getState())) { say(S.dialogs.saved(slot)); onSaved(slot); } else say(S.dialogs.refused, true);
   };
+  /** @param {string | null} id null: a new cloud save */
+  const writeCloud = async (id) => {
+    if (busy || !cloud.net || !getInfo) return;
+    busy = true;
+    rebuild();
+    const name = field?.value ?? '';
+    try {
+      const { writeCloudSave } = await import('../net/cloudSaves.js');
+      cloudSel = await writeCloudSave(cloud.net, id, name, getState(), getInfo());
+      selected = null;
+      say(S.cloud.saved(name.trim()));
+      onSaved();
+    } catch (e) {
+      field?.setInvalid(e?.code === 'name' || e?.code === 'profane');
+      say(S.cloud.errors[e?.code] ?? S.cloud.errors.failed, true);
+    } finally {
+      busy = false;
+      rebuild();
+    }
+  };
+  const removeCloud = (c) => confirmDialog(scene, S.cloud.confirmRemove(c.name), async () => {
+    try {
+      const { removeCloudSave } = await import('../net/cloudSaves.js');
+      if (cloud.net) await removeCloudSave(cloud.net, c.id);
+      if (cloudSel === c.id) cloudSel = null;
+      say(S.cloud.removed(c.name));
+    } catch { say(S.cloud.errors.failed, true); }
+  });
+  if (firebaseConfigured() && getInfo) {
+    offCloud = followCloudSaves((v) => {
+      cloud = v;
+      if (cloudSel && !v.saves?.some((c) => c.id === cloudSel)) cloudSel = null;
+      rebuild();
+    });
+  }
   function build() {
     ui.clear();
-    const m = ui.modal(720, 330, { title: S.createSave });
+    const signedIn = !!cloud.uid;
+    const cloudH = signedIn ? 340 : 0;
+    const m = ui.modal(signedIn ? 760 : 720, 330 + cloudH, { title: S.createSave });
     ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { close(); onClose(); }, { style: 'plain', size: 18 });
-    drawSaveCards(ui, m.x + 24, m.y + 70, m.w - 48, 140, selected, (slot) => { selected = slot; message = ''; rebuild(); });
-    if (message) ui.text(m.x + 24, m.y + m.h - 54, message, { size: 15, color: T.c.good });
+    let y = m.y + 70;
+    if (signedIn) {
+      // Name field + NEW SAVE, then the list.
+      ui.text(m.x + 24, y, S.cloud.nameLabel, { size: 13, bold: true, color: T.c.accent });
+      y += 22;
+      const fw = m.w - 48 - 190;
+      if (!field) field = textField(m.x + 24, y, fw, 44, { value: defaultName(), size: 17, maxLength: SAVE_NAME_MAX, onInput: () => field?.setInvalid(false), onEnter: () => writeCloud(null) });
+      const full = (cloud.saves?.length ?? 0) >= MAX_CLOUD_SAVES;
+      ui.button(m.x + m.w - 24 - 176, y, 176, 44, S.cloud.newSave, () => writeCloud(null), { style: 'filled', size: 15, enabled: !busy && !!cloud.net && !full });
+      y += 64;
+      drawCloudList(ui, m.x + 24, y, m.w - 48, cloudH - 102, cloud, {
+        selected: cloudSel,
+        onSelect: (id) => { cloudSel = id; selected = null; message = ''; const c = cloud.saves?.find((x) => x.id === id); if (c && field) field.value = c.name; rebuild(); },
+        onRemove: removeCloud,
+        scroll, rebuild, empty: S.cloud.emptyHere,
+      });
+      y += cloudH - 92;
+      ui.text(m.x + 24, y, S.cloud.local, { size: 13, bold: true, color: T.c.accent });
+      y += 24;
+    } else if (field) {
+      field.remove();
+      field = null;
+    }
+    drawSaveCards(ui, m.x + 24, y, m.w - 48, signedIn ? 120 : 140, selected, (slot) => { selected = slot; cloudSel = null; message = ''; rebuild(); });
+    if (message) ui.text(m.x + 24, m.y + m.h - 54, message, { size: 15, color: bad ? T.c.bad : T.c.good, wrap: m.w - 400 });
+    const bx = m.x + m.w - 24, by = m.y + m.h - 64;
+    if (cloudSel !== null) {
+      const c = cloud.saves?.find((x) => x.id === cloudSel);
+      if (c) ui.button(bx - 160, by, 160, 42, S.overwrite, () => confirmDialog(scene, S.cloud.confirmOverwrite(c.name), () => writeCloud(c.id)), { style: 'filled', enabled: !busy });
+      return;
+    }
     if (selected === null) return;
-    const bx = m.x + m.w - 24;
     if (slotInfo(selected)) {
-      ui.button(bx - 160, m.y + m.h - 64, 160, 42, S.overwrite, () => confirmDialog(scene, S.confirmOverwrite(selected), () => write(selected)), { style: 'filled' });
-      ui.button(bx - 336, m.y + m.h - 64, 164, 42, S.removeSave, () => confirmDialog(scene, S.confirmRemove(selected), () => { removeSlot(selected); message = S.dialogs.removed(selected); rebuild(); }), { style: 'danger' });
+      ui.button(bx - 160, by, 160, 42, S.overwrite, () => confirmDialog(scene, S.confirmOverwrite(selected), () => write(selected)), { style: 'filled' });
+      ui.button(bx - 336, by, 164, 42, S.removeSave, () => confirmDialog(scene, S.confirmRemove(selected), () => { removeSlot(selected); say(S.dialogs.removed(selected)); }), { style: 'danger' });
     } else {
-      ui.button(bx - 160, m.y + m.h - 64, 160, 42, S.saveGame, () => write(selected), { style: 'filled' });
+      ui.button(bx - 160, by, 160, 42, S.saveGame, () => write(selected), { style: 'filled' });
     }
   }
   build();

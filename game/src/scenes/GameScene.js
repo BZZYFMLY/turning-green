@@ -8,6 +8,8 @@ import { Simulation, newGameState } from '../sim/simulation.js';
 import { World } from '../world/World.js';
 import { GameSession } from '../session/GameSession.js';
 import { BALANCE } from '../config/balance.js';
+import { rememberGame } from '../net/rooms.js';
+import { setRoster } from '../ui/players.js';
 
 const DRAG_THRESHOLD = 6;
 
@@ -25,9 +27,12 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     const net = this.net;
+    // Multiplayer: from the room's seed, or from a checkpoint (returning to the game, restoring the majority's state).
     const sim = net
-      ? new Simulation(newGameState(net.seed, net.order), { viewer: net.conn.uid })
+      ? new Simulation(net.checkpoint ? JSON.parse(net.checkpoint.state) : newGameState(net.seed, net.order), { viewer: net.conn.uid })
       : new Simulation(this.initState ?? newGameState(this.seed));
+    if (net) rememberGame(net.conn, net.code);   // the player can return to the game from any browser (net/rooms.js)
+    setRoster(net ? net.order : null, net?.roster ?? null);   // the players' names and colours (ui/players.js)
     const world = new World(services.worldRenderer, services.lib, sim);
     world.resize(this.scale.width, this.scale.height);
     this.sim = sim;
@@ -52,6 +57,9 @@ export class GameScene extends Phaser.Scene {
     this.session.on('menu', (open) => services.audio.setMusicDuck(open ? 0.5 : 1));
     this.session.on('placed', () => services.audio.playPlace());
     this.session.start();
+    // A message for the HUD (e.g. restored to the majority's state); the HUD needs a moment to open.
+    const notice = net?.notice;
+    if (notice) this.time.delayedCall(600, () => this.session?.emit('toast', notice, 'info', 7000));
     services.audio.startEngines();
     this.world.fx.onLightning = (delay) => services.audio.playThunder(delay);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -166,6 +174,7 @@ export class GameScene extends Phaser.Scene {
     this.sim = null;
     this.initState = null;   // the loaded save, kept by the scene object until the next game otherwise
     this.net = null;
+    setRoster(null);
     this.drag = null;
   }
 }

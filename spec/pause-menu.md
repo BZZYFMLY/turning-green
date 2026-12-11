@@ -16,7 +16,8 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Irányítópult](./da
 Felül a beállítások ([Settings](#settings)), alattuk két gomb: `CREATE SAVE` és `QUIT TO MAIN MENU`.
 
 - **Jóváhagyva (2026-12-08):** a menüben látszik a játék seedje: `SEED: 1834201992`, mellette másolás gomb ([új játék képernyő](./new-game.md#a-seed-később-is-látszik)). **(javaslat)** A gombok alatt, kis, halvány betűvel.
-- **Többjátékos módban** a pause menü nem állítja meg a játékot ([többjátékos mód](./multiplayer.md#idő-sebesség-szünet)). **(javaslat)** Ott a `CREATE SAVE` helyett `LEAVE ROOM` (`SZOBA ELHAGYÁSA`) gomb van, mert a többjátékos játékot a szoba menti.
+- **Többjátékos módban** a pause menü nem állítja meg a játékot ([többjátékos mód](./multiplayer.md#idő-sebesség-szünet)); a felső sor ezt írja: `Többjátékos módban a játék közben is megy. Esc: bezárás.`
+- **Jóváhagyva (2026-12-11):** többjátékos módban **nincs mentés**: a `CREATE SAVE` (`MENTÉS`) gomb hiányzik, csak a `RESUME` (`FOLYTATÁS`) és a `QUIT TO MAIN MENU` (`KILÉPÉS A FŐMENÜBE`) gomb van. A többjátékos játékot a szoba tárolja (napló és ellenőrzőpontok), helyi mentésként nincs értelme. A kilépés csak megerősítést kér ([lent](#quit-to-main-menu)).
 
 ## Settings
 
@@ -87,6 +88,8 @@ Külön ablakban ugyanaz a három mentési kártya jelenik meg, mint az [új já
 
 **Jóváhagyva (2026-12-08):** belépve az ablak két külön részből áll: felül a fiók mentéseinek listája, alatta a három helyi kártya ([felhős mentések](./new-game.md#felhős-mentések-belépve)). A felhős részben `NEW SAVE` (`ÚJ MENTÉS`) névmezővel ment (legfeljebb 10 mentés), vagy egy kiválasztott sort `OVERWRITE` felülír; mindkét rész törlése és felülírása megerősítéssel jár.
 
+**Megvalósítva (2026-12-11):** belépve felül `A FELHŐS MENTÉS NEVE` mező (alapból `Játék – 42. nap`) és mellette `ÚJ MENTÉS`; alatta a felhős lista, majd `MENTÉSEK EZEN A GÉPEN` a három kártyával. Egy felhős sort kiválasztva a neve a mezőbe kerül; a jobb alsó `FELÜLÍRÁS` (megerősítés után) a mező nevével írja felül. A felhős sort a sor végi kuka törli. Tele listánál (10) az `ÚJ MENTÉS` inaktív. Az eredmény (zöld) vagy a hiba (piros) bal alul látszik. A `MENTSD EL KILÉPÉS ELŐTT?` → `IGEN` után egy felhős mentés is visszavisz a főmenübe.
+
 | Kiválasztott hely | Jobb alsó gombok |
 |---|---|
 | Üres | `SAVE GAME` |
@@ -105,6 +108,15 @@ Megerősítő ablak kérdezi meg, hogy elmented-e a játékállást. **(javaslat
 
 - **(javaslat)** A `YES, SURE` utáni sikeres mentést követően a játék a főmenübe lép; az ablak bezárása visszavisz a pause menübe.
 
+### Többjátékos módban
+
+**Jóváhagyva (2026-12-11):** a mentésre nem kérdez rá, csak arra, hogy a játékos biztosan kilép-e: `DO YOU REALLY WANT TO LEAVE?` (`BIZTOSAN KILÉPSZ?`), alatta halványan: `A többjátékos játékot nem lehet menteni. A céged nélküled is tovább működik, és ebbe a játékba nem térhetsz vissza.`
+
+| Gomb (balról jobbra) | Működés |
+|---|---|
+| `CANCEL` (`MÉGSE`) | Bezárja a kérdést, a pause menü marad |
+| `LEAVE` (`KILÉPÉS`) | Végleg elhagyja a játékot, és a főmenübe lép ([visszatérés](./multiplayer.md#visszatérés-egy-futó-játékba)) |
+
 ## Elfogadási feltételek
 
 1. Játék közben az `Esc` megnyitja a pause menüt; ilyenkor a napszámláló, a termelés és a CO₂-szám nem változik. Újabb `Esc` (vagy `X` / `RESUME`) után a játék onnan folytatódik.
@@ -113,6 +125,6 @@ Megerősítő ablak kérdezi meg, hogy elmented-e a játékállást. **(javaslat
 4. Az árnyék külön állítható; a változás a pályán látszik, és a beállítás az oldal újratöltése után is megmarad.
 5. Grafikus gyorsítás nélküli böngészőben, mentett beállítás nélkül a játék `LOW` részecske-fokozaton, árnyék nélkül indul.
 6. Az effektek hangereje a zenétől külön állítható.
-7. A `QUIT TO MAIN MENU` mindig rákérdez a mentésre; `THANKS, NAH` után a főmenü jelenik meg.
+7. Egyjátékos módban a `QUIT TO MAIN MENU` mindig rákérdez a mentésre; `THANKS, NAH` után a főmenü jelenik meg. Többjátékos módban nincs `CREATE SAVE` gomb, és a `QUIT TO MAIN MENU` csak azt kérdezi, hogy a játékos biztosan kilép-e; `CANCEL` után a pause menü marad, `LEAVE` után a főmenü jelenik meg.
 8. A nyelv a beállításokban angolra és magyarra váltható, azonnal minden képernyőn; mentett választás nélkül a böngésző nyelve az alapérték.
 9. A pause menüben a futó játék seedje látszik, és a másolás gomb a vágólapra teszi.

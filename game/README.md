@@ -7,7 +7,8 @@ A [`../spec/`](../spec/) mappában lévő specifikáció a mérvadó; a megvaló
 
 ```bash
 npm install
-npm run dev          # fejlesztői szerver (a közös ../assets mappát olvassa)
+npm run dev          # fejlesztői szerver a helyi hálózatnak is (--host), előtte a Firebase-emulátor, ha a .env.local kéri
+npm run dev:game     # csak a fejlesztői szerver (a közös ../assets mappát olvassa)
 npm run build        # éles build a dist/ mappába (base './')
 npm run preview      # a dist/ kiszolgálása
 npm run simulate     # a játéklogika szabály- és balanszellenőrzése Node-ban (böngésző nélkül)

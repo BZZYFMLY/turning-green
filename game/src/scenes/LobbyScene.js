@@ -14,6 +14,7 @@ import { PLAYER_COLORS } from '../config/players.js';
 import { useEmulator } from '../net/config.js';
 import { MAX_PLAYERS } from '../sim/simulation.js';
 import { watchRoom, leaveRoom, startRoom, playerOrder, leaveOnDisconnect, setVisibility } from '../net/rooms.js';
+import { rosterColors } from '../ui/players.js';
 
 const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -81,8 +82,8 @@ export class LobbyScene extends Phaser.Scene {
     this.entering = true;
     const { D, db } = this.conn;
     (this.startWrite ?? Promise.resolve())
-      .then(() => D.get(D.ref(db, `rooms/${this.code}/meta`)))
-      .then((snap) => {
+      .then(() => Promise.all([D.get(D.ref(db, `rooms/${this.code}/meta`)), D.get(D.ref(db, `rooms/${this.code}/players`))]))
+      .then(([snap, playersSnap]) => {
         const meta = snap.val();
         if (this.left || !this.sys.isActive()) return;
         if (!meta || typeof meta.startAt !== 'number' || !Array.isArray(meta.order)) { this.entering = false; return; }
@@ -90,7 +91,7 @@ export class LobbyScene extends Phaser.Scene {
         this.left = true;
         this.offDisconnect?.();   // in the game the company keeps running: closing the tab no longer leaves the room
         this.offDisconnect = null;
-        this.scene.start('Game', { net: { conn: this.conn, code: this.code, seed: meta.seed, order: meta.order, startAt: meta.startAt } });
+        this.scene.start('Game', { net: { conn: this.conn, code: this.code, seed: meta.seed, order: meta.order, startAt: meta.startAt, roster: playersSnap.val() } });
       })
       .catch(() => { this.entering = false; });
   }
@@ -137,6 +138,7 @@ export class LobbyScene extends Phaser.Scene {
 
     // Players in the game's order: colour, name, creator / you.
     const order = playerOrder(this.meta, this.players);
+    const colors = rosterColors(order, this.players);
     const g = ui.graphics();
     g.lineStyle(2, T.accent, 1);
     g.lineBetween(left, y, right, y);
@@ -144,11 +146,13 @@ export class LobbyScene extends Phaser.Scene {
     ui.text(left, y, L.players(order.length, MAX_PLAYERS), { size: 15, bold: true, color: T.c.accent });
     y += 36;
     order.forEach((id, k) => {
+      const color = PLAYER_COLORS[colors.get(id) ?? k % PLAYER_COLORS.length];
       const dot = ui.graphics();
-      dot.fillStyle(PLAYER_COLORS[k % PLAYER_COLORS.length], 1);
+      dot.fillStyle(color, 1);
       dot.fillCircle(left + 9, y + 11, 7);
       const tags = [id === this.meta?.creator ? L.creator : '', id === this.conn.uid ? S.players.you : ''].filter(Boolean);
-      ui.text(left + 28, y, `${S.players.name(k + 1)}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: 18, bold: id === this.conn.uid, color: css(PLAYER_COLORS[k % PLAYER_COLORS.length]) });
+      const name = this.players?.[id]?.name ?? S.players.name(k + 1);
+      ui.text(left + 28, y, `${name}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: 18, bold: id === this.conn.uid, color: css(color) });
       y += 34;
     });
     y += 20;
