@@ -66,6 +66,7 @@ jobs:
           VITE_FIREBASE_DATABASE_URL: ${{ vars.VITE_FIREBASE_DATABASE_URL }}
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_APPCHECK_KEY: ${{ vars.VITE_FIREBASE_APPCHECK_KEY }}
         run: |
           BASE_PATH="${PAGES_BASE_PATH%/}/"
           npm run build -- --base="$BASE_PATH"

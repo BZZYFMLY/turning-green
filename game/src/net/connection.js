@@ -6,7 +6,7 @@
 // this browser (local persistence); on the emulator it lasts as long as the browser tab (session persistence), so two
 // tabs can be two test accounts. The account's profile (net/profile.js) is followed live: name#tag, colour and the
 // running game it can return to (private/{uid}/game, readable by the player only).
-import { firebaseConfig, useEmulator } from './config.js';
+import { firebaseConfig, useEmulator, appCheckSiteKey } from './config.js';
 
 /**
  * @typedef {{ name: string, tag: string, color: number, photo?: string }} Profile
@@ -87,6 +87,11 @@ function emulatorHost() {
 async function open() {
   const [{ initializeApp }, A, D] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/database')]);
   const app = initializeApp(firebaseConfig);
+  if (appCheckSiteKey && !useEmulator) {
+    // Before Auth and the database: their requests carry the App Check token from the first one on.
+    const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('firebase/app-check');
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+  }
   const auth = A.initializeAuth(app, {
     persistence: useEmulator ? A.browserSessionPersistence : A.browserLocalPersistence,
     popupRedirectResolver: A.browserPopupRedirectResolver,

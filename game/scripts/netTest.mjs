@@ -17,7 +17,7 @@ import { sendChat, watchChat } from '../src/net/chat.js';
 import { starProfanity, isProfane } from '../src/net/profanity.js';
 import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS, setReady, isReady, canStart, kickPlayer, quickGame, roomNameProblem, QUICK_PLAYERS } from '../src/net/rooms.js';
 import { parseCode, roomLink } from '../src/net/roomLink.js';
-import { runLog, tickOf, stateHash, canonicalJson, hash53 } from '../src/sim/replay.js';
+import { runLog, tickOf, stateHash, canonicalJson, hash53, TICKS_PER_DAY } from '../src/sim/replay.js';
 import { decideDay } from '../src/session/consensus.js';
 import { awaitCheckpoint, latestCheckpoint } from '../src/net/checkpoints.js';
 import { rememberGame, forgetGame } from '../src/net/rooms.js';
@@ -25,7 +25,7 @@ import { saveProfile, nameProblem, handleKey } from '../src/net/profile.js';
 import { rosterColors } from '../src/ui/players.js';
 import { safePhoto } from '../src/net/connection.js';
 import { sendInvite, removeInvite, watchInvites } from '../src/net/invites.js';
-import { sendFriendRequest, cancelFriendRequest, acceptFriend, declineFriend, removeFriend, blockPlayer, unblockPlayer, watchFriends, parseHandle, presenceOf } from '../src/net/friends.js';
+import { REQUEST_GAP_MS, sendFriendRequest, cancelFriendRequest, acceptFriend, declineFriend, removeFriend, blockPlayer, unblockPlayer, watchFriends, parseHandle, presenceOf } from '../src/net/friends.js';
 import { writeCloudSave, loadCloudSave, removeCloudSave, watchCloudSaves, saveNameProblem, MAX_CLOUD_SAVES } from '../src/net/cloudSaves.js';
 
 const config = {
@@ -215,24 +215,31 @@ await deleteApp(anon.app);
   // C asks B; B declines; C asks again; B blocks C: C cannot ask any more.
   await sendFriendRequest(c.conn, handleOf(b));
   check(await until(() => seenB?.requests.length === 1), 'C sends B a request');
+  let tooSoon = null;
+  try { await sendFriendRequest(c.conn, handleOf(a)); } catch (e) { tooSoon = e; }
+  check(tooSoon?.code === 'wait', 'the next request is too soon: wait a few seconds');
   check(await until(() => seenC?.sent.length === 1), 'C sees its sent request');
   await cancelFriendRequest(c.conn, b.conn.uid);
   check(await until(() => seenB?.requests.length === 0 && seenC?.sent.length === 0), 'C takes the request back: B no longer has it');
+  await sleep(REQUEST_GAP_MS);
   await sendFriendRequest(c.conn, handleOf(b));
   await until(() => seenB?.requests.length === 1);
   await declineFriend(b.conn, c.conn.uid);
   check(await until(() => seenB?.requests.length === 0 && seenC?.sent.length === 0), "B declines it: it leaves C's sent list too");
+  await sleep(REQUEST_GAP_MS);
   await sendFriendRequest(c.conn, handleOf(b));
   await until(() => seenB?.requests.length === 1);
   await blockPlayer(b.conn, c.conn.uid);
   check(await until(() => seenB?.requests.length === 0 && seenB.blocked.length === 1), 'B blocks C: the request is gone, C is in the blocked list');
   check((await D.get(D.ref(b.conn.db, `invites/${b.conn.uid}`))).val() === null, 'blocking leaves no invite between them');
   let blocked = null;
+  await sleep(REQUEST_GAP_MS);
   try { await sendFriendRequest(c.conn, handleOf(b)); } catch (e) { blocked = e; }
   check(blocked?.code === 'refused', 'a blocked player cannot send a request');
   // Both ask each other: the second request accepts the first.
   await unblockPlayer(b.conn, c.conn.uid);
   await sendFriendRequest(b.conn, handleOf(c));
+  await sleep(REQUEST_GAP_MS);
   check(await sendFriendRequest(c.conn, handleOf(b)) === 'accepted' && await until(() => seenB?.friends.length === 1 && seenB.blocked.length === 0), 'asking someone who asked us accepts their request');
   await removeFriend(c.conn, b.conn.uid);
   offB();
@@ -468,8 +475,14 @@ await sleep(500);
 runLog(simLate, counted(drvLate), to);
 check(stateHash(simLate) === hA, 'a replay from the seed gives the same hash');
 
-// Checkpoints. The end of a game day is two real minutes away, so the test ends "day 1" by hand at the current tick.
+// Checkpoints. The end of a game day is two real minutes away, so the test runs both browsers to the end of day 1
+// (tick TICKS_PER_DAY; the rules accept a checkpoint only at its day's tick) and ends the day by hand.
 // B's state is spoiled first: with two players the creator's (A's) state is valid, A uploads it, B restores it.
+const dayEnd = TICKS_PER_DAY;
+runLog(simA, counted(drvA), dayEnd);
+runLog(simB, counted(drvB), dayEnd);
+const hDay = stateHash(simA);
+check(stateHash(simB) === hDay, `same state hash at the end of day 1 (tick ${dayEnd})`);
 const fineB = stateHash(simB);
 simB.company(b.conn.uid).p.money += 1;
 check(stateHash(simB) !== fineB, "B's state is spoiled on purpose");
@@ -481,21 +494,21 @@ drvB.dayHash(1);
 check(await waitFor(() => desync.b.length === 1, 8000), 'B is told that its day differs from the valid state');
 check(desync.a.length === 0, 'A (the creator, valid state) is not');
 const cp = desync.b[0] ? await awaitCheckpoint(b.conn, code, 1, desync.b[0].hash, 10000) : null;
-check(!!cp && cp.hash === hA && cp.tick === to, 'A uploaded the checkpoint of the valid state; it checks out');
+check(!!cp && cp.hash === hDay && cp.tick === dayEnd, 'A uploaded the checkpoint of the valid state; it checks out');
 let overwrite = true;
 try { await D.set(D.ref(b.conn.db, `rooms/${code}/checkpoints/1`), { hash: hash53('x'), tick: 1, state: 'x' }); } catch { overwrite = false; }
 check(!overwrite, 'a checkpoint cannot be overwritten');
 let unvoted = true;
-try { await D.set(D.ref(b.conn.db, `rooms/${code}/checkpoints/2`), { hash: hA, tick: to, state: canonicalJson(simA.state) }); } catch { unvoted = false; }
+try { await D.set(D.ref(b.conn.db, `rooms/${code}/checkpoints/2`), { hash: hDay, tick: 2 * dayEnd, state: canonicalJson(simA.state) }); } catch { unvoted = false; }
 check(!unvoted, 'a checkpoint needs the same hash from its writer for that day');
 let outsiderCp = true;
-try { await D.set(D.ref(c.conn.db, `rooms/${code}/checkpoints/3`), { hash: hA, tick: to, state: canonicalJson(simA.state) }); } catch { outsiderCp = false; }
+try { await D.set(D.ref(c.conn.db, `rooms/${code}/checkpoints/3`), { hash: hDay, tick: 3 * dayEnd, state: canonicalJson(simA.state) }); } catch { outsiderCp = false; }
 check(!outsiderCp, 'someone outside the room cannot write a checkpoint');
 const restored = cp ? new Simulation(JSON.parse(cp.state), { viewer: b.conn.uid }) : null;
-check(!!restored && stateHash(restored) === hA && tickOf(restored) === to, "B restored from the checkpoint has A's state");
+check(!!restored && stateHash(restored) === hDay && tickOf(restored) === dayEnd, "B restored from the checkpoint has A's state");
 const latest = await latestCheckpoint(c.conn, code, meta.order);
 check(latest?.day === 1, 'the latest valid checkpoint is found');
-check((await latestCheckpoint(c.conn, code, meta.order, to)) === null, 'no checkpoint before it: start from the seed');
+check((await latestCheckpoint(c.conn, code, meta.order, dayEnd)) === null, 'no checkpoint before it: start from the seed');
 // A tab in the background does not run and votes late: the others wait for every player in the room.
 const before = desync.b.length;
 drvB.dayHash(4);

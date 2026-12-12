@@ -5,8 +5,10 @@
 //     name: the room's name (1–24 characters, no vulgar words); maxPlayers: 2–8, set when the room is created
 //     startAt: the server time (ms) of tick 0, written as a plain number a few seconds after START (the rules check
 //     it against the server's clock); never a server timestamp, whose local estimate differs in the creator's browser
-//   rooms/{code}/players/{uid} = { joinedAt, name, color, photo?, ready? }   name: "Name#1234" and colour index from
-//     the player's profile; ready: the room's seed, written when the player says READY
+//   rooms/{code}/players/{uid} = { joinedAt, name, color, seat, photo?, ready? }   name: "Name#1234" and colour index
+//     from the player's profile; ready: the room's seed, written when the player says READY; seat: see seats
+//   rooms/{code}/seats/{n}     = uid: n < maxPlayers. A player joins by taking a free seat in the same write, so the
+//     rules hold the room's size (2026-12-12); a seat whose holder is no longer in the room is free again
 //   rooms/{code}/kicked/{uid}  = true: the creator sent the player away; the player cannot join again
 //   rooms/{code}/online/{uid}  = true while the player's browser is in the running game (removed on disconnect)
 //   publicRooms/{code}         = { creator, seed, createdAt, name, creatorName, maxPlayers }   the list of open public rooms: only lobbies; an entry
@@ -106,6 +108,32 @@ export async function deleteIfEmpty(net, code) {
   if (r && isEmptyRoom(r.meta, r.players, r.online, net.serverNow())) await deleteRoom(net, code, r.meta?.slot).catch(() => {});
 }
 
+/** The seat this browser holds in a lobby, by room code: freed when it leaves. @type {Map<string, number>} */
+const mySeats = new Map();
+
+/**
+ * Joins a lobby in a free seat: the player's entry and the seat in one write (the rules refuse a taken seat, so another
+ * is tried). RoomError 'full' without a free seat. @param {any} entry playerEntry @param {any} meta
+ */
+async function takeSeat(net, code, entry, meta) {
+  const { D, db, uid } = net;
+  const [p, s] = await withTimeout(Promise.all([D.get(D.ref(db, `rooms/${code}/players`)), D.get(D.ref(db, `rooms/${code}/seats`))]));
+  const players = p.val() ?? {}, seats = s.val() ?? {};
+  for (let n = 0; n < roomSize(meta); n++) {
+    const holder = seats[n];
+    if (typeof holder === 'string' && holder !== uid && players[holder]) continue;
+    try {
+      await withTimeout(D.update(D.ref(db, `rooms/${code}`), { [`players/${uid}`]: { ...entry, seat: n }, [`seats/${n}`]: uid }));
+      mySeats.set(code, n);
+      return;
+    } catch (e) {
+      if (String(e?.message).includes('timeout')) throw e;
+      // Somebody took the seat meanwhile: the next one.
+    }
+  }
+  throw new RoomError('full');
+}
+
 /**
  * This player's entry in a room: when it joined, its name#tag and colour (net/profile.js).
  * RoomError 'noProfile' before the player chose a name. @param {import('./connection.js').Connection} net
@@ -166,7 +194,7 @@ export async function createRoom(net, settings) {
       if (String(e?.message).includes('timeout')) throw e;
       continue;
     }
-    await withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}`), entry));
+    await takeSeat(net, code, entry, meta);
     if (visibility === 'public') await withTimeout(D.set(D.ref(db, `publicRooms/${code}`), listEntry(net, meta)));
     return code;
   }
@@ -187,11 +215,14 @@ export async function joinRoom(net, code) {
   const meta = metaSnap.val(), players = playersSnap.val() ?? {};
   if (!meta || meta.state === 'closed') throw new RoomError('noRoom');
   if (kickedSnap.val()) throw new RoomError('kicked');
-  if (players[uid] && meta.state === 'lobby') return null;
+  if (players[uid] && meta.state === 'lobby') {
+    if (Number.isInteger(players[uid].seat)) mySeats.set(code, players[uid].seat);
+    return null;
+  }
   if (meta.state === 'running' && rememberedGame(net) === code && Array.isArray(meta.order) && meta.order.includes(uid)) return meta;
   if (meta.state !== 'lobby') throw new RoomError('started');
   if (Object.keys(players).length >= roomSize(meta)) throw new RoomError('full');
-  await withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}`), playerEntry(net)));
+  await takeSeat(net, code, playerEntry(net), meta);
   return null;
 }
 
@@ -234,7 +265,7 @@ export async function findMyGame(net) {
 /** What leaving a lobby writes: the creator deletes the room (with its list entry and slot), the others leave it. */
 const leaveChanges = (net, code, creator, slot) => (creator
   ? { [`rooms/${code}`]: null, [`publicRooms/${code}`]: null, ...(typeof slot === 'string' ? { [`slots/${slot}`]: null } : {}) }
-  : { [`rooms/${code}/players/${net.uid}`]: null });
+  : { [`rooms/${code}/players/${net.uid}`]: null, ...(mySeats.has(code) ? { [`rooms/${code}/seats/${mySeats.get(code)}`]: null } : {}) });
 
 /**
  * Leaves a lobby. The creator deletes the room: it leaves the list and the others are sent back.
@@ -299,9 +330,13 @@ export function setReady(net, code, seed, ready) {
 export const isReady = (meta, player) => player?.ready === meta?.seed;
 
 /** The creator sends a player away from the lobby; the player cannot join again. @param {string} who */
-export function kickPlayer(net, code, who) {
+export async function kickPlayer(net, code, who) {
   const { D, db } = net;
-  return withTimeout(D.update(D.ref(db), { [`rooms/${code}/players/${who}`]: null, [`rooms/${code}/kicked/${who}`]: true }));
+  const seat = (await withTimeout(D.get(D.ref(db, `rooms/${code}/players/${who}/seat`)))).val();
+  return withTimeout(D.update(D.ref(db), {
+    [`rooms/${code}/players/${who}`]: null, [`rooms/${code}/kicked/${who}`]: true,
+    ...(Number.isInteger(seat) ? { [`rooms/${code}/seats/${seat}`]: null } : {}),
+  }));
 }
 
 /**

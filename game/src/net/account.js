@@ -25,6 +25,7 @@ export function accountDataPaths(uid, { profile, friends, requests, sent, blocks
   for (const id of SAVE_IDS) { drop(`saves/${uid}/${id}`); drop(`saveStates/${uid}/${id}`); }
   drop(`status/${uid}`);
   drop(`private/${uid}`);
+  drop(`requestAt/${uid}`);
   for (const b of Object.keys(friends ?? {})) { drop(`friends/${uid}/${b}`); drop(`friends/${b}/${uid}`); drop(`invites/${b}/${uid}`); }
   for (const from of Object.keys(requests ?? {})) { drop(`friendRequests/${uid}/${from}`); drop(`sentRequests/${from}/${uid}`); }
   for (const to of Object.keys(sent ?? {})) { drop(`sentRequests/${uid}/${to}`); drop(`friendRequests/${to}/${uid}`); }

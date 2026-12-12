@@ -10,7 +10,7 @@ import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { createRoom, joinRoom, startRoom, leaveRoom, leaveGame, rememberGame } from '../src/net/rooms.js';
 import { sendChat } from '../src/net/chat.js';
 import { saveProfile, handleKey } from '../src/net/profile.js';
-import { sendFriendRequest, acceptFriend, blockPlayer, removeFriend } from '../src/net/friends.js';
+import { REQUEST_GAP_MS, sendFriendRequest, acceptFriend, blockPlayer, removeFriend } from '../src/net/friends.js';
 import { writeCloudSave } from '../src/net/cloudSaves.js';
 import { sendInvite } from '../src/net/invites.js';
 import { accountDataPaths, eraseAccountData } from '../src/net/account.js';
@@ -139,8 +139,16 @@ check(!(await can(() => read(s, `invites/${A}`))), "invites: nobody reads anothe
   check(!(await can(() => D.update(D.ref(s.conn.db), { [`friends/${X}/${A}`]: { since: now }, [`friends/${A}/${X}`]: { since: now } }))), 'friends: accepting removes the request in the same write');
   await acceptFriend(s.conn, A);
   check((await read(a, `friends/${A}/${X}`)).exists(), 'friends: accepting the request makes them friends');
+  check(!(await can(() => set(s, `friends/${X}/${A}`, null))), 'friends: one side alone cannot be removed (no one-sided friendship)');
   await removeFriend(a.conn, X);
   check(!(await can(() => set(s, `friends/${A}/${X}`, { since: now }))), 'friends: a removed friend cannot write the friendship back');
+  // Friend requests: at most one every 5 s per sender, held by the rules (requestAt), not only by the client.
+  const ask = (to, at = true) => can(() => D.update(D.ref(s.conn.db), {
+    [`friendRequests/${to}/${X}`]: { at: now }, [`sentRequests/${X}/${to}`]: { at: now }, ...(at ? { [`requestAt/${X}`]: now } : {}),
+  }));
+  check(!(await ask(B, false)), 'friendRequests: a request needs the sender\'s request time in the same write');
+  check(await ask(B) && !(await ask(A)), 'friendRequests: one request every 5 seconds');
+  await D.update(D.ref(s.conn.db), { [`friendRequests/${B}/${X}`]: null, [`sentRequests/${X}/${B}`]: null });
 }
 
 // ── rooms: a lobby of a (b in it), then a running game ──────────────────────────────────────────────────────────
@@ -163,6 +171,18 @@ check(!(await can(() => D.remove(r(s, `rooms/${lobby}`)))), 'rooms: a stranger c
 check(!(await can(() => set(s, `rooms/${lobby}/players/${B}/color`, 5))), "players: nobody changes another player's entry");
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/admin`, true))), 'players: no unknown field');
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, 'x'))), 'players: the name is name#tag (8–21 characters)');
+{
+  // The room's size: a new player takes a free seat below maxPlayers (4 here) in the same write.
+  await waitFor(() => s.conn.profile?.name?.startsWith('Rules S'));
+  const entry = (seat) => ({ joinedAt: now, name: `${s.conn.profile.name}#${s.conn.profile.tag}`, color: 2, seat });
+  check(!(await can(() => set(s, `rooms/${lobby}/players/${X}`, { ...entry(0), seat: undefined }))), 'players: a new player needs a seat');
+  check(!(await can(() => D.update(r(s, `rooms/${lobby}`), { [`players/${X}`]: entry(0), 'seats/0': X }))), 'seats: a seat held by a player of the room cannot be taken');
+  check(!(await can(() => D.update(r(s, `rooms/${lobby}`), { [`players/${X}`]: entry(4), 'seats/4': X }))), 'seats: no seat beyond the room size');
+  await joinRoom(s.conn, lobby);
+  check((await read(s, `rooms/${lobby}/players/${X}/seat`)).val() === 2 && (await read(s, `rooms/${lobby}/seats/2`)).val() === X, 'seats: joining takes the first free seat');
+  await leaveRoom(s.conn, lobby, false);
+  check((await read(s, `rooms/${lobby}/seats/2`)).val() === null && !(await read(s, `rooms/${lobby}/players/${X}`)).exists(), 'seats: leaving frees the seat');
+}
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/photo`, a.picture))) && await can(() => set(b, `rooms/${lobby}/players/${B}/photo`, b.picture)), 'players: only the own Google picture');
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, `Rules A#${pa.tag}`))), "players: nobody takes another player's name#tag");
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, 'Kurva B#1234'))), 'players: the name is the one of the profile');
@@ -202,7 +222,19 @@ check(!(await can(() => set(a, `rooms/${game}/log/e2`, { uid: A, cmd: { type: 'b
 check(!(await can(() => set(b, `rooms/${game}/online/${A}`, true))) && !(await can(() => set(s, `rooms/${game}/online/${X}`, true))), 'online: only the player marks themselves, and only a player of the room');
 check(!(await can(() => set(b, `rooms/${game}/hashes/1/${A}`, { h: 'x', m: 1 }))), "hashes: nobody votes in another player's name");
 check(await can(() => set(a, `rooms/${game}/hashes/1/${A}`, { h: 'abc', m: 5 })) && !(await can(() => set(a, `rooms/${game}/hashes/1/${A}`, { h: 'def', m: 5 }))), 'hashes: a day vote is written once');
-check(!(await can(() => set(b, `rooms/${game}/checkpoints/1`, { hash: 'abc', tick: 1, state: '{}' }))), "checkpoints: only with the writer's own hash of the day");
+check(!(await can(() => set(b, `rooms/${game}/checkpoints/1`, { hash: 'abc', tick: 1200, state: '{}' }))), "checkpoints: only with the writer's own hash of the day");
+check(!(await can(() => set(a, `rooms/${game}/hashes/x1/${A}`, { h: 'abc', m: 5 }))) && !(await can(() => set(a, `rooms/${game}/hashes/01/${A}`, { h: 'abc', m: 5 }))), 'hashes: the key is a day number');
+await set(a, `rooms/${game}/hashes/0/${A}`, { h: 'abc', m: 5 });
+await set(a, `rooms/${game}/hashes/2/${A}`, { h: 'abc', m: 5 });
+check(!(await can(() => set(a, `rooms/${game}/checkpoints/1`, { hash: 'abc', tick: 1100, state: '{}' }))), "checkpoints: the key is the tick's day (tick = day × 1200)");
+check(!(await can(() => set(a, `rooms/${game}/checkpoints/2`, { hash: 'abc', tick: 2400, state: '{}' }))), 'checkpoints: not further than the room can be at 5× speed');
+check(!(await can(() => set(a, `rooms/${game}/checkpoints/0`, { hash: 'abc', tick: 0, state: 'x'.repeat(250001) }))), 'checkpoints: at most 250 000 characters');
+{
+  // The room's clock starts at startAt (a few seconds after START): the first day is reachable from then on.
+  const startAt = (await read(a, `rooms/${game}/meta/startAt`)).val();
+  await waitFor(() => a.conn.serverNow() > startAt + 200, 20000);
+}
+check(await can(() => set(a, `rooms/${game}/checkpoints/1`, { hash: 'abc', tick: 1200, state: '{}' })), "checkpoints: a day's checkpoint is accepted from a player with that hash");
 check(!(await can(() => set(a, `rooms/${game}/voteSeq`, { k: 3, at: now }))), 'votes: the vote numbers go one by one');
 check(!(await can(() => D.update(r(b, `rooms/${game}`), { voteSeq: { k: 0, at: now }, 'votes/0': { by: A, kind: 'speed', value: 2, n: 2, at: now } }))), 'votes: nobody proposes in another name');
 check(!(await can(() => D.update(r(b, `rooms/${game}`), { voteSeq: { k: 0, at: now }, 'votes/0': { by: B, kind: 'speed', value: 3, n: 2, at: now } }))), 'votes: only 1×, 2× or 5×');
@@ -222,6 +254,7 @@ await Promise.all([leaveGame(a.conn, game), leaveGame(b.conn, game)]);
   const Dd = d.conn.uid, E = e.conn.uid, F = f.conn.uid, G = g.conn.uid;
   await sendFriendRequest(d.conn, `${pe.name}#${pe.tag}`);
   await acceptFriend(e.conn, Dd);
+  await sleep(REQUEST_GAP_MS);
   await sendFriendRequest(d.conn, `${pf.name}#${pf.tag}`);
   await sendFriendRequest(g.conn, `${pd.name}#${pd.tag}`);
   await blockPlayer(d.conn, X);
@@ -240,7 +273,7 @@ await Promise.all([leaveGame(a.conn, game), leaveGame(b.conn, game)]);
   check(paths[`friends/${E}/${Dd}`] === null && paths[`sentRequests/${G}/${Dd}`] === null && paths[`friendRequests/${F}/${Dd}`] === null && paths[`handles/${handleKey(pd.name, pd.tag)}`] === null, 'delete: the paths cover both sides of friendships and requests');
   await eraseAccountData(d.conn);
   const gone = async (cl, p) => (await read(cl, p)).val() === null;
-  const own = ['profiles', 'private', 'saves', 'saveStates', 'status', 'friends', 'friendRequests', 'sentRequests', 'blocks', 'invites'];
+  const own = ['profiles', 'private', 'requestAt', 'saves', 'saveStates', 'status', 'friends', 'friendRequests', 'sentRequests', 'blocks', 'invites'];
   const left = [];
   for (const n of own) if (!(await gone(d, `${n}/${Dd}`))) left.push(n);
   check(left.length === 0, `delete: nothing of the player is left${left.length ? ` (left: ${left.join(', ')})` : ''}`);

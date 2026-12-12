@@ -66,7 +66,7 @@ const en = {
     errors: {
       format: 'Write the name and the tag: Name#1234.', notFound: 'There is no player with this name#tag.', self: 'That is you.',
       already: 'You are already friends.', youBlocked: 'You blocked this player. Unblock them first.',
-      refused: 'The request could not be sent.', failed: 'It did not work. Check the connection.',
+      wait: 'Wait a few seconds before the next request.', refused: 'The request could not be sent.', failed: 'It did not work. Check the connection.',
     },
   },
   invites: {
@@ -502,7 +502,7 @@ const hu = {
     errors: {
       format: 'Add meg a nevet és a címkét: Név#1234.', notFound: 'Nincs ilyen név#címkéjű játékos.', self: 'Ez te vagy.',
       already: 'Már barátok vagytok.', youBlocked: 'Ezt a játékost letiltottad. Előbb oldd fel.',
-      refused: 'A kérést nem lehetett elküldeni.', failed: 'Nem sikerült. Ellenőrizd a kapcsolatot.',
+      wait: 'Várj néhány másodpercet a következő kérés előtt.', refused: 'A kérést nem lehetett elküldeni.', failed: 'Nem sikerült. Ellenőrizd a kapcsolatot.',
     },
   },
   invites: {
