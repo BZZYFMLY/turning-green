@@ -99,10 +99,13 @@ export async function cancelFriendRequest(net, them) {
 /** The room invites between the two players, both ways (only friends invite each other). @param {string} uid @param {string} them */
 const noInvites = (uid, them) => ({ [`invites/${uid}/${them}`]: null, [`invites/${them}/${uid}`]: null });
 
-/** Ends the friendship on both sides, with the invites between them. @param {Connection} net @param {string} them */
+/**
+ * Ends the friendship on both sides, with the invites and any request left between them (a request left behind would
+ * let the other side write the friendship back). @param {Connection} net @param {string} them
+ */
 export async function removeFriend(net, them) {
   const { D, db, uid } = net;
-  await D.update(D.ref(db), { [`friends/${uid}/${them}`]: null, [`friends/${them}/${uid}`]: null, ...noInvites(uid, them) });
+  await D.update(D.ref(db), { [`friends/${uid}/${them}`]: null, [`friends/${them}/${uid}`]: null, ...noRequests(uid, them), ...noInvites(uid, them) });
 }
 
 /**

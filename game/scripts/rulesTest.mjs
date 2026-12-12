@@ -8,8 +8,9 @@ import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymo
 import * as D from 'firebase/database';
 import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { createRoom, joinRoom, startRoom, leaveRoom, leaveGame, rememberGame } from '../src/net/rooms.js';
+import { sendChat } from '../src/net/chat.js';
 import { saveProfile, handleKey } from '../src/net/profile.js';
-import { sendFriendRequest, acceptFriend, blockPlayer } from '../src/net/friends.js';
+import { sendFriendRequest, acceptFriend, blockPlayer, removeFriend } from '../src/net/friends.js';
 import { writeCloudSave } from '../src/net/cloudSaves.js';
 import { sendInvite } from '../src/net/invites.js';
 import { accountDataPaths, eraseAccountData } from '../src/net/account.js';
@@ -31,7 +32,8 @@ async function client(name, { google = true } = {}) {
   const db = D.getDatabase(app);
   D.connectDatabaseEmulator(db, '127.0.0.1', 9000);
   const id = `${name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const token = JSON.stringify({ sub: id, email: `${id}@example.com`, email_verified: true });
+  const picture = `https://lh3.googleusercontent.com/a/rules-${id}`;
+  const token = JSON.stringify({ sub: id, email: `${id}@example.com`, email_verified: true, picture });
   const user = google ? (await signInWithCredential(auth, GoogleAuthProvider.credential(token))).user : (await signInAnonymously(auth)).user;
   let offset = 0;
   D.onValue(D.ref(db, '.info/serverTimeOffset'), (s) => { offset = Number(s.val()) || 0; });
@@ -41,7 +43,7 @@ async function client(name, { google = true } = {}) {
   /** @type {string | null} */
   let game = null;
   if (google) D.onValue(D.ref(db, `private/${user.uid}/game`), (s) => { game = s.val(); });
-  return { app, auth, conn: { D, db, uid: user.uid, photo: null, serverNow: () => Date.now() + offset, get profile() { return profile; }, get game() { return game; } } };
+  return { app, auth, picture, conn: { D, db, uid: user.uid, photo: null, serverNow: () => Date.now() + offset, get profile() { return profile; }, get game() { return game; } } };
 }
 
 /** True if the operation is allowed. */
@@ -80,15 +82,31 @@ check(!(await can(() => set(s, `private/${A}/game`, 'ZZZZZZ'))), "private: nobod
 check(!(await can(() => set(a, `private/${A}/game`, 'TOOLONG1'))) && !(await can(() => set(a, `private/${A}/extra`, 1))), 'private: game is a room code (6 characters), no unknown field');
 await set(a, `private/${A}/game`, null);
 check(!(await can(() => set(a, `profiles/${A}/photo`, 'https://evil.example.com/x.png'))), 'profiles: only a Google picture');
+check(!(await can(() => set(a, `profiles/${A}/photo`, b.picture))), 'profiles: only the own Google picture (the one of the sign-in token), not any googleusercontent.com image');
+check(await can(() => set(a, `profiles/${A}/photo`, a.picture)), "profiles: the own Google picture is accepted");
+check(!(await can(() => set(s, `handles/${handleKey('Someone', '0001')}`, X))), "handles: a name#tag only together with the own profile's name#tag (no squatting)");
 check(!(await can(() => D.remove(r(s, `handles/${handleKey('Rules A', pa.tag)}`)))), "handles: nobody removes another player's name#tag");
 check(!(await can(() => set(s, 'handles/free_0001', A))), 'handles: nobody claims a name#tag for another player');
 {
   // A vulgar name is refused by the rules too (a short list of stems), not only by the name picker.
   // A fresh tag each run: the emulator keeps the handles of earlier runs.
   const tag = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
-  const rename = (name) => can(() => D.update(D.ref(s.conn.db), { [`handles/${handleKey(name, tag)}`]: X, [`profiles/${X}/name`]: name, [`profiles/${X}/tag`]: tag }));
+  let cur = { name: s.conn.profile.name, tag: s.conn.profile.tag };
+  // A rename writes the new name#tag and releases the old one in the same write.
+  const rename = async (name, { release = true } = {}) => {
+    const ok = await can(() => D.update(D.ref(s.conn.db), {
+      ...(release ? { [`handles/${handleKey(cur.name, cur.tag)}`]: null } : {}),
+      [`handles/${handleKey(name, tag)}`]: X, [`profiles/${X}/name`]: name, [`profiles/${X}/tag`]: tag,
+    }));
+    if (ok) cur = { name, tag };
+    return ok;
+  };
   check(!(await rename('Fuck Me')) && !(await rename('KURVA')) && !(await rename('Köcsög')), 'profiles: a vulgar name is refused (any case, accented)');
-  check(await rename(`Rules S${tag}`), 'profiles: an ordinary name is accepted');
+  check(!(await rename('\u0421ilent')) && !(await rename('Rules\u202ES')) && !(await rename('Rules\u200BS')), 'profiles: no look-alike letters of another script, no invisible or direction-changing character');
+  check(!(await rename('Two  spaces')) && !(await rename(' Lead')) && !(await rename('Trail ')), 'profiles: single spaces only, none at the ends');
+  check(!(await rename(`Kept S${tag}`, { release: false })), 'profiles: a rename releases the old name#tag in the same write');
+  check(await rename(`Rules S${tag}`) && await rename(`Öröm Ű${tag}`) && await rename(`Rules S${tag}`), 'profiles: an ordinary name is accepted (Hungarian accents too)');
+  check(!(await can(() => set(s, `profiles/${X}`, null))), 'profiles: the profile goes only together with its name#tag');
 }
 
 // ── saves, saveStates ───────────────────────────────────────────────────────────────────────────────────────────
@@ -115,6 +133,15 @@ check(!(await can(() => set(s, `friends/${A}/${B}`, { since: now }))), 'friends:
 check(!(await can(() => read(s, `friends/${A}`))), "friends: nobody reads another player's friends");
 check(!(await can(() => set(s, `sentRequests/${A}/${B}`, { at: now }))), 'sentRequests: nobody writes a sent copy in another name');
 check(!(await can(() => read(s, `invites/${A}`))), "invites: nobody reads another player's invites");
+{
+  // A friendship needs the pending request removed in the same write, so a request kept back cannot bring it back.
+  await sendFriendRequest(a.conn, `${s.conn.profile.name}#${s.conn.profile.tag}`);
+  check(!(await can(() => D.update(D.ref(s.conn.db), { [`friends/${X}/${A}`]: { since: now }, [`friends/${A}/${X}`]: { since: now } }))), 'friends: accepting removes the request in the same write');
+  await acceptFriend(s.conn, A);
+  check((await read(a, `friends/${A}/${X}`)).exists(), 'friends: accepting the request makes them friends');
+  await removeFriend(a.conn, X);
+  check(!(await can(() => set(s, `friends/${A}/${X}`, { since: now }))), 'friends: a removed friend cannot write the friendship back');
+}
 
 // ── rooms: a lobby of a (b in it), then a running game ──────────────────────────────────────────────────────────
 const lobby = await createRoom(a.conn, { seed: 777, visibility: 'public', name: 'Rules lobby', maxPlayers: 4 });
@@ -136,6 +163,7 @@ check(!(await can(() => D.remove(r(s, `rooms/${lobby}`)))), 'rooms: a stranger c
 check(!(await can(() => set(s, `rooms/${lobby}/players/${B}/color`, 5))), "players: nobody changes another player's entry");
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/admin`, true))), 'players: no unknown field');
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, 'x'))), 'players: the name is name#tag (8–21 characters)');
+check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/photo`, a.picture))) && await can(() => set(b, `rooms/${lobby}/players/${B}/photo`, b.picture)), 'players: only the own Google picture');
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, `Rules A#${pa.tag}`))), "players: nobody takes another player's name#tag");
 check(!(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, 'Kurva B#1234'))), 'players: the name is the one of the profile');
 check(await can(() => set(b, `rooms/${lobby}/players/${B}/name`, `Rules B#${pb.tag}`)), 'players: the own name#tag is accepted');
@@ -148,6 +176,20 @@ check(!(await can(() => set(s, `rooms/${lobby}/chat/x`, { uid: X, body: 'hi', at
 check(!(await can(() => set(s, `rooms/${lobby}/chatAt/${A}`, now))), "chatAt: nobody writes another player's last message time");
 check(!(await can(() => set(s, `invites/${B}/${A}`, { code: lobby, at: now }))), 'invites: nobody invites in another name');
 check(!(await can(() => set(s, `slots/0`, lobby))) && !(await can(() => set(a, 'slots/x', lobby))), 'slots: no slot for a room of another player, nor outside 0–9');
+check(!(await can(() => read(s, 'slots'))) && (await read(s, `slots/${lobbyMeta.slot}`)).val() === lobby, "slots: not readable together; a public room's slot is");
+{
+  const hidden = await createRoom(b.conn, { seed: 5, visibility: 'private', name: 'Rules private', maxPlayers: 2 });
+  const hiddenSlot = (await read(b, `rooms/${hidden}/meta`)).val().slot;
+  check(!(await can(() => read(s, `slots/${hiddenSlot}`))), "slots: the code of a live private room cannot be read from its slot");
+  await leaveRoom(b.conn, hidden, true, hiddenSlot);
+}
+{
+  // The chat allows one message per write: a write with more messages is refused, even with a fresh chatAt.
+  const burst = { [`chat/zz1`]: { uid: B, body: 'one', at: now }, [`chat/zz2`]: { uid: B, body: 'two', at: now }, [`chatAt/${B}`]: { at: now, id: 'zz1' } };
+  check(!(await can(() => D.update(r(b, `rooms/${lobby}`), burst))), 'chat: several messages in one write are refused');
+  check(await can(() => sendChat(b.conn, lobby, 'hello')), 'chat: a player sends one message');
+  check(!(await can(() => sendChat(b.conn, lobby, 'again'))), 'chat: one message a second');
+}
 
 await startRoom(a.conn, lobby, [A, B]);
 const game = lobby;

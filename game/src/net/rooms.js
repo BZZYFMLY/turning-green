@@ -11,9 +11,10 @@
 //   rooms/{code}/online/{uid}  = true while the player's browser is in the running game (removed on disconnect)
 //   publicRooms/{code}         = { creator, seed, createdAt, name, creatorName, maxPlayers }   the list of open public rooms: only lobbies; an entry
 //                                  goes when the game starts, the room turns private or the creator closes it
-//   slots/{0..9}               = room code: at most MAX_ROOMS rooms at a time (2026-12-08). A room takes a free slot
-//                                  when it is created (meta.slot); a slot is free when it is empty or its room is
-//                                  empty (isEmptyRoom). An empty room is deleted: by the last player leaving it,
+//   slots/{0..9}               = room code: at most MAX_ROOMS rooms at a time (2026-12-08). Read one by one: the
+//                                  rules hide the slot of a live private room, so its code stays secret (2026-12-12).
+//                                  A room takes a free slot when it is created (meta.slot); a slot is free when
+//                                  it is empty or its room is empty (isEmptyRoom). An empty room is deleted: by the last player leaving it,
 //                                  by the creator leaving the lobby, otherwise by the next browser that sweeps the
 //                                  slots (opening the MULTIPLAYER tab, creating a room). The rules use the same test.
 // The room code is the room's key: 6 characters without the easily confused ones (0/O, 1/I/L). Every room, public
@@ -79,10 +80,16 @@ async function readRoom(net, code) {
  */
 export async function sweepRooms(net, keep = rememberedGame(net)) {
   const { D, db } = net;
-  const slots = (await withTimeout(D.get(D.ref(db, 'slots')))).val() ?? {};
   const free = [];
   await Promise.all(Array.from({ length: MAX_ROOMS }, async (_, n) => {
-    const slot = String(n), code = slots[slot];
+    const slot = String(n);
+    // A slot is read one by one: the rules hide the code of a live private room (its slot is simply in use).
+    /** @type {any} */
+    let code;
+    try { code = (await withTimeout(D.get(D.ref(db, `slots/${slot}`)))).val(); } catch (e) {
+      if (String(e?.message).includes('timeout')) throw e;
+      return;
+    }
     if (typeof code !== 'string') { free.push(slot); return; }
     if (code === keep) return;
     const r = await readRoom(net, code);

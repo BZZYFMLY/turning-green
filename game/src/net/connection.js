@@ -35,6 +35,15 @@ export function safePhoto(url) {
   return typeof url === 'string' && url.length <= 500 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(url) ? url : null;
 }
 
+/**
+ * The account's Google picture as its sign-in token carries it (the `picture` claim): the rules accept only this one
+ * (auth.token.picture), so the picture cannot be any other image. null without one, or if the token cannot be read.
+ * @param {import('firebase/auth').User} user @returns {Promise<string | null>}
+ */
+export function tokenPhoto(user) {
+  return user.getIdTokenResult().then((r) => safePhoto(/** @type {any} */ (r.claims.picture))).catch(() => null);
+}
+
 export class AuthError extends Error {
   /** @param {'signedOut' | 'popup' | 'domain' | 'failed'} code @param {string} [detail] the Firebase error code */
   constructor(code, detail = '') { super(code); this.code = code; this.detail = detail; }
@@ -112,11 +121,15 @@ async function open() {
     if (user && !user.providerData.some((p) => p.providerId === 'google.com')) { A.signOut(auth).catch(() => {}); return; }
     state.ready = true;
     state.uid = user?.uid ?? null;
-    state.photo = safePhoto(user?.photoURL);
+    state.photo = null;
     state.profile = null;
     state.profileKnown = !user;
     notify();
     if (!user) return;
+    const photoOf = tokenPhoto(user);
+    photoOf.then((photo) => { if (state.uid === user.uid && state.photo !== photo) { state.photo = photo; notify(); } });
+    /** The picture value the profile was last told (written once per value, so a refused write does not repeat). */
+    let photoSent;
     offGame = D.onValue(D.ref(db, `private/${user.uid}/game`), (s) => {
       if (state.uid !== user.uid) return;
       game = typeof s.val() === 'string' ? s.val() : null;
@@ -131,8 +144,12 @@ async function open() {
       state.profile = parseProfile(s.val());
       state.profileKnown = true;
       // The profile keeps the Google picture up to date, so friends see it too.
-      const photo = safePhoto(user.photoURL);
-      if (state.profile && (state.profile.photo ?? null) !== photo) D.set(D.ref(db, `profiles/${user.uid}/photo`), photo).catch(() => {});
+      const profile = state.profile;
+      photoOf.then((photo) => {
+        if (state.uid !== user.uid || !profile || (profile.photo ?? null) === photo || photoSent === photo) return;
+        photoSent = photo;
+        D.set(D.ref(db, `profiles/${user.uid}/photo`), photo).catch((e) => console.warn('[profile] the picture was not saved:', e?.code || e));
+      });
       notify();
     }, () => { state.profileKnown = true; notify(); });
     offPresence = followPresence(D, db, user.uid);
@@ -230,7 +247,7 @@ export async function connect() {
     const g = (await withTimeout(D.get(D.ref(db, `private/${uid}/game`)))).val();
     if (state.uid === uid && !gameKnown) { game = typeof g === 'string' ? g : null; gameKnown = true; }
   }
-  const photo = safePhoto(user.photoURL);
+  const photo = await tokenPhoto(user);
   return {
     D, db, uid, serverNow, photo,
     get profile() { return state.uid === uid ? state.profile : null; },
