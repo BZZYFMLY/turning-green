@@ -15,5 +15,12 @@ export const firebaseConfig = {
 /** The multiplayer can be offered: the Firebase project is set. */
 export const firebaseConfigured = () => !!(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId);
 
+/**
+ * App Check (reCAPTCHA v3 site key, registered for the Pages domain; free, no billing needed): with it the browser proves to Firebase that it runs this game, so a script
+ * with the public web config cannot use the database. Off when empty and on the emulators. Enforcement is switched on
+ * in the Firebase console (App Check → Realtime Database → Enforce), after the key is set and the game deployed.
+ */
+export const appCheckSiteKey = env.VITE_FIREBASE_APPCHECK_KEY ?? '';
+
 /** Local testing against the Firebase emulators (`npm run emulators`): anonymous sign-in, one player per tab. */
 export const useEmulator = env.VITE_FIREBASE_EMULATOR === '1';

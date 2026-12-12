@@ -11,8 +11,12 @@ import { PLAYER_COLORS } from '../config/players.js';
 
 export const NAME_MIN = 3;
 export const NAME_MAX = 16;
-/** Letters (accented too), digits, space, _ and -; no character the database refuses in a key (. # $ [ ] /). */
-const NAME_RE = /^[\p{L}\p{N} _-]+$/u;
+/**
+ * Latin letters (accented too: Latin-1 and Latin Extended-A), digits, space, _ and -; the rules accept the same
+ * (database.rules.json profiles/name). No other script, so a name cannot copy another with look-alike letters, and no
+ * invisible or direction-changing character.
+ */
+const NAME_RE = /^[-_ 0-9A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+$/;
 
 /**
  * Why a name cannot be chosen, or null if it can.

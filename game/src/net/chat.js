@@ -1,7 +1,8 @@
 // @ts-check
 // Room chat of a running game (spec/multiplayer.md#közösség): one shared chat per room, no private messages.
 //   rooms/{code}/chat/{pushId} = { uid, body, at }
-//   rooms/{code}/chatAt/{uid}  = the server time of the player's last message (the rules allow 1 message a second)
+//   rooms/{code}/chatAt/{uid}  = { at, id }: the server time and key of the player's last message; the rules allow
+//                                1 message a second and one message per write (the chat entry's key must be id)
 // Only the players of the room can write it; like the rest of the room, any signed-in player who knows the room code
 // can read it (the project owner's decision, 2026-12-11). A message is plain text, at most CHAT_MAX characters. Vulgar
 // words are starred when shown (net/profanity.js), not when stored. The messages of players this player blocked
@@ -31,7 +32,7 @@ export function sendChat(net, code, text) {
   const at = D.serverTimestamp();
   return D.update(D.ref(db, `rooms/${code}`), {
     [`chat/${key}`]: { uid, body, at },
-    [`chatAt/${uid}`]: at,
+    [`chatAt/${uid}`]: { at, id: key },
   });
 }
 

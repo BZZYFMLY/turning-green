@@ -66,7 +66,7 @@ const en = {
     errors: {
       format: 'Write the name and the tag: Name#1234.', notFound: 'There is no player with this name#tag.', self: 'That is you.',
       already: 'You are already friends.', youBlocked: 'You blocked this player. Unblock them first.',
-      refused: 'The request could not be sent.', failed: 'It did not work. Check the connection.',
+      wait: 'Wait a few seconds before the next request.', refused: 'The request could not be sent.', failed: 'It did not work. Check the connection.',
     },
   },
   invites: {
@@ -92,7 +92,7 @@ const en = {
     deleteFailed: 'The account could not be deleted. Try again.',
     profileHint: '3–16 characters: letters, digits, space, _ or -. A number tag (#1234) is added, so the name does not have to be unique.',
     nameErrors: {
-      short: 'At least 3 characters.', long: 'At most 16 characters.', chars: 'Only letters, digits, single spaces, _ and -.',
+      short: 'At least 3 characters.', long: 'At most 16 characters.', chars: 'Only Latin letters (accented too), digits, single spaces, _ and -.',
       profane: 'This name cannot be used.', taken: 'Could not find a free tag for this name. Try another name.',
       failed: 'Could not save. Try again.',
     },
@@ -502,7 +502,7 @@ const hu = {
     errors: {
       format: 'Add meg a nevet és a címkét: Név#1234.', notFound: 'Nincs ilyen név#címkéjű játékos.', self: 'Ez te vagy.',
       already: 'Már barátok vagytok.', youBlocked: 'Ezt a játékost letiltottad. Előbb oldd fel.',
-      refused: 'A kérést nem lehetett elküldeni.', failed: 'Nem sikerült. Ellenőrizd a kapcsolatot.',
+      wait: 'Várj néhány másodpercet a következő kérés előtt.', refused: 'A kérést nem lehetett elküldeni.', failed: 'Nem sikerült. Ellenőrizd a kapcsolatot.',
     },
   },
   invites: {
@@ -528,7 +528,7 @@ const hu = {
     deleteFailed: 'A fiókot nem sikerült törölni. Próbáld újra.',
     profileHint: '3–16 karakter: betű, számjegy, szóköz, _ vagy -. A név mögé számcímke kerül (#1234), így nem kell egyedinek lennie.',
     nameErrors: {
-      short: 'Legalább 3 karakter.', long: 'Legfeljebb 16 karakter.', chars: 'Csak betű, számjegy, egyes szóköz, _ és - lehet benne.',
+      short: 'Legalább 3 karakter.', long: 'Legfeljebb 16 karakter.', chars: 'Csak latin betű (ékezetes is), számjegy, egyes szóköz, _ és - lehet benne.',
       profane: 'Ez a név nem használható.', taken: 'Ehhez a névhez nem találtam szabad címkét. Próbálj másik nevet.',
       failed: 'Nem sikerült menteni. Próbáld újra.',
     },

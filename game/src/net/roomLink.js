@@ -7,7 +7,8 @@
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 6;
 
-export const randomCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+/** A random room code (crypto random: a private room's code is its only key). */
+export const randomCode = () => Array.from(globalThis.crypto.getRandomValues(new Uint32Array(CODE_LENGTH)), (v) => CODE_CHARS[v % CODE_CHARS.length]).join('');
 
 /** Upper case, without spaces; null if it cannot be a room code. @param {string} text */
 export function parseCode(text) {

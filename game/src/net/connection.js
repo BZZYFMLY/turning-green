@@ -6,7 +6,7 @@
 // this browser (local persistence); on the emulator it lasts as long as the browser tab (session persistence), so two
 // tabs can be two test accounts. The account's profile (net/profile.js) is followed live: name#tag, colour and the
 // running game it can return to (private/{uid}/game, readable by the player only).
-import { firebaseConfig, useEmulator } from './config.js';
+import { firebaseConfig, useEmulator, appCheckSiteKey } from './config.js';
 
 /**
  * @typedef {{ name: string, tag: string, color: number, photo?: string }} Profile
@@ -33,6 +33,15 @@ import { firebaseConfig, useEmulator } from './config.js';
  */
 export function safePhoto(url) {
   return typeof url === 'string' && url.length <= 500 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(url) ? url : null;
+}
+
+/**
+ * The account's Google picture as its sign-in token carries it (the `picture` claim): the rules accept only this one
+ * (auth.token.picture), so the picture cannot be any other image. null without one, or if the token cannot be read.
+ * @param {import('firebase/auth').User} user @returns {Promise<string | null>}
+ */
+export function tokenPhoto(user) {
+  return user.getIdTokenResult().then((r) => safePhoto(/** @type {any} */ (r.claims.picture))).catch(() => null);
 }
 
 export class AuthError extends Error {
@@ -78,6 +87,11 @@ function emulatorHost() {
 async function open() {
   const [{ initializeApp }, A, D] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/database')]);
   const app = initializeApp(firebaseConfig);
+  if (appCheckSiteKey && !useEmulator) {
+    // Before Auth and the database: their requests carry the App Check token from the first one on.
+    const { initializeAppCheck, ReCaptchaV3Provider } = await import('firebase/app-check');
+    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+  }
   const auth = A.initializeAuth(app, {
     persistence: useEmulator ? A.browserSessionPersistence : A.browserLocalPersistence,
     popupRedirectResolver: A.browserPopupRedirectResolver,
@@ -112,11 +126,15 @@ async function open() {
     if (user && !user.providerData.some((p) => p.providerId === 'google.com')) { A.signOut(auth).catch(() => {}); return; }
     state.ready = true;
     state.uid = user?.uid ?? null;
-    state.photo = safePhoto(user?.photoURL);
+    state.photo = null;
     state.profile = null;
     state.profileKnown = !user;
     notify();
     if (!user) return;
+    const photoOf = tokenPhoto(user);
+    photoOf.then((photo) => { if (state.uid === user.uid && state.photo !== photo) { state.photo = photo; notify(); } });
+    /** The picture value the profile was last told (written once per value, so a refused write does not repeat). */
+    let photoSent;
     offGame = D.onValue(D.ref(db, `private/${user.uid}/game`), (s) => {
       if (state.uid !== user.uid) return;
       game = typeof s.val() === 'string' ? s.val() : null;
@@ -131,8 +149,12 @@ async function open() {
       state.profile = parseProfile(s.val());
       state.profileKnown = true;
       // The profile keeps the Google picture up to date, so friends see it too.
-      const photo = safePhoto(user.photoURL);
-      if (state.profile && (state.profile.photo ?? null) !== photo) D.set(D.ref(db, `profiles/${user.uid}/photo`), photo).catch(() => {});
+      const profile = state.profile;
+      photoOf.then((photo) => {
+        if (state.uid !== user.uid || !profile || (profile.photo ?? null) === photo || photoSent === photo) return;
+        photoSent = photo;
+        D.set(D.ref(db, `profiles/${user.uid}/photo`), photo).catch((e) => console.warn('[profile] the picture was not saved:', e?.code || e));
+      });
       notify();
     }, () => { state.profileKnown = true; notify(); });
     offPresence = followPresence(D, db, user.uid);
@@ -230,7 +252,7 @@ export async function connect() {
     const g = (await withTimeout(D.get(D.ref(db, `private/${uid}/game`)))).val();
     if (state.uid === uid && !gameKnown) { game = typeof g === 'string' ? g : null; gameKnown = true; }
   }
-  const photo = safePhoto(user.photoURL);
+  const photo = await tokenPhoto(user);
   return {
     D, db, uid, serverNow, photo,
     get profile() { return state.uid === uid ? state.profile : null; },
