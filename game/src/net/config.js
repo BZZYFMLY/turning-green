@@ -16,7 +16,7 @@ export const firebaseConfig = {
 export const firebaseConfigured = () => !!(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId);
 
 /**
- * App Check (reCAPTCHA Enterprise site key): with it the browser proves to Firebase that it runs this game, so a script
+ * App Check (reCAPTCHA v3 site key, registered for the Pages domain; free, no billing needed): with it the browser proves to Firebase that it runs this game, so a script
  * with the public web config cannot use the database. Off when empty and on the emulators. Enforcement is switched on
  * in the Firebase console (App Check → Realtime Database → Enforce), after the key is set and the game deployed.
  */

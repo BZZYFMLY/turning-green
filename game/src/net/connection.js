@@ -89,8 +89,8 @@ async function open() {
   const app = initializeApp(firebaseConfig);
   if (appCheckSiteKey && !useEmulator) {
     // Before Auth and the database: their requests carry the App Check token from the first one on.
-    const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('firebase/app-check');
-    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+    const { initializeAppCheck, ReCaptchaV3Provider } = await import('firebase/app-check');
+    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
   }
   const auth = A.initializeAuth(app, {
     persistence: useEmulator ? A.browserSessionPersistence : A.browserLocalPersistence,
