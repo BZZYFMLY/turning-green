@@ -37,15 +37,16 @@ export const HOME_GAP = BALANCE.homeSpacing;
  *   toggle   { unit, player }                       a building's production was switched off or on
  *   shutdown { units, player }                      the stored energy ran out: these consumers were switched off (energy rule)
  *   debug    {}                                     values were set directly (debug panel, rule checks)
+ *   liquidate { player, total }                    multiplayer: a company's units were sold (out or game end)
  *   out      { player, day, co2 }                   a player reached the lethal CO2 and is out (once per player)
  *   gameover { day, co2 }                           the game is over (once): single player out, or at most one player left
  */
-export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'dispose', 'toggle', 'shutdown', 'debug', 'out', 'gameover']);
+export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'dispose', 'toggle', 'shutdown', 'debug', 'liquidate', 'out', 'gameover']);
 export { CO2_BUDGET };
 /** @typedef {(typeof SIM_EVENTS)[number]} SimEvent */
 
 /**
- * @typedef {{ id: number, slug: string, i: number, j: number, r?: number, off?: boolean, offBy?: 'energy', paid: number, starter?: boolean, host?: number, slot?: string, owner: string }} PlacedBuilding
+ * @typedef {{ id: number, slug: string, i: number, j: number, r?: number, off?: boolean, offBy?: 'energy', paid: number, starter?: boolean, host?: number, slot?: string, owner: string, sold?: boolean }} PlacedBuilding
  *   owner: id of the player whose company it belongs to
  *   off: production switched off (no input, output, energy use or emission); missing = on
  *   offBy: 'energy' when the energy rule switched it off (the stored energy ran out), missing when the player did
@@ -230,6 +231,7 @@ export function migrateState(input) {
     if (!([1, 2, 3].includes(b.r)) || isAttachment(b.slug)) delete b.r;
     if (b.off !== true) delete b.off;
     if (!b.off || b.offBy !== 'energy') delete b.offBy;
+    if (b.sold !== true) delete b.sold;
   }
   // Excavators and vehicles stand on an own host: older free-standing ones are removed with a full refund.
   const byId = new Map(s.buildings.map((b) => [b.id, b]));
@@ -271,6 +273,8 @@ export class Unit {
   get attached() { return isAttachment(this.p.slug); }
   /** Production switched off by the player. */
   get off() { return this.p.off === true; }
+  /** Multiplayer: sold when its owner went out or the game ended; it stays on the map but never produces. */
+  get sold() { return this.p.sold === true; }
   /** Can the player switch it off? Everything but vehicles (they produce nothing). */
   get switchable() { return this.def.kind === 'building'; }
   /** Quarter turns (0..3); attachments follow their host's place. */
@@ -391,7 +395,13 @@ export class Simulation {
     if (this.ended) return;
     this.ended = true;
     this.halt = null;
+    this.liquidateActive();
     this.emit('gameover', { day: this.day, co2: this.me.co2Percent, vote: true });
+  }
+
+  /** Multiplayer game end: the companies still in the game sell their units, too (spec/multiplayer.md). */
+  liquidateActive() {
+    if (this.companies.length > 1) for (const c of this.activeCompanies) c.liquidate();
   }
 
   // ---------- pause ----------
@@ -594,10 +604,12 @@ export class Simulation {
       if (c.out || !c.gameOver) continue;
       c.p.out = this.state.elapsed;
       wentOut.push(c.id);
+      if (this.companies.length > 1) c.liquidate();
       this.emit('out', { player: c.id, day: this.day, co2: c.co2Percent });
     }
     if (!this.ended && this.isOver()) {
       this.ended = true;
+      this.liquidateActive();
       this.emit('gameover', { day: this.day, co2: this.me.co2Percent });
     }
     const dayBefore = Math.floor(this.state.elapsed / BALANCE.secondsPerDay);

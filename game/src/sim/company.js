@@ -431,6 +431,32 @@ export class Company {
 
   // ---------- time ----------
   /** A company that is out stands: nothing runs, nothing is emitted, the money stays as it was. */
+  /**
+   * Multiplayer, when the player goes out or the game ends (spec/multiplayer.md#kiesés-és-a-játék-vége): every own
+   * unit is sold for half of its price (BALANCE.destroyRefund, rounded down per unit, like a demolition), credited to
+   * the money. The sold units stay on the map, taking their place, but never produce again. A unit sold earlier is
+   * skipped, so it can be called again. Returns the money credited.
+   */
+  /** Multiplayer: the money the sold units brought (half of their price each, see liquidate). */
+  get soldFor() {
+    let total = 0;
+    for (const u of this.units) if (u.sold) total += Math.floor(u.p.paid * BALANCE.destroyRefund);
+    return total;
+  }
+
+  liquidate() {
+    let total = 0;
+    for (const u of this.units) {
+      if (u.sold) continue;
+      u.p.sold = true;
+      total += Math.floor(u.p.paid * BALANCE.destroyRefund);
+    }
+    this.p.money += total;
+    this.standStill();
+    this.sim.emit('liquidate', { player: this.id, total });
+    return total;
+  }
+
   standStill() {
     for (const u of this.units) { u.status = 'off'; u.ratio = 0; u.emission = 0; }
     this.rates = emptyRates();

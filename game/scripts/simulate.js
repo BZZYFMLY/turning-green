@@ -587,9 +587,14 @@ const place = (sim, slug, i, j, host) => {
 
   const events = [];
   sim.on(['out', 'gameover'], (e) => events.push(`${e.type}:${e.player ?? ''}`));
+  const half = (c) => c.units.reduce((t, u) => t + Math.floor(u.p.paid * BALANCE.destroyRefund), 0);
+  const aBefore = A.money, aHalf = half(A);
   A.setCo2Percent(20);
   run(sim, 1);
   check('a player at 20% CO2 is out, the others play on', A.out && !sim.ended && !sim.paused && events.join() === 'out:alice');
+  check('an out player\'s units are sold for half their price, credited to the money', aHalf > 0 && near(A.money, aBefore + aHalf, 1e-6) &&
+    A.units.length > 0 && A.units.every((u) => u.sold) && A.soldFor === aHalf, `+${aHalf}`);
+  check('the other players\' units are not sold', [B, C, D].every((c) => c.units.every((u) => !u.sold)));
   const frozen = { money: A.money, co2: A.p.co2, oil: A.stock('oil') };
   run(sim, 60);
   check('an out player\'s company stands: no production, no emission, money frozen',
@@ -601,13 +606,21 @@ const place = (sim, slug, i, j, host) => {
   B.setCo2Percent(25);
   run(sim, 1);
   check('with two players left the game goes on', !sim.ended && events.join() === 'out:alice,out:bob');
+  const voted = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())), { viewer: 'dora' });
+  voted.endByVote();
+  check('a game ended by vote sells the units of every player still in', voted.ended &&
+    ['cecil', 'dora'].every((id) => voted.company(id).units.every((u) => u.sold)));
+  placeAs(sim, 'dora', 'coal-mine', 60, 60);
+  const dBefore = D.money, dHalf = half(D);
   C.setCo2Percent(25);
   run(sim, 1);
   check('the game ends when only one player is left', sim.ended && sim.paused && events.join() === 'out:alice,out:bob,out:cecil,gameover:');
+  check('the last player is not out, but the units are sold and credited, too', !D.out && dHalf > 0 &&
+    D.soldFor === dHalf && D.money > dBefore + dHalf - 50 && D.units.every((u) => u.sold), `+${dHalf}, money ${(D.money - dBefore).toFixed(2)}`);
 
   const loaded = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())), { viewer: 'dora' });
   check('a multiplayer save loads with every company, owner and elimination', loaded.companies.length === 4 && loaded.company('alice').out &&
-    loaded.company('alice').outAt === A.outAt && loaded.unit(mine.id).owner === 'alice' && loaded.ended);
+    loaded.company('alice').outAt === A.outAt && loaded.unit(mine.id).owner === 'alice' && loaded.unit(mine.id).sold && loaded.ended);
   check('the screens show the viewer\'s company', loaded.me.id === 'dora' && loaded.money === D.money);
 }
 

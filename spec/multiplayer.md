@@ -20,7 +20,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 |---|---|
 | pénz, központi készlet és raktárkapacitás, tech tree, épületek, eladási tartalékok, szén-díj | a pálya és a díszítő elemek (a szoba `seed`-jéből) |
 | **CO₂-szám** – ugyanazok a szabályok, mint egyjátékos módban: 100% = 6 240 pont, 15%-tól figyelmeztetés, 20%-nál kiesés ([game-dilemma](./game-dilemma.md#co₂-szám-a-hud-on)) | a játékidő |
-| a köd a saját kibocsátásból **(javaslat)** | az **időjárás**: mindenkinél ugyanakkor esik az eső és a hó, és ugyanúgy hat a szélturbinákra és a napelemekre |
+| a köd a saját kibocsátásból (**jóváhagyva, 2026-12-12**) | az **időjárás**: mindenkinél ugyanakkor esik az eső és a hó, és ugyanúgy hat a szélturbinákra és a napelemekre |
 | | a **piaci telítődés**: aki sokat ad el egy termékből, mindenkinek lenyomja az árát |
 
 - A gáztisztító csak a **saját** épületek kibocsátását csökkenti.
@@ -75,10 +75,11 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 ## Kiesés és a játék vége
 
-1. Akinek a CO₂-ja eléri a 20%-ot, **kiesik**: a `KIESTÉL` ablak jelenik meg neki (a túlélt napokkal), a cége leáll, a pénze rögzül. Megfigyelőként maradhat és chatelhet, vagy kiléphet (a projekt gazdájának döntése, 2026-12-11; részletek lent). Ha a játék a kiesésével ér véget (egy játékos maradt), az eredménytáblát kapja.
+1. Akinek a CO₂-ja eléri a 20%-ot, **kiesik**: a `KIESTÉL` ablak jelenik meg neki (a túlélt napokkal), a cége leáll, **minden épülete eladásra kerül** (lásd lent), a pénze utána rögzül. Megfigyelőként maradhat és chatelhet, vagy kiléphet (a projekt gazdájának döntése, 2026-12-11; részletek lent). Ha a játék a kiesésével ér véget (egy játékos maradt), az eredménytáblát kapja.
 2. **Minden kiesésnél** a játék megáll, és megkérdezi a bent maradtakat: „X kiesett. Folytatjátok a játékot?” (`FOLYTATÁS` / `BEFEJEZÉS`). A többség dönt; egyenlőségnél vége; aki 30 mp-ig nem szavaz, az folytatásnak számít.
-3. Ha **csak egy játékos maradt**, a játék automatikusan véget ér.
-4. A végén az eredménytábla az **összes** játékost (a kiesetteket is) a **pillanatnyi pénz** szerint rangsorolja; egyenlőségnél a több túlélt nap dönt. Oszlopok: helyezés, név, pénz, túlélt napok, CO₂ %, kiesett-e.
+3. Ha **csak egy játékos maradt**, a játék automatikusan véget ér. Ő nem esett ki, de az ő épületei is eladásra kerülnek; ugyanígy a játékosok szavazásával befejezett játékban minden még bent lévő játékosé.
+   - **Eladás (a projekt gazdájának döntése, 2026-12-12):** minden épület és rátét (kotró, jármű) a **vételára felét** hozza (mint a bontás, egységenként lefelé kerekítve), és ez a játékos pénzéhez adódik; a kezdőépületek ingyenesek voltak, ezért nem hoznak semmit. Az eladott épületek **nem tűnnek el** a térképről: a helyüket foglalják, de soha többé nem termelnek, nem bocsátanak ki, nem kapcsolhatók és nem bonthatók. Az adatablak állapota `Eladva: végleg leállt`. A `KIESTÉL` ablak kiírja az eladás összegét, az eredménytábla pedig azt, hogy a pénz már tartalmazza az eladást. Egyjátékos módban nincs eladás.
+4. A végén az eredménytábla az **összes** játékost (a kiesetteket is) a **pillanatnyi pénz** (az eladással együtt) szerint rangsorolja; egyenlőségnél a több túlélt nap dönt. Oszlopok: helyezés, név, pénz, túlélt napok, CO₂ %, kiesett-e.
 5. Aki a `KILÉPÉS` gombbal kilép, **nem esik ki** (a projekt gazdájának döntése, 2026-12-11; korábban kiesettnek számított volna): a cége tovább termel, a rangsorban a többiekkel együtt szerepel, és amíg a szoba létezik, visszatérhet.
 
 **Megvalósítva (2026-12-11):**
@@ -91,7 +92,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 ## Közös parancsnapló és hitelesség
 
 - A játékállapotot senki nem írja közvetlenül: minden lépés (építés, bontás, eladás, feloldás, be/ki kapcsolás, tartalék, szavazás) **parancs** a szoba közös naplójában. A saját parancs **1 mp** késéssel hajtódik végre, hogy minden böngészőbe időben odaérjen.
-  - Minden bejegyzés megmondja, melyik tickben (0,1 mp-es lépés) hajtódik végre: az író a saját tickje + 1 mp értéket írja be. A szerver csak olyan bejegyzést fogad el, amelynek tickje a szerver órája szerint 0,2–5 mp-cel a jövőben van, így múltbeli parancsot senki sem írhat, és más nevében sem írhat senki.
+  - Minden bejegyzés megmondja, melyik tickben (0,1 mp-es lépés) hajtódik végre: az író a saját tickje + 1 mp értéket írja be. A szerver csak a szoba játékosától, a saját nevében és futó játékban fogad el bejegyzést, így más nevében senki sem írhat. Hogy a bejegyzés időben jött-e, azt minden böngésző maga dönti el, ugyanúgy: ha a tickje a beírás pillanatában (`at`, szerveridő) a szoba órája szerint már elmúlt, mindenki kihagyja (2026-12-11 óta; korábban a szabályok ellenőrizték, 1× sebességre).
   - Egy tickben több parancs a bejegyzések kulcsának sorrendjében hajtódik végre, mindenkinél ugyanúgy.
   - A saját épület lerakása után az épület 1 mp múlva jelenik meg. Ha a szimuláció elutasítja a parancsot (pl. nincs elég pénz, foglalt hely, másik játékos épülete), az ok rövid üzenetben jelenik meg.
   - Ha egy bejegyzés túl későn érkezik egy böngészőbe (a tickje már lefutott), az a böngésző a bejegyzés előtti legutóbbi érvényes ellenőrzőpontból (ha nincs, a seedből) újraépíti a játékot, és onnan lejátssza a naplót.
@@ -217,9 +218,9 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 ## Éles változat
 
-- **Google-belépés élesben (2026-12-11):** a Firebase-konzolban (Authentication → Sign-in method) a **Google** szolgáltatót be kell kapcsolni, a névtelent ki lehet kapcsolni, és az Authorized domains közé fel kell venni a GitHub Pages domainjét (és a `localhost`-ot). Utána a szabályokat ki kell tenni (`firebase deploy --only database`); addig az éles változat többjátékos része nem működik az új kóddal.
-- **A jogosultsági szabályok változtak (2026-12-11):** a napi szavazat `{ h, m }` lett, és új az `checkpoints` csomópont. Az éles projektben ezek csak a `firebase deploy --only database` után működnek; addig az éles változatban a szavazatokat és az ellenőrzőpontokat a szerver elutasítja (a játék fut, de nincs visszaállás).
-- A GitHub Pages build a repó **változóiból** (Settings → Secrets and variables → Actions → Variables: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`) kapja a Firebase-beállításokat. Ezek nem titkok: a projektet azonosítják, a hozzáférést a szabályok védik. Ahol nincsenek beállítva (pl. egy másik fork), a játék egyjátékos marad.
+- **Google-belépés élesben (2026-12-11):** a Firebase-konzolban (Authentication → Sign-in method) a **Google** szolgáltató be van kapcsolva, az Authorized domains között a GitHub Pages domainje (és a `localhost`) szerepel.
+- **A jogosultsági szabályok élesben (2026-12-12):** a `database.rules.json` jelenlegi változata (a 2026-12-12-es biztonsági javításokkal és korlátokkal) ki van téve a `turning-green-game` projektre, és az App Check reCAPTCHA v3 titkos kulcsa be van állítva. A szabályok minden módosítása után a játék és a szabályok **együtt** menjenek ki: a régi kliens írásait az új szabályok elutasíthatják.
+- A GitHub Pages build a repó **változóiból** (Settings → Secrets and variables → Actions → Variables: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, és az App Check site key: `VITE_FIREBASE_APPCHECK_KEY`) kapja a Firebase-beállításokat. Ezek nem titkok: a projektet azonosítják, a hozzáférést a szabályok védik. Ahol nincsenek beállítva (pl. egy másik fork), a játék egyjátékos marad.
 - Projekt: `turning-green-game`, Realtime Database `europe-west1`. A szabályokat (`database.rules.json`) a `firebase deploy --only database` teszi ki; csak a projekt gazdájának kérésére.
 - **Ismert korlátok (2026-12-11):** a háttérbe tett lapon a játék nem fut (visszatéréskor utoléri a szobát); legfeljebb 10 szoba × 8 játékos; az ingyenes (Spark) csomag legfeljebb 100 egyidejű kapcsolatot enged.
 
@@ -231,6 +232,6 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 4. A [`study/multiplayer-ledger/`](../study/multiplayer-ledger/) oldal Chrome-ban, Edge-ben és Firefoxban, a fő szálon és Web Workerben is a Node-ban kapott hash-t mutatja.
 5. Két-három böngészőből egy szobában játszva mindenki ugyanazokat az épületeket, pénzeket és CO₂-értékeket látja; egy szándékosan elrontott kliens a többség állapotára áll vissza.
 6. Kiesésnél, sebesség- és szünetjavaslatnál a szavazás a fenti szabályok szerint dől el, mindenkinél ugyanúgy.
-7. Az `npm run nettest` futó emulátor mellett zöld: más nevében, a szobán kívülről és a múltba írt parancsot a szerver elutasítja; a két kliens ugyanannál a ticknél ugyanazt a hash-t adja; egy elrontott kliens a létrehozó ellenőrzőpontjára áll vissza; ellenőrzőpontot felülírni, más hash-sel vagy a szobán kívülről írni nem lehet; a visszatérő kliens az ellenőrzőpontból indulva ugyanazt a hash-t adja.
+7. Az `npm run nettest` futó emulátor mellett zöld: más nevében és a szobán kívülről írt parancsot a szerver elutasítja, a múltba írt parancsot minden böngésző kihagyja; a két kliens ugyanannál a ticknél ugyanazt a hash-t adja; egy elrontott kliens a létrehozó ellenőrzőpontjára áll vissza; ellenőrzőpontot felülírni, más hash-sel vagy a szobán kívülről írni nem lehet; a visszatérő kliens az ellenőrzőpontból indulva ugyanazt a hash-t adja.
 8. Négy és nyolc játékosnál bármely két kezdőhely legalább `homeSpacing` mezőre van egymástól, és minden kezdőhelynek van útja egy településhez (`npm run simulate`).
 9. A 11. szoba létrehozását a szerver elutasítja; a lobbyt elhagyó létrehozó és a játékot utolsóként elhagyó játékos után a szoba törlődik, a helye felszabadul (`npm run nettest`).
