@@ -50,7 +50,12 @@ export function buildRankingPage(ui, R, ctx) {
     };
     ui.text(at.rank.x, mid, String(k + 1), { size: 15, bold: true, origin: [0, 0.5] });
     drawAvatar(ui, at.player.x + 8, mid, 11, playerColor(sim, r.id), playerPhoto(r.id));
-    ui.text(at.player.x + 26, mid, mine ? `${playerName(sim, r.id)} (${S.players.you})` : playerName(sim, r.id), { size: 14, bold: true, origin: [0, 0.5] });
+    // The name fits its column (smaller type, then an ellipsis); the own row says (you) under it, not after it.
+    const nameW = at.player.w - 30;
+    const name = ui.text(at.player.x + 26, mine ? mid - 7 : mid, playerName(sim, r.id), { size: 14, bold: true, origin: [0, 0.5] });
+    for (let size = 13; name.width > nameW && size >= 11; size--) name.setFontSize(size);
+    while (name.width > nameW && name.text.length > 2) name.setText(name.text.slice(0, -2) + '…');
+    if (mine) ui.text(at.player.x + 26, mid + 10, `(${S.players.you})`, { size: 11, bold: true, color: T.c.accent, origin: [0, 0.5] });
     const cell = { money: t('money', { bold: true }), co2: t('co2', { bold: true }), income: t('income'), spec: t('spec', { size: 13 }), status: t('status', { size: 12, bold: true }) };
     for (const ch of CHAINS) cell[ch] = t(ch);
     ui.iconButton(at.go.x + 4, y + (rowH - 36) / 2, 36, 'goto', () => session.jumpToHome(r.id));

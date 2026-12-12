@@ -167,7 +167,7 @@ const en = {
   status: {
     ok: 'Running', lowEnergy: 'Energy shortage', noEnergy: 'Stopped: no energy', noInput: 'Stopped: missing input',
     lowInput: 'Input running low', noMine: 'NO MINE', spentFull: 'Slowed: storage full (spent fuel needs space)',
-    off: 'Switched off', rain: 'Stopped: no wind power in the rain', snow: 'Stopped: covered with snow',
+    sold: 'Sold: stopped for good', off: 'Switched off', rain: 'Stopped: no wind power in the rain', snow: 'Stopped: covered with snow',
     energyOff: 'Stopped: not enough energy',
   },
   reasons: {
@@ -206,8 +206,9 @@ const en = {
   },
   matchEnd: {
     outTitle: 'YOU ARE OUT', spectate: 'WATCH AS SPECTATOR', quit: 'QUIT TO MAIN MENU',
-    spectateNote: 'Your buildings stopped. As a spectator you can chat and watch the others, but you cannot build, sell or vote. You cannot come back as a player.',
-    resultTitle: 'GAME OVER', endedByVote: 'The players voted to end the game.', endedLastOne: 'Only one player is left in the race.',
+    soldNote: (m) => `Your buildings were sold for half their price: +${m}. They stay on the map but produce nothing.`,
+    spectateNote: 'As a spectator you can chat and watch the others, but you cannot build, sell or vote. You cannot come back as a player.',
+    resultTitle: 'GAME OVER', endedByVote: 'The players voted to end the game.', endedLastOne: 'Only one player is left in the race.', soldAll: 'Every building was sold for half its price; the money includes it.',
     checking: 'checking the day votes…', disputed: 'DISPUTED: the valid state of a day was decided by the tie rule',
     columns: ['#', 'PLAYER', 'MONEY', 'DAYS', 'CO₂', ''], out: 'OUT', in: 'IN', close: 'CLOSE', menu: 'MAIN MENU',
   },
@@ -603,7 +604,7 @@ const hu = {
   status: {
     ok: 'Működik', lowEnergy: 'Energiahiány', noEnergy: 'Leállt: nincs energia', noInput: 'Leállt: hiányzik az alapanyag',
     lowInput: 'Fogy az alapanyag', noMine: 'NINCS BÁNYA', spentFull: 'Lassít: megtelt a raktár (a kiégett fűtőelemnek hely kell)',
-    off: 'Kikapcsolva', rain: 'Áll: esőben nincs szélenergia', snow: 'Áll: hó borítja',
+    sold: 'Eladva: végleg leállt', off: 'Kikapcsolva', rain: 'Áll: esőben nincs szélenergia', snow: 'Áll: hó borítja',
     energyOff: 'Leállt: kevés energia',
   },
   reasons: {
@@ -642,8 +643,9 @@ const hu = {
   },
   matchEnd: {
     outTitle: 'KIESTÉL', spectate: 'MEGFIGYELŐKÉNT MARADOK', quit: 'KILÉPÉS A FŐMENÜBE',
-    spectateNote: 'Az épületeid leálltak. Megfigyelőként chatelhetsz és nézheted a többieket, de nem építhetsz, nem adhatsz el és nem szavazhatsz. Játékosként nem térhetsz vissza.',
-    resultTitle: 'VÉGE A JÁTÉKNAK', endedByVote: 'A játékosok a játék befejezésére szavaztak.', endedLastOne: 'Csak egy játékos maradt versenyben.',
+    soldNote: (m) => `Az épületeidet eladtuk a vételáruk feléért: +${m}. A térképen maradnak, de nem termelnek.`,
+    spectateNote: 'Megfigyelőként chatelhetsz és nézheted a többieket, de nem építhetsz, nem adhatsz el és nem szavazhatsz. Játékosként nem térhetsz vissza.',
+    resultTitle: 'VÉGE A JÁTÉKNAK', endedByVote: 'A játékosok a játék befejezésére szavaztak.', endedLastOne: 'Csak egy játékos maradt versenyben.', soldAll: 'Minden épületet eladtunk a vételára feléért; a pénz ezt már tartalmazza.',
     checking: 'a napi szavazatok ellenőrzése…', disputed: 'VITATOTT: egy nap érvényes állapotáról a döntetlen-szabály döntött',
     columns: ['#', 'JÁTÉKOS', 'PÉNZ', 'NAPOK', 'CO₂', ''], out: 'KIESETT', in: 'BENT', close: 'BEZÁRÁS', menu: 'FŐMENÜ',
   },

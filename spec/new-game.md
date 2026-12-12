@@ -162,7 +162,7 @@ Helyben a Firebase-emulátoron fut (`npm run dev` a `game/` mappában), élesben
 - **Láthatóság (jóváhagyva, 2026-12-08):** `PUBLIC` / `PRIVATE` (`NYILVÁNOS` / `PRIVÁT`).
   - A nyilvános szoba a listában látszik, bárki csatlakozhat hozzá.
   - A privát szoba nem látszik a listában; csak az csatlakozhat, aki megkapja a szobakódot.
-  - **(javaslat)** Alapból nyilvános.
+  - **Jóváhagyva (2026-12-12):** alapból nyilvános.
 - **Csatlakozás kóddal (jóváhagyva, 2026-12-08):** a 6 karakteres szobakóddal **nyilvános és privát** szobához is lehet csatlakozni. A kód betűkből és számjegyekből áll, a könnyen összetéveszthetők (0/O, 1/I/L) nélkül; kis- és nagybetű mindegy.
 - **Nyilvános szobák listája (jóváhagyva, 2026-12-08):**
   - Görgethető lista (egérgörgő, vagy ▲ ▼ gomb, ha nem fér ki); a legújabb szoba felül.
@@ -211,7 +211,7 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 - **Gyors játék (megvalósítva, 2026-12-11):** a legrégebben várakozó nyilvános szobába kerül a játékos, amelyben van szabad hely (ahonnan kirúgták, azt kihagyja). Ha nincs ilyen, a játék létrehoz egy új nyilvános, 4 fős szobát véletlen seeddel, a játékos nevével (`Név szobája`), és a játékos lesz a létrehozója.
 - **Megvalósítva (2026-12-11) a fülön:** a bal oszlopban a seed, `SZOBA NEVE` (alapból `Név szobája`, legfeljebb 24 karakter, trágár szó nem lehet benne; a szabályok is ellenőrzik, és a listában csillagozva jelenik meg, lásd [Közösség](./multiplayer.md#közösség)), `LÉTSZÁM` (− 2…8 +, alapból 8), a láthatóság, majd egy sorban `GYORS JÁTÉK` és mellette (jobbra) `SZOBA LÉTREHOZÁSA`. A jobb oszlopban felül a csatlakozás kóddal, alatta a nyilvános szobák: soronként a szoba neve, alatta `létrehozó · kód · seed · idő`, jobbra `n / max JÁTÉKOS` és `CSATLAKOZÁS`. A megtelt szoba (a saját létszáma szerint) nem látszik. A létrehozás külön ablak helyett a fülön történik.
 - **Szobalink (megvalósítva, 2026-12-11):** `https://…/turning-green/?room=KÓD`. Megnyitva a játék betöltés után a `TÖBBJÁTÉKOS` fülre visz, a kódot a kódmezőbe írja, és belép a szobába. Ha a játékos még nincs belépve vagy nincs neve, a fül kiírja: `A(z) KÓD szoba linkjével jöttél: lépj be, és válassz nevet, utána csatlakozol.`, és a belépés után csatlakozik. A címsorból a `?room=` eltűnik.
-- **(javaslat)** A szobák listája élőben frissül; egy szoba eltűnik belőle, amint elindult a játék, betelt, vagy a létrehozó bezárta.
+- **Jóváhagyva (2026-12-12):** a szobák listája élőben frissül; egy szoba eltűnik belőle, amint elindult a játék, betelt, vagy a létrehozó bezárta.
 - **(javaslat)** Egy játékos egyszerre csak egy szobában lehet. **Most:** nincs kikényszerítve.
 
 ### Lobby
@@ -259,11 +259,11 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 
 - Játékoslista: szín, név, a létrehozó jelölése, `KÉSZ` / `VÁR` állapot; üres helyen `INVITE FRIEND` (`BARÁT MEGHÍVÁSA`).
 - A meghívókód és a meghívó link másolható.
-- A seed látszik. **Jóváhagyva:** a létrehozó itt is módosíthatja; **(javaslat)** ilyenkor mindenki `KÉSZ` jelzése törlődik.
+- A seed látszik, de a lobbyban **nem módosítható** (a projekt gazdájának döntése, 2026-12-11, megerősítve 2026-12-12; korábban a létrehozó itt is módosíthatta volna). A `KÉSZ` jelzés a szoba seedjére szól.
 - Szobachat a [többjátékos spec](./multiplayer.md#közösség) szabályaival (trágárságszűrő, 200 karakter, 1 üzenet/mp).
 - Az `INDÍTÁS` csak a létrehozónál látszik, és csak akkor aktív, ha legalább 2 játékos van, és mindenki `KÉSZ`.
-- **(javaslat)** A létrehozó kirúghat egy játékost a lobbyból (a játék indulása előtt).
-- **(javaslat)** Ha a létrehozó kilép a lobbyból, a szoba megszűnik, és a többiek visszakerülnek a `TÖBBJÁTÉKOS` fülre egy rövid üzenettel.
+- **Jóváhagyva (2026-12-12):** a létrehozó kirúghat egy játékost a lobbyból (a játék indulása előtt); a kirúgott játékos nem léphet vissza ebbe a szobába.
+- **Jóváhagyva (2026-12-12):** ha a létrehozó kilép a lobbyból (vagy bezárja a lapját), a szoba megszűnik, és a többiek visszakerülnek a `TÖBBJÁTÉKOS` fülre egy rövid üzenettel.
 - Indításkor mindenki ugyanazzal a seeddel és a lobby sorrendjével (a létrehozó az első) kerül a játékba ([többjátékos mód](./multiplayer.md#kezdés-és-hely-a-pályán)).
 
 ## Elfogadási feltételek

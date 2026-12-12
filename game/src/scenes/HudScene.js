@@ -397,6 +397,7 @@ export class HudScene extends Phaser.Scene {
   infoLines(u) {
     const d = u.def, I = S.info, lines = [];
     const pct = u.ratio > 0 && u.ratio < 1 ? ` (${Math.round(u.ratio * 100)}%)` : '';
+    if (u.sold) { lines.push([I.status, S.status.sold, T.c.bad]); return lines; }
     lines.push([I.status, S.status[u.status] + pct, u.status === 'ok' ? T.c.good : u.ratio > 0 ? T.c.warn : T.c.bad]);
     const boost = u.excavator ? 1 + BALANCE.excavatorBoost : 1;
     if (Object.keys(d.produces).length) lines.push([I.produces, perMin(d.produces, u.ratio * boost)]);
@@ -454,13 +455,14 @@ export class HudScene extends Phaser.Scene {
     const multi = isMultiplayer(sim);
     const mine = u.owner === sim.viewer;
     const ownerH = multi ? 22 : 0;
-    const sw = mine && u.switchable;   // production switch above DESTROY (not for vehicles)
+    const ctl = mine && !u.sold;   // a sold unit (multiplayer, out or game over) cannot be switched or destroyed
+    const sw = ctl && u.switchable;   // production switch above DESTROY (not for vehicles)
     // Values are made first, so a value wrapping onto several lines pushes the rows below it down.
     const values = lines.map(([, v, c]) => ui.text(0, 0, v, { size: 14, color: c ?? T.c.text, wrap: w - 134, lineSpacing: 4 }));
     const heights = values.map((t) => t.height);
     const rowH = heights.map((th) => Math.max(lineH, th + rowGap));
     const rowsH = rowH.reduce((a, b) => a + b, 0);
-    const h = 64 + ownerH + rowsH + (mine ? 56 : 44) + (sw ? 44 : 0);
+    const h = 64 + ownerH + rowsH + (ctl ? 56 : 44) + (sw ? 44 : 0);
     const x = Phaser.Math.Clamp(this.info.x + 18, 8, this.scale.width - w - 8);
     const y = Phaser.Math.Clamp(this.info.y - 20, BAR_H + 8, this.scale.height - h - 8);
     // The panel sits under the values made above (same Ui depth, so a lower depth for the background).
@@ -493,8 +495,8 @@ export class HudScene extends Phaser.Scene {
         });
       }, { style: u.off ? 'filled' : 'outline', size: u.off && !chk.ok ? 13 : 15, enabled: chk.ok, fit: false });
     }
-    if (!mine) {
-      ui.text(x + w / 2, y + h - 26, S.players.foreign, { size: 13, bold: true, color: T.c.dim, origin: [0.5, 0.5] });
+    if (!ctl) {
+      ui.text(x + w / 2, y + h - 26, mine ? S.status.sold : S.players.foreign, { size: 13, bold: true, color: T.c.dim, origin: [0.5, 0.5] });
       this.infoLayout = { id: u.id, rows, values, heights };
       return;
     }
