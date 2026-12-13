@@ -10,7 +10,7 @@
 //                                            friends only; the friend's state is the highest of them
 // Names, colours and pictures are read from the players' profiles, so a renamed friend shows the new name.
 import { handleKey } from './profile.js';
-import { withTimeout } from './connection.js';
+import { withTimeout, PRESENCE_TTL_MS, PRESENCE_BEAT_MS } from './connection.js';
 
 /** @typedef {import('./connection.js').Connection} Connection */
 /** @typedef {import('./connection.js').Profile} Profile */
@@ -143,13 +143,16 @@ const ORDER = { game: 0, lobby: 1, online: 2, offline: 3 };
 
 /**
  * A player's state from status/{uid}: the highest of its open pages (in a game > in a lobby > online), offline
- * without any. @param {any} value @returns {FriendState}
+ * without any. Given the server time, an entry not refreshed within PRESENCE_TTL_MS is a page that is gone (its
+ * removal on disconnect was missed) and does not count.
+ * @param {any} value @param {number} [now] the server's clock in ms @returns {FriendState}
  */
-export function presenceOf(value) {
+export function presenceOf(value, now) {
   /** @type {FriendState} */
   let best = 'offline';
   for (const c of Object.values(value && typeof value === 'object' ? value : {})) {
     const st = c?.state;
+    if (now !== undefined && !(Number(c?.at) >= now - PRESENCE_TTL_MS)) continue;
     if (STATES.includes(st) && ORDER[st] < ORDER[best]) best = st;
   }
   return best;
@@ -160,13 +163,20 @@ export function presenceOf(value) {
  * @param {Connection} net @param {(data: FriendsData) => void} fn @returns {() => void} stop
  */
 export function watchFriends(net, fn) {
-  const { D, db, uid } = net;
+  const { D, db, uid, serverNow } = net;
   /** @type {Record<string, any> | null} */
   let friends = null, requests = null, sent = null, blocks = null;
   /** @type {Map<string, { off: () => void, val: Profile | null }>} */
   const profiles = new Map();
-  /** @type {Map<string, { off: () => void, val: FriendState }>} */
+  /** @type {Map<string, { off: () => void, raw: any, val: FriendState }>} */
   const states = new Map();
+  /** Recomputes a friend's state from its entries; true if it changed. */
+  const judge = (entry) => {
+    const val = presenceOf(entry.raw, serverNow());
+    if (val === entry.val) return false;
+    entry.val = val;
+    return true;
+  };
   let stopped = false;
 
   const emit = () => {
@@ -201,13 +211,14 @@ export function watchFriends(net, fn) {
     for (const [id, st] of states) if (!friends[id]) { st.off(); states.delete(id); }
     for (const id of Object.keys(friends)) {
       if (states.has(id)) continue;
-      /** @type {{ off: () => void, val: FriendState }} */
-      const entry = { off: () => {}, val: 'offline' };
+      /** @type {{ off: () => void, raw: any, val: FriendState }} */
+      const entry = { off: () => {}, raw: null, val: 'offline' };
       states.set(id, entry);
       entry.off = D.onValue(D.ref(db, `status/${id}`), (s) => {
-        entry.val = presenceOf(s.val());
+        entry.raw = s.val();
+        judge(entry);
         emit();
-      }, () => { entry.val = 'offline'; emit(); });
+      }, () => { entry.raw = null; entry.val = 'offline'; emit(); });
     }
     emit();
   };
@@ -217,8 +228,15 @@ export function watchFriends(net, fn) {
     D.onValue(D.ref(db, `sentRequests/${uid}`), (s) => { sent = s.val() ?? {}; sync(); }, () => { sent = {}; sync(); }),
     D.onValue(D.ref(db, `blocks/${uid}`), (s) => { blocks = s.val() ?? {}; sync(); }, () => { blocks = {}; sync(); }),
   ];
+  // A stale entry does not change by itself, so nothing would be heard of it: the states are judged again regularly.
+  const ageing = setInterval(() => {
+    let changed = false;
+    for (const entry of states.values()) changed = judge(entry) || changed;
+    if (changed) emit();
+  }, PRESENCE_BEAT_MS / 2);
   return () => {
     stopped = true;
+    clearInterval(ageing);
     offs.forEach((off) => off());
     for (const p of profiles.values()) p.off();
     for (const st of states.values()) st.off();

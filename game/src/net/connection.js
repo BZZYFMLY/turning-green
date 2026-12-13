@@ -157,7 +157,7 @@ async function open() {
       });
       notify();
     }, () => { state.profileKnown = true; notify(); });
-    offPresence = followPresence(D, db, user.uid);
+    offPresence = followPresence(D, db, user.uid, () => Date.now() + offset);
   });
   return { A, D, auth, db, serverNow: () => Date.now() + offset };
 }
@@ -271,25 +271,76 @@ let writePresence = null;
 let presenceRef = null;
 
 /**
- * Keeps status/{uid}/{connection} while the page is connected; the server removes it when the connection is lost.
- * Every page (tab, device) has its own entry, so closing one does not show the player offline while another is
- * open; the friends see the highest state of all (friends.js presenceOf). @returns {() => void} stop
+ * A status entry not refreshed for this long is stale (spec/multiplayer.md#közösség): the friends see that page as
+ * closed, and the player's next sign-in deletes it. The server removes an entry when its page disconnects, but if that
+ * is ever missed, the entry would otherwise stay forever.
  */
-function followPresence(D, db, uid) {
+export const PRESENCE_TTL_MS = 20_000;
+/** How often an open page refreshes its status entry: well inside PRESENCE_TTL_MS, so one late write is not missed. */
+export const PRESENCE_BEAT_MS = 8_000;
+/**
+ * A page hidden this long (another tab, a minimised window) stops refreshing its entry, so it expires and the friends
+ * see it closed: the browser runs a long hidden page's timers only once a minute, which made it flicker between online
+ * and offline, and a multiplayer game does not run in a hidden page anyway. Shown again, it writes its state at once.
+ */
+export const PRESENCE_HIDDEN_MS = 120_000;
+
+/**
+ * Keeps status/{uid}/{connection} while the page is connected: written again every PRESENCE_BEAT_MS, removed by the
+ * server when the connection is lost. Every page (tab, device) has its own entry, so closing one does not show the
+ * player offline while another is open; the friends see the highest fresh state of all (friends.js presenceOf).
+ * On the first connection the player's stale entries (left by pages whose removal was missed) are deleted.
+ * @param {() => number} serverNow @returns {() => void} stop
+ */
+function followPresence(D, db, uid, serverNow) {
   // One key for the page's whole life: a reconnect writes the same entry again.
   const ref = D.push(D.ref(db, `status/${uid}`));
   presenceRef = ref;
   let connected = false;
+  let swept = false;
   // Only while this is the current writer: signing out or deleting the account clears writePresence, and a reconnect
-  // meanwhile must not write the status back.
-  const write = () => { if (connected && writePresence === write) D.set(ref, { state: presence, at: D.serverTimestamp() }).catch(() => {}); };
+  // meanwhile must not write the status back. The whole entry is written, so an entry swept by another page of the
+  // player (this one was asleep, a background tab) comes back.
+  let asleep = false;
+  const write = () => { if (connected && !asleep && writePresence === write) D.set(ref, { state: presence, at: D.serverTimestamp() }).catch(() => {}); };
+  const sweep = () => {
+    D.get(D.ref(db, `status/${uid}`)).then((s) => {
+      const limit = serverNow() - PRESENCE_TTL_MS;
+      /** @type {Record<string, null>} */
+      const stale = {};
+      for (const [key, v] of Object.entries(s.val() ?? {})) {
+        if (key !== ref.key && !(Number(v?.at) >= limit)) stale[`status/${uid}/${key}`] = null;
+      }
+      if (writePresence === write && Object.keys(stale).length) return D.update(D.ref(db), stale);
+    }).catch(() => {});
+  };
   const off = D.onValue(D.ref(db, '.info/connected'), (s) => {
     connected = s.val() === true;
-    if (connected) D.onDisconnect(ref).remove().then(write).catch(() => {});
+    if (!connected) return;
+    D.onDisconnect(ref).remove().then(write).catch(() => {});
+    // A little later: the server clock offset is known by then, and the other pages have had time to beat.
+    if (!swept) { swept = true; setTimeout(sweep, PRESENCE_BEAT_MS); }
   });
+  const beat = setInterval(write, PRESENCE_BEAT_MS);
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let napping = null;
+  const onVisibility = () => {
+    if (document.hidden) {
+      napping ??= setTimeout(() => { asleep = true; }, PRESENCE_HIDDEN_MS);
+      return;
+    }
+    if (napping) clearTimeout(napping);
+    napping = null;
+    if (asleep) { asleep = false; write(); }
+  };
+  const hasDocument = typeof document !== 'undefined';
+  if (hasDocument) { document.addEventListener('visibilitychange', onVisibility); onVisibility(); }
   writePresence = write;
   return () => {
     off();
+    clearInterval(beat);
+    if (napping) clearTimeout(napping);
+    if (hasDocument) document.removeEventListener('visibilitychange', onVisibility);
     if (writePresence === write) writePresence = null;
     if (presenceRef === ref) presenceRef = null;
   };
