@@ -15,7 +15,7 @@ import { VOTE_GAP_MS, buildTimeline, tickAt, OUT_VOTE_MS, APPLY_MS } from '../sr
 import { proposeOut, castOutBallot } from '../src/net/votes.js';
 import { sendChat, watchChat } from '../src/net/chat.js';
 import { starProfanity, isProfane } from '../src/net/profanity.js';
-import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS, setReady, isReady, canStart, kickPlayer, quickGame, roomNameProblem, QUICK_PLAYERS } from '../src/net/rooms.js';
+import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS, setReady, isReady, canStart, kickPlayer, quickGame, roomNameProblem, QUICK_PLAYERS, leaveOnDisconnect } from '../src/net/rooms.js';
 import { parseCode, roomLink } from '../src/net/roomLink.js';
 import { runLog, tickOf, stateHash, canonicalJson, hash53, TICKS_PER_DAY } from '../src/sim/replay.js';
 import { decideDay } from '../src/session/consensus.js';
@@ -23,7 +23,7 @@ import { awaitCheckpoint, latestCheckpoint } from '../src/net/checkpoints.js';
 import { rememberGame, forgetGame } from '../src/net/rooms.js';
 import { saveProfile, nameProblem, handleKey } from '../src/net/profile.js';
 import { rosterColors } from '../src/ui/players.js';
-import { safePhoto } from '../src/net/connection.js';
+import { safePhoto, PRESENCE_TTL_MS } from '../src/net/connection.js';
 import { sendInvite, removeInvite, watchInvites } from '../src/net/invites.js';
 import { REQUEST_GAP_MS, sendFriendRequest, cancelFriendRequest, acceptFriend, declineFriend, removeFriend, blockPlayer, unblockPlayer, watchFriends, parseHandle, presenceOf } from '../src/net/friends.js';
 import { writeCloudSave, loadCloudSave, removeCloudSave, watchCloudSaves, saveNameProblem, MAX_CLOUD_SAVES } from '../src/net/cloudSaves.js';
@@ -178,6 +178,8 @@ await deleteApp(anon.app);
   await D.set(D.ref(b.conn.db, `status/${b.conn.uid}/bbbbbbbbbbbbbbbbbbb1`), { state: 'online', at: D.serverTimestamp() });
   await D.set(D.ref(b.conn.db, `status/${b.conn.uid}/bbbbbbbbbbbbbbbbbbb2`), { state: 'game', at: D.serverTimestamp() });
   check(presenceOf(null) === 'offline' && presenceOf({ x: { state: 'online' }, y: { state: 'lobby' } }) === 'lobby' && presenceOf({ state: 'game', at: 1 }) === 'offline', "a player's state is the highest of its pages (an old single entry is offline)");
+  check(presenceOf({ x: { state: 'game', at: 1000 - PRESENCE_TTL_MS - 1 }, y: { state: 'online', at: 1000 } }, 1000) === 'online'
+    && presenceOf({ x: { state: 'game', at: 5 } }, 5 + PRESENCE_TTL_MS + 1) === 'offline', 'an entry not refreshed within the time limit does not count (stale)');
   check(await refused(() => D.get(D.ref(b.conn.db, `status/${a.conn.uid}`))), "a stranger cannot see a player's state");
   check(await refused(() => D.set(D.ref(b.conn.db, `friends/${b.conn.uid}/${a.conn.uid}`), { since: D.serverTimestamp() })), 'no friendship without a request');
   let notFound = null;
@@ -291,6 +293,31 @@ await deleteApp(anon.app);
 let listed = [];
 const offList = watchPublicRooms(c.conn, (rooms) => { listed = rooms.map((r) => r.code); });
 const waitFor = async (cond, ms = 3000) => { for (let t = 0; t < ms && !cond(); t += 50) await sleep(50); return cond(); };
+// Closing the tab in a lobby (onDisconnect): the lobby's operations are queued on their own paths, so cancelling them
+// at the start of the game does not cancel the removal of the page's status entry (it stayed in the database).
+{
+  const gone = await createRoom(c.conn, { seed: 5, visibility: 'public', name: 'Test room' });
+  await joinRoom(b.conn, gone);
+  const slot = (await D.get(D.ref(c.conn.db, `rooms/${gone}/meta/slot`))).val();
+  const page = (cl, key) => {
+    const ref = D.ref(cl.conn.db, `status/${cl.conn.uid}/${key}`);
+    return D.onDisconnect(ref).remove().then(() => D.set(ref, { state: 'lobby', at: D.serverTimestamp() }));
+  };
+  await page(b, 'bbbbbbbbbbbbbbbbbbb9');
+  await page(c, 'cccccccccccccccccccc');
+  const stopB = leaveOnDisconnect(b.conn, gone, false);
+  leaveOnDisconnect(c.conn, gone, true, typeof slot === 'string' ? slot : undefined);
+  stopB();   // B's game would start here
+  await sleep(300);
+  const offline = async (cl) => { D.goOffline(cl.conn.db); await sleep(400); D.goOnline(cl.conn.db); await sleep(400); };
+  await offline(b);
+  check((await D.get(D.ref(c.conn.db, `rooms/${gone}/players/${b.conn.uid}`))).exists(), 'a cancelled lobby onDisconnect does not leave the room');
+  check(!(await D.get(D.ref(b.conn.db, `status/${b.conn.uid}/bbbbbbbbbbbbbbbbbbb9`))).exists(), "…but the page's status entry is still removed on disconnect");
+  await offline(c);
+  check(!(await D.get(D.ref(b.conn.db, `rooms/${gone}/meta`))).exists() && !(await D.get(D.ref(b.conn.db, `publicRooms/${gone}`))).exists(), "the creator's tab closing deletes the room and its list entry");
+  check(typeof slot !== 'string' || !(await D.get(D.ref(b.conn.db, `slots/${slot}`))).exists(), "…and frees its slot");
+  check(!(await D.get(D.ref(c.conn.db, `status/${c.conn.uid}/cccccccccccccccccccc`))).exists(), "…and the creator's status entry goes too");
+}
 const priv = await createRoom(c.conn, { seed: 7, visibility: 'private', name: 'Test room' });
 const code = await createRoom(a.conn, { seed: 424242, visibility: 'public', name: 'Test room' });
 check(/^[A-Z2-9]{6}$/.test(code), `room created: ${code}`);
