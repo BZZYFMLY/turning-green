@@ -279,13 +279,30 @@ export function leaveRoom(net, code, creator, slot) {
 
 /**
  * While in a lobby: if this browser tab closes or loses the connection, the server does what leaveRoom would.
+ * The operations are queued on the paths they change, never on a common parent such as the root: an onDisconnect
+ * cancel() drops everything queued at or below its location, and on the root that took the page's presence
+ * (status/{uid}/{page}) with it, which then stayed in the database after the tab closed.
+ * The creator's three removals are separate operations; the rules allow each on its own, in any order.
  * @returns {() => void} cancels it (the game started)
  */
 export function leaveOnDisconnect(net, code, creator, slot) {
   const { D, db } = net;
-  const od = D.onDisconnect(D.ref(db));
-  od.update(leaveChanges(net, code, creator, slot)).catch(() => {});
-  return () => { od.cancel().catch(() => {}); };
+  const ods = [];
+  if (creator) {
+    for (const path of [`rooms/${code}`, `publicRooms/${code}`, ...(typeof slot === 'string' ? [`slots/${slot}`] : [])]) {
+      const od = D.onDisconnect(D.ref(db, path));
+      od.remove().catch(() => {});
+      ods.push(od);
+    }
+  } else {
+    // Under the room: the player and its seat go together.
+    const od = D.onDisconnect(D.ref(db, `rooms/${code}`));
+    const prefix = `rooms/${code}/`;
+    const changes = Object.fromEntries(Object.entries(leaveChanges(net, code, creator, slot)).map(([k, v]) => [k.slice(prefix.length), v]));
+    od.update(changes).catch(() => {});
+    ods.push(od);
+  }
+  return () => { for (const od of ods) od.cancel().catch(() => {}); };
 }
 
 /**
