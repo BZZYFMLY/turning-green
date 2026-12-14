@@ -2,13 +2,16 @@
 //   1. texture coordinates are dropped where the material has no texture (every model is flat-coloured, so the UVs the
 //      Blender exporter writes are never sampled; they were about half of the compressed size),
 //   2. unused accessors are pruned, keeping every node (Smoke_*, RoadPort_*, Streets empties) and attribute,
-//   3. meshopt 'high': quantized attributes, normals with the 8-bit octahedral filter, EXT_meshopt_compression.
+//   3. meshopt 'high' without position quantization: the vertices stay float in the mesh's own frame (quantizing them
+//      moves a scale and offset into the node, and the views that instance a mesh's geometry without its node, such
+//      as the terrain-gen vegetation, would get unit-sized models); normals with the 8-bit octahedral filter, the other
+//      attributes quantized, EXT_meshopt_compression.
 // The source GLBs in assets/models/ are stored compressed too (scripts/compressModels.mjs, run after every Blender
 // export); the build compresses only what is not compressed yet, so it never quantizes twice.
 // Runtime decoding: GLTFLoader.setMeshoptDecoder in src/assets/ModelLibrary.js.
 import { NodeIO, Logger } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { meshopt, prune } from '@gltf-transform/functions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { prune, quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 
 /** Removes TEXCOORD_* from every primitive whose material samples no texture. @returns {import('@gltf-transform/core').Transform} */
@@ -51,7 +54,11 @@ export async function compressGlb(glb) {
   // stay as authored. Quantization may add an unnamed wrapper node above a mesh, which changes nothing visible.
   doc.setLogger(new Logger(Logger.Verbosity.ERROR));
   await doc.transform(dropUnusedUVs(), prune({ keepLeaves: true, keepAttributes: true }),
-    meshopt({ encoder: MeshoptEncoder, level: 'high' }));
+    reorder({ encoder: MeshoptEncoder, target: 'size' }),
+    quantize({ pattern: /^(TEXCOORD|JOINTS|WEIGHTS|COLOR)(_\d+)?$/, patternTargets: /^(TEXCOORD|JOINTS|WEIGHTS|COLOR|NORMAL|TANGENT)(_\d+)?$/,
+      quantizeNormal: 8 }));
+  doc.createExtension(EXTMeshoptCompression).setRequired(true)
+    .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
   return nio.writeBinary(doc);
 }
 
