@@ -16,6 +16,8 @@ const CANYON_SCALE: f64 = 3500.0;
 const CANYON_FLOOR: f64 = 0.01;
 const CANYON_SIDE: f64 = 0.033;
 const CANYON_FLOOR_MIN: f64 = 8.0;
+/// metres: the guarantee zone edge strays this far from its circle (terrain.js HOME_WARP)
+const HOME_WARP: f64 = 200.0;
 const CANYON_REACH: f64 = 0.07;
 /// the smooth values per lattice point: height, continentality, terrace mask, canyon mask, canyon line
 const LS: usize = 5;
@@ -727,7 +729,9 @@ impl Terrain {
             let u = (h - top) / (cfg.max_peak - top);
             h = top + (cfg.max_peak - top) * (u / (1.0 + u));
         }
-        let (d, k) = self.nearest_home(x, z);
+        // the guarantee zone's edge is irregular: the distance warped by ±HOME_WARP (terrain.js)
+        let (d0, k) = self.nearest_home(x, z);
+        let d = d0 + jmin(HOME_WARP, jmax(-HOME_WARP, (fbm(self.seed.wrapping_add(63), x / 500.0, z / 500.0, 2) - 0.5) * 4.0 * HOME_WARP));
         if d < cfg.home_zone + cfg.home_band {
             let w = smoothstep(cfg.home_zone, cfg.home_zone + cfg.home_band, d);
             let base = jmin(60.0, jmax(jmax(3.0, self.home_level[k] - 15.0), c * cfg.coast_height + 2.0));

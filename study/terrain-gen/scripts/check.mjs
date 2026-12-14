@@ -3,7 +3,7 @@
 // level hash of seeds 1–5 for the Node ↔ browser comparison (the study page shows the hash of its seed).
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createTerrain, levelHash, CLIFF_LEVELS, lakeReach, LAKE_DAM } from '../src/gen/terrain.js';
+import { createTerrain, levelHash, CLIFF_LEVELS, lakeReach, LAKE_DAM, HOME_WARP } from '../src/gen/terrain.js';
 import { createWorld } from '../src/gen/world.js';
 import { initWasmSync, wasmRoadAdd } from '../src/gen/wasm.js';
 import { buildNodeArrays } from '../src/meshBuild.js';
@@ -13,10 +13,12 @@ import { CONFIG } from '../src/gen/config.js';
 import { MAPGEN } from '../../../game/src/config/mapgen.js';
 import { buildProbe } from '../src/gen/buildProbe.js';
 import { createVegetation, VEG_VARIANTS, CHUNK } from '../src/gen/vegetation.js';
+import { bounds as fieldBounds, inside as inField, overlapsBox, overlapsField } from '../src/gen/fields.js';
 
 const SEEDS = Number(process.argv[2]) || 100;
 const ROAD_SEEDS = Math.min(SEEDS, 20);
 const WASM_ROAD_SEEDS = Math.min(SEEDS, 5);
+let fieldCount = 0;
 let jsRouteMs = 0, wasmRouteMs = 0, meshCompared = 0, tilesCompared = 0, wasmCompared = 0;
 let vegItems = 0, vegTrees = 0, vegChunks = 0;
 // the Rust engine (src/wasm/terrain.wasm, built from study/terrain-wasm by npm run build:wasm)
@@ -50,8 +52,9 @@ for (let s = 1; s <= SEEDS; s++) {
     if (size !== 'medium' && s > OTHER_SIZE_SEEDS) continue;
     const t = createTerrain(s, CONFIG, /** @type {any} */ (size));
     const tag = size === 'medium' ? s : `${s} (${size})`;
-    // 2. the guarantee zone of every home (120 cells): land, no cliff, gentle (≤ 1 level per cell)
-    const zoneCells = Math.floor(CONFIG.homeZone / 5);
+    // 2. the guarantee zone of every home: land, no cliff, gentle (≤ 1 level per cell), surely to homeZone − HOME_WARP
+    //    (80 cells; its edge is irregular beyond that)
+    const zoneCells = Math.floor((CONFIG.homeZone - HOME_WARP) / 5);
     for (const h of t.homes) {
       let worst = 0, water = 0;
       for (let di = -zoneCells; di <= zoneCells; di += 3) for (let dj = -zoneCells; dj <= zoneCells; dj += 3) {
@@ -224,12 +227,55 @@ for (let s = 1; s <= SEEDS; s++) {
     ww.settlements.paths.forEach((l) => ww.settlements.addRoad(l));
     const nodes = [[0, 0, 512], [-512, 512, 128], [2048, 0, 256]];
     for (const st of sm.settlementsIn(-150, -150, 600, 600).slice(0, 4)) nodes.push([Math.floor(st.i / 32) * 32, Math.floor(st.j / 32) * 32, 32], [Math.floor(st.i / 64) * 64, Math.floor(st.j / 64) * 64, 64]);
+    // and a node on a cliff wall (the cliff marks, the scree), if there is one near the first home
+    const hi = w.homes[0].i, hj = w.homes[0].j;
+    cliffSearch: for (let a = -800; a <= 800; a += 8) for (let b = -800; b <= 800; b += 8) {
+      if (Math.abs(w.levelAt(hi + a + 1, hj + b) - w.levelAt(hi + a, hj + b)) > CLIFF_LEVELS) {
+        nodes.push([Math.floor((hi + a) / 32) * 32, Math.floor((hj + b) / 32) * 32, 32], [Math.floor((hi + a) / 64) * 64, Math.floor((hj + b) / 64) * 64, 64]);
+        break cliffSearch;
+      }
+    }
     for (const [i, j, c] of nodes) {
       const A = buildNodeArrays(w, i, j, c), B = buildNodeArrays(ww, i, j, c);
-      for (const k of ['pos', 'nor', 'col']) {
+      for (const k of ['pos', 'nor', 'col', 'rock']) {
         if (A[k].some((v, q) => v !== B[k][q])) { fail(s, `the Rust engine draws the node ${c}:${i}:${j} differently (${k})`); break; }
       }
       meshCompared++;
+    }
+    // 5c'. the farm fields (fields.js) of the routed area: the same in both engines; each on dry, gentle land, clear of
+    //      roads and settlements, its long side along the road, none overlapping another; not buildable; only its
+    //      crops grow on it
+    {
+      const FA = [-150 * 5, -150 * 5, 450 * 5, 450 * 5];
+      const fj = w.fields.fieldsIn(...FA), fw = ww.fields.fieldsIn(...FA);
+      if (fj.map((f) => f.id).join() !== fw.map((f) => f.id).join()) fail(s, 'the Rust engine lays the farm fields differently');
+      const vj2 = createVegetation(w);
+      for (const f of fj) {
+        fieldCount++;
+        if (f.len < 200 || f.len > 500 || f.wid < 100 || f.wid > 200 || f.wid >= f.len) fail(s, `field ${f.id}: ${f.len} × ${f.wid} m`);
+        const [x0, z0, x1, z1] = fieldBounds(f);
+        const i0 = Math.floor(x0 / 5), j0 = Math.floor(z0 / 5), i1 = Math.floor(x1 / 5), j1 = Math.floor(z1 / 5);
+        for (const r of sm.roadsIn(i0, j0, i1 - i0 + 1, j1 - j0 + 1)) if (inField(f, (r.i + 0.5) * 5, (r.j + 0.5) * 5)) fail(s, `field ${f.id}: a road through it at ${r.i},${r.j}`);
+        if (sm.settlementsIn(i0, j0, i1 - i0 + 1, j1 - j0 + 1).some((t) => overlapsBox(f, t.i * 5, t.j * 5, (t.i + t.w) * 5, (t.j + t.d) * 5))) fail(s, `field ${f.id}: on a settlement`);
+        // a road along its long side: on the near side, GAP..GAP + 15 m out, over most of its length
+        let along = 0;
+        for (let u = -f.len / 2 + 10; u <= f.len / 2 - 10; u += 20) {
+          let hit = false;
+          for (const sd of [-1, 1]) for (let o = 10; o <= 35 && !hit; o += 5) {
+            const x = f.x + f.ux * u - f.uz * sd * (f.wid / 2 + o), z = f.z + f.uz * u + f.ux * sd * (f.wid / 2 + o);
+            if (sm.roadsIn(Math.floor(x / 5) - 1, Math.floor(z / 5) - 1, 3, 3).length) hit = true;
+          }
+          if (hit) along++;
+        }
+        if (along < 0.5 * Math.floor((f.len - 20) / 20 + 1)) fail(s, `field ${f.id}: no road along its long side (${along})`);
+        for (const o of fj) if (o !== f && overlapsBox(f, ...fieldBounds(o)) && overlapsField(f, o)) fail(s, `fields ${f.id} and ${o.id} overlap`);
+        const ci = Math.floor(f.x / 5), cj = Math.floor(f.z / 5);
+        if (!buildProbe(w, ci - 2, cj - 2, 4, 4).reasons.includes('mezőgazdasági terület')) fail(s, `field ${f.id}: buildable`);
+        const X = vj2.scatter(Math.floor(ci / CHUNK), Math.floor(cj / CHUNK));
+        for (let k = 0; k < X.n; k++) {
+          if (VEG_VARIANTS[X.v[k]].kind !== 'crop' && inField(f, X.p[k * 5], X.p[k * 5 + 2], -1)) fail(s, `field ${f.id}: a ${VEG_VARIANTS[X.v[k]].name} on it`);
+        }
+      }
     }
     // 5d. vegetation (4.4): the Rust engine scatters the same elements; none on a road (or next to it), in a
     //     settlement, in the water or on a cliff
@@ -245,9 +291,13 @@ for (let s = 1; s <= SEEDS; s++) {
         if (VEG_VARIANTS[X.v[k]].kind === 'tree') vegTrees++;
         if (sm.roadsIn(i - 1, j - 1, 3, 3).length) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} on or next to a road at ${i},${j}`);
         if (sm.settlementsIn(i, j, 1, 1).length) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} in a settlement at ${i},${j}`);
-        if (w.isWater(i, j) && w.isWater(i + 1, j + 1)) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} in the water at ${i},${j}`);
+        const lily = VEG_VARIANTS[X.v[k]].name === 'WaterLily' || VEG_VARIANTS[X.v[k]].name === 'Jetty';   // (on a lake's surface, at its edge; a jetty on piles over it)
+        if (!lily && w.isWater(i, j) && w.isWater(i + 1, j + 1)) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} in the water at ${i},${j}`);
+        if (VEG_VARIANTS[X.v[k]].name === 'WaterLily' && Math.abs(X.p[k * 5 + 1] - (w.lakeAt(x, z)?.surface ?? -1e9)) > 0.01) fail(s, `a water lily off a lake's surface at ${i},${j}`);
         const rs = w.riverSurfaceAt(x, z);
-        if (rs !== null && X.p[k * 5 + 1] < rs) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} in a river at ${i},${j}`);
+        if (!lily && rs !== null && X.p[k * 5 + 1] < rs) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} in a river at ${i},${j}`);
+        const q0 = w.levelAt(i, j), q1 = w.levelAt(i + 1, j), q2 = w.levelAt(i, j + 1), q3 = w.levelAt(i + 1, j + 1);
+        if (!lily && Math.max(Math.abs(q0 - q1), Math.abs(q0 - q2), Math.abs(q3 - q1), Math.abs(q3 - q2)) > CLIFF_LEVELS) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} on a cliff at ${i},${j}`);
       }
     }
   }
@@ -301,7 +351,7 @@ if (hashes !== again) failures.push('two generations of the same seed differ');
 console.log(`terrain-gen check: ${SEEDS} seeds (tiny, small, large: ${OTHER_SIZE_SEEDS}) in ${(ms / 1000).toFixed(1)} s, cliff threshold ${CLIFF_LEVELS} levels`);
 console.log(`lakes in the playing areas ${lakeCount}, rivers reaching them ${riverCount} (${riverKm.toFixed(0)} km)`);
 console.log(`settlements ${settlementCount} (without road ${unlinked}, unreachable islands ${isolated}), road cells ${roadCount}, bridges ${bridgeCount} (${bridgeCells} cells), links not found ${roadFails}, routing ${(routeMs / 1000).toFixed(1)} s`);
-console.log(`Vegetation: ${vegChunks} chunks, ${vegItems} elements (${vegTrees} trees), JS = Rust`);
+console.log(`Vegetation: ${vegChunks} chunks, ${vegItems} elements (${vegTrees} trees), JS = Rust; farm fields ${fieldCount}`);
 console.log(`Rust engine: ${wasmCompared} heights, ${meshCompared} view nodes, ${tilesCompared} map tiles compared; roads of ${WASM_ROAD_SEEDS} seeds: JS ${(jsRouteMs / 1000).toFixed(1)} s, Rust ${(wasmRouteMs / 1000).toFixed(1)} s`);
 console.log(`level hashes  ${hashes}`);
 if (failures.length) {

@@ -1,6 +1,6 @@
 # Terv: vízparti díszek – stég, hajók, világítótorony
 
-> **Állapot:** javaslat, 2026-12-14, nincs jóváhagyva. A [`map-generation-plan.md`](./map-generation-plan.md) 6.2 fejezetéből vált ki (a projekt gazdájának döntése, 2026-12-14), hogy a terepgenerálás tanulmánya ezek nélkül hamarabb elkészüljön.
+> **Állapot:** a modellek elkészültek (2026-12-14); a mozgó hajók a nézetben még nincsenek. A [`map-generation-plan.md`](./map-generation-plan.md) 6.2 fejezetéből vált ki (a projekt gazdájának döntése, 2026-12-14), hogy a terepgenerálás tanulmánya ezek nélkül hamarabb elkészüljön.
 >
 > **Előfeltétel:** a terepgenerálás tanulmánya elfogadva, a víz (tenger, tavak, folyók) a játékban van.
 >
@@ -41,6 +41,14 @@ A mozgó díszek (M8–M10) csak a megjelenítés részei, a szimulációban nin
   - **M11-a:** a `Beacon_Light` megvan;
   - **M11-b:** 4000 háromszög alatt.
 
+
+**Kész (2026-12-14), a fentieken túl a projekt gazdájának kérésére:**
+- `sailboat-small`: 4,6 m-es vitorlás dingi (uszony, kormányrúd, fő- és orrvitorla), 456 háromszög;
+- `fishing-barge`: 12 m-es halászbárka (elöl kormányállás, kitámasztó rudak, hátul A-keret és hálódob, ládák, bóják), 1271 háromszög;
+- `river-boat`: 26 m-es folyami utasszállító (nagy ablakos szalon, ponyvás felső fedélzet, kormányállás, `Smoke_Exhaust`), 1523 háromszög;
+- `passenger-ship`: 50 m-es, háromszintes utasszállító (sétányok korláttal, napozófedélzet, kormányállás, `Smoke_Funnel_1`, mentőtutajok és -csónakok), 3993 háromszög.
+
+A hajók (M8–M10 és a fenti négy) részletesebbek lettek: vízvonal-csík, mellvéd, korlátok, ablaksorok, mentőöv, horgony, domború vitorlák. A teherhajó kéménye gépházon áll. Mind egy közös szkriptből épül (`assets/models/jetty/scripts/jetty.py`, másolatai csak a `SLUG` sorban térnek el). A stég és a világítótorony a terepgenerálás tanulmányában szórva megjelenik (K7); a hajók mozgó díszként még nincsenek bekötve.
 
 ## 3. Prioritás
 

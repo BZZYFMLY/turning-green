@@ -146,8 +146,8 @@ export function wasmRoadAdd(handle, link) {
 export function wasmNodeArrays(handle, i0, j0, cells) {
   const ptr = ex.node_arrays(handle, i0, j0, cells);
   const n = 1221 * 3;   // (QUADS + 1)² + 4 (QUADS + 1) vertices, 3 floats each
-  const all = new Float32Array(ex.memory.buffer, ptr, n * 3);
-  return { pos: all.slice(0, n), nor: all.slice(n, 2 * n), col: all.slice(2 * n, 3 * n) };
+  const all = new Float32Array(ex.memory.buffer, ptr, n * 3 + n / 3);
+  return { pos: all.slice(0, n), nor: all.slice(n, 2 * n), col: all.slice(2 * n, 3 * n), rock: all.slice(3 * n) };
 }
 
 /** The road cells in Rust: how many, a cell's corners (or null), the cells in a rectangle. */

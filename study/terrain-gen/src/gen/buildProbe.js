@@ -2,6 +2,7 @@
 // on which base level, with how much earthwork, at what price and how many CO₂ points. Pure and deterministic (whole
 // numbers only): the game's canPlace will use the same rules (plan 8.).
 import { CELL, CLIFF_LEVELS } from './terrain.js';
+import { overlapsBox } from './fields.js';
 
 /** $ per earthwork unit (one corner 1 m off the base level, about 25 m³); approved 2026-12-14, BALANCE.earthworkCostPerUnit later */
 export const EARTHWORK_COST = 4;
@@ -61,5 +62,7 @@ export function buildProbe(world, i, j, w, d) {
   if (high - low > limit) reasons.push(`túl nagy szintkülönbség: ${high - low} > ${limit}`);
   if (world.settlements.settlementsIn(i, j, w, d).length) reasons.push('település');
   if (world.settlements.roadsIn(i, j, w, d).length) reasons.push('út');
+  // a farm field (fields.js): its rectangle, not the cells under its edge
+  if (world.fields && world.fields.fieldsIn(i * CELL, j * CELL, (i + w) * CELL, (j + d) * CELL).some((f) => overlapsBox(f, i * CELL, j * CELL, (i + w) * CELL, (j + d) * CELL))) reasons.push('mezőgazdasági terület');
   return { i, j, w, d, base, units, cost: units * EARTHWORK_COST, co2: units * EARTHWORK_CO2, low, high, limit, reasons };
 }

@@ -53,7 +53,7 @@ npm run build
   20 m lattice with the other smooth layers.
 - A mountain 2–6 km from every home: where the seed gave none, a mountain group is added (on a crowded coast it rises
   from the shallow sea as a mountainous island).
-- The **guarantee zone** around the 8 actual homes (600 m): land, gentle, no cliff; mountains stay 2 km away.
+- The **guarantee zone** around the 8 actual homes (600 m; its edge irregular, ±200 m by a 500 m noise, so it is no circle and is sure only to 400 m): land, gentle, no cliff; mountains stay 2 km away.
 - Landscape colours, rock on steep slopes, the snow line in the shader with a winter slider (seasonal snow line).
 - Tuning sliders, SAVE (writes `src/gen/config.js` and the game's `game/src/config/mapgen.js` together; `npm run check` fails if they differ), measurements over the map area (sea, land, mountains, landscape types, highest point, the
   nearest mountain from every home, FPS, node building time).
@@ -125,29 +125,66 @@ npm run build
   end the bridge head and every 4th deck cell a pier (footing in the bed, 1 m shafts up to the cap). Under a bridge the
   view does not fill the river (no embankment on river water). `npm run check` counts them and checks the deck.
 - The 2D map cannot be zoomed out or panned past the generated map (the playing area and its 1 km rim).
-- Vegetation (plan 4.4, 6.4; models `veg-broadleaf`, `veg-conifer`, `veg-bush`, `veg-ground`, `veg-rock`: 34 variants,
-  LOD0 + LOD1, the broadleaf trees also leafless; `veg-rock` has mountain blocks and 9–16 m rock columns too): `vegAt` gives the class of a cell from the landscape type, the
+- Vegetation (plan 4.4, 6.4; all 11 families: `veg-broadleaf`, `veg-conifer`, `veg-solitary`, `veg-dead`, `veg-bush`,
+  `veg-steppe`, `veg-wetland`, `veg-ground`, `veg-rock`, `veg-alpine`, `veg-shore`: 56 variants, LOD0 + LOD1 (small
+  ones LOD0 only), the broadleaf and lone field trees also leafless; `veg-rock` has mountain blocks and 9–16 m rock
+  columns too): `vegAt` gives the class of a cell from the landscape type, the
   moisture, the slope and a forest patch noise (groves and clearings at 700 m, a ragged edge at 160 m); no vegetation
   in water, on cliffs, on snow or within 12 cells of a home. The view (`src/vegLayer.js`) scatters per chunk from the
   chunk's hash (trees, bushes, ground cover, rocks by a table of landscape type × class; jittered, any yaw, ±20%
   size, smaller trees at forest edges), never on a road, next to one or in a settlement. One `InstancedMesh` per
   variant and step: LOD0 within 300 m of the camera, LOD1 (trees, big rocks, bushes to 600 m) to 1200 m. The chunks
   of a new road are scattered again. `npm run check` compares JS and Rust and checks the forbidden places.
-  - Small flower meadows (patches of a 250 m noise on open ground); blocks on the rocky mountain sides, on cliffs and
-    in the high conifer belt, rock columns in groups (a 400 m noise).
-  - Beyond the LOD1 step a merged canopy per 640 m tile (40 m tree-mass blocks over the wooded cells) to 4 km. The
+  - Lone field trees (wild pear, acacia, mulberry) on open meadow and steppe; dead wood (snags, fallen logs, stumps)
+    in the woods; thorn bushes, blackthorn, feather grass and wormwood on the dry steppe; reeds, sedge, cattails and
+    willow shrubs on the river and lake banks, water lilies on the lakes' edges (on the surface); dwarf pine shrubs,
+    rock shrubs and alpine tussocks near the snow line; driftwood, pebbles and dune grass on the beaches.
+  - Small flower meadows (patches of a 250 m noise on open ground): a flower carpet draped over them (one mesh per
+    chunk on the levels, transparent but for its flowers, which the shader draws as dots thinning out to the
+    meadow's edge, a faint wash of their colour from afar; to 150 m beyond the near step, not in winter, not within
+    3 cells of a road), with fewer single flower tufts on it; blocks on the rocky mountain sides, at the foot of
+    the cliff walls and in the high conifer belt, rock columns in groups (a 400 m noise). Nothing on a cliff cell: at
+    a wall's foot (3 cliff cells in the 5 × 5 around, one 4 m above) its scree: more rocks and boulders, fewer plants.
+  - Beyond the LOD1 step a merged canopy per 640 m tile to 4 km: low-poly, smooth-shaded crowns (round over the
+    broadleaf woods, cones over the conifers), one or two per wooded 20 m spot, fewer on the lower quality levels. The
     steps change over by dithering (complementary screen-door pixels), so nothing pops.
   - The terrain colour goes over to a forest floor under the woods (the same patch noise, in JS and Rust).
+  - The set pieces (6.2, 6.3): `reeds` (a reed bed with its pool) on flat banks, `shore-rocks` on the beaches,
+    `rock-outcrop-a` / `-b` on the rocky mountain sides, `boulder-cluster` at the foot of the walls and on rocky
+    ground; at most one a cell, none within 3 cells of a road or a settlement, placed 0.3 m low (their ground level,
+    K6).
+  - Waterside pieces (plans/map-water-decor-plan.md): a `jetty` (with its rowboat) on low flat land 2–3 cells from a
+    lake or the sea, built out over the water at its surface and turned to it; a `lighthouse` on the sea's shore.
+  - Farm fields (`gen/fields.js`, decision 2026-12-14): rectangles of 200 × 100 to 500 × 200 m beside the roads, their
+    long side along the road (its direction: the main axis of the road cells around an anchor, snapped to 0°, 45°,
+    90° or 135°), 16 m from its middle; on dry, gentle land clear of roads, settlements and the homes (700 m), never
+    overlapping. At most one a 450 m tile, with the chance of the "Szántóföldek gyakorisága" slider (config
+    `fieldChance`). They come from the seed and the routed roads (a road arriving re-lays the fields near it). The view
+    draws the field's ground (rows of the crop in a shader, a headland) and the `veg-crops` patches on it (4 × 4 m of
+    rows: wheat, corn, lettuce, sunflower, rapeseed, potato; a ploughed field has none) to 105 m in detail and to
+    360 m as plain rows; no other vegetation on a field, harvested in winter. **Not buildable**: the build probe says
+    "mezőgazdasági terület".
+  - Winter: snow on the vegetation's surfaces facing up (the conifers' tiers, rocks, the canopy), in clumps so the
+    green shows through, growing with the "Hó (tél)" slider.
   - "Növényzet" select: high / medium / low (shorter steps, fewer elements; for a Chromebook) / off. "Hó (tél)" ≥ 0.5:
     leafless broadleaf trees, no ground cover.
   - All of it comes from the seed (and the roads, which come from the seed too): every player sees the same plants
     and rocks. The simulation reads only `vegAt`.
 
+- **Cliff walls** (plan 4.5): a corner more than 4 levels per cell from a neighbour is a cliff corner; with at least
+  8 of them in the 5 × 5 around it, it is a wall (`meshBuild.js cliffMarks`, the same in Rust). The terrain shader
+  draws every steep face on and next to a wall as layered rock: 1–3 m bands in the rock's shades, gently dipping, a
+  dark seam between bands, some iron-stained layers, with the face normal (a sharp rim and sharp facets, no
+  smoothing). Below a wall the ground is scree-coloured. The small fragments (fewer cliff corners around) are drawn as
+  the steep rocky slope around them, not as a wall ("no stone dots"); their cells stay unbuildable (more than 4
+  levels), the levels are not changed. Limits: the walls follow the 5 m corner grid, so a diagonal wall's foot is
+  stepped (softened by blending on the face slope), and a wall over a few cells reads as a steep (40–60°) layered
+  slope rather than a vertical face.
+
 ## Not yet (next milestones)
 
-1. Rivers: method B of plan 4.2; the river arm through the big cities (city-300-b has RiverPort_W/E for it); later a
-   river runs in the canyons.
-2. Cliff walls as layered rock faces (plan 4.5); the cliff threshold is already used for the colours and the checks.
-3. Bridges over valleys (today only over rivers) and tunnels (plan 4.6).
-4. Vegetation: snow on the conifers in winter; the scatter in Rust (`vegetation.js` → terrain-wasm) if profiling in
+1. Rivers: the river arm through the big cities (city-300-b has RiverPort_W/E for it); later a river runs in the
+   canyons. (The method is decided: A, the river graph of today; method B of plan 4.2 is not built, 2026-12-14.)
+2. Bridges over valleys (today only over rivers) and tunnels (plan 4.6).
+3. Vegetation: the scatter in Rust (`vegetation.js` → terrain-wasm) if profiling in
    the game asks for it (today 2–4 ms per 32 × 32-cell chunk in JS).

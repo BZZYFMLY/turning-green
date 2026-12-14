@@ -8,6 +8,7 @@ import { smoothstep } from './noise.js';
 import { CONFIG } from './config.js';
 import { wasmBlock, wasmWorldRaw, wasmShareBlocks } from './wasm.js';
 import { attachSharedLevels } from './sharedLevels.js';
+import { createFields } from './fields.js';
 
 /**
  * @param {number} seed
@@ -118,8 +119,11 @@ export function createWorld(seed, cfg = CONFIG, size = 'medium', engine = 'js') 
   const levelOne = (i, j) => Math.floor(rawAt(i * CELL, j * CELL) + 0.5);
   /** Whether a corner is under water (sea or lake), with the world's levels. */
   const isWater = (i, j) => t.isWater(i, j, levelAt(i, j));
-  return { ...t, terrain: t, settlements, rawAt, rawApprox, levelAt, levelsIn, levelOne, heightAt, isWater, shareLevels,
-    /** @type {any} the shared store's description, when the page made one (main.js) */ sharedLevels: null };
+  const world = { ...t, terrain: t, settlements, rawAt, rawApprox, levelAt, levelsIn, levelOne, heightAt, isWater, shareLevels,
+    /** @type {any} the shared store's description, when the page made one (main.js) */ sharedLevels: null,
+    /** @type {any} the farm fields along the roads (fields.js): not buildable, the crops on them */ fields: null };
+  world.fields = createFields(world);
+  return world;
 }
 
 /** @typedef {ReturnType<typeof createWorld>} World */

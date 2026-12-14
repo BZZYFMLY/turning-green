@@ -36,5 +36,6 @@ export const MAPGEN = {
   "lakeMaxSize": 700,
   "canyonDepth": 70,
   "riverChance": 0.5,
-  "riverSourceMin": 250
+  "riverSourceMin": 250,
+  "fieldChance": 0.85
 };

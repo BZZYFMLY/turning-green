@@ -14,6 +14,8 @@ import { createRivers } from './rivers.js';
 export const CELL = 5;
 /** Two neighbouring corners further apart than this many levels make a cliff (4.1, 4.5). */
 export const CLIFF_LEVELS = 4;
+/** metres: how far the guarantee zone's edge strays from its circle, either way (the flat core is sure to reach homeZone − this) */
+export const HOME_WARP = 200;
 const LAKE_REGION = 4000;   // metres: at most one lake in a square of this side
 export const LAKE_DAM = 80;          // metres (in lake distance): the rim kept at least 1 m above the water around a lake
 export const LAKE_FALL = 150;        // metres: beyond the rim, the ground held up falls back to the terrain over this
@@ -435,7 +437,10 @@ export function createTerrain(seed, cfg = CONFIG, size = 'medium', engine = 'js'
     const top = cfg.maxPeak * 0.85;
     if (h > top) { const u = (h - top) / (cfg.maxPeak - top); h = top + (cfg.maxPeak - top) * (u / (1 + u)); }
     // the guarantee zone around every home (4.2): land, gentle, no cliff
-    const { d, k } = nearestHome(x, z);
+    // its edge is irregular (decision 2026-12-14): the distance is warped by ±HOME_WARP with a 500 m noise, so the zone
+    // is no circle; the flat core is sure to reach homeZone − HOME_WARP
+    const nh = nearestHome(x, z), k = nh.k;
+    const d = nh.d + Math.min(HOME_WARP, Math.max(-HOME_WARP, (fbm(seed + 63, x / 500, z / 500, 2) - 0.5) * 4 * HOME_WARP));
     if (d < cfg.homeZone + cfg.homeBand) {
       const w = smoothstep(cfg.homeZone, cfg.homeZone + cfg.homeBand, d);
       // the zone follows the large-scale land height (no hills, no mountains), so it has no visible rim

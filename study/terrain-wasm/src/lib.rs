@@ -263,10 +263,11 @@ pub extern "C" fn road_add(h: u32, n: u32, pa_dir: i32, pb_dir: i32) {
 }
 
 /// The arrays of a 3D view node (meshBuild.js buildNodeArrays): pos, nor, col one after the other (3 × 1221 × 3 f32),
+/// then rock (1221 f32),
 /// with the pads of the world's settlements near it.
 #[no_mangle]
 pub extern "C" fn node_arrays(h: u32, i0: i32, j0: i32, cells: i32) -> *const f32 {
-    let m = (cells as i64) / mesh::QUADS + world::PAD_EDGE + 1;
+    let m = 4 * (cells as i64) / mesh::QUADS + world::PAD_EDGE + 1;   // (the node samples 4 corners around it)
     let pads = with_world(h, |t, sm| sm.pads_near(t, i0 as i64 - m, j0 as i64 - m, cells as i64 + 2 * m, cells as i64 + 2 * m));
     OUT32.with(|o| {
         let mut o = o.borrow_mut();

@@ -41,6 +41,7 @@ const SLIDERS = [
   ['canyonDepth', 'Kanyonok mélysége (m, a teraszos vidéken)', 0, 200, 5],
   ['riverChance', 'Folyóforrások esélye (3 km-enként)', 0, 1, 0.05],
   ['riverSourceMin', 'Forrás legalacsonyabb pontja (m)', 100, 600, 10],
+  ['fieldChance', 'Szántóföldek gyakorisága (450 m-enként, út mentén)', 0, 1, 0.05],
 ];
 
 const $ = (id) => document.getElementById(id);

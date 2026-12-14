@@ -15,6 +15,12 @@ pub const QUADS: i64 = 32;
 const GRADE_SLOPE: f64 = 1.0;
 const PAD_EDGE: f64 = 10.0;
 const CLIFF_LEVELS: f64 = 4.0;
+/// meshBuild.js MARGIN, WALL_MIN, FOOT_MIN, SCREE, SCREE_MIX
+const MARGIN: i64 = 4;
+const WALL_MIN: i32 = 8;
+const FOOT_MIN: i32 = 6;
+const SCREE: [f64; 3] = [146.0, 138.0, 124.0];
+const SCREE_MIX: f64 = 0.5;
 const DX: [i64; 4] = [0, 1, 0, -1];
 const DZ: [i64; 4] = [-1, 0, 1, 0];
 
@@ -227,17 +233,77 @@ pub fn lake_at(t: &mut Terrain, x: f64, z: f64, buf: &mut Vec<Lake>) -> Option<L
     buf.iter().find(|l| t.lake_s(l, x, z) < 1.0).copied()
 }
 
-/// pos, nor, col of a node (meshBuild.js buildNodeArrays), one after the other in `out`.
+/// meshBuild.js cliffMarks: the cliff, wall, foot and rock marks of the corners -3..n+3 (n + 7 per row).
+fn cliff_marks(raw: &[f32], nn: i64, n: i64, step: i64) -> (Vec<u8>, Vec<u8>, Vec<u8>, Vec<f32>) {
+    let w = n + 7;
+    let lv = |a: i64, b: i64| (raw[((b + MARGIN) * nn + (a + MARGIN)) as usize] as f64 + 0.5).floor();
+    let mut cliff = vec![0u8; (w * w) as usize];
+    let mut wall = vec![0u8; (w * w) as usize];
+    let mut foot = vec![0u8; (w * w) as usize];
+    let mut rock = vec![0f32; (w * w) as usize];
+    for b in -3..=n + 3 {
+        for a in -3..=n + 3 {
+            let l = lv(a, b);
+            let s = (lv(a + 1, b) - l).abs().max((lv(a - 1, b) - l).abs()).max((lv(a, b + 1) - l).abs()).max((lv(a, b - 1) - l).abs()) / step as f64;
+            if s > CLIFF_LEVELS {
+                cliff[((b + 3) * w + (a + 3)) as usize] = 1;
+            }
+        }
+    }
+    for b in -1..=n + 1 {
+        for a in -1..=n + 1 {
+            let m = (b + 3) * w + (a + 3);
+            let l = lv(a, b);
+            let mut cnt = 0;
+            let mut above = false;
+            for db in -2..=2 {
+                for da in -2..=2 {
+                    if cliff[(m + db * w + da) as usize] == 0 {
+                        continue;
+                    }
+                    cnt += 1;
+                    if lv(a + da, b + db) >= l + 3.0 {
+                        above = true;
+                    }
+                }
+            }
+            if cliff[m as usize] != 0 {
+                wall[m as usize] = (cnt >= WALL_MIN) as u8;
+            } else {
+                foot[m as usize] = (cnt >= FOOT_MIN && above) as u8;
+            }
+        }
+    }
+    for b in 0..=n {
+        for a in 0..=n {
+            let m = (b + 3) * w + (a + 3);
+            if wall[m as usize] != 0 {
+                rock[m as usize] = 1.0;
+                continue;
+            }
+            for db in -1..=1 {
+                for da in -1..=1 {
+                    if wall[(m + db * w + da) as usize] != 0 {
+                        rock[m as usize] = 0.5;
+                    }
+                }
+            }
+        }
+    }
+    (cliff, wall, foot, rock)
+}
+
+/// pos, nor, col, rock of a node (meshBuild.js buildNodeArrays), one after the other in `out`.
 pub fn node_arrays(t: &mut Terrain, roads: &Roads, pads: &[Pad], i0: i64, j0: i64, cells: i64, out: &mut Vec<f32>) {
     let step = cells / QUADS;
     let n = QUADS;
-    let nn = n + 3;
+    let nn = n + 1 + 2 * MARGIN;
     let span = (step as f64) * CELL;
     let mut raw = vec![0f32; (nn * nn) as usize];
     for b in 0..nn {
         for a in 0..nn {
-            let x = ((i0 + (a - 1) * step) as f64) * CELL;
-            let z = ((j0 + (b - 1) * step) as f64) * CELL;
+            let x = ((i0 + (a - MARGIN) * step) as f64) * CELL;
+            let z = ((j0 + (b - MARGIN) * step) as f64) * CELL;
             let h = if step <= 4 { t.raw_at(x, z) } else { t.raw_approx(x, z) };
             raw[(b * nn + a) as usize] = pad_blend(x, z, h, pads) as f32;
         }
@@ -246,10 +312,12 @@ pub fn node_arrays(t: &mut Terrain, roads: &Roads, pads: &[Pad], i0: i64, j0: i6
     let v_n = (n + 1) * (n + 1);
     let s_n = 4 * (n + 1);
     let total = ((v_n + s_n) * 3) as usize;
+    let (cliff, wall, foot, rock_m) = cliff_marks(&raw, nn, n, step);
     out.clear();
-    out.resize(total * 3, 0.0);
+    out.resize(total * 3 + (v_n + s_n) as usize, 0.0);
     let (pos, rest) = out.split_at_mut(total);
-    let (nor, col) = rest.split_at_mut(total);
+    let (nor, rest) = rest.split_at_mut(total);
+    let (col, rock) = rest.split_at_mut(total);
     let lakes_here = t.lakes_in(i0 as f64 * CELL, j0 as f64 * CELL, (i0 + cells) as f64 * CELL, (j0 + cells) as f64 * CELL);
     let rivers_here = t.any_river_in(i0 as f64 * CELL, j0 as f64 * CELL, (i0 + cells) as f64 * CELL, (j0 + cells) as f64 * CELL);
     let graded = step <= 2 && !roads.is_empty();
@@ -257,7 +325,7 @@ pub fn node_arrays(t: &mut Terrain, roads: &Roads, pads: &[Pad], i0: i64, j0: i6
     let seed = t.seed;
     for b in 0..=n {
         for a in 0..=n {
-            let idx = (b + 1) * nn + (a + 1);
+            let idx = (b + MARGIN) * nn + (a + MARGIN);
             let v = (b * (n + 1) + a) as usize;
             let level = lv(&raw, idx);
             let (x, z) = (((i0 + a * step) as f64) * CELL, ((j0 + b * step) as f64) * CELL);
@@ -285,8 +353,13 @@ pub fn node_arrays(t: &mut Terrain, roads: &Roads, pads: &[Pad], i0: i64, j0: i6
             nor[v * 3] = (-hx * il) as f32;
             nor[v * 3 + 1] = il as f32;
             nor[v * 3 + 2] = (-hz * il) as f32;
-            let steep = (lv(&raw, idx + 1) - level).abs().max((lv(&raw, idx - 1) - level).abs())
+            let mut steep = (lv(&raw, idx + 1) - level).abs().max((lv(&raw, idx - 1) - level).abs())
                 .max((lv(&raw, idx + nn) - level).abs()).max((lv(&raw, idx - nn) - level).abs()) / step as f64;
+            // a cliff fragment is drawn as the steep rocky slope around it
+            let m = ((b + 3) * (n + 7) + (a + 3)) as usize;
+            if cliff[m] != 0 && wall[m] == 0 {
+                steep = CLIFF_LEVELS;
+            }
             let (gi, gj) = (i0 + a * step, j0 + b * step);
             let moisture = fbm(seed.wrapping_add(51), gi as f64 * CELL / 5200.0, gj as f64 * CELL / 5200.0, 3);
             let bi = biome_ix(if in_lake { 0.0 } else { level }, steep, moisture, f64::INFINITY);
@@ -295,9 +368,17 @@ pub fn node_arrays(t: &mut Terrain, roads: &Roads, pads: &[Pad], i0: i64, j0: i6
             // the forest floor under the vegetation (vegetation.js forestClass)
             let ft = FLOOR_TINT[forest_class(seed, gi as f64 * CELL, gj as f64 * CELL, bi, moisture)];
             let fc = if bi == 5 { FLOOR_CONIFER } else { FLOOR_OTHER };
-            col[v * 3] = ((c[0] + (fc[0] - c[0]) * ft) * k) as f32;
-            col[v * 3 + 1] = ((c[1] + (fc[1] - c[1]) * ft) * k) as f32;
-            col[v * 3 + 2] = ((c[2] + (fc[2] - c[2]) * ft) * k) as f32;
+            let mut rgb = [c[0] + (fc[0] - c[0]) * ft, c[1] + (fc[1] - c[1]) * ft, c[2] + (fc[2] - c[2]) * ft];
+            // scree at the foot of a wall
+            if foot[m] != 0 && !in_lake && level > 0.0 {
+                for q in 0..3 {
+                    rgb[q] += (SCREE[q] - rgb[q]) * SCREE_MIX;
+                }
+            }
+            col[v * 3] = (rgb[0] * k) as f32;
+            col[v * 3 + 1] = (rgb[1] * k) as f32;
+            col[v * 3 + 2] = (rgb[2] * k) as f32;
+            rock[v] = if in_lake { 0.0 } else { rock_m[m] };
         }
     }
     // the skirts: every edge vertex again, lowered
@@ -317,5 +398,6 @@ pub fn node_arrays(t: &mut Terrain, roads: &Roads, pads: &[Pad], i0: i64, j0: i6
             nor[v + q] = nor[s + q];
             col[v + q] = col[s + q];
         }
+        rock[v_n as usize + e] = rock[src as usize];
     }
 }

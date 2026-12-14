@@ -28,8 +28,8 @@ async function handle(m) {
   }
   if (m.build) {
     const t0 = performance.now();
-    const { pos, nor, col } = buildNodeArrays(world, m.i0, m.j0, m.cells);
-    postMessage({ key, id: m.id, pos, nor, col, ms: performance.now() - t0 }, [pos.buffer, nor.buffer, col.buffer]);
+    const { pos, nor, col, rock } = buildNodeArrays(world, m.i0, m.j0, m.cells);
+    postMessage({ key, id: m.id, pos, nor, col, rock, ms: performance.now() - t0 }, [pos.buffer, nor.buffer, col.buffer, rock.buffer]);
   }
   if (m.tile) {
     const a = computeTileArrays(world, m.mpp, m.tx, m.tz);

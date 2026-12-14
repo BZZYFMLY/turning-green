@@ -58,12 +58,36 @@ export class TerrainView {
     this.material.onBeforeCompile = (sh) => {
       sh.uniforms.uSnowLine = this.snowLine;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying float vWY;\nvarying float vNY;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;\nvNY = normal.y;');
+        .replace('#include <common>', '#include <common>\nattribute float rock;\nvarying float vRock;\nvarying vec3 vWPos;\nvarying float vNY;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvNY = normal.y;\nvRock = rock;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uSnowLine;\nvarying float vWY;\nvarying float vNY;')
+        .replace('#include <common>', `#include <common>
+          uniform float uSnowLine;
+          varying float vRock;
+          varying vec3 vWPos;
+          varying float vNY;
+          float rh1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+          float rvn(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(rh1(i), rh1(i + 1.0), f); }
+          // the strata of a cliff wall (4.5): bands 1–3 m thick in the shades of the rock, gently dipping, with a dark
+          // seam where one band meets the next
+          float rBand(float t) { return floor(rvn(t * 0.32) * 4.0); }
+          vec3 rStrata(vec3 p) {
+            float t = p.y + 1.6 * sin(p.x * 0.011 + p.z * 0.007) + 0.7 * sin(p.z * 0.023 - p.x * 0.017);
+            float b = rBand(t);
+            vec3 c = mix(vec3(0.27, 0.25, 0.23), vec3(0.56, 0.52, 0.47), b / 3.0);
+            if (rh1(floor(t * 0.32) + 7.0) > 0.7) c *= vec3(1.08, 0.97, 0.88);   // a warmer, iron-stained layer
+            if (rBand(t + 0.22) != b) c *= 0.72;
+            c *= 0.9 + 0.12 * rh1(floor(p.x * 0.8) * 7.1 + floor(p.z * 0.8) * 3.7 + floor(t * 1.5));
+            return c;
+          }`)
+        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+          // on and next to a wall: the face normal, so the rim and the wall's facets are sharp, not smoothed
+          if (vRock > 0.02) normal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          float snowAmt = smoothstep(uSnowLine - 18.0, uSnowLine + 18.0, vWY) * smoothstep(0.62, 0.8, vNY);
+          vec3 rfn = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+          float wallAmt = step(0.02, vRock) * (1.0 - smoothstep(0.7, 0.95, abs(rfn.y)));
+          if (wallAmt > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, rStrata(vWPos), wallAmt);
+          float snowAmt = smoothstep(uSnowLine - 18.0, uSnowLine + 18.0, vWPos.y) * smoothstep(0.62, 0.8, vNY) * (1.0 - wallAmt);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.98), snowAmt);`);
     };
 
@@ -312,11 +336,12 @@ export class TerrainView {
   }
 
   /** A node's mesh from the arrays a mesh worker built. */
-  nodeMesh(i0, j0, pos, nor, col) {
+  nodeMesh(i0, j0, pos, nor, col, rock) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('rock', new THREE.BufferAttribute(rock, 1));   // 1 on a cliff wall (meshBuild.js cliffMarks)
     g.setIndex(new THREE.BufferAttribute(this.index.slice(), 1));
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, this.material);
@@ -333,7 +358,7 @@ export class TerrainView {
     this.pending.delete(nodeKey);
     this.buildTimes.push(m.ms);
     if (this.buildTimes.length > 120) this.buildTimes.shift();
-    const mesh = this.nodeMesh(p.i0, p.j0, m.pos, m.nor, m.col);
+    const mesh = this.nodeMesh(p.i0, p.j0, m.pos, m.nor, m.col, m.rock);
     mesh.visible = false;
     this.terrainRoot.add(mesh);
     this.nodes.set(nodeKey, { mesh, used: this.frame });

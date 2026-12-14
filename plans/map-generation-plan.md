@@ -9,7 +9,7 @@
 >
 > **Döntések (a projekt gazdája, 2026-12-14):**
 > - 1 szint = 1 m, az utak legnagyobb emelkedője 20% (egy szint cellánként), 10%-os változat nincs (4.1, 4.3);
-> - a folyókra a tanulmány két módszert próbál ki, és a projekt gazdája választ (4.2);
+> - folyók: a mostani rendszer, az A módszer (folyógráf) marad, a projekt gazdájának tetszik (eldöntve, 2026-12-14; 4.2);
 > - hegyek: 600–800 m-es csúcsok, hosszú vonulatok és hegycsoportok is, a szárazföld 15–20%-a hegyvidék, hegy minden kezdőhelytől 2–6 km-re, sziklafal 4 m-es ugrás fölött réteges kőfalként, ritka fennsíkok és kanyonok, utak hágókon át (4.5);
 > - alapozás: kiegyenlített szint, a földmunka pénzbe kerül és kis terhelést ad a természetnek, a tiltási határ az épület méretétől függ (4.3);
 > - az alagút egy későbbi fázisban jön; most az utak hágókon át vezetnek, de a terep, az úthálózat és a mentés úgy készül, hogy az alagút később könnyen beépíthető legyen (4.6);
@@ -70,7 +70,7 @@ Egyhangú, mert:
 **Pálya:**
 - **seed** mező (és véletlen-gomb), ugyanaz a seed mindig ugyanazt a pályát adja;
 - **valódi terep** szintezett sarokmagassággal (4.1), simított megjelenítéssel, tájegység szerinti színekkel, kővel a meredeken, hóval a csúcsokon;
-- **víz:** tenger, part, nagy tavak, folyók völggyel, a lépcsőzetes folyószalag kis zuhatagokkal; a folyók két módszerrel (4.2), egy kapcsolóval váltva;
+- **víz:** tenger, part, nagy tavak, folyók völggyel, a lépcsőzetes folyószalag kis zuhatagokkal; a folyók az A módszerrel (folyógráf, 4.2; eldöntve 2026-12-14);
 - **települések:** mind a 10 meglévő modell (falu, városka, város), sík vagy szintbe hozott helyen, a parthoz és folyóhoz vonzódva;
 - **úthálózat** a terepen: emelkedők, bevágás, töltés, híd, szerpentin. Az utak a meglévő `road-*` elemekből épülnek, a lejtőn a terephez hajlítva (4.3);
 - **növényzet:** a növényzet-osztályok térképe (2D-nézetben színezve), az elemkészlet szórása tájegységenként, a három LOD-lépcső (kapcsolóval mutatva, melyik elem melyik lépcsőn van), a 6.4 elemei, ahol még nincs kész, helyettesítővel (4.4);
@@ -78,7 +78,7 @@ Egyhangú, mert:
 - **építés-próba:** egy kattintás a terepen megmutatja, hogy oda építhető-e egy választott épület. Ha igen, mi az alapszint, mennyi a földmunka, mennyibe kerülne, és mekkora terhelést adna a természetnek (4.3); ha nem, miért (víz, sziklafal, a tiltási határ fölötti szintkülönbség).
 
 **Nézetek:**
-- **Folyómódszer** (4.2): kapcsoló az A (folyógráf) és a B (zajvonal + javítás) között, ugyanarra a seedre, hogy a kettő összevethető legyen.
+- **Folyómódszer** (4.2): nincs kapcsoló, mert a projekt gazdája a mostani A módszert (folyógráf) fogadta el (2026-12-14), a B nem készül el.
 - **3D-nézet:** a játék kamerájához hasonló, forgatható és nagyítható, a terep fölött maradó kamera, végtelen pályán bejárható (chunkonként generálva).
 - **2D-térkép:** felülnézet több km-re, szintvonalakkal, vízzel, tájegységekkel, településekkel, utakkal, kezdőhelyekkel; kattintásra a 3D-nézet odaugrik.
 
@@ -101,6 +101,7 @@ Egyhangú, mert:
 
 **Önellenőrzés** (`npm run check` a studyban, 100 seedre). Ugyanazokat a szabályokat ellenőrzi, amelyeket később a játék `simulate` tesztje is:
 - mind a 8 tényleges kezdőhely garanciazónája szárazföld, víz és szikla nélkül, enyhe lejtőkkel;
+- **szántóföldek az utak mentén** (döntés, 2026-12-14): 200 × 100 – 500 × 200 m-es táblák (búza, kukorica, saláta, napraforgó, repce, krumpli, szántás) az utak mellett, hosszanti oldalukkal az úttal párhuzamosan (`fields.js`, gyakoriságuk a `fieldChance` csúszka). A táblán modellezett termés áll (`veg-crops`, 4 × 4 m-es sorfoltok), más növényzet nincs, és **nem lehet rá építeni** (az építési próba elutasítja);
 - semmi nem áll vízen vagy sziklán;
 - minden folyószakasz a torkolat felé nem emelkedik, és minden folyó tengerbe vagy tóba ér;
 - minden tónak egy vízszintje van, a több chunkon átnyúlóknak is;
@@ -122,7 +123,7 @@ Egyhangú, mert:
 
 1. Tetszőleges seedre változatos, szép pálya: tenger, part, tó, folyó, völgy, hegyvonulat, dombvidék és síkság is előfordul néhány km-en belül; nincs feltűnő ismétlődés.
 2. **Hegyek:** minden kezdőhelyről látszik egy vonulat vagy hegycsoport; 15 km-en belül van legalább egy összefüggő, hágókkal tagolt lánc, réteges sziklafalakkal és hósapkával; elszórtan fennsík és kanyon is előfordul (4.5).
-3. A folyók folytonosak, lefelé folynak, és tengerbe vagy tóba érnek. A projekt gazdája a két folyómódszer (4.2) közül választott.
+3. A folyók folytonosak, lefelé folynak, és tengerbe vagy tóba érnek. A folyómódszer eldőlt: A, a mostani folyórendszer (4.2, 2026-12-14).
 4. A települések hihető helyen vannak (sík, part, völgy), az utak hihetően vezetnek: emelkedővel, szerpentinnel, híddal, és nem mennek át vízen vagy sziklán.
 5. Minden, ami ma a pályán van (települések, utak, erdők, kis díszítések), megjelenik a terepen, a helyes magasságon, lebegés vagy beásódás nélkül.
 6. A kezdőhelyek környéke építhető, és az építés-próba ésszerű földmunkát mutat.
@@ -153,13 +154,13 @@ hegyláncok       (gerincvonalak, 4.5)  → hosszú vonulatok emelése, hágókk
 hegyvidékiség    (~5–10 km)   → síkság · dombvidék · hegyvidék (hegycsoportok)
 domborzat        (oktávok; hegyvidéken gerinces zaj) → alapmagasság és részletek
 teraszolás       (ritka maszk, 4.5)    → fennsík, letörés, kanyon
-folyóvölgy       (A vagy B módszer, lent)  → völgybe vágja a terepet
+folyóvölgy       (A módszer, lent)         → völgybe vágja a terepet
 tómedence        (medencék a síkságon)     → a tó szintje alá süllyeszt
 nedvesség        (~5 km)      → tájegység
 szint = egészre kerekítve; a tenger szintje 0
 ```
 
-- **Folyók: két módszer a tanulmányban** (döntés, 2026-12-14). Ugyanarra a seedre mindkettő elkészül, egy kapcsolóval váltható; a projekt gazdája a tanulmány elfogadásakor választ, a másik kikerül.
+- **Folyók: az A módszer** (eldöntve, 2026-12-14). A tanulmány mostani folyórendszere (A, durva folyógráf: források, mellékfolyók, tóba vagy tengerbe érő torkolat, völgy, hidak) a projekt gazdájának tetszik, ez marad. A B módszer nem készül el; leírása lent csak a döntés hátteréül marad meg.
   - **A: durva folyógráf.** 1–2 km-es durva rácson, átfedő régiókban, a seedből egy fa alakú hálózat épül: forrás a magasban, mellékfolyók, torkolat tengerbe vagy tóba. Minden csomópont a szomszédjai közül a torkolat felé vezetőbe folyik, így a meder sosem emelkedik. A terep a gráf vonalai mentén vájja ki a völgyet, a meder szintje a csomópontok között lineárisan csökken.
   - **B: zajvonal és javítás.** Egy warpolt zaj nulla-szintvonala a folyó, a meder szintje a kontinentalitásból jön. Ahol a vonal mentén a meder emelkedne, ott tó (gát mögötti medence) vagy zuhatag keletkezik; a zárt hurkokat és zsákutcákat a generátor kiszűri. Egyszerűbb, de mellékfolyó és forrás nincs benne.
   - Mindkettőnél: a folyó a torkolat felé nem emelkedik, és tengerbe vagy tóba ér (3.2 önellenőrzés).
@@ -273,7 +274,7 @@ szint = egészre kerekítve; a tenger szintje 0
   Egy cella magasságához a saját és a szomszédos lánc-régiók (3 × 3) láncai kellenek; a lánc a régióhatáron is folytonos, mert a régióján túl is a saját seedjéből számolható.
 - **Hegycsoportok és magányos csúcsok.** A hegyvidékiség zaja foltokban emel, gerinces zajjal; ezek kisebbek és kerekdedebbek, nincs irányuk.
 
-**Hegy a kezdőhelyek közelében** (jóváhagyva): minden tényleges kezdőhelytől **2–6 km-re** legyen legalább egy vonulat vagy hegycsoport, hogy az elejétől látsszon. Ha a seed szerint nincs ilyen, a generátor egy hegycsoportot tesz oda, a seedből választott irányba, szárazföldre. A garanciazónát (120 cella) nem érintheti. Ez a kezdőhelyekből számolható, amelyek csak a seedtől függenek.
+**Hegy a kezdőhelyek közelében** (jóváhagyva): minden tényleges kezdőhelytől **2–6 km-re** legyen legalább egy vonulat vagy hegycsoport, hogy az elejétől látsszon. Ha a seed szerint nincs ilyen, a generátor egy hegycsoportot tesz oda, a seedből választott irányba, szárazföldre. A garanciazónát (600 m, szabálytalan szélű, 4.5 vége) nem érintheti. Ez a kezdőhelyekből számolható, amelyek csak a seedtől függenek.
 
 **Sziklafal** (jóváhagyva: 4 m fölött, réteges kőfal):
 - Sziklafal az a cella, amelyben két szomszédos sarok különbsége több mint 4 szint (kb. 39° fölötti lejtő).
@@ -317,7 +318,7 @@ Az alagút nem része az első bevezetésnek, de a mostani munka nem zárhatja k
 
 - **Játéktér:** négyzet a kezdőhelyek 3 × 3-as rácsa körül (8 kezdőhely, a 9. rácshely üres, de a négyzethez tartozik). A széle a szélső rácshelyek közepétől a kezdőhely-távolság felére van (közepes méretnél 500 cella). **A kamera nem hagyhatja el**, a kezdőhelyek között szabadon mozoghat.
 - **Csak a játéktéren belül készül részletes világ:** szintek, települések, utak és (később) növényzet. Település csak teljes egészében a játéktéren belül jöhet létre, út nem lép ki belőle. Kívül a láthatárig csak durva terep-háttér látszik (a generátor ugyanaz, csak ritkán mintázva). A játéktér szintjei egyszer számolódnak és megmaradnak.
-- **A mérethez igazodó szabályok:** a hegytávolság (közepesen 2–6 km) a kezdőhely-távolsággal arányos, de a hegy soha nem ér a garanciazónába, és a belső kezdőhelyek közelében is van hegy (legfeljebb a tiltott sáv + 3 km). A garanciazóna (600 m) minden méretnél azonos.
+- **A mérethez igazodó szabályok:** a hegytávolság (közepesen 2–6 km) a kezdőhely-távolsággal arányos, de a hegy soha nem ér a garanciazónába, és a belső kezdőhelyek közelében is van hegy (legfeljebb a tiltott sáv + 3 km). A garanciazóna (600 m) minden méretnél azonos. **Szabálytalan széle** (döntés, 2026-12-14): a zóna nem kör; a széle egy 500 m-es zaj szerint ±200 m-t ingadozik (`HOME_WARP`), így a sík mag 400–800 m, és biztosan 400 m-ig (80 cella) sík, víz és szikla nélküli.
 - **A játékban** (7–8.): a méretválasztó az új játék képernyőjén és a többjátékos szobában; a `homesFor` a választott méret távolságát használja; a `CameraRig.js` a játéktérre korlátoz; a mentésben és a szobaadatban a `worldSize` mező. A `spec/` átírásakor ez is bekerül.
 
 ## 5. Ami modell helyett eljárással (kódból) készül
@@ -485,7 +486,7 @@ A tanulmány megjelenítő kódja (terepháló, víz, rézsű, útelemek hajlít
 
 Ezek a tanulmányban kipróbálhatók, és a jóváhagyáskor rögzülnek.
 1. **Terepmodell:** szintezett sarokmagasság (javasolt) vagy folytonos magasságmező. **Egy szint = 1 m (eldöntve, 2026-12-14).**
-2. **A víz aránya és léptéke:** **a tenger 15–25% (eldöntve, 2026-12-14)**; nyitott: milyen gyakori nagy tó és folyó (a tanulmányban hangolva); **a folyómódszer: A (folyógráf) vagy B (zajvonal és javítás)**, a tanulmányban mindkettő kipróbálható (4.2).
+2. **A víz aránya és léptéke:** **a tenger 15–25% (eldöntve, 2026-12-14)**; nyitott: milyen gyakori nagy tó és folyó (a tanulmányban hangolva); **a folyómódszer: A (folyógráf), a mostani folyórendszer; a projekt gazdájának tetszik (eldöntve, 2026-12-14, 4.2).**
 3. **Utak:** **a legnagyobb emelkedő 20%, egy szint cellánként (eldöntve, 2026-12-14)**; **az alagút egy későbbi fázisban jön; most előkészítjük (eldöntve, 2026-12-14, 4.6).**
 4. **Alapozás:** **eldöntve, 2026-12-14 (4.3):** kiegyenlített (átlag-) szint; a földmunka pénzbe kerül és kis, egyszeri terhelést ad a természetnek; a tiltási határ a talp rövidebb oldalának 20%-a, 2–12 szint. 4 $ és 0,05 CO₂-pont egységenként, a CO₂ után egyszeri szén-díjjal (jóváhagyva).
 5. **Hegyek:** **eldöntve, 2026-12-14 (4.5):** 600–800 m-es csúcsok; hosszú vonulatok és hegycsoportok; a szárazföld 15–20%-a hegyvidék; hegy minden kezdőhelytől 2–6 km-re; sziklafal 4 m fölött, réteges kőfalként; fennsíkok és kanyonok ritkán; utak hágókon át, építés a völgyekben. A hóhatár évszakfüggő: nyáron 650 m, havazáskor lejjebb.
