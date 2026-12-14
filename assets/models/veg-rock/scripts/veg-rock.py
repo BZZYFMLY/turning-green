@@ -8,6 +8,16 @@ between the copies in assets/models/<slug>/scripts/<slug>.py:
     veg-ground     FlowersYellow, FlowersWhite, FlowersPurple, TallGrass, Fern, Moss (LOD0 only)
     veg-rock       SmallA, SmallB, SmallC (LOD0 only), BoulderA, BoulderB, FlatRock, MossyRock,
                    BlockA, BlockB (mountain blocks), PillarA, PillarB, PillarC (rock columns 9-16 m)
+    veg-solitary   WildPear, Acacia, Mulberry (lone field trees; LOD0, LOD1, Bare_LOD0)
+    veg-dead       Snag, FallenLog (LOD0, LOD1), StumpA, StumpB (LOD0 only)
+    veg-steppe     ThornBush, Blackthorn (LOD0, LOD1), FeatherGrass, Wormwood (LOD0 only)
+    veg-wetland    Reed, Cattail, WillowShrub (LOD0, LOD1), Sedge, WaterLily (LOD0 only; the lily pads lie on
+                   the water surface, z 0)
+    veg-alpine     DwarfPineShrub, RockShrub (LOD0, LOD1), AlpineGrass (LOD0 only)
+    veg-shore      Driftwood (LOD0, LOD1), PebblePatch, DuneGrass (LOD0 only)
+    veg-crops      CropWheat, CropCorn, CropLettuce, CropSunflower, CropRapeseed, CropPotato (LOD0, LOD1): a 4 × 4 m
+                   patch of a farm field (study/terrain-gen fields.js), rows along X on soil ridges over a soil plate;
+                   the patches tile without a seam (4 m is a whole number of rows)
 
 Run headless (Blender 5.2+):
     blender -b --factory-startup --python assets/models/<slug>/scripts/<slug>.py
@@ -60,6 +70,16 @@ C = {k: lin(*v) for k, v in {
     "flower_yellow": (0.95, 0.80, 0.15), "flower_white": (0.95, 0.95, 0.90), "flower_purple": (0.55, 0.32, 0.75),
     "flower_centre": (0.95, 0.70, 0.10),
     "rock": (0.48, 0.46, 0.43), "rock_dark": (0.34, 0.33, 0.31), "rock_light": (0.60, 0.58, 0.54),
+    "dead": (0.52, 0.48, 0.42), "dead_dark": (0.38, 0.34, 0.29), "wood_cut": (0.72, 0.60, 0.42),
+    "drift": (0.80, 0.76, 0.68), "sand": (0.78, 0.72, 0.56),
+    "steppe_green": (0.46, 0.52, 0.30), "feather": (0.86, 0.84, 0.72), "wormwood": (0.62, 0.68, 0.58),
+    "reed": (0.56, 0.60, 0.30), "reed_dark": (0.40, 0.48, 0.22), "plume": (0.50, 0.38, 0.24), "cattail": (0.36, 0.22, 0.12),
+    "soil": (0.40, 0.29, 0.20), "soil_dark": (0.31, 0.22, 0.15),
+    "wheat": (0.84, 0.70, 0.36), "wheat_dark": (0.70, 0.56, 0.26), "corn": (0.34, 0.52, 0.18), "corn_dark": (0.24, 0.40, 0.13),
+    "tassel": (0.78, 0.66, 0.36), "lettuce": (0.52, 0.74, 0.30), "lettuce_dark": (0.36, 0.58, 0.20),
+    "sunflower_leaf": (0.32, 0.48, 0.18), "sunflower": (0.95, 0.74, 0.10), "sunflower_disc": (0.28, 0.18, 0.08),
+    "rape": (0.40, 0.56, 0.20), "rape_flower": (0.95, 0.86, 0.18), "potato": (0.30, 0.46, 0.18), "potato_flower": (0.88, 0.86, 0.94),
+    "sedge": (0.30, 0.44, 0.18), "lily_pad": (0.22, 0.45, 0.20), "dune": (0.64, 0.66, 0.40), "acacia_leaf": (0.48, 0.62, 0.26),
 }.items()}
 
 
@@ -202,7 +222,7 @@ BROADLEAF = {
 
 
 def broadleaf(name, slot):
-    h, r, cf, (cr, cz), n, bark, leaves, nb = BROADLEAF[name]
+    h, r, cf, (cr, cz), n, bark, leaves, nb = BROADLEAF[name] if name in BROADLEAF else SOLITARY[name]
     rng = random.Random(sum(map(ord, name)) + 7)
     cc = Vector((0, 0, h * cf))
     # LOD0: trunk, branches into the crown, a cluster of leaf blobs
@@ -303,7 +323,8 @@ def bush(name, slot):
         h, w, leaf, dots, ndots = {"Hazel": (2.6, 1.5, ("leaf", "leaf_light"), None, 0),
                                    "Rosehip": (1.5, 1.0, ("leaf_dark", "leaf"), "berry_red", 4),
                                    "Hawthorn": (2.1, 1.2, ("leaf_dark", "leaf"), "blossom", 6),
-                                   "Blueberry": (0.5, 0.6, ("leaf", "leaf_dark"), "berry_blue", 5)}[name]
+                                   "Blueberry": (0.5, 0.6, ("leaf", "leaf_dark"), "berry_blue", 5),
+                                   "Blackthorn": (2.2, 1.3, ("leaf_dark", "pine_dark"), "berry_blue", 6)}[name]
         for k in range(3 if name != "Blueberry" else 2):
             a = 2 * math.pi * k / 3 + rng.uniform(-0.3, 0.3)
             m.cone((math.cos(a) * 0.06 * h, math.sin(a) * 0.06 * h, -ROOT_DEPTH), (math.cos(a) * w * 0.3, math.sin(a) * w * 0.3, h * 0.45), 0.05 * h, 0.03 * h, 4, C["bark"],
@@ -439,13 +460,318 @@ def big_rock(name, slot):
     emit(m, name, "1", slot, 1)
 
 
+# ----------------------------------------------------------------------------- lone field trees
+SOLITARY = {   # as BROADLEAF; the acacia's open crown is built on its own
+    "WildPear": (8.0, 0.24, 0.64, (2.6, 3.2), 5, "bark_dark", ("leaf_dark", "leaf", "leaf_dark"), 3),
+    "Mulberry": (7.0, 0.36, 0.6, (4.0, 2.4), 6, "bark", ("leaf_dark", "leaf", "leaf_light"), 4),
+}
+
+
+def acacia(name, slot):
+    """Robinia: a crooked trunk forking into a few limbs, each ending in a loose, light leaf cluster."""
+    h, r = 12.0, 0.3
+    rng = random.Random(sum(map(ord, name)) + 7)
+    m, m1, mb = Mesh(), Mesh(), Mesh()
+    for mm, seg in ((m, 7), (m1, 5), (mb, 7)):
+        trunk(mm, h * 0.45, r, C["bark_dark"], seg)
+    tips = []
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + rng.uniform(-0.4, 0.4)
+        tip = branch(m, (0, 0, h * 0.42), h * 0.42, a, rng.uniform(0.45, 0.7), r * 0.55, C["bark_dark"], 5)
+        tips.append((a, tip))
+        m.blob(tip, (2.0, 2.0, 1.3), C["acacia_leaf" if k % 2 else "leaf_light"], rng, 7, 5, rot=a)
+        m.blob(tip + Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, -0.6)), (1.3, 1.3, 0.9), C["acacia_leaf"], rng, 6, 4, rot=a)
+    emit(m, name, "0", slot, 0)
+    for a, tip in tips:   # the limbs too, so the leaf masses hang on the tree
+        m1.cone((0, 0, h * 0.42), tip, r * 0.55, r * 0.25, 3, C["bark_dark"], cap=False)
+        m1.blob(tip + Vector((math.cos(a) * 0.5, math.sin(a) * 0.5, -0.2)), (2.5, 2.5, 1.5), C["acacia_leaf"], rng, 5, 3, jitter=0.05)
+    emit(m1, name, "1", slot, 1)
+    for a, tip in tips:
+        b = branch(mb, (0, 0, h * 0.42), h * 0.42, a, 0.6, r * 0.55, C["bark_dark"], 5)
+        for t in range(2):
+            branch(mb, b, 2.2, a + rng.uniform(-0.9, 0.9), rng.uniform(0.4, 0.9), r * 0.2, C["bark_dark"], 3)
+    emit(mb, name, "bare", slot, 2)
+
+
+def solitary(name, slot):
+    (acacia if name == "Acacia" else broadleaf)(name, slot)
+
+
+# ----------------------------------------------------------------------------- dead wood
+def log(m, length, r, colour, rng, sink=0.35, seg=7, stubs=2, plate=False):
+    """A trunk lying along x through the origin, sunk `sink` of its radius into the ground."""
+    z = r * (1 - 2 * sink)
+    m.cone((-length / 2, 0, z), (length / 2, 0, z + rng.uniform(-0.05, 0.05)), r, r * 0.7, seg, colour)
+    for k in range(stubs):
+        x = rng.uniform(-0.2, 0.35) * length
+        branch(m, (x, 0, z + r * 0.5), length * 0.15, rng.uniform(0, math.pi), 0.6, r * 0.3, colour, 3)
+    if plate:   # the torn-out root plate at the thick end, half in the ground
+        m.cone((-length / 2 + 0.15, 0, z), (-length / 2 - 0.2, 0, z), r * 3.0, r * 2.4, 8, C["dead_dark"])
+
+
+def dead(name, slot):
+    rng = random.Random(sum(map(ord, name)) + 19)
+    m, m1 = Mesh(), Mesh()
+    if name == "Snag":   # a standing dead tree: grey, the top broken off, bare limbs
+        h, r = 9.0, 0.3
+        trunk(m, h, r, C["dead"], 6, r * 0.5)
+        for k in range(5):
+            a = 2 * math.pi * k / 5 + rng.uniform(-0.3, 0.3)
+            tip = branch(m, (0, 0, h * rng.uniform(0.45, 0.85)), rng.uniform(1.4, 2.4), a, rng.uniform(0.6, 1.1), r * 0.35, C["dead"], 4)
+            branch(m, tip, 0.9, a + rng.uniform(-0.8, 0.8), 0.5, r * 0.12, C["dead_dark"], 3)
+        trunk(m1, h, r, C["dead"], 4, r * 0.5)
+        for k in range(3):
+            branch(m1, (0, 0, h * 0.65), 2.0, 2 * math.pi * k / 3, 0.8, r * 0.35, C["dead"], 3)
+    elif name == "FallenLog":
+        log(m, 7.0, 0.35, C["dead"], rng, stubs=3, plate=True)
+        log(m1, 7.0, 0.35, C["dead"], rng, seg=5, stubs=0)
+    else:   # stumps: LOD0 only
+        h, r = (0.5, 0.42) if name == "StumpA" else (1.0, 0.36)
+        m.cone((0, 0, -ROOT_DEPTH), (0, 0, h), r * 1.1, r, 8, C["dead_dark"])
+        if name == "StumpA":   # a sawn top
+            m.cone((0, 0, h), (0, 0, h + 0.02), r * 0.98, r * 0.95, 8, C["wood_cut"])
+        else:   # a broken, jagged top
+            for k in range(4):
+                a = 2 * math.pi * k / 4 + rng.uniform(-0.3, 0.3)
+                m.cone((math.cos(a) * r * 0.5, math.sin(a) * r * 0.5, h - 0.1), (math.cos(a) * r * 0.55, math.sin(a) * r * 0.55, h + rng.uniform(0.15, 0.45)),
+                       r * 0.4, 0.0, 3, C["dead"])
+        for k in range(3):   # roots splaying into the ground
+            a = 2 * math.pi * k / 3 + rng.uniform(-0.3, 0.3)
+            m.cone((math.cos(a) * r * 0.6, math.sin(a) * r * 0.6, 0.15), (math.cos(a) * r * 1.9, math.sin(a) * r * 1.9, -0.15), r * 0.3, r * 0.12, 4, C["dead_dark"], cap=False)
+        emit(m, name, "0", slot, 0)
+        return
+    emit(m, name, "0", slot, 0)
+    emit(m1, name, "1", slot, 1)
+
+
+# ----------------------------------------------------------------------------- tufts (shared by steppe, wetland, alpine, shore)
+def tuft(m, n, height, spread, colours, rng, width=0.05, lean=1.0):
+    for k in range(n):
+        a = 2 * math.pi * k / n + rng.uniform(-0.25, 0.25)
+        d = spread * rng.uniform(0.7, 1.1) * lean
+        m.cone((math.cos(a) * 0.05, math.sin(a) * 0.05, -0.05), (math.cos(a) * d, math.sin(a) * d, height * rng.uniform(0.75, 1.05)),
+               width, 0.0, 3, C[colours[k % len(colours)]], cap=False)
+
+
+# ----------------------------------------------------------------------------- steppe
+def steppe(name, slot):
+    rng = random.Random(sum(map(ord, name)) + 23)
+    m, m1 = Mesh(), Mesh()
+    if name == "Blackthorn":
+        bush(name, slot)
+        return
+    if name == "ThornBush":   # a sparse, grey-green, spiny shrub
+        for k in range(5):
+            a = 2 * math.pi * k / 5 + rng.uniform(-0.3, 0.3)
+            tip = Vector((math.cos(a) * 0.55, math.sin(a) * 0.55, rng.uniform(0.9, 1.3)))
+            m.cone((math.cos(a) * 0.05, math.sin(a) * 0.05, -ROOT_DEPTH), tip, 0.04, 0.015, 3, C["bark_dark"], cap=False)
+            m.blob(tip * 0.85, (0.35, 0.35, 0.28), C["steppe_green"], rng, 5, 4, jitter=0.2, rot=a)
+        m.blob((0, 0, 0.7), (0.5, 0.5, 0.4), C["steppe_green"], rng, 6, 4, jitter=0.2)
+        m1.blob((0, 0, 0.65), (0.8, 0.8, 0.6), C["steppe_green"], rng, 6, 4, jitter=0.08)
+        m1.cone((0, 0, -ROOT_DEPTH), (0, 0, 0.3), 0.06, 0.04, 3, C["bark_dark"], cap=False)
+        emit(m, name, "0", slot, 0)
+        emit(m1, name, "1", slot, 1)
+        return
+    if name == "FeatherGrass":   # árvalányhaj: thin blades and long, silvery, arching awns
+        tuft(m, 8, 0.45, 0.2, ("steppe_green", "grass"), rng, 0.03)
+        tuft(m, 7, 0.75, 0.55, ("feather",), rng, 0.02)
+    else:   # Wormwood: a low, silver-grey patch
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + rng.uniform(-0.4, 0.4)
+            m.blob((math.cos(a) * 0.35, math.sin(a) * 0.35, 0.0), (0.4, 0.32, 0.26), C["wormwood"], rng, 5, 3, jitter=0.15, rot=a)
+    emit(m, name, "0", slot, 0)
+
+
+# ----------------------------------------------------------------------------- wetland
+def wetland(name, slot):
+    rng = random.Random(sum(map(ord, name)) + 29)
+    m, m1 = Mesh(), Mesh()
+    if name == "Reed":   # nád: a clump of tall stalks with brown plumes
+        for k in range(12):
+            a, d = 2 * math.pi * k / 12 + rng.uniform(-0.2, 0.2), rng.uniform(0.15, 0.5)
+            x, y, h = math.cos(a) * d, math.sin(a) * d, rng.uniform(2.1, 2.8)
+            # the stalks lean out of one rootstock (they meet there), the plume sleeves the stalk's top
+            m.cone((math.cos(a) * 0.04, math.sin(a) * 0.04, -ROOT_DEPTH), (x, y, h), 0.035, 0.015, 3, C["reed" if k % 3 else "reed_dark"], cap=False)
+            m.cone((x * 0.82, y * 0.82, h - 0.45), (x * 1.02, y * 1.02, h + 0.3), 0.08, 0.0, 3, C["plume"], cap=False)
+        m1.cone((0, 0, -ROOT_DEPTH), (0, 0, 2.2), 0.45, 0.25, 4, C["reed"], cap=False)
+        m1.cone((0, 0, 1.9), (0, 0, 2.8), 0.33, 0.0, 4, C["plume"], cap=False)
+    elif name == "Cattail":   # gyékény: flat leaves and brown spikes
+        tuft(m, 8, 1.6, 0.35, ("reed_dark", "sedge"), rng, 0.06)
+        for k in range(3):
+            a = 2 * math.pi * k / 3 + 0.5
+            x, y = math.cos(a) * 0.12, math.sin(a) * 0.12
+            m.cone((x * 0.5, y * 0.5, -ROOT_DEPTH), (x, y, 1.75), 0.02, 0.015, 3, C["reed"], cap=False)
+            m.cone((x, y, 1.45), (x, y, 1.72), 0.055, 0.05, 6, C["cattail"])
+        m1.cone((0, 0, -ROOT_DEPTH), (0, 0, 1.6), 0.4, 0.0, 4, C["reed_dark"], cap=False)
+        m1.cone((0.05, 0, 1.4), (0.05, 0, 1.72), 0.07, 0.06, 4, C["cattail"])
+    elif name == "WillowShrub":   # fűzbokor: many thin stems, narrow silvery leaf masses
+        for k in range(5):
+            a = 2 * math.pi * k / 5 + rng.uniform(-0.3, 0.3)
+            tip = Vector((math.cos(a) * 0.9, math.sin(a) * 0.9, rng.uniform(2.2, 3.0)))
+            m.cone((math.cos(a) * 0.08, math.sin(a) * 0.08, -ROOT_DEPTH), tip * 0.7, 0.05, 0.03, 4, C["bark"], cap=False)
+            m.blob(tip * 0.82, (0.55, 0.55, 0.9), C["leaf_silver" if k % 2 else "leaf_willow"], rng, 6, 4, rot=a)
+        m1.blob((0, 0, 1.6), (1.3, 1.3, 1.4), C["leaf_willow"], rng, 6, 4, jitter=0.06)
+        m1.cone((0, 0, -ROOT_DEPTH), (0, 0, 0.5), 0.1, 0.06, 3, C["bark"], cap=False)
+    elif name == "Sedge":   # sás: a dark tussock
+        tuft(m, 11, 0.6, 0.3, ("sedge", "reed_dark"), rng, 0.04)
+    else:   # WaterLily: pads on the water surface (z 0) and two flowers
+        # the pads touch one another (one patch); each a little higher, so overlapping ones never fight
+        pads = []
+        for k in range(5):
+            a, d = k * 2.39996, 0.12 + 0.3 * ((k * 0.618) % 1.0)
+            rr = rng.uniform(0.24, 0.32)
+            x, y = math.cos(a) * d, math.sin(a) * d
+            m.cone((x, y, 0.004 * k), (x, y, 0.02 + 0.004 * k), rr, rr, 5, C["lily_pad"])
+            pads.append((x, y, 0.02 + 0.004 * k))
+        for x, y, z in pads[1::2]:   # two flowers, standing on pads
+            m.cone((x, y, z - 0.01), (x, y, z + 0.12), 0.09, 0.05, 5, C["flower_white"], cap=False)
+            m.box((x, y, z + 0.125), (0.09, 0.09, 0.04), C["flower_centre"])   # through the open top of the cup
+        emit(m, name, "0", slot, 0)
+        return
+    emit(m, name, "0", slot, 0)
+    if m1.bm.faces:
+        emit(m1, name, "1", slot, 1)
+    else:
+        m1.bm.free()
+
+
+# ----------------------------------------------------------------------------- alpine
+def alpine(name, slot):
+    rng = random.Random(sum(map(ord, name)) + 31)
+    m, m1 = Mesh(), Mesh()
+    if name == "AlpineGrass":   # a short tussock with a few tiny flowers
+        tuft(m, 9, 0.3, 0.22, ("grass_light", "grass"), rng, 0.04)
+        for k in range(3):
+            a = 2 * math.pi * k / 3 + 0.4
+            x, y = math.cos(a) * 0.15, math.sin(a) * 0.15
+            m.cone((0, 0, -0.05), (x, y, 0.28), 0.01, 0.008, 3, C["stem"], cap=False)
+            m.box((x, y, 0.29), (0.06, 0.06, 0.03), C["flower_purple" if k else "flower_white"], rot=a)
+        emit(m, name, "0", slot, 0)
+        return
+    if name == "DwarfPineShrub":   # a small, low krummholz bush
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + rng.uniform(-0.3, 0.3)
+            p = Vector((math.cos(a) * 0.5, math.sin(a) * 0.5, 0.0))
+            m.cone((p.x * 0.3, p.y * 0.3, -ROOT_DEPTH), (p.x, p.y, 0.35), 0.05, 0.03, 3, C["bark_dark"], cap=False)
+            m.blob(p + Vector((0, 0, 0.5)), (0.6, 0.6, 0.42), C["pine" if k % 2 else "pine_dark"], rng, 6, 4, rot=a)
+        m.blob((0, 0, 0.85), (0.6, 0.6, 0.45), C["pine_light"], rng, 6, 4)
+        m1.blob((0, 0, 0.55), (1.05, 1.05, 0.65), C["pine"], rng, 6, 4, jitter=0.05)
+    else:   # RockShrub: a twiggy cushion grown against a stone
+        m.stone((0.35, 0.1, 0.05), (0.4, 0.3, 0.3), C["rock"], rng, 6, 4)
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + 2.0
+            tip = Vector((math.cos(a) * 0.35, math.sin(a) * 0.35, 0.6))
+            m.cone((0, 0, -ROOT_DEPTH), tip, 0.03, 0.015, 3, C["bark"], cap=False)
+            m.blob(tip, (0.3, 0.3, 0.22), C["leaf_dark" if k % 2 else "juniper"], rng, 5, 4, rot=a)
+        m1.blob((-0.1, 0, 0.45), (0.6, 0.6, 0.4), C["leaf_dark"], rng, 5, 4, jitter=0.05)
+        m1.stone((0.35, 0.1, 0.05), (0.4, 0.3, 0.3), C["rock"], rng, 4, 3, jitter=0.05)
+    emit(m, name, "0", slot, 0)
+    emit(m1, name, "1", slot, 1)
+
+
+# ----------------------------------------------------------------------------- shore
+def shore(name, slot):
+    rng = random.Random(sum(map(ord, name)) + 37)
+    m, m1 = Mesh(), Mesh()
+    if name == "Driftwood":   # bleached, smooth, lying in the sand
+        log(m, 4.0, 0.2, C["drift"], rng, sink=0.3, stubs=2)
+        log(m1, 4.0, 0.2, C["drift"], rng, sink=0.3, seg=4, stubs=0)
+        emit(m, name, "0", slot, 0)
+        emit(m1, name, "1", slot, 1)
+        return
+    if name == "PebblePatch":   # kavicsfolt: a few flat pebbles, half in the sand
+        for k in range(7):
+            a, d = k * 2.39996, 0.04 + 0.2 * ((k * 0.618) % 1.0)   # a close cluster: the pebbles lean on each other
+            rr = rng.uniform(0.12, 0.18)
+            m.stone((math.cos(a) * d, math.sin(a) * d, 0.0), (rr * 1.3, rr, rr * 0.5), C[("rock_light", "rock", "sand")[k % 3]], rng, 4, 3, jitter=0.1)
+    else:   # DuneGrass: long, arching, pale blades
+        tuft(m, 10, 0.65, 0.4, ("dune", "grass_light"), rng, 0.035)
+    emit(m, name, "0", slot, 0)
+
+
 # ----------------------------------------------------------------------------- build the family
+# ----------------------------------------------------------------------------- farm crops
+# name: row spacing (m), plants a row in 4 m (0: a continuous hedge), LOD1 row height
+CROPS = {"CropWheat": (0.5, 0, 0.8), "CropCorn": (0.8, 6, 2.0), "CropLettuce": (0.5, 6, 0.2),
+         "CropSunflower": (0.8, 6, 1.7), "CropRapeseed": (0.5, 0, 1.0), "CropPotato": (0.8, 6, 0.45)}
+ROW = 3.98   # the rows and ridges stop 1 cm short of the patch's edge (none on the plate's side)
+PATCH = 4.0
+
+
+def crops(name, slot):
+    rng = random.Random(sum(map(ord, name)) + 41)
+    sp, per, h1 = CROPS[name]
+    rows = int(round(PATCH / sp))
+    m, m1 = Mesh(), Mesh()
+    for mm in (m, m1):   # the soil plate, deep under the field's ground mesh (also on a slope), holds every row together
+        mm.box((0, 0, -0.27), (PATCH, PATCH, 0.1), C["soil_dark"])
+    for r in range(rows):
+        y = -PATCH / 2 + sp / 2 + r * sp
+        ridge = 0.1 if name in ("CropPotato", "CropLettuce") else 0.05
+        m.box((0, y, (ridge - 0.25) / 2), (ROW, sp * 0.45, ridge + 0.25), C["soil"])   # down into the plate
+        if per == 0:   # wheat, rapeseed: a continuous hedge of stalks with a ragged top
+            hh = 0.85 if name == "CropWheat" else 1.05
+            body, top = (C["wheat_dark"], C["wheat"]) if name == "CropWheat" else (C["rape"], C["rape_flower"])
+            m.box((0, y, hh * 0.4), (ROW - 0.02, sp * 0.62, hh * 0.8), body)
+            teeth = 4
+            for k in range(teeth):   # the ears / the flower heads: little ridges on top
+                x = -PATCH / 2 + PATCH * (k + 0.5) / teeth
+                z = hh * (0.78 + 0.1 * rng.random())
+                m.box((x, y + rng.uniform(-0.05, 0.05), z), (PATCH / teeth * 0.9, sp * 0.5, hh * 0.22), top,
+                      tilt=(rng.uniform(-0.15, 0.15), rng.uniform(-0.1, 0.1)))
+            m1.box((0, y, (h1 - 0.25) / 2), (ROW, sp * 0.62, h1 + 0.25), top)
+            continue
+        for k in range(per):
+            x = -PATCH / 2 + PATCH * (k + 0.5) / per + rng.uniform(-0.06, 0.06)
+            yy = y + rng.uniform(-0.04, 0.04)
+            if name == "CropCorn":   # a stalk, three blade leaves, the tassel, a cob
+                hgt = rng.uniform(1.8, 2.2)
+                m.cone((x, yy, -0.05), (x, yy, hgt), 0.035, 0.015, 3, C["corn_dark"], cap=False)
+                for q in range(3):
+                    a = rng.uniform(0, 2 * math.pi)
+                    z0 = hgt * (0.3 + 0.2 * q)
+                    tip = (x + math.cos(a) * 0.55, yy + math.sin(a) * 0.55, z0 + 0.15)
+                    m.cone((x, yy, z0), tip, 0.06, 0.0, 3, C["corn"], cap=False)
+                m.cone((x + 0.05, yy, hgt - 0.35), (x - 0.02, yy, hgt + 0.3), 0.03, 0.0, 3, C["tassel"], cap=False)   # through the stalk
+            elif name == "CropSunflower":   # a stalk, two leaves, the head facing +Y (the sun)
+                hgt = rng.uniform(1.5, 1.85)
+                m.cone((x, yy, -0.05), (x, yy, hgt), 0.035, 0.025, 3, C["sunflower_leaf"], cap=False)
+                for q in range(2):
+                    a = q * math.pi + rng.uniform(-0.4, 0.4)
+                    z0 = hgt * (0.45 + 0.2 * q)
+                    m.cone((x, yy, z0), (x + math.cos(a) * 0.35, yy + math.sin(a) * 0.35, z0 - 0.05), 0.12, 0.0, 3, C["sunflower_leaf"], cap=False)
+                m.cone((x, yy - 0.06, hgt - 0.03), (x, yy + 0.06, hgt + 0.05), 0.2, 0.17, 5, C["sunflower"])
+                m.box((x, yy + 0.06, hgt + 0.05), (0.2, 0.04, 0.2), C["sunflower_disc"], tilt=(-0.55, 0.0))
+            elif name == "CropLettuce":   # a low head
+                r = rng.uniform(0.14, 0.18)
+                m.cone((x, yy, 0.02), (x, yy, 0.24), r, r * 0.45, 4, C["lettuce" if k % 2 else "lettuce_dark"])
+            else:   # potato: a leafy mound, a few white flowers
+                m.blob((x, yy, 0.22), (0.26, 0.22, 0.2), C["potato"], rng, 5, 3, jitter=0.15, rot=rng.uniform(0, 3))
+                if rng.random() < 0.3:
+                    m.box((x, yy, 0.42), (0.08, 0.08, 0.06), C["potato_flower"])
+        # LOD1: the row as one prism (a hedge of its height)
+        colour = {"CropCorn": "corn", "CropSunflower": "sunflower_leaf", "CropLettuce": "lettuce", "CropPotato": "potato"}[name]
+        thin = {"CropCorn": 0.28, "CropSunflower": 0.22}.get(name, 0.5)   # tall crops: a see-through row from afar
+        m1.box((0, y, (h1 - 0.25) / 2), (ROW, sp * thin, h1 + 0.25), C[colour])
+        if name == "CropSunflower":
+            m1.box((0, y + sp * 0.12, h1 - 0.1), (ROW - 0.02, 0.04, 0.3), C["sunflower"])
+    emit(m, name, "0", slot, 0)
+    emit(m1, name, "1", slot, 1)
+
+
 FAMILY = {
     "veg-broadleaf": (list(BROADLEAF), broadleaf, 10.0),
     "veg-conifer": (["Spruce", "ScotsPine", "Fir", "Larch", "DwarfPine"], conifer, 9.0),
     "veg-bush": (["Hazel", "Rosehip", "Hawthorn", "Juniper", "Blueberry"], bush, 4.0),
     "veg-ground": (["FlowersYellow", "FlowersWhite", "FlowersPurple", "TallGrass", "Fern", "Moss"], ground, 1.5),
     "veg-rock": (list(ROCKS) + list(BIG_ROCKS), lambda n, k: (rock if n in ROCKS else big_rock)(n, k), 9.0),
+    "veg-solitary": (["WildPear", "Acacia", "Mulberry"], solitary, 12.0),
+    "veg-dead": (["Snag", "FallenLog", "StumpA", "StumpB"], dead, 9.0),
+    "veg-steppe": (["ThornBush", "Blackthorn", "FeatherGrass", "Wormwood"], steppe, 4.0),
+    "veg-wetland": (["Reed", "Cattail", "WillowShrub", "Sedge", "WaterLily"], wetland, 4.0),
+    "veg-alpine": (["DwarfPineShrub", "RockShrub", "AlpineGrass"], alpine, 3.0),
+    "veg-shore": (["Driftwood", "PebblePatch", "DuneGrass"], shore, 6.0),
+    "veg-crops": (list(CROPS), crops, 6.0),
 }
 names, build, SPACING = FAMILY[SLUG]
 for k, n in enumerate(names):
