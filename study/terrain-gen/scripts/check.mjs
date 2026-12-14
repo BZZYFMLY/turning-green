@@ -8,15 +8,17 @@ import { createWorld } from '../src/gen/world.js';
 import { initWasmSync, wasmRoadAdd } from '../src/gen/wasm.js';
 import { buildNodeArrays } from '../src/meshBuild.js';
 import { computeTileArrays } from '../src/mapTile.js';
-import { LAKE_BANK, BRIDGE_CLEAR } from '../src/gen/settlements.js';
+import { LAKE_BANK, BRIDGE_CLEAR, RAMP_MAX } from '../src/gen/settlements.js';
 import { CONFIG } from '../src/gen/config.js';
 import { MAPGEN } from '../../../game/src/config/mapgen.js';
 import { buildProbe } from '../src/gen/buildProbe.js';
+import { createVegetation, VEG_VARIANTS, CHUNK } from '../src/gen/vegetation.js';
 
 const SEEDS = Number(process.argv[2]) || 100;
 const ROAD_SEEDS = Math.min(SEEDS, 20);
 const WASM_ROAD_SEEDS = Math.min(SEEDS, 5);
 let jsRouteMs = 0, wasmRouteMs = 0, meshCompared = 0, tilesCompared = 0, wasmCompared = 0;
+let vegItems = 0, vegTrees = 0, vegChunks = 0;
 // the Rust engine (src/wasm/terrain.wasm, built from study/terrain-wasm by npm run build:wasm)
 initWasmSync(readFileSync(fileURLToPath(new URL('../src/wasm/terrain.wasm', import.meta.url))));
 const GEN_DIR = fileURLToPath(new URL('../src/gen/', import.meta.url));
@@ -148,6 +150,13 @@ for (let s = 1; s <= SEEDS; s++) {
   }
   for (const l of sm.paths) {
     let onBridge = false;
+    // the bridge cells of this road: next to them (RAMP_MAX cells) the ramps may run high over the ground
+    const deck = l.path.map((c) => {
+      const sf = w.riverSurfaceAt ? w.riverSurfaceAt((c.i + 0.5) * 5, (c.j + 0.5) * 5) : null;
+      return sf !== null && sf !== undefined
+        && Math.min(w.levelAt(c.i, c.j), w.levelAt(c.i + 1, c.j), w.levelAt(c.i, c.j + 1), w.levelAt(c.i + 1, c.j + 1)) < Math.floor(sf);
+    });
+    const ramp = (k) => deck.some((b, q) => b && Math.abs(q - k) <= RAMP_MAX);
     l.path.forEach((c, k) => {
       roadCount++;
       const v = [w.levelAt(c.i, c.j), w.levelAt(c.i + 1, c.j), w.levelAt(c.i, c.j + 1), w.levelAt(c.i + 1, c.j + 1)];
@@ -171,7 +180,7 @@ for (let s = 1; s <= SEEDS; s++) {
       }
       // (a deep cut through a rock band is allowed only as a settlement's last chance: 8 m, 16 levels in a cell)
       if (!port && hi - lo > 16) fail(s, `road cell ${c.i},${c.j} on a cliff (${v.join(',')})`);
-      if (Math.abs(c.level - centre) > 8) fail(s, `road cell ${c.i},${c.j}: ${c.level} is ${c.level - centre} levels off the ground`);
+      if (Math.abs(c.level - centre) > 8 && !ramp(k)) fail(s, `road cell ${c.i},${c.j}: ${c.level} is ${c.level - centre} levels off the ground`);
       if (k > 0 && Math.abs(c.level - l.path[k - 1].level) > 1) fail(s, `road ${l.id} climbs more than one level per cell at ${c.i},${c.j}`);
       if (!port && sm.settlementsIn(c.i, c.j, 1, 1).length) fail(s, `road cell ${c.i},${c.j} inside a settlement`);
     });
@@ -221,6 +230,25 @@ for (let s = 1; s <= SEEDS; s++) {
         if (A[k].some((v, q) => v !== B[k][q])) { fail(s, `the Rust engine draws the node ${c}:${i}:${j} differently (${k})`); break; }
       }
       meshCompared++;
+    }
+    // 5d. vegetation (4.4): the Rust engine scatters the same elements; none on a road (or next to it), in a
+    //     settlement, in the water or on a cliff
+    const vj = createVegetation(w), vw = createVegetation(ww);
+    const c0 = Math.floor(w.homes[0].i / CHUNK) - 3, c1 = Math.floor(w.homes[0].j / CHUNK) - 3;
+    for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) {
+      const X = vj.scatter(c0 + a, c1 + b), Y = vw.scatter(c0 + a, c1 + b);
+      if (X.n !== Y.n || X.v.some((v, k) => v !== Y.v[k]) || X.p.some((v, k) => v !== Y.p[k])) fail(s, `the Rust engine scatters the chunk ${c0 + a},${c1 + b} differently`);
+      vegChunks++;
+      vegItems += X.n;
+      for (let k = 0; k < X.n; k++) {
+        const x = X.p[k * 5], z = X.p[k * 5 + 2], i = Math.floor(x / 5), j = Math.floor(z / 5);
+        if (VEG_VARIANTS[X.v[k]].kind === 'tree') vegTrees++;
+        if (sm.roadsIn(i - 1, j - 1, 3, 3).length) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} on or next to a road at ${i},${j}`);
+        if (sm.settlementsIn(i, j, 1, 1).length) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} in a settlement at ${i},${j}`);
+        if (w.isWater(i, j) && w.isWater(i + 1, j + 1)) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} in the water at ${i},${j}`);
+        const rs = w.riverSurfaceAt(x, z);
+        if (rs !== null && X.p[k * 5 + 1] < rs) fail(s, `a ${VEG_VARIANTS[X.v[k]].name} in a river at ${i},${j}`);
+      }
     }
   }
 }
@@ -273,6 +301,7 @@ if (hashes !== again) failures.push('two generations of the same seed differ');
 console.log(`terrain-gen check: ${SEEDS} seeds (tiny, small, large: ${OTHER_SIZE_SEEDS}) in ${(ms / 1000).toFixed(1)} s, cliff threshold ${CLIFF_LEVELS} levels`);
 console.log(`lakes in the playing areas ${lakeCount}, rivers reaching them ${riverCount} (${riverKm.toFixed(0)} km)`);
 console.log(`settlements ${settlementCount} (without road ${unlinked}, unreachable islands ${isolated}), road cells ${roadCount}, bridges ${bridgeCount} (${bridgeCells} cells), links not found ${roadFails}, routing ${(routeMs / 1000).toFixed(1)} s`);
+console.log(`Vegetation: ${vegChunks} chunks, ${vegItems} elements (${vegTrees} trees), JS = Rust`);
 console.log(`Rust engine: ${wasmCompared} heights, ${meshCompared} view nodes, ${tilesCompared} map tiles compared; roads of ${WASM_ROAD_SEEDS} seeds: JS ${(jsRouteMs / 1000).toFixed(1)} s, Rust ${(wasmRouteMs / 1000).toFixed(1)} s`);
 console.log(`level hashes  ${hashes}`);
 if (failures.length) {

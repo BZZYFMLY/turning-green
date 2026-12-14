@@ -186,7 +186,8 @@ export class TerrainView {
         const o = k * 4, a = Math.max(0, k - 1) * 4, b = Math.min(n - 1, k + 1) * 4;
         let dx = p[b] - p[a], dz = p[b + 1] - p[a + 1];
         const l = Math.sqrt(dx * dx + dz * dz) || 1; dx /= l; dz /= l;
-        const w = p[o + 3] + 1.5, y = Math.floor(p[o + 2]) + 0.35;
+        // every river a few cm apart: where two meet their ribbons overlap, and at the same height they flickered
+        const w = p[o + 3] + 1.5, y = Math.floor(p[o + 2]) + 0.35 + (rv.id % 8) * 0.03;
         pos.set([p[o] - dz * w, y, p[o + 1] + dx * w, p[o] + dz * w, y, p[o + 1] - dx * w], k * 6);
         // in a sharp bend the inner edge of a wide river would step backwards and fold the ribbon over itself:
         // there it stays where it was (the water still covers the bend)
@@ -201,7 +202,8 @@ export class TerrainView {
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));   // flat water: always up (never dark)
       g.setIndex(idx);
-      this.riverMat ??= Object.assign(this.water.material.clone(), { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+      // opaque (the lakes' water colour over its bed): two overlapping transparent ribbons would darken each other
+      this.riverMat ??= new THREE.MeshLambertMaterial({ color: 0x3b78a5, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
       this.lakes.add(new THREE.Mesh(g, this.riverMat));
     }
   }

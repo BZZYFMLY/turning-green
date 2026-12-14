@@ -62,8 +62,11 @@ export function initWasmSync(bytes) {
 
 export const wasmReady = () => !!ex;
 
-// a terrain slot is freed when its JavaScript object is collected
-const slots = typeof FinalizationRegistry !== 'undefined' ? new FinalizationRegistry((h) => { sharedBlocks.delete(h); ex.terrain_free(h); }) : null;
+// a terrain slot is freed when its JavaScript object is collected; the slot number is then reused by the next terrain,
+// so everything kept per handle goes with it (else a new seed got the old seed's rivers and lakes)
+const slots = typeof FinalizationRegistry !== 'undefined' ? new FinalizationRegistry((h) => {
+  sharedBlocks.delete(h); queues.delete(h); riverCache.delete(h); lakeObjects.delete(h); ex.terrain_free(h);
+}) : null;
 
 /**
  * The heights of a terrain from the Rust engine.
@@ -75,6 +78,7 @@ export function wasmTerrain(seed, cfg, spacing, jitter, players) {
   const p = ex.scratch(CFG_KEYS.length * 8);
   new Float64Array(ex.memory.buffer, p, CFG_KEYS.length).set(CFG_KEYS.map((k) => cfg[k]));
   const h = ex.terrain_new(seed | 0, spacing, jitter, players);
+  riverCache.delete(h); lakeObjects.delete(h);   // a reused slot: nothing of the terrain that had it before
   const owner = {
     handle: h,
     rawAt: (x, z) => ex.raw_at(h, x, z),

@@ -21,6 +21,8 @@ npm run build
     mountain chains. `levelHash()` for the determinism check.
   - `homes.js`: a copy of the game's `homesFor()` (keep the two in step).
   - `biome.js`: the landscape types (plan 4.2).
+  - `vegetation.js`: the vegetation class per cell (`vegAt`: none, scrub, sparse, forest, denseForest) and the element
+    scatter per 32 × 32-cell chunk (plan 4.4).
   - `config.js`: the tuning; rewritten by the SAVE button.
 - `src/view3d.js`: the 3D view, a quadtree of terrain nodes (32 × 32 quads each; near the camera one vertex per cell
   corner, so the surface is exactly the simulation's levels), skirts against cracks, snow in the shader.
@@ -123,6 +125,23 @@ npm run build
   end the bridge head and every 4th deck cell a pier (footing in the bed, 1 m shafts up to the cap). Under a bridge the
   view does not fill the river (no embankment on river water). `npm run check` counts them and checks the deck.
 - The 2D map cannot be zoomed out or panned past the generated map (the playing area and its 1 km rim).
+- Vegetation (plan 4.4, 6.4; models `veg-broadleaf`, `veg-conifer`, `veg-bush`, `veg-ground`, `veg-rock`: 34 variants,
+  LOD0 + LOD1, the broadleaf trees also leafless; `veg-rock` has mountain blocks and 9–16 m rock columns too): `vegAt` gives the class of a cell from the landscape type, the
+  moisture, the slope and a forest patch noise (groves and clearings at 700 m, a ragged edge at 160 m); no vegetation
+  in water, on cliffs, on snow or within 12 cells of a home. The view (`src/vegLayer.js`) scatters per chunk from the
+  chunk's hash (trees, bushes, ground cover, rocks by a table of landscape type × class; jittered, any yaw, ±20%
+  size, smaller trees at forest edges), never on a road, next to one or in a settlement. One `InstancedMesh` per
+  variant and step: LOD0 within 300 m of the camera, LOD1 (trees, big rocks, bushes to 600 m) to 1200 m. The chunks
+  of a new road are scattered again. `npm run check` compares JS and Rust and checks the forbidden places.
+  - Small flower meadows (patches of a 250 m noise on open ground); blocks on the rocky mountain sides, on cliffs and
+    in the high conifer belt, rock columns in groups (a 400 m noise).
+  - Beyond the LOD1 step a merged canopy per 640 m tile (40 m tree-mass blocks over the wooded cells) to 4 km. The
+    steps change over by dithering (complementary screen-door pixels), so nothing pops.
+  - The terrain colour goes over to a forest floor under the woods (the same patch noise, in JS and Rust).
+  - "Növényzet" select: high / medium / low (shorter steps, fewer elements; for a Chromebook) / off. "Hó (tél)" ≥ 0.5:
+    leafless broadleaf trees, no ground cover.
+  - All of it comes from the seed (and the roads, which come from the seed too): every player sees the same plants
+    and rocks. The simulation reads only `vegAt`.
 
 ## Not yet (next milestones)
 
@@ -130,5 +149,5 @@ npm run build
    river runs in the canyons.
 2. Cliff walls as layered rock faces (plan 4.5); the cliff threshold is already used for the colours and the checks.
 3. Bridges over valleys (today only over rivers) and tunnels (plan 4.6).
-4. Vegetation: classes per cell and the element scatter with three LOD steps (plan 4.4), with stand-in boxes until the
-   `veg-*` models exist.
+4. Vegetation: snow on the conifers in winter; the scatter in Rust (`vegetation.js` → terrain-wasm) if profiling in
+   the game asks for it (today 2–4 ms per 32 × 32-cell chunk in JS).

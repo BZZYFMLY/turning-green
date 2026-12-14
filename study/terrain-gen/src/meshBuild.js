@@ -3,6 +3,7 @@
 // page only turns them into geometry. Presentation only: it reads src/gen/.
 import { CELL } from './gen/terrain.js';
 import { biomeOf } from './gen/biome.js';
+import { forestClass, FLOOR_TINT, FLOOR_COLOR } from './gen/vegetation.js';
 import { hash3, unit } from './gen/noise.js';
 import { BIOME_COLOR } from './colors.js';
 import { wasmNodeArrays } from './gen/wasm.js';
@@ -75,9 +76,12 @@ export function buildNodeArrays(t, i0, j0, cells) {
       nor[v * 3] = -hx * il; nor[v * 3 + 1] = il; nor[v * 3 + 2] = -hz * il;
       const steep = Math.max(Math.abs(lv(idx + 1) - level), Math.abs(lv(idx - 1) - level), Math.abs(lv(idx + N) - level), Math.abs(lv(idx - N) - level)) / step;
       const gi = i0 + a * step, gj = j0 + b * step;
-      const biome = biomeOf(inLake ? 0 : level, steep, t.moistureAt(gi * CELL, gj * CELL), Infinity);
+      const moist = t.moistureAt(gi * CELL, gj * CELL);
+      const biome = biomeOf(inLake ? 0 : level, steep, moist, Infinity);
       const c = BIOME_COLOR[biome], k = (0.93 + 0.12 * unit(hash3(seed, gi, gj))) / 255;
-      col[v * 3] = c[0] * k; col[v * 3 + 1] = c[1] * k; col[v * 3 + 2] = c[2] * k;
+      // the forest floor under the vegetation (vegetation.js): darker green the denser the wood
+      const ft = FLOOR_TINT[forestClass(seed, gi * CELL, gj * CELL, biome, moist)], fc = biome === 'conifer' ? FLOOR_COLOR.conifer : FLOOR_COLOR.other;
+      col[v * 3] = (c[0] + (fc[0] - c[0]) * ft) * k; col[v * 3 + 1] = (c[1] + (fc[1] - c[1]) * ft) * k; col[v * 3 + 2] = (c[2] + (fc[2] - c[2]) * ft) * k;
     }
     // skirts: every edge vertex again, lowered (hides the cracks next to larger nodes)
     const edges = [];

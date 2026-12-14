@@ -31,6 +31,30 @@ pub const BIOME_RGB: [[f64; 3]; 9] = [
     [116.0, 109.0, 102.0],
 ];
 
+/// vegetation.js FLOOR_TINT, FLOOR_COLOR
+const FLOOR_TINT: [f64; 5] = [0.0, 0.15, 0.3, 0.55, 0.75];
+const FLOOR_CONIFER: [f64; 3] = [50.0, 72.0, 42.0];
+const FLOOR_OTHER: [f64; 3] = [62.0, 90.0, 44.0];
+
+/// vegetation.js forestClass: the class of the forest patch noise at a point of a landscape type (BIOMES index).
+pub fn forest_class(seed: i32, x: f64, z: f64, biome: usize, moist: f64) -> usize {
+    let th: &[f64] = match biome {
+        1 => &[0.66],
+        2 => &[0.5, 0.57, 0.64, 0.74],
+        3 => &[0.56, 0.68],
+        4 => &[0.37, 0.43, 0.5, 0.6],
+        5 => &[0.34, 0.4, 0.48, 0.58],
+        6 => &[0.6],
+        _ => return 0,
+    };
+    let f = fbm(seed.wrapping_add(91), x / 700.0, z / 700.0, 3) + 0.25 * (fbm(seed.wrapping_add(92), x / 160.0, z / 160.0, 2) - 0.5) + (moist - 0.5) * 0.2;
+    let mut c = 0;
+    for (q, &v) in th.iter().enumerate() {
+        if f > v { c = q + 1; }
+    }
+    c
+}
+
 /// biome.js biomeOf, as the index into BIOMES.
 pub fn biome_ix(level: f64, steep: f64, moisture: f64, snow_line: f64) -> usize {
     if level <= 0.0 {
@@ -265,11 +289,15 @@ pub fn node_arrays(t: &mut Terrain, roads: &Roads, pads: &[Pad], i0: i64, j0: i6
                 .max((lv(&raw, idx + nn) - level).abs()).max((lv(&raw, idx - nn) - level).abs()) / step as f64;
             let (gi, gj) = (i0 + a * step, j0 + b * step);
             let moisture = fbm(seed.wrapping_add(51), gi as f64 * CELL / 5200.0, gj as f64 * CELL / 5200.0, 3);
-            let c = BIOME_RGB[biome_ix(if in_lake { 0.0 } else { level }, steep, moisture, f64::INFINITY)];
+            let bi = biome_ix(if in_lake { 0.0 } else { level }, steep, moisture, f64::INFINITY);
+            let c = BIOME_RGB[bi];
             let k = (0.93 + 0.12 * unit(hash3(seed, gi as i32, gj as i32))) / 255.0;
-            col[v * 3] = (c[0] * k) as f32;
-            col[v * 3 + 1] = (c[1] * k) as f32;
-            col[v * 3 + 2] = (c[2] * k) as f32;
+            // the forest floor under the vegetation (vegetation.js forestClass)
+            let ft = FLOOR_TINT[forest_class(seed, gi as f64 * CELL, gj as f64 * CELL, bi, moisture)];
+            let fc = if bi == 5 { FLOOR_CONIFER } else { FLOOR_OTHER };
+            col[v * 3] = ((c[0] + (fc[0] - c[0]) * ft) * k) as f32;
+            col[v * 3 + 1] = ((c[1] + (fc[1] - c[1]) * ft) * k) as f32;
+            col[v * 3 + 2] = ((c[2] + (fc[2] - c[2]) * ft) * k) as f32;
         }
     }
     // the skirts: every edge vertex again, lowered

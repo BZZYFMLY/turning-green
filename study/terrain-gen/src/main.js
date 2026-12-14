@@ -6,6 +6,7 @@ import { createSharedLevels } from './gen/sharedLevels.js';
 import { initWasm } from './gen/wasm.js';
 import wasmUrl from './wasm/terrain.wasm?url';
 import { SettlementLayer } from './settlementLayer.js';
+import { VegLayer } from './vegLayer.js';
 import { CONFIG } from './gen/config.js';
 import { biomeOf } from './gen/biome.js';
 import { TerrainView } from './view3d.js';
@@ -52,8 +53,10 @@ const view = new TerrainView($('view'), pick);
 if (import.meta.env.DEV) /** @type {any} */ (window).__view = view;   // for debugging in the console
 const settlementLayer = new SettlementLayer(view.scene);
 if (import.meta.env.DEV) /** @type {any} */ (window).__layer = settlementLayer;
-view.onFrame = (target) => settlementLayer.update(target);
-settlementLayer.onRoad = (i0, j0, i1, j1, link) => view.addRoads([link], [i0, j0, i1, j1]);
+const vegLayer = new VegLayer(view.scene);
+if (import.meta.env.DEV) /** @type {any} */ (window).__veg = vegLayer;
+view.onFrame = (target) => { settlementLayer.update(target); vegLayer.update(view.camera.position); };
+settlementLayer.onRoad = (i0, j0, i1, j1, link) => { view.addRoads([link], [i0, j0, i1, j1]); vegLayer.invalidate(i0, j0, i1, j1); };
 const map = new MapView($('map'), (p) => { view.focus(p.x, p.z); pick(p); }, showStats);
 
 // ---- sliders ----
@@ -88,7 +91,9 @@ function regenerate() {
   const genMs = performance.now() - t0;
   view.setTerrain(terrain);
   settlementLayer.setWorld(terrain);
+  vegLayer.setWorld(terrain);
   view.setWinter(Number($('winter').value));
+  vegLayer.setWinter(Number($('winter').value));
   map.setTerrain(terrain);
   $('hash').innerHTML = `Szintek hash-e (seed ${seed}, ${terrain.size}): <b>${levelHash(terrain)}</b><br>`
     + `Világ + 160 000 szint: ${genMs.toFixed(0)} ms<br>`
@@ -102,7 +107,8 @@ $('size').addEventListener('change', regenerate);
 $('random').addEventListener('click', () => { $('seed').value = String(Math.floor(Math.random() * 1e6)); regenerate(); });
 $('apply').addEventListener('click', regenerate);
 $('reset').addEventListener('click', () => { cfg = { ...CONFIG }; syncSliders(); regenerate(); });
-$('winter').addEventListener('input', () => { $('winterOut').textContent = $('winter').value; view.setWinter(Number($('winter').value)); });
+$('winter').addEventListener('input', () => { $('winterOut').textContent = $('winter').value; view.setWinter(Number($('winter').value)); vegLayer.setWinter(Number($('winter').value)); });
+$('vegq').addEventListener('change', () => vegLayer.setQuality(/** @type {any} */ ($('vegq').value)));
 $('save').addEventListener('click', async () => {
   try {
     const res = await fetch('/__save-config', { method: 'POST', body: JSON.stringify(cfg) });
@@ -200,7 +206,8 @@ function renderStats() {
       const n = settlementLayer.workers.length;
       return p.done >= p.total && !settlementLayer.routing ? `kész (${n} worker)` : `${Math.round((100 * p.done) / Math.max(1, p.total))}% (${n} worker)…`;
     })()],
-    ['Út nélküli település', String(settlementLayer.workerIsolated ?? 0)]);
+    ['Út nélküli település', String(settlementLayer.workerIsolated ?? 0)],
+    ['Növényzet (látható elem)', `${vegLayer.drawn} (${vegLayer.chunks.size} chunk)`]);
   rows.push(['FPS', v.fps.toFixed(0)], ['Csomópont építése', `${v.buildMs.toFixed(1)} ms`], ['Látható csomópont', `${v.nodes} (${v.missing} vár)`],
     ['Háromszög', `${(v.triangles / 1000).toFixed(0)} e`]);
   $('stats').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
