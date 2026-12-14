@@ -17,7 +17,8 @@
 > - a földmunka ára: 4 $ és 0,05 CO₂-pont egységenként, a CO₂ után egyszeri szén-díjjal (4.3);
 > - növényzet: 50+ elemes készlet, a seedből szórva, 3 lépcsős LOD; a mai foltmodellek forrásként és mintaként szolgálnak; az építés szabálya nem változik (4.4, 6.4);
 > - a tenger aránya 15–25%; a hóhatár évszakfüggő (4.5);
-> - a stég, a hajók és a világítótorony (régi M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./map-water-decor-plan.md).
+> - a stég, a hajók és a világítótorony (régi M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./map-water-decor-plan.md);
+> - **világméret és játéktér** (4.7): négy méret (tiny, small, medium, large) állítja a kezdőhelyek távolságát; a kamera egy négyzetes játéktéren belül marad; részletes világ (szintek, települések, utak, növényzet) csak a játéktéren belül készül, kívül csak durva háttér.
 >
 > **Viszony a többi tervhez:** független a reszponzív felület és a CrazyGames tervétől. Az éles bevezetés viszont a szimulációt érinti, ezért a többjátékos determinizmus szabályai rá is vonatkoznak.
 >
@@ -45,7 +46,7 @@ Egyhangú, mert:
 - **Építés lejtőn:** az épület alapja szintbe hozza a talajt, ennek ára van.
 - **Tájegységek:** part, vizenyős, mező, erdővidék, száraz puszta, sziklás, havas.
 - **Ami marad:**
-  - minden a seedből, a végtelen pályán is;
+  - minden a seedből; a generátor bárhol kiértékelhető, de részletes világ csak a játéktéren belül készül (4.7);
   - a kezdőhelyek mindig építhető szárazföldön vannak;
   - a régi, sík pályás mentések nem tölthetők be (döntés, 2026-12-14, 8.).
 
@@ -302,6 +303,22 @@ Az alagút nem része az első bevezetésnek, de a mostani munka nem zárhatja k
 - **Cellák több rétegben:** a foglaltsági térkép (mi áll egy cellán) külön kezeli a felszínt és az alatta futó utat, hogy egy alagút fölé később építeni lehessen (vagy egy sávban tiltva legyen).
 - **Pályaváltozat:** ha a generált úthálózat (települések közötti utak) később alagutat is használ, más lesz a pálya, ezért a `mapVersion` nő (8.). A játékos által épített alagút nem változtatja a generált pályát.
 - **A tanulmányban** egy kapcsoló („alagút: ki”) már most megvan, és a mérőpanel megmutatja, hol nyerne az A* alagúttal (a hágós út hossza és emelkedése a légvonalhoz képest), hogy a későbbi fázis adatokkal induljon.
+
+### 4.7 Világméret és játéktér (döntés, 2026-12-14)
+
+- **Világméret:** a játék indításakor választható (a seed mellett, a mentés és a szobaadat része). A kezdőhelyek távolságát állítja; a mai érték a közepes. Javasolt értékek (`game/src/config/worldSizes.js`, játéktesztben hangolhatók):
+
+  | Méret | Kezdőhelyek távolsága | Szórás | Játéktér |
+  |---|---|---|---|
+  | `tiny` | 400 cella (2 km) | 40 | kb. 6,4 × 6,4 km |
+  | `small` | 700 cella (3,5 km) | 70 | kb. 11 × 11 km |
+  | `medium` | 1000 cella (5 km) | 100 | kb. 16 × 16 km |
+  | `large` | 1400 cella (7 km) | 140 | kb. 22 × 22 km |
+
+- **Játéktér:** négyzet a kezdőhelyek 3 × 3-as rácsa körül (8 kezdőhely, a 9. rácshely üres, de a négyzethez tartozik). A széle a szélső rácshelyek közepétől a kezdőhely-távolság felére van (közepes méretnél 500 cella). **A kamera nem hagyhatja el**, a kezdőhelyek között szabadon mozoghat.
+- **Csak a játéktéren belül készül részletes világ:** szintek, települések, utak és (később) növényzet. Település csak teljes egészében a játéktéren belül jöhet létre, út nem lép ki belőle. Kívül a láthatárig csak durva terep-háttér látszik (a generátor ugyanaz, csak ritkán mintázva). A játéktér szintjei egyszer számolódnak és megmaradnak.
+- **A mérethez igazodó szabályok:** a hegytávolság (közepesen 2–6 km) a kezdőhely-távolsággal arányos, de a hegy soha nem ér a garanciazónába, és a belső kezdőhelyek közelében is van hegy (legfeljebb a tiltott sáv + 3 km). A garanciazóna (600 m) minden méretnél azonos.
+- **A játékban** (7–8.): a méretválasztó az új játék képernyőjén és a többjátékos szobában; a `homesFor` a választott méret távolságát használja; a `CameraRig.js` a játéktérre korlátoz; a mentésben és a szobaadatban a `worldSize` mező. A `spec/` átírásakor ez is bekerül.
 
 ## 5. Ami modell helyett eljárással (kódból) készül
 

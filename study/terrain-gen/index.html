@@ -36,6 +36,9 @@
   <div id="panel">
     <h2>Pálya</h2>
     <div class="row"><label for="seed">Seed</label><input id="seed" type="number" value="1"><button id="random" title="Véletlen seed">🎲</button></div>
+    <div class="row"><label for="size">Világméret</label><select id="size" title="A kezdőhelyek távolsága; a kamera ennek feléig mehet el a legközelebbi kezdőhelytől">
+      <option value="tiny">Apró (2 km)</option><option value="small">Kicsi (3,5 km)</option><option value="medium" selected>Közepes (5 km)</option><option value="large">Nagy (7 km)</option>
+    </select></div>
     <div class="row"><label for="winter">Hó (tél)</label><input id="winter" type="range" min="0" max="1" step="0.05" value="0"><output id="winterOut">0</output></div>
     <h2>Hangolás</h2>
     <div id="sliders"></div>
@@ -44,6 +47,9 @@
     <h2>Mérések (a térkép területén)</h2>
     <div id="stats"></div>
     <h2>Kijelölt pont</h2>
+    <div class="row"><label for="probeSlug">Építés-próba</label><select id="probeSlug" title="Kattintásra ez az épület kerül a kijelölt cellára (a talp közepe): építhető-e, mi az alapszint, mennyi a földmunka, az ára és a CO₂-pontja (terv 4.3)"></select></div>
+    <div class="row"><label for="probeRot">Forgatás</label><select id="probeRot"><option value="0">0°</option><option value="1">90°</option></select>
+      <label for="probeDay" title="A szén-díj a játéknappal nő (BALANCE.carbonFeePerDay)">Nap</label><input id="probeDay" type="number" min="0" max="200" value="10" style="width:4em"></div>
     <div id="info" class="note">Kattints a terepre vagy a térképre.</div>
     <h2>Determinizmus</h2>
     <div id="hash" class="note"></div>

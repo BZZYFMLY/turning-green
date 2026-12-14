@@ -49,9 +49,13 @@ function saveConfig() {
   };
 }
 
+// cross-origin isolation: the page and its workers share the level blocks in a SharedArrayBuffer (src/gen/sharedLevels.js)
+const ISOLATION = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+
 export default defineConfig({
   base: './',
   plugins: [saveConfig()],
   // the models come from the repo's assets/models/ (outside this folder)
-  server: { fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] } },
+  server: { fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] }, headers: ISOLATION },
+  preview: { headers: ISOLATION },
 });

@@ -1,0 +1,293 @@
+// The 3D view's node arrays (study/terrain-gen/src/meshBuild.js buildNodeArrays) and the roads they are graded to
+// (settlements.js addRoad / roadCorners), with the settlements' pads (world.js padBlend). Presentation only: the same
+// steps as the JavaScript, so the two engines draw the same terrain.
+use crate::noise::{fbm, hash3, smoothstep, unit};
+
+/// Math.min for two numbers that are never NaN.
+#[inline]
+fn js_min_f(a: f64, b: f64) -> f64 {
+    if b < a { b } else { a }
+}
+use crate::terrain::{Lake, Terrain, CELL};
+use std::collections::HashMap;
+
+pub const QUADS: i64 = 32;
+const GRADE_SLOPE: f64 = 1.0;
+const PAD_EDGE: f64 = 10.0;
+const CLIFF_LEVELS: f64 = 4.0;
+const DX: [i64; 4] = [0, 1, 0, -1];
+const DZ: [i64; 4] = [-1, 0, 1, 0];
+
+/// colors.js BIOME_COLOR, in biome.js BIOMES order (sea, shore, meadow, steppe, woodland, conifer, rock, snow, cliff).
+pub const BIOME_RGB: [[f64; 3]; 9] = [
+    [61.0, 107.0, 138.0],
+    [214.0, 200.0, 152.0],
+    [127.0, 163.0, 90.0],
+    [181.0, 174.0, 104.0],
+    [93.0, 134.0, 67.0],
+    [69.0, 102.0, 62.0],
+    [140.0, 135.0, 128.0],
+    [242.0, 246.0, 251.0],
+    [116.0, 109.0, 102.0],
+];
+
+/// biome.js biomeOf, as the index into BIOMES.
+pub fn biome_ix(level: f64, steep: f64, moisture: f64, snow_line: f64) -> usize {
+    if level <= 0.0 {
+        return 0;
+    }
+    if steep > CLIFF_LEVELS {
+        return 8;
+    }
+    if level >= snow_line {
+        return if steep >= 3.0 { 6 } else { 7 };
+    }
+    if steep >= 3.0 {
+        return 6;
+    }
+    if level <= 2.0 {
+        return 1;
+    }
+    if level >= 260.0 {
+        return 5;
+    }
+    if moisture < 0.42 && level < 150.0 {
+        return 3;
+    }
+    if moisture > 0.56 || level >= 120.0 {
+        return 4;
+    }
+    2
+}
+
+/// The road cells of a world: level (the first road to a cell sets it) and connection mask.
+#[derive(Default)]
+pub struct Roads {
+    cells: HashMap<(i64, i64), (f64, u8)>,
+    /// the road cells per 16 × 16 chunk, in the order they were added (settlements.js roadChunks)
+    chunks: HashMap<(i64, i64), Vec<(i64, i64)>>,
+}
+
+impl Roads {
+    fn set(&mut self, i: i64, j: i64, level: f64, dir: i64) {
+        let mut new = false;
+        let e = self.cells.entry((i, j)).or_insert_with(|| {
+            new = true;
+            (level, 0)
+        });
+        e.1 |= 1 << dir;
+        if new {
+            self.chunks.entry((i.div_euclid(16), j.div_euclid(16))).or_default().push((i, j));
+        }
+    }
+
+    pub fn count(&self) -> usize {
+        self.cells.len()
+    }
+
+    /// settlements.js roadsIn: the road cells in a cell rectangle (i, j, mask, level).
+    pub fn roads_in(&self, i: i64, j: i64, w: i64, d: i64, out: &mut Vec<i32>) {
+        out.clear();
+        for cx in i.div_euclid(16)..=(i + w - 1).div_euclid(16) {
+            for cz in j.div_euclid(16)..=(j + d - 1).div_euclid(16) {
+                let Some(list) = self.chunks.get(&(cx, cz)) else { continue };
+                for &(ci, cj) in list {
+                    if ci >= i && ci < i + w && cj >= j && cj < j + d {
+                        let (lv, mask) = self.cells[&(ci, cj)];
+                        out.extend_from_slice(&[ci as i32, cj as i32, mask as i32, lv as i32]);
+                    }
+                }
+            }
+        }
+    }
+
+    /// settlements.js addRoad: path as (i, j, level).
+    pub fn add(&mut self, path: &[(i64, i64, f64)], pa_dir: i64, pb_dir: i64) {
+        let dir_of = |dx: i64, dz: i64| if dz < 0 { 0 } else if dx > 0 { 1 } else if dz > 0 { 2 } else { 3 };
+        let f = path[0];
+        self.set(f.0, f.1, f.2, (pa_dir + 2) % 4);
+        let l = path[path.len() - 1];
+        self.set(l.0, l.1, l.2, (pb_dir + 2) % 4);
+        for k in 0..path.len() - 1 {
+            let (a, b) = (path[k], path[k + 1]);
+            let d = dir_of(b.0 - a.0, b.1 - a.1);
+            self.set(a.0, a.1, a.2, d);
+            self.set(b.0, b.1, b.2, (d + 2) % 4);
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.cells.is_empty()
+    }
+
+    /// settlements.js roadCorners: NW, NE, SW, SE.
+    pub fn corners(&self, i: i64, j: i64) -> Option<[f64; 4]> {
+        let &(lv, mask) = self.cells.get(&(i, j))?;
+        let side = |dir: usize| -> Option<f64> {
+            if mask & (1 << dir) != 0 { self.cells.get(&(i + DX[dir], j + DZ[dir])).map(|c| c.0) } else { None }
+        };
+        let (n, e, so, w) = (side(0), side(1), side(2), side(3));
+        let avg = |p: Option<f64>, q: Option<f64>| {
+            let (mut sum, mut k) = (lv, 1.0);
+            if let Some(p) = p {
+                sum += p;
+                k += 1.0;
+            }
+            if let Some(q) = q {
+                sum += q;
+                k += 1.0;
+            }
+            sum / k
+        };
+        Some([avg(n, w), avg(n, e), avg(so, w), avg(so, e)])
+    }
+
+    /// meshBuild.js gradeAt.
+    fn grade(&self, x: f64, z: f64, mut y: f64, wet: bool) -> f64 {
+        let i = (x / CELL).floor() as i64;
+        let j = (z / CELL).floor() as i64;
+        let (mut hi, mut lo) = (f64::INFINITY, f64::NEG_INFINITY);
+        for a in i - 2..=i + 1 {
+            for b in j - 2..=j + 1 {
+                let Some(q) = self.corners(a, b) else { continue };
+                let dx = (a as f64 * CELL - x).max(0.0).max(x - (a + 1) as f64 * CELL);
+                let dz = (b as f64 * CELL - z).max(0.0).max(z - (b + 1) as f64 * CELL);
+                let d = (dx * dx + dz * dz).sqrt();
+                hi = hi.min(q[0].min(q[1]).min(q[2]).min(q[3]) - 0.15 + d * GRADE_SLOPE);
+                lo = lo.max(q[0].max(q[1]).max(q[2]).max(q[3]) - 0.6 - d * GRADE_SLOPE);
+            }
+        }
+        if lo > y && !wet {
+            y = lo;
+        }
+        if hi < y {
+            y = hi;
+        }
+        y
+    }
+}
+
+/// A settlement's pad: i, j, w, d (cells), its level; sorted by id (the first one wins a tie, as world.js).
+#[derive(Clone, Copy)]
+pub struct Pad {
+    pub i: f64,
+    pub j: f64,
+    pub w: f64,
+    pub d: f64,
+    pub pad: f64,
+}
+
+/// world.js padBlend.
+pub fn pad_blend(x: f64, z: f64, h: f64, pads: &[Pad]) -> f64 {
+    let edge = PAD_EDGE * CELL;
+    let (mut out, mut best_w) = (h, 1.0);
+    for s in pads {
+        let (x0, z0, x1, z1) = (s.i * CELL, s.j * CELL, (s.i + s.w) * CELL, (s.j + s.d) * CELL);
+        let dx = (x0 - x).max(0.0).max(x - x1);
+        let dz = (z0 - z).max(0.0).max(z - z1);
+        let d = (dx * dx + dz * dz).sqrt();
+        if d >= edge {
+            continue;
+        }
+        let w = smoothstep(0.0, edge, d);
+        if w < best_w {
+            best_w = w;
+            out = s.pad + (h - s.pad) * w;
+        }
+    }
+    out
+}
+
+pub fn lake_at(t: &mut Terrain, x: f64, z: f64, buf: &mut Vec<Lake>) -> Option<Lake> {
+    t.lakes_near(x, z, buf);
+    buf.iter().find(|l| t.lake_s(l, x, z) < 1.0).copied()
+}
+
+/// pos, nor, col of a node (meshBuild.js buildNodeArrays), one after the other in `out`.
+pub fn node_arrays(t: &mut Terrain, roads: &Roads, pads: &[Pad], i0: i64, j0: i64, cells: i64, out: &mut Vec<f32>) {
+    let step = cells / QUADS;
+    let n = QUADS;
+    let nn = n + 3;
+    let span = (step as f64) * CELL;
+    let mut raw = vec![0f32; (nn * nn) as usize];
+    for b in 0..nn {
+        for a in 0..nn {
+            let x = ((i0 + (a - 1) * step) as f64) * CELL;
+            let z = ((j0 + (b - 1) * step) as f64) * CELL;
+            let h = if step <= 4 { t.raw_at(x, z) } else { t.raw_approx(x, z) };
+            raw[(b * nn + a) as usize] = pad_blend(x, z, h, pads) as f32;
+        }
+    }
+    let lv = |raw: &[f32], idx: i64| (raw[idx as usize] as f64 + 0.5).floor();
+    let v_n = (n + 1) * (n + 1);
+    let s_n = 4 * (n + 1);
+    let total = ((v_n + s_n) * 3) as usize;
+    out.clear();
+    out.resize(total * 3, 0.0);
+    let (pos, rest) = out.split_at_mut(total);
+    let (nor, col) = rest.split_at_mut(total);
+    let lakes_here = t.lakes_in(i0 as f64 * CELL, j0 as f64 * CELL, (i0 + cells) as f64 * CELL, (j0 + cells) as f64 * CELL);
+    let rivers_here = t.any_river_in(i0 as f64 * CELL, j0 as f64 * CELL, (i0 + cells) as f64 * CELL, (j0 + cells) as f64 * CELL);
+    let graded = step <= 2 && !roads.is_empty();
+    let mut buf = Vec::new();
+    let seed = t.seed;
+    for b in 0..=n {
+        for a in 0..=n {
+            let idx = (b + 1) * nn + (a + 1);
+            let v = (b * (n + 1) + a) as usize;
+            let level = lv(&raw, idx);
+            let (x, z) = (((i0 + a * step) as f64) * CELL, ((j0 + b * step) as f64) * CELL);
+            let lake = if lakes_here.is_empty() { None } else { lake_at(t, x, z, &mut buf) };
+            let rs = if rivers_here && level > 0.0 { t.river_surface_at(x, z) } else { None };
+            let in_lake = matches!(lake, Some(l) if level < l.surface) || matches!(rs, Some(s) if level < s);
+            let mut y = if level > 0.0 { if in_lake { level - 1.5 } else { level } } else { level - 2.5 };
+            if step >= 2 && rivers_here && level > 0.0 {
+                if let Some(s) = t.river_surface_near(x, z, js_min_f((step as f64) * CELL * 0.75, 40.0)) {
+                    if y > s - 1.5 {
+                        y = s - 1.5;
+                    }
+                }
+            }
+            if graded {
+                y = roads.grade(x, z, y, matches!(rs, Some(s) if level < s));
+            }
+            pos[v * 3] = (a as f64 * span) as f32;
+            pos[v * 3 + 1] = y as f32;
+            pos[v * 3 + 2] = (b as f64 * span) as f32;
+            let r = |k: i64| raw[k as usize] as f64;
+            let hx = (r(idx + 1) - r(idx - 1)) / (2.0 * span);
+            let hz = (r(idx + nn) - r(idx - nn)) / (2.0 * span);
+            let il = 1.0 / (hx * hx + 1.0 + hz * hz).sqrt();
+            nor[v * 3] = (-hx * il) as f32;
+            nor[v * 3 + 1] = il as f32;
+            nor[v * 3 + 2] = (-hz * il) as f32;
+            let steep = (lv(&raw, idx + 1) - level).abs().max((lv(&raw, idx - 1) - level).abs())
+                .max((lv(&raw, idx + nn) - level).abs()).max((lv(&raw, idx - nn) - level).abs()) / step as f64;
+            let (gi, gj) = (i0 + a * step, j0 + b * step);
+            let moisture = fbm(seed.wrapping_add(51), gi as f64 * CELL / 5200.0, gj as f64 * CELL / 5200.0, 3);
+            let c = BIOME_RGB[biome_ix(if in_lake { 0.0 } else { level }, steep, moisture, f64::INFINITY)];
+            let k = (0.93 + 0.12 * unit(hash3(seed, gi as i32, gj as i32))) / 255.0;
+            col[v * 3] = (c[0] * k) as f32;
+            col[v * 3 + 1] = (c[1] * k) as f32;
+            col[v * 3 + 2] = (c[2] * k) as f32;
+        }
+    }
+    // the skirts: every edge vertex again, lowered
+    let mut edges = Vec::with_capacity(s_n as usize);
+    for a in 0..=n { edges.push(a); }
+    for a in 0..=n { edges.push(n * (n + 1) + a); }
+    for b in 0..=n { edges.push(b * (n + 1)); }
+    for b in 0..=n { edges.push(b * (n + 1) + n); }
+    let drop = 8.0 + span * 2.0;
+    for (e, &src) in edges.iter().enumerate() {
+        let v = (v_n as usize + e) * 3;
+        let s = src as usize * 3;
+        pos[v] = pos[s];
+        pos[v + 1] = (pos[s + 1] as f64 - drop) as f32;
+        pos[v + 2] = pos[s + 2];
+        for q in 0..3 {
+            nor[v + q] = nor[s + q];
+            col[v + q] = col[s + q];
+        }
+    }
+}

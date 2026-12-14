@@ -28,5 +28,12 @@ export const CONFIG = {
   "homeZone": 600,
   "homeBand": 500,
   "mountainClear": 2200,
-  "mountainNear": 6000
+  "mountainNear": 6000,
+  "cameraRange": 2500,
+  "lakeChance": 0.35,
+  "lakeMinSize": 120,
+  "lakeMaxSize": 700,
+  "canyonDepth": 70,
+  "riverChance": 0.5,
+  "riverSourceMin": 250
 };

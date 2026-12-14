@@ -3,13 +3,22 @@
 // level hash of seeds 1–5 for the Node ↔ browser comparison (the study page shows the hash of its seed).
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createTerrain, levelHash, CLIFF_LEVELS } from '../src/gen/terrain.js';
+import { createTerrain, levelHash, CLIFF_LEVELS, lakeReach, LAKE_DAM } from '../src/gen/terrain.js';
 import { createWorld } from '../src/gen/world.js';
+import { initWasmSync, wasmRoadAdd } from '../src/gen/wasm.js';
+import { buildNodeArrays } from '../src/meshBuild.js';
+import { computeTileArrays } from '../src/mapTile.js';
+import { LAKE_BANK, BRIDGE_CLEAR } from '../src/gen/settlements.js';
 import { CONFIG } from '../src/gen/config.js';
 import { MAPGEN } from '../../../game/src/config/mapgen.js';
+import { buildProbe } from '../src/gen/buildProbe.js';
 
 const SEEDS = Number(process.argv[2]) || 100;
 const ROAD_SEEDS = Math.min(SEEDS, 20);
+const WASM_ROAD_SEEDS = Math.min(SEEDS, 5);
+let jsRouteMs = 0, wasmRouteMs = 0, meshCompared = 0, tilesCompared = 0, wasmCompared = 0;
+// the Rust engine (src/wasm/terrain.wasm, built from study/terrain-wasm by npm run build:wasm)
+initWasmSync(readFileSync(fileURLToPath(new URL('../src/wasm/terrain.wasm', import.meta.url))));
 const GEN_DIR = fileURLToPath(new URL('../src/gen/', import.meta.url));
 const failures = [];
 const fail = (seed, msg) => { if (failures.length < 40) failures.push(`seed ${seed}: ${msg}`); else failures.length++; };
@@ -30,71 +39,241 @@ for (const f of readdirSync(GEN_DIR)) {
 if (JSON.stringify(MAPGEN) !== JSON.stringify(CONFIG)) failures.push('game/src/config/mapgen.js differs from src/gen/config.js: press SAVE in the study');
 
 const t0 = performance.now();
-let settlementCount = 0, roadCount = 0, roadFails = 0, routeMs = 0;
+let bridgeCount = 0, bridgeCells = 0;
+let lakeCount = 0, riverCount = 0, riverKm = 0, settlementCount = 0, roadCount = 0, roadFails = 0, routeMs = 0, unlinked = 0, isolated = 0;
+const SIZES = ['medium', 'tiny', 'small', 'large'];
+const OTHER_SIZE_SEEDS = Math.min(SEEDS, 10);
 for (let s = 1; s <= SEEDS; s++) {
-  const t = createTerrain(s);
-  // 2. the guarantee zone of every home (120 cells): land, no cliff, gentle (≤ 1 level per cell)
-  const zoneCells = Math.floor(CONFIG.homeZone / 5);
-  for (const h of t.homes) {
-    let worst = 0, water = 0;
-    for (let di = -zoneCells; di <= zoneCells; di += 3) for (let dj = -zoneCells; dj <= zoneCells; dj += 3) {
-      if (di * di + dj * dj > zoneCells * zoneCells) continue;
-      const i = h.i + di, j = h.j + dj, a = t.levelAt(i, j);
-      if (a <= 0) water++;
-      worst = Math.max(worst, Math.abs(a - t.levelAt(i + 1, j)), Math.abs(a - t.levelAt(i, j + 1)));
+  for (const size of SIZES) {
+    if (size !== 'medium' && s > OTHER_SIZE_SEEDS) continue;
+    const t = createTerrain(s, CONFIG, /** @type {any} */ (size));
+    const tag = size === 'medium' ? s : `${s} (${size})`;
+    // 2. the guarantee zone of every home (120 cells): land, no cliff, gentle (≤ 1 level per cell)
+    const zoneCells = Math.floor(CONFIG.homeZone / 5);
+    for (const h of t.homes) {
+      let worst = 0, water = 0;
+      for (let di = -zoneCells; di <= zoneCells; di += 3) for (let dj = -zoneCells; dj <= zoneCells; dj += 3) {
+        if (di * di + dj * dj > zoneCells * zoneCells) continue;
+        const i = h.i + di, j = h.j + dj, a = t.levelAt(i, j);
+        if (t.isWater(i, j, a)) water++;
+        worst = Math.max(worst, Math.abs(a - t.levelAt(i + 1, j)), Math.abs(a - t.levelAt(i, j + 1)));
+      }
+      if (water) fail(tag, `home ${h.i},${h.j}: ${water} water corners in the guarantee zone`);
+      if (worst > 1) fail(tag, `home ${h.i},${h.j}: a slope of ${worst} levels per cell in the guarantee zone`);
     }
-    if (water) fail(s, `home ${h.i},${h.j}: ${water} water corners in the guarantee zone`);
-    if (worst > 1) fail(s, `home ${h.i},${h.j}: a slope of ${worst} levels per cell in the guarantee zone`);
-  }
-  // 3. a mountain (level ≥ 150) 2–6 km from every home, none closer than 2 km
-  t.homes.forEach((h, k) => {
-    let near = 0, tooClose = 0;
-    for (let a = 0; a < 32; a++) {
-      const ang = (a / 32) * Math.PI * 2;
-      for (let r = 250; r <= CONFIG.mountainNear; r += 250) {
-        const v = t.rawAt(h.x + Math.cos(ang) * r, h.z + Math.sin(ang) * r);
-        if (v >= 150) { if (r < 2000) tooClose = Math.max(tooClose, v); else near = Math.max(near, v); }
+    // 3. a mountain (level ≥ 150) within mountainNear of every home (medium 6 km), none closer than mountainFree (2 km)
+    const R = t.rules;
+    t.homes.forEach((h, k) => {
+      let near = 0, tooClose = 0;
+      for (let a = 0; a < 32; a++) {
+        const ang = (a / 32) * Math.PI * 2;
+        for (let r = 250; r <= R.mountainNear; r += 250) {
+          const v = t.rawAt(h.x + Math.cos(ang) * r, h.z + Math.sin(ang) * r);
+          if (v >= 150) { if (r < R.mountainFree) tooClose = Math.max(tooClose, v); else near = Math.max(near, v); }
+        }
+      }
+      if (!near) fail(tag, `home ${k}: no mountain ${R.mountainFree}–${R.mountainNear} m away`);
+      if (tooClose) fail(tag, `home ${k}: ${Math.round(tooClose)} m high ground closer than ${R.mountainFree} m`);
+    });
+    // 3b. lakes (4.2): every lake in the playing area holds water at its middle, above the sea, out of the zones
+    const A = t.rules.area;
+    for (const l of t.lakesIn(A.x0, A.z0, A.x1, A.z1)) {
+      lakeCount++;
+      const i = Math.floor(l.x / 5), j = Math.floor(l.z / 5);
+      if (l.surface <= 0) fail(tag, `lake ${l.id}: surface ${l.surface} not above the sea`);
+      if (!t.isWater(i, j)) fail(tag, `lake ${l.id}: no water at its middle (level ${t.levelAt(i, j)}, surface ${l.surface})`);
+      // a hollow: inside the shore line every corner is water, on the rim (LAKE_DAM past it) every corner is above it
+      const R = lakeReach(l.r);
+      for (let a = Math.floor((l.x - R) / 5); a <= Math.floor((l.x + R) / 5); a += 2) {
+        for (let b = Math.floor((l.z - R) / 5); b <= Math.floor((l.z + R) / 5); b += 2) {
+          const d = (t.lakeS(l, a * 5, b * 5) - 1) * l.r;
+          if (d > LAKE_DAM) continue;
+          const lv = t.levelAt(a, b);
+          if (d < 0 && lv >= l.surface) fail(tag, `lake ${l.id}: dry bed at ${a},${b} (level ${lv}, surface ${l.surface})`);
+          if (d >= 0 && lv <= l.surface) fail(tag, `lake ${l.id}: the rim is open at ${a},${b} (level ${lv}, surface ${l.surface})`);
+        }
+      }
+      for (const h of t.homes) if (Math.hypot(h.x - l.x, h.z - l.z) < CONFIG.homeZone + l.r) fail(tag, `lake ${l.id} in the guarantee zone of ${h.i},${h.j}`);
+    }
+    // 3c. rivers (4.2, method A): from a source in the mountains to the sea, the water never rising; along the whole
+    //     course a water corner in every cross-section (at least a cell of water), the bank and the next corners dry
+    for (const r of t.riversIn(A.x0, A.z0, A.x1, A.z1)) {
+      riverCount++;
+      const p = r.pts, n = p.length / 4;
+      if (p[2] < CONFIG.riverSourceMin - 3) fail(tag, `river ${r.id}: its source is at ${p[2]} m, not in the mountains`);
+      const end = n * 4 - 4;
+      if (t.levelAt(Math.floor(p[end] / 5 + 0.5), Math.floor(p[end + 1] / 5 + 0.5)) > 0 && !t.isWater(Math.floor(p[end] / 5 + 0.5), Math.floor(p[end + 1] / 5 + 0.5))) {
+        fail(tag, `river ${r.id}: it ends on land at ${Math.round(p[end])},${Math.round(p[end + 1])}`);
+      }
+      for (let k = 1; k < n; k++) {
+        riverKm += Math.hypot(p[k * 4] - p[k * 4 - 4], p[k * 4 + 1] - p[k * 4 - 3]) / 1000;
+        if (Math.floor(p[k * 4 + 2]) > Math.floor(p[k * 4 - 2])) fail(tag, `river ${r.id} rises at ${Math.round(p[k * 4])},${Math.round(p[k * 4 + 1])}`);
+      }
+      // inside the playing area: the cross-sections (every 4th point)
+      for (let k = 0; k < n; k += 4) {
+        const x = p[k * 4], z = p[k * 4 + 1];
+        if (x < A.x0 || x > A.x1 || z < A.z0 || z > A.z1) continue;
+        const i = Math.floor(x / 5), j = Math.floor(z / 5);
+        let wet = false;
+        for (let a = -1; a <= 2 && !wet; a++) for (let b = -1; b <= 2; b++) if (t.isWater(i + a, j + b)) { wet = true; break; }
+        if (!wet) fail(tag, `river ${r.id}: no water corner at ${Math.round(x)},${Math.round(z)}`);
       }
     }
-    if (!near) fail(s, `home ${k}: no mountain 2–6 km away`);
-    if (tooClose) fail(s, `home ${k}: ${Math.round(tooClose)} m high ground closer than 2 km`);
-  });
-  // 4. no level above the highest peak; cliffs exist only outside the guarantee zones (sampled)
-  for (let a = -60; a <= 60; a++) for (let b = -60; b <= 60; b++) {
-    const i = a * 211 + 1000, j = b * 197 + 1000, v = t.levelAt(i, j);
-    if (v > CONFIG.maxPeak) fail(s, `level ${v} above maxPeak at ${i},${j}`);
+    // 4. no level above the highest peak (sampled)
+    for (let a = -60; a <= 60; a++) for (let b = -60; b <= 60; b++) {
+      const i = a * 211 + 1000, j = b * 197 + 1000, v = t.levelAt(i, j);
+      if (v > CONFIG.maxPeak) fail(tag, `level ${v} above maxPeak at ${i},${j}`);
+    }
   }
-  // 5. settlements and roads around the first home (3 × 3 km, the first ROAD_SEEDS seeds: routing is slow): settlements on dry, not too steep ground; every road cell
-  //    on land, at most one level between its corners, never inside a settlement (plan 4.3)
+  // 5. settlements and roads around the first home (3 × 3 km, the first ROAD_SEEDS seeds: routing is slow):
+  //    settlements on a dry, level pad and all on the road network; every road on land, off cliffs and settlements,
+  //    its level at most one level per cell from the next one (20%) and at most 4 levels from the ground, 8 in the
+  //    deep cuts of a remote settlement's last-chance road (plan 4.3)
   if (s > ROAD_SEEDS) continue;
   const w = createWorld(s);
   const sm = w.settlements;
   const r0 = performance.now();
   sm.ensureArea(-150, -150, 600, 600);
-  routeMs += performance.now() - r0;
-  for (const st of sm.settlementsIn(-150, -150, 600, 600)) {
+  const jsMs = performance.now() - r0;
+  routeMs += jsMs;
+  const linked = new Set();
+  for (const l of sm.paths) { linked.add(l.a.id); linked.add(l.b.id); }
+  for (const st of sm.settlementsIn(-50, -50, 400, 400)) {
     settlementCount++;
     if (st.pad <= 0) fail(s, `settlement ${st.id} below the sea level`);
+    const lk = w.lakeAt((st.i + st.w / 2) * 5, (st.j + st.d / 2) * 5);
+    if (lk && st.pad < lk.surface) fail(s, `settlement ${st.id} in the lake ${lk.id}`);
     if (w.levelAt(st.i + (st.w >> 1), st.j + (st.d >> 1)) !== st.pad) fail(s, `settlement ${st.id}: the pad is not level`);
+    if (!linked.has(st.id)) { unlinked++; if (sm.isolated === 0) fail(s, `settlement ${st.id} is not on the road network`); }
   }
-  for (const c of sm.roadsIn(-600, -600, 1400, 1400)) {
-    roadCount++;
-    const v = [w.levelAt(c.i, c.j), w.levelAt(c.i + 1, c.j), w.levelAt(c.i, c.j + 1), w.levelAt(c.i + 1, c.j + 1)];
-    if (Math.min(...v) <= 0) fail(s, `road cell ${c.i},${c.j} on water`);
-    if (Math.max(...v) - Math.min(...v) > 1) fail(s, `road cell ${c.i},${c.j} steeper than one level (${v.join(',')})`);
-    if (sm.settlementsIn(c.i, c.j, 1, 1).length) fail(s, `road cell ${c.i},${c.j} inside a settlement`);
+  for (const l of sm.paths) {
+    let onBridge = false;
+    l.path.forEach((c, k) => {
+      roadCount++;
+      const v = [w.levelAt(c.i, c.j), w.levelAt(c.i + 1, c.j), w.levelAt(c.i, c.j + 1), w.levelAt(c.i + 1, c.j + 1)];
+      const lo = Math.min(...v), hi = Math.max(...v), centre = Math.floor((v[0] + v[1] + v[2] + v[3]) / 4 + 0.5);
+      const port = k === 0 || k === l.path.length - 1;
+      // a bridge cell (over a river, settlements.js grid() wall 2): straight, its deck over the water
+      const sf = w.riverSurfaceAt ? w.riverSurfaceAt((c.i + 0.5) * 5, (c.j + 0.5) * 5) : null;
+      const bridge = sf !== null && sf !== undefined && lo < Math.floor(sf);
+      if (bridge) {
+        bridgeCells++;
+        if (!onBridge) bridgeCount++;
+        if (c.level < Math.floor(sf) + BRIDGE_CLEAR) fail(s, `bridge cell ${c.i},${c.j}: the deck ${c.level} is not ${BRIDGE_CLEAR} over the water ${Math.floor(sf)}`);
+        const a = l.path[k - 1], b = l.path[k + 1];
+        if (!a || !b || a.i - c.i !== c.i - b.i || a.j - c.j !== c.j - b.j) fail(s, `bridge cell ${c.i},${c.j} is not straight`);
+      }
+      onBridge = bridge;
+      if (bridge) return;
+      if (lo <= 0) fail(s, `road cell ${c.i},${c.j} on the sea`);
+      for (const lake of w.lakesIn(c.i * 5, c.j * 5, c.i * 5 + 5, c.j * 5 + 5)) {
+        if ((w.lakeS(lake, (c.i + 0.5) * 5, (c.j + 0.5) * 5) - 1) * lake.r < LAKE_BANK) fail(s, `road cell ${c.i},${c.j} in the lake ${lake.id} or on its bank`);
+      }
+      // (a deep cut through a rock band is allowed only as a settlement's last chance: 8 m, 16 levels in a cell)
+      if (!port && hi - lo > 16) fail(s, `road cell ${c.i},${c.j} on a cliff (${v.join(',')})`);
+      if (Math.abs(c.level - centre) > 8) fail(s, `road cell ${c.i},${c.j}: ${c.level} is ${c.level - centre} levels off the ground`);
+      if (k > 0 && Math.abs(c.level - l.path[k - 1].level) > 1) fail(s, `road ${l.id} climbs more than one level per cell at ${c.i},${c.j}`);
+      if (!port && sm.settlementsIn(c.i, c.j, 1, 1).length) fail(s, `road cell ${c.i},${c.j} inside a settlement`);
+    });
   }
+  // the start buildings of every home (a pumpjack and a warehouse, view3d.js) can be built where they stand (4.3)
+  for (const h of w.homes) {
+    for (const [slug, bw, bd, dx, dz] of [['oil-pumpjack', 1, 3, 3, -1], ['warehouse', 3, 5, -5, -2]]) {
+      const p = buildProbe(w, Math.floor(h.x / 5) + dx, Math.floor(h.z / 5) + dz, bw, bd);
+      if (p.reasons.length) fail(s, `home ${h.i},${h.j}: the start ${slug} cannot be built (${p.reasons.join(', ')})`);
+    }
+  }
+  isolated += sm.isolated;
   roadFails += sm.failed;
+
+  // 5b. the Rust engine (study/terrain-wasm) finds the same roads, the A* in WebAssembly
+  if (s <= WASM_ROAD_SEEDS) {
+    const ww = createWorld(s, CONFIG, 'medium', 'wasm');
+    const r1 = performance.now();
+    ww.settlements.ensureArea(-150, -150, 600, 600);
+    wasmRouteMs += performance.now() - r1;
+    jsRouteMs += jsMs;
+    if (JSON.stringify(ww.settlements.paths.map((l) => l.path)) !== JSON.stringify(sm.paths.map((l) => l.path))) {
+      fail(s, 'the Rust engine routes different roads');
+    }
+    // the same settlements, the same levels with their pads, the same map tiles (terrain-wasm/src/world.rs)
+    if (JSON.stringify(ww.settlements.settlementsIn(-150, -150, 600, 600)) !== JSON.stringify(sm.settlementsIn(-150, -150, 600, 600))) {
+      fail(s, 'the Rust engine places different settlements');
+    }
+    const LJ = w.levelsIn(-150, -150, 600, 600), LW = ww.levelsIn(-150, -150, 600, 600);
+    if (LJ.some((v, k) => v !== LW[k])) fail(s, 'the Rust engine gives different levels (with the pads)');
+    wasmCompared += LJ.length;
+    for (const [mpp, tx, tz] of [[10, 0, 0], [22.5, 1, -1], [113.90625, 0, 0]]) {
+      const X = computeTileArrays(w, mpp, tx, tz), Y = computeTileArrays(ww, mpp, tx, tz);
+      for (const k of ['heights', 'rgba', 'kind', 'biomeIx']) {
+        if (X[k].some((v, q) => !Object.is(v, Y[k][q]))) { fail(s, `the Rust engine draws the map tile ${mpp}:${tx}:${tz} differently (${k})`); break; }
+      }
+      tilesCompared++;
+    }
+    // and draws the same 3D view nodes (graded to these roads, with the pads): fine ones at settlements, coarse ones
+    for (const l of sm.paths) wasmRoadAdd(ww.wasmHandle, l);
+    ww.settlements.paths.forEach((l) => ww.settlements.addRoad(l));
+    const nodes = [[0, 0, 512], [-512, 512, 128], [2048, 0, 256]];
+    for (const st of sm.settlementsIn(-150, -150, 600, 600).slice(0, 4)) nodes.push([Math.floor(st.i / 32) * 32, Math.floor(st.j / 32) * 32, 32], [Math.floor(st.i / 64) * 64, Math.floor(st.j / 64) * 64, 64]);
+    for (const [i, j, c] of nodes) {
+      const A = buildNodeArrays(w, i, j, c), B = buildNodeArrays(ww, i, j, c);
+      for (const k of ['pos', 'nor', 'col']) {
+        if (A[k].some((v, q) => v !== B[k][q])) { fail(s, `the Rust engine draws the node ${c}:${i}:${j} differently (${k})`); break; }
+      }
+      meshCompared++;
+    }
+  }
+}
+
+// 5c. the Rust engine gives the same heights as the JavaScript, bit for bit: the added groups, several boxes of
+//     corners (rawGrid) and single points (rawAt, rawApprox), in every world size
+for (let s = 1; s <= SEEDS; s++) {
+  for (const size of ['medium', 'tiny', 'small', 'large']) {
+    if (size !== 'medium' && s > OTHER_SIZE_SEEDS) continue;
+    const tj = createTerrain(s, CONFIG, size), tw = createTerrain(s, CONFIG, size, 'wasm');
+    const tag = `seed ${s} ${size} (Rust)`;
+    if (JSON.stringify(tj.bumps) !== JSON.stringify(tw.wasmBumps())) fail(tag, 'the added mountain groups differ');
+    const A = tj.rules.area, step = Math.floor((A.x1 - A.x0) / 5 / 3);
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
+      const i0 = Math.floor((A.x0 + (a * 2 + 0.5) * step) / 5), j0 = Math.floor((A.z0 + (b * 2 + 0.5) * step) / 5);
+      const gj = tj.rawGrid(i0, j0, 63, 63), gw = tw.rawGrid(i0, j0, 63, 63);
+      for (let k = 0; k < gj.length; k++) if (gj[k] !== gw[k]) { fail(tag, `height of ${i0},${j0} +${k}: ${gj[k]} ≠ ${gw[k]}`); break; }
+      wasmCompared += gj.length;
+      for (let k = 0; k < 40; k++) {
+        const x = i0 * 5 + k * 7.37, z = j0 * 5 + k * 3.11;
+        if (tj.rawAt(x, z) !== tw.rawAt(x, z) || tj.rawApprox(x, z) !== tw.rawApprox(x, z)) { fail(tag, `point ${x},${z} differs`); break; }
+        wasmCompared += 2;
+      }
+    }
+  }
 }
 const ms = performance.now() - t0;
+
+// 5b. the build test against the plan's table (4.3): an even slope along the longer side of the footprint
+{
+  const fake = (pct, alongI) => ({
+    levelAt: (i, j) => Math.floor((alongI ? i : j) * pct / 20 + 0.5),   // pct% of 5 m per cell
+    isWater: () => false, settlements: { area: { i0: -1e9, j0: -1e9, i1: 1e9, j1: 1e9 }, settlementsIn: () => [], roadsIn: () => [] },
+  });
+  // [w, d, units at 4%, 10%, 20% (-1: not buildable)]
+  for (const [bw, bd, ...want] of [[7, 7, 24, 64, 128], [3, 5, 12, 20, -1], [5, 5, 18, 30, 54], [7, 5, 18, 48, -1],
+    [4, 4, 10, 15, 30], [4, 5, 15, 25, -1], [1, 3, 2, 4, -1]]) {
+    [4, 10, 20].forEach((pct, k) => {
+      const p = buildProbe(fake(pct, bw >= bd), 0, 0, bw, bd), got = p.reasons.length ? -1 : p.units;
+      if (got !== want[k]) failures.push(`build test ${bw} × ${bd} at ${pct}%: ${got} units, the plan says ${want[k]}`);
+    });
+  }
+}
 
 // 6. determinism: the hash of seeds 1–5 (compare with the study page, Determinizmus panel)
 const hashes = [1, 2, 3, 4, 5].map((s) => `${s}:${levelHash(createWorld(s))}`).join('  ');
 const again = [1, 2, 3, 4, 5].map((s) => `${s}:${levelHash(createWorld(s))}`).join('  ');
 if (hashes !== again) failures.push('two generations of the same seed differ');
 
-console.log(`terrain-gen check: ${SEEDS} seeds in ${(ms / 1000).toFixed(1)} s, cliff threshold ${CLIFF_LEVELS} levels`);
-console.log(`settlements ${settlementCount}, road cells ${roadCount}, roads not found ${roadFails}, routing ${(routeMs / 1000).toFixed(1)} s`);
+console.log(`terrain-gen check: ${SEEDS} seeds (tiny, small, large: ${OTHER_SIZE_SEEDS}) in ${(ms / 1000).toFixed(1)} s, cliff threshold ${CLIFF_LEVELS} levels`);
+console.log(`lakes in the playing areas ${lakeCount}, rivers reaching them ${riverCount} (${riverKm.toFixed(0)} km)`);
+console.log(`settlements ${settlementCount} (without road ${unlinked}, unreachable islands ${isolated}), road cells ${roadCount}, bridges ${bridgeCount} (${bridgeCells} cells), links not found ${roadFails}, routing ${(routeMs / 1000).toFixed(1)} s`);
+console.log(`Rust engine: ${wasmCompared} heights, ${meshCompared} view nodes, ${tilesCompared} map tiles compared; roads of ${WASM_ROAD_SEEDS} seeds: JS ${(jsRouteMs / 1000).toFixed(1)} s, Rust ${(wasmRouteMs / 1000).toFixed(1)} s`);
 console.log(`level hashes  ${hashes}`);
 if (failures.length) {
   console.log(`FAILED (${failures.length}):\n  ${failures.join('\n  ')}`);

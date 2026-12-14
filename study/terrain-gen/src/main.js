@@ -2,12 +2,18 @@
 // measurements and the determinism hash. The generator itself is src/gen/ (pure, deterministic).
 import { levelHash, CELL, CLIFF_LEVELS } from './gen/terrain.js';
 import { createWorld } from './gen/world.js';
+import { createSharedLevels } from './gen/sharedLevels.js';
+import { initWasm } from './gen/wasm.js';
+import wasmUrl from './wasm/terrain.wasm?url';
 import { SettlementLayer } from './settlementLayer.js';
 import { CONFIG } from './gen/config.js';
 import { biomeOf } from './gen/biome.js';
 import { TerrainView } from './view3d.js';
 import { MapView } from './map2d.js';
 import { BIOME_LABEL, HOME_COLORS } from './colors.js';
+import { buildProbe } from './gen/buildProbe.js';
+import { TECHS, footprintOf } from '../../../game/src/config/buildings.js';
+import { BALANCE } from '../../../game/src/config/balance.js';
 
 /** The sliders: [config key, label, min, max, step]. */
 const SLIDERS = [
@@ -28,15 +34,26 @@ const SLIDERS = [
   ['terraceStart', 'Teraszok küszöbe', 0.7, 0.95, 0.005],
   ['terraceStep', 'Teraszlépcső (m)', 6, 40, 1],
   ['snowLine', 'Hóhatár nyáron (m)', 300, 1000, 10],
+  ['lakeChance', 'Tavak gyakorisága (4 km-enként)', 0, 1, 0.01],
+  ['lakeMinSize', 'Tó legkisebb sugara (m)', 40, 1000, 10],
+  ['lakeMaxSize', 'Tó legnagyobb sugara (m)', 40, 1000, 10],
+  ['canyonDepth', 'Kanyonok mélysége (m, a teraszos vidéken)', 0, 200, 5],
+  ['riverChance', 'Folyóforrások esélye (3 km-enként)', 0, 1, 0.05],
+  ['riverSourceMin', 'Forrás legalacsonyabb pontja (m)', 100, 600, 10],
 ];
 
 const $ = (id) => document.getElementById(id);
+// ?js: the JavaScript reference instead of the Rust engine (for comparing, and for what Rust does not have yet)
+const ENGINE = new URLSearchParams(location.search).has('js') ? 'js' : 'wasm';
 let cfg = { ...CONFIG };
 let terrain;
 
 const view = new TerrainView($('view'), pick);
+if (import.meta.env.DEV) /** @type {any} */ (window).__view = view;   // for debugging in the console
 const settlementLayer = new SettlementLayer(view.scene);
+if (import.meta.env.DEV) /** @type {any} */ (window).__layer = settlementLayer;
 view.onFrame = (target) => settlementLayer.update(target);
+settlementLayer.onRoad = (i0, j0, i1, j1, link) => view.addRoads([link], [i0, j0, i1, j1]);
 const map = new MapView($('map'), (p) => { view.focus(p.x, p.z); pick(p); }, showStats);
 
 // ---- sliders ----
@@ -58,18 +75,30 @@ const fmt = (v) => (Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.rou
 
 function regenerate() {
   const seed = Number($('seed').value) | 0;
-  terrain = createWorld(seed, { ...cfg });
+  const t0 = performance.now();
+  // the Rust engine (study/terrain-wasm); the JavaScript in src/gen/ is its reference (npm run check compares them)
+  terrain = createWorld(seed, { ...cfg }, /** @type {any} */ ($('size').value), ENGINE);
+  // the level blocks shared by the page and its workers (null without cross-origin isolation: each keeps its own)
+  // (?noshare in the address: off, for comparing)
+  terrain.sharedLevels = new URLSearchParams(location.search).has('noshare') ? null : createSharedLevels(terrain.settlements.area);
+  if (terrain.sharedLevels) terrain.shareLevels(terrain.sharedLevels);
+  // a fixed measure of the engine: the levels of 400 × 400 cells around the first home (160 000 corners)
+  const h0 = terrain.homes[0];
+  terrain.levelsIn(Math.floor(h0.x / CELL) - 200, Math.floor(h0.z / CELL) - 200, 400, 400);
+  const genMs = performance.now() - t0;
   view.setTerrain(terrain);
   settlementLayer.setWorld(terrain);
   view.setWinter(Number($('winter').value));
   map.setTerrain(terrain);
-  $('hash').innerHTML = `Szintek hash-e (seed ${seed}): <b>${levelHash(terrain)}</b><br>`
+  $('hash').innerHTML = `Szintek hash-e (seed ${seed}, ${terrain.size}): <b>${levelHash(terrain)}</b><br>`
+    + `Világ + 160 000 szint: ${genMs.toFixed(0)} ms<br>`
     + (sameAsSaved() ? 'A mentett beállítással: a <code>npm run check</code> ugyanezt írja ki erre a seedre.' : 'A beállítás eltér a mentettől.');
   showHomes();
 }
 const sameAsSaved = () => Object.keys(CONFIG).every((k) => CONFIG[k] === cfg[k]);
 
 $('seed').addEventListener('change', regenerate);
+$('size').addEventListener('change', regenerate);
 $('random').addEventListener('click', () => { $('seed').value = String(Math.floor(Math.random() * 1e6)); regenerate(); });
 $('apply').addEventListener('click', regenerate);
 $('reset').addEventListener('click', () => { cfg = { ...CONFIG }; syncSliders(); regenerate(); });
@@ -89,19 +118,48 @@ $('bigMap').addEventListener('click', () => {
   map.setResolution(big ? 720 : 360);
 });
 
+// ---- the build test (4.3) ----
+for (const b of TECHS.filter((d) => d.kind === 'building')) $('probeSlug').add(new Option(`${b.slug} (${b.w} × ${b.d})`, b.slug));
+$('probeSlug').value = 'warehouse';
+let lastPick = null;
+for (const id of ['probeSlug', 'probeRot', 'probeDay']) $(id).addEventListener('change', () => { if (lastPick) pick(lastPick); });
+
+/** The build test rows for the picked cell, and its ghost in the 3D view. */
+function probeRows(i, j) {
+  const slug = $('probeSlug').value, { w, d } = footprintOf(slug, Number($('probeRot').value));
+  const p = buildProbe(terrain, i - Math.floor(w / 2), j - Math.floor(d / 2), w, d);
+  view.showProbe(p);
+  const day = Math.max(0, Number($('probeDay').value) || 0);
+  const fee = Math.min(BALANCE.carbonFeeMax, BALANCE.carbonFeePerDay * day);   // $ per CO₂ point on that day
+  const rows = [['Építés-próba', `${slug}, ${w} × ${d} cella`],
+    ['Sarokszintek a talpon', `${p.low}..${p.high} (határ ${p.limit} szint)`]];
+  if (p.reasons.length) rows.push(['Nem építhető', `<b style="color:#e66">${p.reasons.join(', ')}</b>`]);
+  else {
+    rows.push(['Alapszint', `${p.base} m`], ['Földmunka', `${p.units} egység (~${p.units * 25} m³)`],
+      ['Ára', `${p.cost} $`], ['CO₂ (egyszeri)', `${p.co2.toFixed(2)} pont`],
+      [`Szén-díj (${day}. nap, ${fee.toFixed(2)} $/pont)`, `${(p.co2 * fee).toFixed(2)} $`],
+      ['Földmunka összesen', `${(p.cost + p.co2 * fee).toFixed(2)} $`]);
+  }
+  return rows;
+}
+
 // ---- the picked point ----
 function pick({ x, z }) {
+  lastPick = { x, z };
   const t = terrain, i = Math.floor(x / CELL), j = Math.floor(z / CELL);
   const corners = [t.levelAt(i, j), t.levelAt(i + 1, j), t.levelAt(i, j + 1), t.levelAt(i + 1, j + 1)];
   const steep = Math.max(Math.abs(corners[0] - corners[1]), Math.abs(corners[0] - corners[2]), Math.abs(corners[3] - corners[1]), Math.abs(corners[3] - corners[2]));
-  const biome = biomeOf(Math.min(...corners), steep, t.moistureAt(x, z), t.cfg.snowLine);
+  const lake = t.lakeAt(x, z), inLake = !!lake && Math.min(...corners) < lake.surface;
+  const biome = biomeOf(inLake ? 0 : Math.min(...corners), steep, t.moistureAt(x, z), t.cfg.snowLine);
   const rows = [
     ['Cella (i, j)', `${i}, ${j}`],
     ['Sarokszintek', corners.join(' · ')],
     ['Magasság', `${t.heightAt(x, z).toFixed(1)} m`],
     ['Lejtő', `${steep} szint/cella (${steep * 20}%)${steep > CLIFF_LEVELS ? ' – sziklafal' : ''}`],
-    ['Tájegység', BIOME_LABEL[biome]],
+    ['Tájegység', inLake ? 'tó' : BIOME_LABEL[biome]],
   ];
+  if (lake) rows.push(['Tó', `${lake.id}: vízszint ${lake.surface} m, sugár ${Math.round(lake.r)} m, mélység ${lake.depth.toFixed(1)} m`]);
+  rows.push(...probeRows(i, j));
   $('info').classList.remove('note');
   $('info').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
 }
@@ -127,7 +185,7 @@ function renderStats() {
   const pct = (x) => `${(x * 100).toFixed(1)}%`;
   const rows = [];
   if (s) {
-    rows.push(['Terület', `${s.areaKm.toFixed(1)} × ${s.areaKm.toFixed(1)} km`], ['Tenger', pct(s.sea)], ['Szárazföld', pct(s.land)],
+    rows.push(['Terület', `${s.areaKm.toFixed(1)} × ${s.areaKm.toFixed(1)} km`], ['Tenger', pct(s.sea)], ['Tó', `${pct(s.lake ?? 0)} (${(() => { const A = terrain.rules.area; return terrain.lakesIn(A.x0, A.z0, A.x1, A.z1).length; })()} db a játéktéren)`], ['Szárazföld', pct(s.land)],
       ['Hegyvidék (≥150 m) a szárazföldön', pct(s.mountain)], ['Legmagasabb pont', `${Math.round(s.maxPeak)} m`]);
     const order = ['shore', 'meadow', 'steppe', 'woodland', 'conifer', 'rock', 'snow', 'cliff'];
     for (const b of order) if (s.biomes[b]) rows.push([`– ${BIOME_LABEL[b]}`, pct(s.biomes[b] / s.landCount)]);
@@ -135,7 +193,14 @@ function renderStats() {
   rows.push(['Legközelebbi hegy', homeDist.map((d, k) => `<span style="color:${HOME_COLORS[k]}">${d === Infinity ? '–' : (d / 1000).toFixed(1)}</span>`).join(' ') + ' km']);
   const sm = terrain.settlements;
   rows.push(['Települések (betöltve)', String([...sm.regions.values()].filter(Boolean).length)],
-    ['Utak / sikertelen', `${sm.paths.length} / ${settlementLayer.workerFailed ?? 0}${settlementLayer.routing ? ' (tervezés…)' : ''}`]);
+    ['Utak / sikertelen', `${sm.paths.length} / ${settlementLayer.workerFailed ?? 0}`],
+    ['Úthálózat a játéktéren', (() => {
+      const p = settlementLayer.progress;
+      if (!p) return 'tervezés…';
+      const n = settlementLayer.workers.length;
+      return p.done >= p.total && !settlementLayer.routing ? `kész (${n} worker)` : `${Math.round((100 * p.done) / Math.max(1, p.total))}% (${n} worker)…`;
+    })()],
+    ['Út nélküli település', String(settlementLayer.workerIsolated ?? 0)]);
   rows.push(['FPS', v.fps.toFixed(0)], ['Csomópont építése', `${v.buildMs.toFixed(1)} ms`], ['Látható csomópont', `${v.nodes} (${v.missing} vár)`],
     ['Háromszög', `${(v.triangles / 1000).toFixed(0)} e`]);
   $('stats').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
@@ -147,8 +212,9 @@ setInterval(() => {
   map.setView(tg.x, tg.z, { x: dx / l, z: dz / l });
 }, 500);
 
+await initWasm(() => fetch(wasmUrl));
 syncSliders();
 regenerate();
 if (import.meta.env.DEV) Object.assign(window, { view, map, getTerrain: () => terrain }); // for debugging in the console
 view.focus(terrain.homes[0].x, terrain.homes[0].z);
-map.cx = terrain.homes[0].x + 4000; map.cz = terrain.homes[0].z + 4000; map.redraw();
+map.cx = terrain.homes[0].x + 4000; map.cz = terrain.homes[0].z + 4000; map.fit(); map.redraw();

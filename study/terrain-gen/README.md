@@ -35,6 +35,20 @@ npm run build
 - Plains and hill country, mountain groups (ridged noise) and long **mountain chains** (30 km regions, 20–50 km long
   ridge lines with passes and side ridges, plan 4.5); about 18% of the land is above 150 m, peaks up to 800 m.
 - Rare **terraced** areas (plateaus and scarps).
+- **Build test** (plan 4.3, `src/gen/buildProbe.js`): pick a building (and a quarter turn, and the game day for the
+  carbon fee) in the panel, then click the terrain: its footprint goes on the clicked cell, with the base level (the
+  mean of the corner levels, rounded), the earthwork (Σ |corner − base|), its price (4 $ a unit), its CO₂ points
+  (0.05 a unit) and the carbon fee of that day (the game's `BALANCE`), or why it cannot be built (water, cliff, a
+  bigger level span than 20% of the shorter side, 2..12, a settlement, a road, outside the playing area). A green or
+  red slab shows the footprint at its base level in the 3D view. `npm run check` compares it with the plan's table
+  and checks that the start buildings of every home can be built.
+- The start **pumpjack and warehouse** of every home are the game's models (`assets/models/`), on the base level of
+  their footprint (the terrain under them is not graded yet).
+- **Canyons** (plan 4.5): meandering valleys with a flat floor and steep, cliffy sides, in the terraced areas and the dry
+  land around them (the same mask noise, `CANYON_REACH` below the terrace threshold); on the terraces their sides are
+  stepped. `canyonDepth` (default 70 m, 0 turns them off) sets the depth; the floor stays above 8 m, and the home zones
+  smooth them away. About a quarter of the medium playing areas have one. The mask and the line are interpolated on the
+  20 m lattice with the other smooth layers.
 - A mountain 2–6 km from every home: where the seed gave none, a mountain group is added (on a crowded coast it rises
   from the shallow sea as a mountainous island).
 - The **guarantee zone** around the 8 actual homes (600 m): land, gentle, no cliff; mountains stay 2 km away.
@@ -46,21 +60,75 @@ npm run build
   Changes for the terrain:
   - every settlement looks for the best of 14 sites in its region (dry, not too steep, coast is a plus), and the ground
     under it is levelled to one pad level with a 50 m soft edge (`src/gen/world.js`, plan 4.3);
-  - the road search (A* over cell, direction and straight run, as in the game) cannot go on water, through a settlement
-    or on a cell whose corners differ by more than one level (20%); a slope costs more, so roads follow the contours and
-    cross over passes. It tries the game's long straight runs first, then free turns, then a wider box.
-  - The roads are routed in a worker (`src/routeWorker.js`) around the camera; the road tiles (`road-*` GLBs) are
+  - the road search (A* over cell, direction and straight run, as in the game) also carries the road's own level: it
+    climbs at most one level per cell (20%) and lies at most 4 m below or above the ground, the difference being cut or
+    embankment (its earthwork costs in the A*, so serpentines come by themselves). No road on water, through a
+    settlement or on a cliff. It tries the game's long straight runs first, then free turns, cuts and wider boxes.
+  - **Every settlement is on the network**: if none of its links found a road, a rescue link goes to the nearest
+    settlement; a remote one (on a mountain) gets a long search without directions (seconds, in the worker), with
+    deep cuts (8 m) through the rock bands as the very last chance. Only an island stays without road (bridges later).
+  - The 3D terrain is graded to the roads (cuts and embankments with 45° slopes; presentation only, the levels stay).
+- **World size and playing area** (plan 4.7): tiny / small / medium / large set the home spacing
+  (`game/src/config/worldSizes.js`, shared with the game); the camera stays in a square around the 3 × 3 grid of home
+  places, half the spacing beyond the outer ones (medium: 500 cells, about 16 × 16 km). Only the playing area is
+  generated in detail (levels kept, settlements, roads, the 2D map); beyond it the 3D view shows a coarse backdrop.
+  The mountain distances scale with the size; `npm run check` checks all four sizes.
+- **Lakes** (plan 4.2): in every 4 km square a lake with the chance `lakeChance`, its radius between `lakeMinSize`
+  and `lakeMaxSize` (sliders). Irregular outline, one water level 1 m under the lowest point of its rim. A lake is
+  always a hollow: its bed is at least 1 m under the water even at the shore, and a rim at least 1 m above the water
+  runs 80 m around it, then falls back to the terrain (exact per point, after the lattice and the terraces). Not near
+  the sea, in the guarantee zones, on terraces, on steep ground or where the ground around falls away too deep.
+  Roads and settlements keep 40 m off the shore line (`LAKE_BANK`). The check tests every corner of every lake:
+  no dry bed, no open rim, no road on the bank.
+- **Two engines**: the heights and the road A* run in this JavaScript (the reference, the default) or in the same
+  code in Rust compiled to WebAssembly ([`../terrain-wasm`](../terrain-wasm/), the **Motor** select;
+  `createWorld(seed, cfg, size, 'wasm')`). The two give the same bits; `npm run check` compares them on every run.
+  The Rust version is about 1.5× faster. Rebuild the module with `npm run build:wasm` (needs Rust).
+- **Fast levels**: the noise layers (all with waves of 70 m and more) are evaluated on a 20 m lattice and
+  interpolated; per corner only the terraces, the peak limit and the guarantee zones are computed. The world keeps
+  its levels in 64 × 64 blocks and gives a box at once (`levelsIn`, used by the road search); far, coarse drawing
+  uses `rawApprox`. Seed 1: 1 M corners 3.3 s → 0.4 s, the road search 3× faster.
+- Hills and mountain groups are domain-warped and mixed with ridges, so they are irregular instead of round mounds.
+  - The roads of the whole playing area are routed in advance in 1–4 workers (`src/routeWorker.js`, each takes every n-th region; the page passes every link one worker decides on to the others), nearest to the camera first (the order follows the camera; medium seed 1: about 7 s in JS, 5 s in Rust; the stats show the progress); the road tiles (`road-*` GLBs) are
     instanced and bent to the terrain in the shader by the cell's four corner levels. The settlements are the game's
     `village-*`, `town-*`, `city-*` GLBs.
+  - The 3D terrain nodes and the 2D map's tiles are built in two view workers (`src/workerPool.js`, `src/meshWorker.js`:
+    `src/meshBuild.js`, `src/mapTile.js`); each builds the same world and gets every road, so it grades the terrain to
+    them. The page only uploads the arrays: while the roads load, the longest frame went from about 2 s to 150 ms.
+    With the Rust engine the node arrays, the map tiles, the settlements, the level blocks with their pads and the
+    links are all built in Rust (`study/terrain-wasm/src/world.rs`); `npm run check` compares every one of them with
+    the JavaScript, bit for bit (and the lakes, the chains, the moisture and the road cells are asked from Rust too).
+  - The route workers take the regions from a shared queue (a SharedArrayBuffer, `Atomics.add`): whichever worker is
+    free takes the next one, so the one that got the long mountain searches does not hold back the rest; the rescue
+    links start when every region's links are done and passed on. The order is fixed when the routing starts (it does
+    not follow the camera then). The level blocks are shared too (`src/gen/sharedLevels.js`: a block one thread
+    computed, the others read; a worker waits for a block another one is computing). Both need cross-origin isolation:
+    `vite.config.js` sends the COOP / COEP headers; without it every worker takes every n-th region and keeps its own
+    blocks. `?noshare` in the address turns the shared blocks off, for comparing.
+  - Medium seed 1, 4 workers, the whole network: JS about 7–8 s, Rust about 4 s (before the queue 11–12 s and 6–7 s on
+    the same machine). The shared blocks do not show in this time (with `?noshare` the same): the A* dominates.
   - `npm run check` checks the first 20 seeds: settlements on a dry, level pad; every road cell on land, at most one
     level per cell, never inside a settlement.
 - The shore no longer flickers: the ground under the sea is drawn 2.5 m lower (presentation only).
+- Rivers (plan 4.2, method A only for now: `src/gen/rivers.js`, the same in `terrain-wasm/src/rivers.rs`): a priority
+  flood over a 100 m grid around the playing area; sources in the mountains (sliders "Folyóforrások esélye",
+  `riverSourceMin`), every river runs downhill to the sea, its surface never rises. The water is 7.5 m wide at the
+  source and widens downstream (6 m per km of river above, 3 m per tributary, at most 160 m), with a 2.5 m bank; the
+  terrain is carved under it. On the map they are blue, in 3D a ribbon at the surface (in sharp bends its inner edge
+  does not fold back).
+- Bridges (plan 6.1, models `road-bridge-span`, `road-bridge-pier`, `road-bridge-abutment`): the river cells are a
+  wall of their own (2) for the road search; the A* crosses them straight in one step: a ramp up over at most 12
+  cells (one level per cell), the deck flat over the river (at most 60 cells) at least 7 levels over the water so
+  ships pass under it, then a ramp down to the first cell where the road may lie again (6 extra per raised cell). In 3D the deck cells get the span, the straight road cell at each
+  end the bridge head and every 4th deck cell a pier (footing in the bed, 1 m shafts up to the cap). Under a bridge the
+  view does not fill the river (no embankment on river water). `npm run check` counts them and checks the deck.
+- The 2D map cannot be zoomed out or panned past the generated map (the playing area and its 1 km rim).
 
 ## Not yet (next milestones)
 
-1. Rivers (both methods of plan 4.2, switchable) and lakes; canyons in the terraced areas.
+1. Rivers: method B of plan 4.2; the river arm through the big cities (city-300-b has RiverPort_W/E for it); later a
+   river runs in the canyons.
 2. Cliff walls as layered rock faces (plan 4.5); the cliff threshold is already used for the colours and the checks.
-3. Bridges and cuts/embankments for the roads (plan 4.3); today a link that finds no road on land stays without road.
+3. Bridges over valleys (today only over rivers) and tunnels (plan 4.6).
 4. Vegetation: classes per cell and the element scatter with three LOD steps (plan 4.4), with stand-in boxes until the
    `veg-*` models exist.
-5. Build test (earthworks, cost, CO₂, plan 4.3), the start pumpjack and warehouse as real models.

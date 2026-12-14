@@ -4,16 +4,22 @@
 // Vertical skirts hide the cracks between nodes of different sizes. Presentation only: it reads src/gen/.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { CELL } from './gen/terrain.js';
-import { biomeOf } from './gen/biome.js';
-import { hash3, unit } from './gen/noise.js';
-import { BIOME_COLOR, HOME_COLORS } from './colors.js';
+import { CELL, lakeReach } from './gen/terrain.js';
+import { HOME_COLORS } from './colors.js';
+import { QUADS, nodeIndex } from './meshBuild.js';
+import { pool } from './workerPool.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { buildProbe } from './gen/buildProbe.js';
 
-const QUADS = 32;          // quads per node side
+// the start buildings of every home (the game's start: a pumpjack and a warehouse), from assets/models/
+const START_URLS = import.meta.glob('../../../assets/models/{oil-pumpjack,warehouse}/*.glb', { query: '?url', import: 'default', eager: true });
+const startUrl = (slug) => Object.entries(START_URLS).find(([p]) => p.endsWith(`/${slug}/${slug}.glb`))?.[1];
+
+const IN_FLIGHT = 12;      // node requests waiting in the workers at most
 const MIN_CELLS = 32;      // the smallest node (step 1: every cell corner)
+const OUTSIDE_MIN_CELLS = 512;   // beyond the playing area the nodes stay this coarse (the backdrop: 80 m steps)
 const ROOT_CELLS = 4096;   // a root node: 20.48 km
 const LOD_FACTOR = 1.8;    // a node splits when the camera is closer than LOD_FACTOR × its size
-const BUILD_BUDGET_MS = 9; // mesh building per frame
 const MAX_CACHED = 1800;
 const SKY = 0xa9c3da;
 
@@ -69,13 +75,30 @@ export class TerrainView {
     this.water.position.y = 0.35;
     this.scene.add(this.water);
 
+    // the lakes: one flat water surface per lake, at its own level (4.2)
+    this.lakes = new THREE.Group();
+    this.scene.add(this.lakes);
+
     this.terrainRoot = new THREE.Group();
     this.scene.add(this.terrainRoot);
     this.markers = new THREE.Group();
     this.scene.add(this.markers);
+    this.loader = new GLTFLoader();
+    /** @type {Map<string, Promise<THREE.Group>>} */
+    this.models = new Map();
+    // the build test's ghost (4.3): the footprint at its base level, green when it can be built, red when not
+    this.ghost = new THREE.Group();
+    this.scene.add(this.ghost);
 
     /** @type {Map<string, { mesh: THREE.Mesh, used: number }>} */
     this.nodes = new Map();
+    // the node meshes are built in workers; the page asks for the missing ones and turns the arrays into geometry
+    this.index = nodeIndex();
+    /** @type {Map<string, { id: number, i0: number, j0: number }>} */
+    this.pending = new Map();
+    this.worldKey = '';
+    this.roadQueue = [];
+    this.dirty = [];
     this.frame = 0;
     this.buildTimes = [];
     this.fps = 0;
@@ -114,8 +137,73 @@ export class TerrainView {
     this.t = t;
     for (const n of this.nodes.values()) { n.mesh.geometry.dispose(); n.mesh.removeFromParent(); }
     this.nodes.clear();
+    // the view workers build the same world (a new key every time: their answers for the past one are dropped)
+    this.worldKey = pool.setWorld(t);
+    this.pending.clear();
+    this.roadQueue = [];
+    this.dirty = [];
     this.buildMarkers();
+    this.buildLakes();
+    this.buildRivers();
     this.controls.target.y = t.heightAt(this.controls.target.x, this.controls.target.z);
+  }
+
+  /** The water of the lakes of the playing area (and its rim): a polygon along each shore line, at the surface. */
+  buildLakes() {
+    for (const m of [...this.lakes.children]) { /** @type {any} */ (m).geometry.dispose(); m.removeFromParent(); }
+    const t = this.t, A = t.rules.area, rim = 2000, n = 96;
+    const mat = this.water.material;
+    for (const l of t.lakesIn(A.x0 - rim, A.z0 - rim, A.x1 + rim, A.z1 + rim)) {
+      const shape = new THREE.Shape();
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * 2 * Math.PI, dx = Math.cos(ang), dz = Math.sin(ang);
+        // the shore along this direction: the first point where lakeS reaches 1 (so the water never spreads over a
+        // headland or an island behind it), then refined by bisection; slightly outwards, under the rim
+        const S = 1;
+        let a = 0, b = 0;
+        while (b < lakeReach(l.r) && t.lakeS(l, l.x + dx * b, l.z + dz * b) < S) { a = b; b += 4; }
+        for (let it = 0; it < 10; it++) { const m = (a + b) / 2; if (t.lakeS(l, l.x + dx * m, l.z + dz * m) < S) a = m; else b = m; }
+        const r = a + 3;
+        if (k === 0) shape.moveTo(dx * r, -dz * r); else shape.lineTo(dx * r, -dz * r);
+      }
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), mat);
+      mesh.position.set(l.x, l.surface + 0.35, l.z);
+      this.lakes.add(mesh);
+    }
+  }
+
+  /**
+   * The water of the rivers near the playing area: a ribbon along each polyline at its surface, which steps down one
+   * level at a time (small rapids); a little wider than the water, so its edges hide under the banks.
+   */
+  buildRivers() {
+    const t = this.t, A = t.rules.area, rim = 2000;
+    if (!t.riversIn) return;
+    for (const rv of t.riversIn(A.x0 - rim, A.z0 - rim, A.x1 + rim, A.z1 + rim)) {
+      const p = rv.pts, n = p.length / 4, pos = new Float32Array(n * 2 * 3), idx = [];
+      const nor = new Float32Array(n * 2 * 3);
+      for (let k = 0; k < n; k++) {
+        const o = k * 4, a = Math.max(0, k - 1) * 4, b = Math.min(n - 1, k + 1) * 4;
+        let dx = p[b] - p[a], dz = p[b + 1] - p[a + 1];
+        const l = Math.sqrt(dx * dx + dz * dz) || 1; dx /= l; dz /= l;
+        const w = p[o + 3] + 1.5, y = Math.floor(p[o + 2]) + 0.35;
+        pos.set([p[o] - dz * w, y, p[o + 1] + dx * w, p[o] + dz * w, y, p[o + 1] - dx * w], k * 6);
+        // in a sharp bend the inner edge of a wide river would step backwards and fold the ribbon over itself:
+        // there it stays where it was (the water still covers the bend)
+        if (k > 0) for (const e of [0, 3]) {
+          const c = k * 6 + e, q = c - 6;
+          if ((pos[c] - pos[q]) * dx + (pos[c + 2] - pos[q + 2]) * dz <= 0) { pos[c] = pos[q]; pos[c + 2] = pos[q + 2]; }
+        }
+        nor[k * 6 + 1] = 1; nor[k * 6 + 4] = 1;
+        if (k + 1 < n) idx.push(2 * k, 2 * k + 2, 2 * k + 1, 2 * k + 1, 2 * k + 2, 2 * k + 3);   // facing up
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));   // flat water: always up (never dark)
+      g.setIndex(idx);
+      this.riverMat ??= Object.assign(this.water.material.clone(), { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+      this.lakes.add(new THREE.Mesh(g, this.riverMat));
+    }
   }
 
   /** @param {number} w 0 = summer, 1 = full snow cover */
@@ -125,6 +213,21 @@ export class TerrainView {
   }
 
   /** Moves the view to a point, keeping the camera's offset. */
+  /**
+   * The camera may not leave the playing area (rules.area: a square around the 3 × 3 grid of home places, half the
+   * home spacing beyond the outer ones; decision 2026-12-14): the world is endless, the playing area is not. The
+   * target is held inside, the camera moves with it (so dragging along the edge slides).
+   */
+  keepInRange() {
+    const t = this.t;
+    if (!t || !t.rules.area) return;
+    const tgt = this.controls.target, A = t.rules.area;
+    const nx = Math.min(A.x1, Math.max(A.x0, tgt.x)), nz = Math.min(A.z1, Math.max(A.z0, tgt.z));
+    if (nx === tgt.x && nz === tgt.z) return;
+    this.camera.position.x += nx - tgt.x; this.camera.position.z += nz - tgt.z;
+    tgt.x = nx; tgt.z = nz;
+  }
+
   focus(x, z) {
     const off = this.camera.position.clone().sub(this.controls.target);
     const y = this.t.heightAt(x, z);
@@ -133,7 +236,9 @@ export class TerrainView {
   }
 
   buildMarkers() {
-    for (const c of [...this.markers.children]) { c.traverse((o) => o.geometry?.dispose()); c.removeFromParent(); }
+    // the start buildings share the loaded models' geometry: only the poles and lines are disposed
+    for (const c of [...this.markers.children]) { if (!c.userData.model) c.traverse((o) => o.geometry?.dispose()); c.removeFromParent(); }
+    for (const c of [...this.ghost.children]) { /** @type {any} */ (c).geometry.dispose(); c.removeFromParent(); }
     const t = this.t;
     t.homes.forEach((h, k) => {
       const color = new THREE.Color(HOME_COLORS[k]);
@@ -141,15 +246,20 @@ export class TerrainView {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 60, 8), new THREE.MeshBasicMaterial({ color }));
       pole.position.set(h.x, y + 30, h.z);
       this.markers.add(pole);
-      // the start buildings as boxes of their footprints (a pumpjack 1 × 3, a warehouse 3 × 5 cells)
-      const box = (w, d, hgt, dx, dz, c) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w * CELL, hgt, d * CELL), new THREE.MeshLambertMaterial({ color: c }));
-        const x = h.x + dx * CELL + (w * CELL) / 2, z = h.z + dz * CELL + (d * CELL) / 2;
-        m.position.set(x, t.heightAt(x, z) + hgt / 2, z);
-        this.markers.add(m);
+      // the start buildings (a pumpjack 1 × 3, a warehouse 3 × 5 cells) on the base level of their footprint (4.3)
+      const place = (slug, w, d, dx, dz) => {
+        const i = Math.floor(h.x / CELL) + dx, j = Math.floor(h.z / CELL) + dz;
+        const p = buildProbe(t, i, j, w, d);
+        this.model(slug).then((m) => {
+          if (this.t !== t) return;
+          const o = m.clone();
+          o.userData.model = true;
+          o.position.set((i + w / 2) * CELL, p.base, (j + d / 2) * CELL);
+          this.markers.add(o);
+        });
       };
-      box(1, 3, 6, 3, -1, 0x555a60);
-      box(3, 5, 8, -5, -2, 0x9a8f7a);
+      place('oil-pumpjack', 1, 3, 3, -1);
+      place('warehouse', 3, 5, -5, -2);
       // the guarantee zone
       const pts = [];
       for (let a = 0; a <= 96; a++) {
@@ -161,63 +271,76 @@ export class TerrainView {
     });
   }
 
-  /** Builds one node's mesh: (QUADS + 1)² corner vertices plus the skirts. */
-  buildNode(i0, j0, cells) {
-    const t = this.t, step = cells / QUADS, n = QUADS, N = n + 3, span = step * CELL;
-    const raw = new Float32Array(N * N);
-    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) raw[b * N + a] = t.rawAt((i0 + (a - 1) * step) * CELL, (j0 + (b - 1) * step) * CELL);
-    const lv = (idx) => Math.floor(raw[idx] + 0.5);
-    const V = (n + 1) * (n + 1), S = 4 * (n + 1);
-    const pos = new Float32Array((V + S) * 3), nor = new Float32Array((V + S) * 3), col = new Float32Array((V + S) * 3);
-    const seed = t.seed;
-    for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) {
-      const idx = (b + 1) * N + (a + 1), v = b * (n + 1) + a, level = lv(idx);
-      // under water the ground is drawn lower (presentation only: the levels stay), so the shore line does not
-      // flicker between the sea surface and a sea floor only a fraction of a metre below it
-      const y = level > 0 ? level : level - 2.5;
-      pos[v * 3] = a * span; pos[v * 3 + 1] = y; pos[v * 3 + 2] = b * span;
-      // smooth shading from the unrounded height, so the 1 m steps of gentle slopes do not show as facets
-      const hx = (raw[idx + 1] - raw[idx - 1]) / (2 * span), hz = (raw[idx + N] - raw[idx - N]) / (2 * span);
-      const il = 1 / Math.sqrt(hx * hx + 1 + hz * hz);
-      nor[v * 3] = -hx * il; nor[v * 3 + 1] = il; nor[v * 3 + 2] = -hz * il;
-      const steep = Math.max(Math.abs(lv(idx + 1) - level), Math.abs(lv(idx - 1) - level), Math.abs(lv(idx + N) - level), Math.abs(lv(idx - N) - level)) / step;
-      const gi = i0 + a * step, gj = j0 + b * step;
-      const biome = biomeOf(level, steep, t.moistureAt(gi * CELL, gj * CELL), Infinity);
-      const c = BIOME_COLOR[biome], k = (0.93 + 0.12 * unit(hash3(seed, gi, gj))) / 255;
-      col[v * 3] = c[0] * k; col[v * 3 + 1] = c[1] * k; col[v * 3 + 2] = c[2] * k;
+  /** A model of assets/models/ (loaded once). @param {string} slug */
+  model(slug) {
+    let p = this.models.get(slug);
+    if (!p) {
+      p = this.loader.loadAsync(startUrl(slug)).then((g) => g.scene);
+      this.models.set(slug, p);
     }
-    // skirts: every edge vertex again, lowered (hides the cracks next to larger nodes)
-    const edges = [];
-    for (let a = 0; a <= n; a++) edges.push(a);                       // north
-    for (let a = 0; a <= n; a++) edges.push(n * (n + 1) + a);         // south
-    for (let b = 0; b <= n; b++) edges.push(b * (n + 1));             // west
-    for (let b = 0; b <= n; b++) edges.push(b * (n + 1) + n);         // east
-    const drop = 8 + span * 2;
-    edges.forEach((src, e) => {
-      const v = V + e;
-      pos[v * 3] = pos[src * 3]; pos[v * 3 + 1] = pos[src * 3 + 1] - drop; pos[v * 3 + 2] = pos[src * 3 + 2];
-      for (let q = 0; q < 3; q++) { nor[v * 3 + q] = nor[src * 3 + q]; col[v * 3 + q] = col[src * 3 + q]; }
-    });
-    const idx = [];
-    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
-      const v00 = b * (n + 1) + a, v10 = v00 + 1, v01 = v00 + n + 1, v11 = v01 + 1;
-      idx.push(v00, v01, v10, v10, v01, v11);
+    return p;
+  }
+
+  /** The build test's ghost: the footprint as a slab at the base level, and a frame. @param {import('./gen/buildProbe.js').Probe} p */
+  showProbe(p) {
+    for (const c of [...this.ghost.children]) { /** @type {any} */ (c).geometry.dispose(); c.removeFromParent(); }
+    const ok = p.reasons.length === 0, color = ok ? 0x3ad16b : 0xe04848;
+    const W = p.w * CELL, D = p.d * CELL, x = (p.i + p.w / 2) * CELL, z = (p.j + p.d / 2) * CELL;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 1, D), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false }));
+    slab.position.set(x, p.base - 0.5, z);
+    // the frame from the lowest corner to the highest: how much has to be cut and filled
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W, Math.max(1, p.high - p.low), D)),
+      new THREE.LineBasicMaterial({ color }));
+    frame.position.set(x, (p.high + p.low) / 2, z);
+    this.ghost.add(slab, frame);
+  }
+
+  /** Drops the built nodes over a cell rectangle (fine ones only), so they are built again (a new road graded them). */
+  invalidate(i0, j0, i1, j1) {
+    for (const [key, n] of this.nodes) {
+      const [cells, ni, nj] = key.split(':').map(Number);
+      if (cells / QUADS > 2 || ni > i1 || nj > j1 || ni + cells < i0 || nj + cells < j0) continue;
+      n.mesh.geometry.dispose(); n.mesh.removeFromParent(); this.nodes.delete(key);
     }
-    for (let s = 0; s < 4; s++) for (let a = 0; a < n; a++) {
-      const e0 = s * (n + 1) + a, top0 = edges[e0], top1 = edges[e0 + 1], bot0 = V + e0, bot1 = V + e0 + 1;
-      idx.push(top0, bot0, top1, top1, bot0, bot1);
+    for (const key of [...this.pending.keys()]) {
+      const [cells, ni, nj] = key.split(':').map(Number);
+      if (cells / QUADS > 2 || ni > i1 || nj > j1 || ni + cells < i0 || nj + cells < j0) continue;
+      this.pending.delete(key);   // its answer was built without the new road: dropped, asked again
     }
+  }
+
+  /** A node's mesh from the arrays a mesh worker built. */
+  nodeMesh(i0, j0, pos, nor, col) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setIndex(idx);
+    g.setIndex(new THREE.BufferAttribute(this.index.slice(), 1));
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, this.material);
     mesh.position.set(i0 * CELL, 0, j0 * CELL);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     return mesh;
+  }
+
+  /** A mesh worker's node: kept if it is still the one asked for (not invalidated by a road since, not a past world). */
+  onMesh(nodeKey, m) {
+    const p = this.pending.get(nodeKey);
+    if (!p || p.id !== m.id || m.key !== this.worldKey) return;
+    this.pending.delete(nodeKey);
+    this.buildTimes.push(m.ms);
+    if (this.buildTimes.length > 120) this.buildTimes.shift();
+    const mesh = this.nodeMesh(p.i0, p.j0, m.pos, m.nor, m.col);
+    mesh.visible = false;
+    this.terrainRoot.add(mesh);
+    this.nodes.set(nodeKey, { mesh, used: this.frame });
+  }
+
+  /** New roads (in the order the page added them): to the mesh workers, and their nodes built again. */
+  addRoads(links, rect) {
+    this.roadQueue.push(...links);
+    this.dirty.push(rect);
   }
 
   /** The nodes the camera wants: a quadtree, split near the camera. */
@@ -231,7 +354,10 @@ export class TerrainView {
       const dxz = Math.sqrt(dx * dx + dz * dz);
       if (dxz > R) return;
       const d = Math.sqrt(dxz * dxz + camH * camH);
-      if (cells > MIN_CELLS && d < size * LOD_FACTOR) {
+      // beyond the playing area (and a 1 km rim) only the coarse backdrop: no fine nodes are built there
+      const A = this.t.rules.area, rim = 1000;
+      const outside = x0 + size < A.x0 - rim || x0 > A.x1 + rim || z0 + size < A.z0 - rim || z0 > A.z1 + rim;
+      if (cells > (outside ? OUTSIDE_MIN_CELLS : MIN_CELLS) && d < size * LOD_FACTOR) {
         const h = cells / 2;
         visit(i0, j0, h); visit(i0 + h, j0, h); visit(i0, j0 + h, h); visit(i0 + h, j0 + h, h);
       } else out.push({ i0, j0, cells, d });
@@ -258,18 +384,20 @@ export class TerrainView {
         if (anc) { anc.used = this.frame; show.add(anc); break; }
       }
     }
+    // ask the mesh workers for the missing nodes, nearest first (a few at a time, so a far one does not hold back a
+    // near one after the camera moved)
     missing.sort((a, b) => a.d - b.d);
-    const t0 = performance.now();
     for (const m of missing) {
-      if (performance.now() - t0 > BUILD_BUDGET_MS) break;
-      const s = performance.now();
-      const mesh = this.buildNode(m.i0, m.j0, m.cells);
-      this.buildTimes.push(performance.now() - s);
-      if (this.buildTimes.length > 120) this.buildTimes.shift();
-      this.terrainRoot.add(mesh);
-      const node = { mesh, used: this.frame };
-      this.nodes.set(m.key, node);
-      show.add(node);
+      if (this.pending.size >= IN_FLIGHT) break;
+      if (this.pending.has(m.key)) continue;
+      const nodeKey = m.key;
+      const id = pool.run({ build: true, i0: m.i0, j0: m.j0, cells: m.cells }, (r) => this.onMesh(nodeKey, r));
+      this.pending.set(nodeKey, { id, i0: m.i0, j0: m.j0 });
+    }
+    // requests no longer wanted (the camera moved on) are forgotten, so they do not block new ones
+    if (this.pending.size >= IN_FLIGHT) {
+      const wanted = new Set(missing.map((m) => m.key));
+      for (const k of [...this.pending.keys()]) if (!wanted.has(k)) this.pending.delete(k);
     }
     for (const node of this.nodes.values()) node.mesh.visible = show.has(node);
     if (this.nodes.size > MAX_CACHED) {
@@ -301,6 +429,7 @@ export class TerrainView {
       this.camera.position.add(move);
     }
     this.controls.update();
+    this.keepInRange();
     // the target stays on the ground, the camera above it
     const ty = this.t.heightAt(this.controls.target.x, this.controls.target.z);
     const dy = ty - this.controls.target.y;
@@ -312,6 +441,13 @@ export class TerrainView {
     this.water.position.z = Math.round(this.camera.position.z / 1000) * 1000;
     this.scene.fog.far = this.viewRadius;
     this.scene.fog.near = this.viewRadius * 0.55;
+    // the roads that arrived since the last frame: to the mesh workers first (in order), then their nodes rebuilt
+    if (this.roadQueue.length) {
+      pool.broadcast({ roads: this.roadQueue });
+      for (const [i0, j0, i1, j1] of this.dirty) this.invalidate(i0, j0, i1, j1);
+      this.roadQueue = [];
+      this.dirty = [];
+    }
     this.updateNodes();
     this.onFrame?.(this.controls.target);
     this.renderer.render(this.scene, this.camera);

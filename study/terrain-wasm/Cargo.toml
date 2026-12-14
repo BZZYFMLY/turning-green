@@ -1,0 +1,18 @@
+[package]
+name = "terrain-wasm"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Turnin' Green terrain-generation study: the terrain generator and the road A* of study/terrain-gen in Rust, compiled to WebAssembly"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+# no dependencies: the module is loaded with plain WebAssembly.instantiate (no wasm-bindgen)
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
