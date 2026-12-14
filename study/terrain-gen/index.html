@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <title>Terepgenerálás – tanulmány</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    html, body { margin: 0; height: 100%; background: #9fb8cf; overflow: hidden; font: 12px system-ui, sans-serif; color: #e8edf2; }
+    #view { position: fixed; inset: 0; }
+    #view canvas { display: block; }
+    #panel { position: fixed; top: 8px; left: 8px; width: 290px; max-height: calc(100% - 16px); overflow: auto;
+      background: #11161ddd; padding: 8px 10px; border-radius: 6px; }
+    #panel h2 { font-size: 12px; margin: 10px 0 4px; color: #9fd0ff; text-transform: uppercase; letter-spacing: .04em; }
+    #panel h2:first-child { margin-top: 0; }
+    .row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+    .row label { flex: 0 0 118px; }
+    .row input[type=range] { flex: 1; min-width: 0; }
+    .row output { flex: 0 0 48px; text-align: right; font-variant-numeric: tabular-nums; }
+    #seed { width: 110px; }
+    button { background: #2a3746; color: #e8edf2; border: 1px solid #44566b; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+    button:hover { background: #34465a; }
+    #stats div, #info div { display: flex; justify-content: space-between; gap: 8px; }
+    #stats span:last-child, #info span:last-child { font-variant-numeric: tabular-nums; }
+    #mapbox { position: fixed; right: 8px; bottom: 8px; background: #11161ddd; padding: 6px; border-radius: 6px; }
+    #mapbox.big { right: 8px; top: 8px; }
+    #map { display: block; width: 360px; height: 360px; cursor: crosshair; image-rendering: pixelated; }
+    #mapbox.big #map { width: min(calc(100vh - 60px), calc(100vw - 330px)); height: min(calc(100vh - 60px), calc(100vw - 330px)); }
+    #maptools { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
+    #maptools span { flex: 1; }
+    #help { position: fixed; bottom: 8px; left: 8px; background: #11161dcc; padding: 4px 8px; border-radius: 4px; }
+    .note { color: #9aa7b4; }
+  </style>
+</head>
+<body>
+  <div id="view"></div>
+  <div id="panel">
+    <h2>Pálya</h2>
+    <div class="row"><label for="seed">Seed</label><input id="seed" type="number" value="1"><button id="random" title="Véletlen seed">🎲</button></div>
+    <div class="row"><label for="winter">Hó (tél)</label><input id="winter" type="range" min="0" max="1" step="0.05" value="0"><output id="winterOut">0</output></div>
+    <h2>Hangolás</h2>
+    <div id="sliders"></div>
+    <div class="row"><button id="apply">Újragenerálás</button><button id="save" title="A beállítás a src/gen/config.js-be és a játék game/src/config/mapgen.js fájljába kerül (csak a fejlesztői szerveren)">MENTÉS</button><button id="reset">Alap</button></div>
+    <div id="saveMsg" class="note"></div>
+    <h2>Mérések (a térkép területén)</h2>
+    <div id="stats"></div>
+    <h2>Kijelölt pont</h2>
+    <div id="info" class="note">Kattints a terepre vagy a térképre.</div>
+    <h2>Determinizmus</h2>
+    <div id="hash" class="note"></div>
+  </div>
+  <div id="mapbox">
+    <div id="maptools"><span>2D-térkép</span><button id="zoomOut">−</button><button id="zoomIn">+</button><button id="bigMap">⛶</button></div>
+    <canvas id="map" width="360" height="360"></canvas>
+  </div>
+  <div id="help" class="note">Bal egér: forgatás · jobb egér / WASD: mozgás · görgő: nagyítás · kattintás: pont adatai</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
