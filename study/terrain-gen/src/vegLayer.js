@@ -10,6 +10,7 @@
 // Presentation only (three.js): what grows where is decided in src/gen/vegetation.js, from the seed.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CELL } from './gen/terrain.js';
 import { createVegetation, VEG_VARIANTS, CHUNK, bloomAt, BLOOM } from './gen/vegetation.js';
 import { CROPS, inside as inField, local as fieldLocal, bounds as fieldBounds } from './gen/fields.js';
@@ -323,7 +324,7 @@ export class VegLayer {
   }
 
   async load() {
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const slugs = [...new Set(VEG_VARIANTS.map((v) => v.slug))];
     const scenes = Object.fromEntries(await Promise.all(slugs.map(async (s) => [s, (await loader.loadAsync(urlOf(s))).scene])));
     /** @type {Map<THREE.Material, THREE.Material[]>} one material per family and step */

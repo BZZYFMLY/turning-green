@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import classes from '../classes.json';   // class name -> model slugs; one column per class
 import hiddenList from '../hidden.json';   // models left out of the sheet (the old landscape decorations)
 
@@ -118,7 +119,7 @@ const smoke = (() => {
 })();
 scene.add(smoke.points);
 
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const assets = [];   // { name, obj, lbl, row } for click selection
 const mixers = [];   // models that ship a glTF animation clip are played with an AnimationMixer
 let playing = true;

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import modelUrl from '../../../assets/models/oil-refinery/oil-refinery.glb?url';
 import { createSmoke } from './smoke.js';
 
@@ -49,7 +50,7 @@ class ViewerScene extends Phaser.Scene {
     rotate.addEventListener('click', this.onRotate);
     document.getElementById('reset').addEventListener('click', this.onReset);
 
-    new GLTFLoader().load(modelUrl, (gltf) => {
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(modelUrl, (gltf) => {
       this.model = gltf.scene;
       this.scene3.add(this.model);
       const emitters = this.smoke.addModel(this.model);

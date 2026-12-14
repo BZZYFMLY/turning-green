@@ -43,6 +43,7 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu
   2. a nem használt adatok törlődnek, de minden csomópont (a `Smoke_*`, `RoadPort_*` és `Streets` jelölők) és attribútum megmarad;
   3. meshopt `high` szint: kvantált pozíció (14 bit), a normálok 8 bites oktaéderes szűrővel, `EXT_meshopt_compression`.
 - Eredmény (2026-12-07): az összes GLB a buildben 16,8 MB → 8,2 MB; például a `city-300-a` 2,3 MB → 0,96 MB, a `forest-200` 2,3 MB → 0,97 MB. Mind az 54 modellnél ellenőrizve, hogy a név szerinti csomópontok az extrákkal, az animációk, a háromszögszám és az anyagok megegyeznek a forrással.
+- **Módosítva (2026-12-14, a projekt gazdájának döntése):** a forrás GLB-k is tömörítve vannak tárolva az `assets/models/` alatt, ugyanezekkel a lépésekkel (`game/scripts/compressModels.mjs`; a `set_new_asset.py` minden Blender-export után lefuttatja a modellre). A repóban az összes GLB 64,7 MB → 12,0 MB. A build a már tömörített fájlt nem tömöríti újra. Minden betöltő (a játék, a tanulmányok, a `footprints.js`) `MeshoptDecoder`-t használ. A Blender-forrás a `.blend` marad; a tömörítés miatt a magasságok legfeljebb 0,1 m-t változhatnak (14 bites kvantálás).
 - Háromszögcsökkentés (simplify) nincs: 0,05%-os hibahatárral is alig hozott valamit (a városnál kb. 1%), a szénbányánál pedig látható részleteket vett volna el.
 
 ## Alaptechnológiák

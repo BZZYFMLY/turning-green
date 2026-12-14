@@ -24,7 +24,7 @@ Required for every model creation or revision request. Do not skip unless the us
 4. Run `blender-asset-qa` before finishing.
 5. **Verify and update the scale sheet** (this step fails if the deliverables are missing):
    `python study/all-assets/scripts/set_new_asset.py --new <model-slug>`
-   It first checks that `<slug>.blend`, `<slug>.glb` (non-empty) and a `scripts/*.py` exist in the model folder and exits with an error otherwise; fix and re-run until it prints `OK`. Do not report the task as done before that. It then marks the asset in `study/all-assets/new-asset.json`; the Vite page `study/all-assets/` auto-loads every `assets/models/*/*.glb` (all assets in a row on a 1 m grid,
+   It first checks that `<slug>.blend`, `<slug>.glb` (non-empty) and a `scripts/*.py` exist in the model folder and exits with an error otherwise; fix and re-run until it prints `OK`. It then compresses the GLB in place (meshopt, `game/scripts/compressModels.mjs`; needs `npm --prefix game install` once): the GLBs in `assets/models/` are stored compressed, and every loader must use `GLTFLoader.setMeshoptDecoder(MeshoptDecoder)`. Re-exporting from Blender writes an uncompressed GLB again, so always finish with this step. Do not report the task as done before that. It then marks the asset in `study/all-assets/new-asset.json`; the Vite page `study/all-assets/` auto-loads every `assets/models/*/*.glb` (all assets in a row on a 1 m grid,
    with a 1.8 m human reference, bounding-box dimensions per asset, and the new asset highlighted).
 6. Run it: `cd study/all-assets && npm install && npm run dev` (first time only for install), open the printed URL.
    Run `npm run build` to verify it compiles.

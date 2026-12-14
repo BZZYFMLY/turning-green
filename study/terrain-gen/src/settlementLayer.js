@@ -5,6 +5,7 @@
 // (routeWorker.js). Presentation only: the layout comes from src/gen/settlements.js.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CELL } from './gen/terrain.js';
 import { ROAD_TILE, DX, DZ, dirOf, turn } from './gen/settlements.js';
 
@@ -24,7 +25,7 @@ export class SettlementLayer {
     this.scene = scene;
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.loader = new GLTFLoader();
+    this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     /** @type {Map<string, Promise<THREE.Group>>} */
     this.models = new Map();
     /** @type {Map<string, THREE.Object3D>} settlement id -> placed model */

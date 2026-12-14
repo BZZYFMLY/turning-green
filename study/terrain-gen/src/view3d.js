@@ -9,6 +9,7 @@ import { HOME_COLORS } from './colors.js';
 import { QUADS, nodeIndex } from './meshBuild.js';
 import { pool } from './workerPool.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildProbe } from './gen/buildProbe.js';
 
 // the start buildings of every home (the game's start: a pumpjack and a warehouse), from assets/models/
@@ -107,7 +108,7 @@ export class TerrainView {
     this.scene.add(this.terrainRoot);
     this.markers = new THREE.Group();
     this.scene.add(this.markers);
-    this.loader = new GLTFLoader();
+    this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     /** @type {Map<string, Promise<THREE.Group>>} */
     this.models = new Map();
     // the build test's ghost (4.3): the footprint at its base level, green when it can be built, red when not
