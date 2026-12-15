@@ -68,6 +68,7 @@ const industryLayer = new IndustryLayer(view.scene, (link) => {
   view.addRoads([link], [i0, j0, i1, j1]);
   vegLayer.invalidate(i0, j0, i1, j1);
 });
+industryLayer.onPad = (p) => view.addPads([p]);
 const trafficLayer = new TrafficLayer(view.scene);
 // the smoke of the chimneys, the exhausts and the funnels (the game's SmokeSystem, smoke.js)
 const smokeLayer = new SmokeLayer(view.scene);

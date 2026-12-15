@@ -77,6 +77,53 @@ export function gradeAt(sm, x, z, y, wet = false) {
  * @param {import('./gen/world.js').World} t
  * @returns {{ pos: Float32Array, nor: Float32Array, col: Float32Array, rock: Float32Array }}
  */
+/** metres: the soft edge of a building's levelled ground (flattenPads) */
+export const BUILD_PAD_EDGE = CELL;
+
+/**
+ * The ground under the placed buildings levelled to their base level (presentation only: the levels stay; the
+ * build probe already counts this earthwork). A model stands on its footprint's base level (the mean of its corners,
+ * rounded), so on a slope the uphill ground rose through its floor; now the fine nodes' vertices inside a footprint
+ * are drawn at the base (5 cm under it, so the model's ground plate does not flicker against the terrain) and blend
+ * back to the terrain over BUILD_PAD_EDGE around it, their normals turned up with them. The skirts follow their edge
+ * vertex. Done after buildNodeArrays, so both engines' arrays (compared by npm run check) are the same before it.
+ * @param {Float32Array} pos @param {Float32Array} nor @param {number} i0 @param {number} j0 @param {number} cells
+ * @param {{ i: number, j: number, w: number, d: number, base: number }[]} pads
+ */
+export function flattenPads(pos, nor, i0, j0, cells, pads) {
+  const step = cells / QUADS, n = QUADS, V = (n + 1) * (n + 1), span = step * CELL;
+  if (step > 2 || !pads.length) return;
+  const x0 = i0 * CELL, z0 = j0 * CELL, x1 = x0 + n * span, z1 = z0 + n * span, e = BUILD_PAD_EDGE;
+  const near = pads.filter((p) => p.i * CELL - e < x1 && (p.i + p.w) * CELL + e > x0 && p.j * CELL - e < z1 && (p.j + p.d) * CELL + e > z0);
+  if (!near.length) return;
+  const delta = new Float32Array(V);
+  for (let v = 0; v < V; v++) {
+    const x = x0 + pos[v * 3], z = z0 + pos[v * 3 + 2];
+    let best = 1, target = 0;
+    for (const p of near) {
+      const dx = Math.max(p.i * CELL - x, 0, x - (p.i + p.w) * CELL), dz = Math.max(p.j * CELL - z, 0, z - (p.j + p.d) * CELL);
+      const d = Math.sqrt(dx * dx + dz * dz);
+      if (d >= e) continue;
+      const t = d / e, w = t * t * (3 - 2 * t);
+      if (w < best) { best = w; target = p.base - 0.05; }
+    }
+    if (best >= 1) continue;
+    const y = pos[v * 3 + 1], ny = target + (y - target) * best;
+    delta[v] = ny - y;
+    pos[v * 3 + 1] = ny;
+    let nx = nor[v * 3] * best, nyv = nor[v * 3 + 1] * best + (1 - best), nz = nor[v * 3 + 2] * best;
+    const l = 1 / Math.sqrt(nx * nx + nyv * nyv + nz * nz);
+    nor[v * 3] = nx * l; nor[v * 3 + 1] = nyv * l; nor[v * 3 + 2] = nz * l;
+  }
+  // the skirts (buildNodeArrays: the north, south, west and east edge vertices again) move with their edge vertex
+  const edges = [];
+  for (let a = 0; a <= n; a++) edges.push(a);
+  for (let a = 0; a <= n; a++) edges.push(n * (n + 1) + a);
+  for (let b = 0; b <= n; b++) edges.push(b * (n + 1));
+  for (let b = 0; b <= n; b++) edges.push(b * (n + 1) + n);
+  edges.forEach((src, k) => { pos[(V + k) * 3 + 1] += delta[src]; });
+}
+
 export function buildNodeArrays(t, i0, j0, cells) {
   // the Rust engine builds the same arrays (terrain-wasm/src/mesh.rs), with its own settlements' pads near the node
   if (t.engine === 'wasm') return wasmNodeArrays(t.wasmHandle, i0, j0, cells);

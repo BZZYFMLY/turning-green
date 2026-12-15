@@ -5,10 +5,12 @@
 import { createWorld } from './gen/world.js';
 import { initWasm } from './gen/wasm.js';
 import wasmUrl from './wasm/terrain.wasm?url';
-import { buildNodeArrays } from './meshBuild.js';
+import { buildNodeArrays, flattenPads } from './meshBuild.js';
 import { computeTileArrays } from './mapTile.js';
 
 let world = null, key = '';
+/** the placed buildings' footprints and base levels (flattenPads), as the page sends them */
+let pads = [];
 // the messages are handled one after the other (loading the module is asynchronous)
 let chain = Promise.resolve();
 onmessage = (e) => { chain = chain.then(() => handle(e.data)); };
@@ -19,9 +21,14 @@ async function handle(m) {
     world = createWorld(m.world.seed, m.world.cfg, m.world.size, m.world.engine);
     if (m.world.shared) world.shareLevels(m.world.shared);
     key = m.world.key;
+    pads = [];
     return;
   }
   if (!world || m.key !== key) return;
+  if (m.pads) {
+    pads.push(...m.pads);
+    return;
+  }
   if (m.roads) {
     for (const l of m.roads) world.settlements.addRoad(l);   // (with the Rust engine: into Rust, which grades to them)
     return;
@@ -29,6 +36,7 @@ async function handle(m) {
   if (m.build) {
     const t0 = performance.now();
     const { pos, nor, col, rock } = buildNodeArrays(world, m.i0, m.j0, m.cells);
+    flattenPads(pos, nor, m.i0, m.j0, m.cells, pads);
     postMessage({ key, id: m.id, pos, nor, col, rock, ms: performance.now() - t0 }, [pos.buffer, nor.buffer, col.buffer, rock.buffer]);
   }
   if (m.tile) {

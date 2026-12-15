@@ -45,7 +45,15 @@ npm run build
   red slab shows the footprint at its base level in the 3D view. `npm run check` compares it with the plan's table
   and checks that the start buildings of every home can be built.
 - The start **pumpjack and warehouse** of every home are the game's models (`assets/models/`), on the base level of
-  their footprint (the terrain under them is not graded yet).
+  their footprint. Every placed model (start, industrial, settlement) is centred on its footprint by its bounding box
+  as in the game (`src/modelFit.js`, ModelLibrary.js: several GLBs have their origin off the middle, the coal mine's
+  by half a cell both ways) and copied with its own bones (the skinned pumpjack was not drawn). In the 3D view the
+  ground under the start and industrial buildings is levelled to their base level, blending back over a cell around
+  them (`meshBuild.js flattenPads`, presentation only: the levels stay), so on a slope it no longer rises through
+  their floor. Every port opens towards its building: the first building of a home (the pumpjack) gets no road of its own,
+  the next ones' roads end on its port from their side, so once the industrial roads are laid a port without that
+  branch gets a road of one cell (`industryLayer.js connectPorts`; the generator, and so the JS = Rust check, stay
+  the same).
 - **Canyons** (plan 4.5): meandering valleys with a flat floor and steep, cliffy sides, in the terraced areas and the dry
   land around them (the same mask noise, `CANYON_REACH` below the terrace threshold); on the terraces their sides are
   stepped. `canyonDepth` (default 70 m, 0 turns them off) sets the depth; the floor stays above 8 m, and the home zones

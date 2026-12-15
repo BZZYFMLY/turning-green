@@ -3,6 +3,7 @@
 // farther away they are larger with the same vertex count, so the vertex budget stays flat however far one looks.
 // Vertical skirts hide the cracks between nodes of different sizes. Presentation only: it reads src/gen/.
 import * as THREE from 'three';
+import { centred, placeCopy } from './modelFit.js';
 import { CameraRig } from './cameraRig.js';
 import footprints from '../../../game/src/config/footprints.js';
 import { CELL, lakeReach } from './gen/terrain.js';
@@ -126,6 +127,8 @@ export class TerrainView {
     this.worldKey = '';
     this.roadQueue = [];
     this.dirty = [];
+    /** @type {{ i: number, j: number, w: number, d: number, base: number }[]} buildings placed since the last frame */
+    this.padQueue = [];
     this.frame = 0;
     this.buildTimes = [];
     this.fps = 0;
@@ -166,6 +169,7 @@ export class TerrainView {
     this.pending.clear();
     this.roadQueue = [];
     this.dirty = [];
+    this.padQueue = [];
     this.buildMarkers();
     this.buildLakes();
     this.buildRivers();
@@ -297,9 +301,10 @@ export class TerrainView {
         const i = Math.floor(h.x / CELL) + dx, j = Math.floor(h.z / CELL) + dz;
         const p = buildProbe(t, i, j, w, d);
         t.buildings.add(slug, i, j, w, d);   // (the vegetation keeps off it)
+        this.addPads([{ i, j, w, d, base: p.base }]);
         this.model(slug).then((m) => {
           if (this.t !== t) return;
-          const o = m.clone();
+          const o = placeCopy(m);
           o.userData.model = true;
           o.position.set((i + w / 2) * CELL, p.base, (j + d / 2) * CELL);
           this.markers.add(o);
@@ -322,7 +327,7 @@ export class TerrainView {
   model(slug) {
     let p = this.models.get(slug);
     if (!p) {
-      p = this.loader.loadAsync(startUrl(slug)).then((g) => g.scene);
+      p = this.loader.loadAsync(startUrl(slug)).then((g) => centred(g.scene));
       this.models.set(slug, p);
     }
     return p;
@@ -387,6 +392,11 @@ export class TerrainView {
     if (old) { old.mesh.geometry.dispose(); old.mesh.removeFromParent(); }
     this.terrainRoot.add(mesh);
     this.nodes.set(nodeKey, { mesh, used: this.frame });
+  }
+
+  /** Placed buildings: the ground under them levelled to their base (meshBuild.js flattenPads), their nodes again. */
+  addPads(pads) {
+    this.padQueue.push(...pads);
   }
 
   /** New roads (in the order the page added them): to the mesh workers, and their nodes built again. */
@@ -484,6 +494,11 @@ export class TerrainView {
       for (const [i0, j0, i1, j1] of this.dirty) this.invalidate(i0, j0, i1, j1);
       this.roadQueue = [];
       this.dirty = [];
+    }
+    if (this.padQueue.length) {
+      pool.broadcast({ pads: this.padQueue });
+      for (const p of this.padQueue) this.invalidate(p.i - 2, p.j - 2, p.i + p.w + 1, p.j + p.d + 1);
+      this.padQueue = [];
     }
     this.updateNodes();
     this.onFrame?.(this.controls.target);

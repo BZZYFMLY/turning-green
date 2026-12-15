@@ -3,6 +3,7 @@
 // industrial roads (spec "Ipari utak"): a few per frame into the road network (drawn and graded like the settlement
 // roads), and each home's network on to the nearest settlement road once the routed roads reach it.
 import * as THREE from 'three';
+import { centred, placeCopy } from './modelFit.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CELL } from './gen/terrain.js';
@@ -26,7 +27,7 @@ export class IndustryLayer {
   }
 
   model(slug) {
-    if (!this.models.has(slug)) this.models.set(slug, this.loader.loadAsync(urlOf(slug)).then((g) => g.scene));
+    if (!this.models.has(slug)) this.models.set(slug, this.loader.loadAsync(urlOf(slug)).then((g) => centred(g.scene)));
     return /** @type {Promise<THREE.Group>} */ (this.models.get(slug));
   }
 
@@ -45,9 +46,10 @@ export class IndustryLayer {
     for (const s of ind.sites) {
       if (!INDUSTRY.includes(s.slug)) continue;   // (the start buildings are the view's)
       const base = buildProbe(world, s.i, s.j, s.w, s.d).base;
+      this.onPad?.({ i: s.i, j: s.j, w: s.w, d: s.d, base });   // (the view levels the ground under it)
       this.model(s.slug).then((m) => {
         if (this.world !== world) return;
-        const o = m.clone();
+        const o = placeCopy(m);
         o.position.set((s.i + s.w / 2) * CELL, base, (s.j + s.d / 2) * CELL);
         this.group.add(o);
         this.smoke?.track(o);
@@ -62,13 +64,28 @@ export class IndustryLayer {
     const t0 = performance.now();
     while (!this.roadsDone && performance.now() - t0 < 6) {
       const link = ind.nextRoad();
-      if (link === undefined) { this.roadsDone = true; break; }
+      if (link === undefined) { this.roadsDone = true; this.connectPorts(); break; }
       if (link) this.onRoad(link);
     }
     if (!this.roadsDone) return;
     this.linkTimer -= dt;
     if (this.linkTimer > 0 || ind.nets.every((n) => n.linked)) return;
     this.linkTimer = 1;
-    this.world.homes.forEach((_, k) => { const link = ind.linkHome(k); if (link) this.onRoad(link); });
+    this.world.homes.forEach((_, k) => { const link = ind.linkHome(k); if (link) { this.onRoad(link); this.connectPorts(); } });
+  }
+
+  /**
+   * Every building's port opens towards the building. A building's own road starts at its port with that branch,
+   * but the first building of a home (its pumpjack) gets no road of its own: the next ones' roads end on its port
+   * from their side, so the road ran past it. A port on a road without the branch gets it now: a road of one cell
+   * (no change to the generator, so the industry of the two engines stays the same).
+   */
+  connectPorts() {
+    const sm = this.world.settlements;
+    for (const s of this.industry.sites) {
+      const p = s.port, r = sm.roadsIn(p.i, p.j, 1, 1)[0], toward = (p.dir + 2) % 4;
+      if (!r || r.mask & (1 << toward)) continue;
+      this.onRoad({ path: [{ i: p.i, j: p.j, level: r.level }], pa: p, pb: p, industrial: true });
+    }
   }
 }

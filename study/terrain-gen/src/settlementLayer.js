@@ -4,6 +4,7 @@
 // four corner levels at its position (no new model needed, 4.3). Roads are routed for the whole playing area in workers
 // (routeWorker.js). Presentation only: the layout comes from src/gen/settlements.js.
 import * as THREE from 'three';
+import { centred, placeCopy } from './modelFit.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CELL } from './gen/terrain.js';
@@ -102,7 +103,7 @@ export class SettlementLayer {
   model(slug) {
     if (!this.models.has(slug)) {
       const url = urlOf(slug);
-      this.models.set(slug, url ? this.loader.loadAsync(url).then((g) => g.scene) : Promise.reject(new Error(`no GLB for ${slug}`)));
+      this.models.set(slug, url ? this.loader.loadAsync(url).then((g) => centred(g.scene)) : Promise.reject(new Error(`no GLB for ${slug}`)));
     }
     return this.models.get(slug);
   }
@@ -124,7 +125,7 @@ export class SettlementLayer {
       this.placed.set(s.id, holder);
       this.group.add(holder);
       const world = w;
-      this.model(s.slug).then((scene) => { if (this.world !== world) return; const c = scene.clone(); holder.add(c); this.smoke?.track(c); }).catch(() => {});
+      this.model(s.slug).then((scene) => { if (this.world !== world) return; const c = placeCopy(scene); holder.add(c); this.smoke?.track(c); }).catch(() => {});
     }
     for (const [id, o] of this.placed) if (!want.has(id)) { o.removeFromParent(); this.placed.delete(id); }
 
