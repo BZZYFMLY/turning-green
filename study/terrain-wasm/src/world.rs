@@ -162,7 +162,7 @@ pub struct Sm {
     handle: u32,
     seed: i32,
     models: Vec<Model>,
-    homes: Vec<(i64, i64)>,
+    pub homes: Vec<(i64, i64)>,
     /// the playing area in cells: i0, j0, i1, j1
     area: [i64; 4],
     regions: HashMap<(i64, i64), Option<usize>>,
@@ -185,7 +185,7 @@ pub fn level_at(t: &mut Terrain, i: i64, j: i64) -> f64 {
     (t.raw_at(i as f64 * CELL, j as f64 * CELL) + 0.5).floor()
 }
 
-fn is_water(t: &mut Terrain, i: i64, j: i64, level: f64, buf: &mut Vec<Lake>) -> bool {
+pub fn is_water(t: &mut Terrain, i: i64, j: i64, level: f64, buf: &mut Vec<Lake>) -> bool {
     if level <= 0.0 {
         return true;
     }

@@ -10,6 +10,7 @@ pub mod noise;
 pub mod rivers;
 pub mod route;
 pub mod terrain;
+pub mod veg;
 pub mod world;
 
 use std::cell::RefCell;
@@ -25,6 +26,7 @@ thread_local! {
     static WORLDS: RefCell<Vec<Option<world::Sm>>> = const { RefCell::new(Vec::new()) };
     static OUT8: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUT16: RefCell<Vec<i16>> = const { RefCell::new(Vec::new()) };
+    static VEG: RefCell<veg::Out> = RefCell::new(veg::Out::default());
 }
 
 fn with_world<R>(h: u32, f: impl FnOnce(&mut Terrain, &mut world::Sm) -> R) -> R {
@@ -570,4 +572,63 @@ pub extern "C" fn world_progress(h: u32) {
         o.clear();
         o.extend_from_slice(&[p.0 as f64, p.1 as f64, waiting as i32 as f64]);
     });
+}
+
+// ---------- the vegetation scatter (veg.rs, vegetation.js scatter) ----------
+
+/// How many variants veg.rs knows (vegetation.js checks it against VEG_VARIANTS).
+#[no_mangle]
+pub extern "C" fn veg_variant_count() -> u32 {
+    veg::VARIANTS
+}
+
+/// The scatter of the chunk (ci, cj). In the scratch buffer as f64: the number of fields, the number of buildings, then
+/// per field x, z, ux, uz, len, wid, yaw, crop, then per building i, j, w, d. Returns the number of elements; the
+/// arrays are read with veg_v (n u8, then the classes and the meadow flags, 1024 u8 each), veg_p (5 n f32) and
+/// veg_lv (33 × 33 i16).
+#[no_mangle]
+pub extern "C" fn veg_scatter(h: u32, ci: i32, cj: i32, snow_line: f64) -> u32 {
+    let (fs, blds) = SCRATCH.with(|s| {
+        let s = s.borrow();
+        // SAFETY: JavaScript wrote the counts and the records as f64 at the start of the scratch buffer
+        let head = unsafe { std::slice::from_raw_parts(s.as_ptr() as *const f64, 2) };
+        let (nf, nb) = (head[0] as usize, head[1] as usize);
+        let a = unsafe { std::slice::from_raw_parts(s.as_ptr() as *const f64, 2 + nf * 8 + nb * 4) };
+        let fs: Vec<veg::Field> = a[2..2 + nf * 8].chunks_exact(8)
+            .map(|c| veg::Field { x: c[0], z: c[1], ux: c[2], uz: c[3], len: c[4], wid: c[5], yaw: c[6], crop: c[7] as i64 })
+            .collect();
+        let blds: Vec<veg::Bld> = a[2 + nf * 8..].chunks_exact(4).map(|c| (c[0] as i64, c[1] as i64, c[2] as i64, c[3] as i64)).collect();
+        (fs, blds)
+    });
+    let out = ROADS.with(|r| {
+        let r = r.borrow();
+        with_world(h, |t, sm| {
+            let seed = t.seed;
+            veg::scatter(t, sm, &r[h as usize], seed, snow_line, ci as i64, cj as i64, &fs, &blds)
+        })
+    });
+    let n = out.v.len() as u32;
+    VEG.with(|v| {
+        let mut v = v.borrow_mut();
+        *v = out;
+        let (cls, meadow) = (std::mem::take(&mut v.cls), std::mem::take(&mut v.meadow));
+        v.v.extend_from_slice(&cls);
+        v.v.extend_from_slice(&meadow);
+    });
+    n
+}
+
+#[no_mangle]
+pub extern "C" fn veg_v() -> *const u8 {
+    VEG.with(|v| v.borrow().v.as_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn veg_p() -> *const f32 {
+    VEG.with(|v| v.borrow().p.as_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn veg_lv() -> *const i16 {
+    VEG.with(|v| v.borrow().lv.as_ptr())
 }

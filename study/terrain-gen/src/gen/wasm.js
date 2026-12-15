@@ -302,3 +302,28 @@ export function wasmTile(handle, mpp, tx, tz, area, snowLine) {
     biomeIx: part(hb + T * T * 5, T * T),
   };
 }
+
+// ---------- the vegetation scatter in Rust (terrain-wasm/src/veg.rs, vegetation.js scatter) ----------
+/** How many variants the Rust scatter knows (0 without it). */
+export const wasmVegVariants = () => (ex && ex.veg_variant_count ? ex.veg_variant_count() : 0);
+/**
+ * The scatter of the chunk (ci, cj) in Rust, with the farm fields and the buildings over it (they live here, in
+ * JavaScript). The arrays are copies (the module's memory is reused by the next call).
+ * @returns {{ v: Uint8Array, p: Float32Array, n: number, cls: Uint8Array, meadow: Uint8Array, lv: Int16Array }}
+ */
+export function wasmVegScatter(handle, ci, cj, snowLine, fields, blds, chunk) {
+  const nf = fields.length, nb = blds.length;
+  const p0 = ex.scratch((2 + nf * 8 + nb * 4) * 8);
+  const a = new Float64Array(ex.memory.buffer, p0, 2 + nf * 8 + nb * 4);
+  a[0] = nf; a[1] = nb;
+  let k = 2;
+  for (const f of fields) { a[k++] = f.x; a[k++] = f.z; a[k++] = f.ux; a[k++] = f.uz; a[k++] = f.len; a[k++] = f.wid; a[k++] = f.yaw; a[k++] = f.crop; }
+  for (const b of blds) { a[k++] = b.i; a[k++] = b.j; a[k++] = b.w; a[k++] = b.d; }
+  const n = ex.veg_scatter(handle, ci, cj, snowLine), cc = chunk * chunk;
+  const v8 = new Uint8Array(ex.memory.buffer, ex.veg_v(), n + 2 * cc);
+  return {
+    v: v8.slice(0, n), n, cls: v8.slice(n, n + cc), meadow: v8.slice(n + cc, n + 2 * cc),
+    p: new Float32Array(ex.memory.buffer, ex.veg_p(), n * 5).slice(),
+    lv: new Int16Array(ex.memory.buffer, ex.veg_lv(), (chunk + 1) * (chunk + 1)).slice(),
+  };
+}

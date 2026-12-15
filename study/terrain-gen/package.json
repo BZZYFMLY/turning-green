@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "node scripts/check.mjs",
-    "build:wasm": "cargo build --release --target wasm32-unknown-unknown --manifest-path ../terrain-wasm/Cargo.toml && node -e \"require('fs').copyFileSync('../terrain-wasm/target/wasm32-unknown-unknown/release/terrain_wasm.wasm', 'src/wasm/terrain.wasm')\""
+    "build:wasm": "cargo build --release --target wasm32-unknown-unknown --manifest-path ../terrain-wasm/Cargo.toml && node -e \"require('fs').copyFileSync('../terrain-wasm/target/wasm32-unknown-unknown/release/terrain_wasm.wasm', 'src/wasm/terrain.wasm')\"",
+    "bench:veg": "node scripts/bench-veg.mjs"
   },
   "dependencies": {
     "three": "^0.187.0",
