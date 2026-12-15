@@ -452,6 +452,7 @@ A tanulmány megjelenítő kódja (terepháló, víz, rézsű, útelemek hajlít
 - **Terepháló:** a mai vízszintes talajsík helyett, LOD-dal; a ködhöz és a hóhoz (`Atmosphere.js`, `snow.js`) igazítva.
 - **Kamera és kijelölés:** a kamera a terepet követi (`CameraRig.js`), a kijelölés a terepet metszi.
 - **Elemek magassága:** minden épület, díszítés, jármű és forgalmi elem a terep magasságán áll; a járművek követik az emelkedőt.
+- **Árnyékfoltok épületenként (eldöntve, 2026-12-15):** LOW árnyéknál a falvak, városok és nagyvárosok alá nem egy folt kerül a teljes alapterületükre (ma `game/src/world/UnitViews.js`), hanem minden épületük alá egy, ahogy a tanulmányban (`study/terrain-gen/src/gfx.js` `buildingBlobs`: a `_Buildings` háló darabjai). Az új tereppel együtt kerül át.
 
 ## 8. 3. lépés: szimuláció, mentések, többjátékos mód (a tanulmány jóváhagyása után)
 
