@@ -16,6 +16,8 @@ import { buildProbe } from './gen/buildProbe.js';
 import { START_BUILDINGS } from './gen/settlements.js';
 
 // the start buildings of every home (the game's start: a pumpjack and a warehouse), from assets/models/
+// the river spring (assets/models/river-spring): a rock mound with a cave mouth at the first point of every river
+const SPRING_URL = Object.values(import.meta.glob('../../../assets/models/river-spring/river-spring.glb', { query: '?url', import: 'default', eager: true }))[0];
 const START_URLS = import.meta.glob('../../../assets/models/{oil-pumpjack,warehouse}/*.glb', { query: '?url', import: 'default', eager: true });
 const startUrl = (slug) => Object.entries(START_URLS).find(([p]) => p.endsWith(`/${slug}/${slug}.glb`))?.[1];
 
@@ -106,6 +108,9 @@ export class TerrainView {
     // the lakes: one flat water surface per lake, at its own level (4.2)
     this.lakes = new THREE.Group();
     this.scene.add(this.lakes);
+    // the river springs (their meshes are the model's, shared: never disposed here)
+    this.springs = new THREE.Group();
+    this.scene.add(this.springs);
 
     this.terrainRoot = new THREE.Group();
     this.scene.add(this.terrainRoot);
@@ -173,6 +178,7 @@ export class TerrainView {
     this.buildMarkers();
     this.buildLakes();
     this.buildRivers();
+    this.buildSprings();
     this.controls.update();
   }
 
@@ -234,6 +240,35 @@ export class TerrainView {
       this.riverMat ??= new THREE.MeshLambertMaterial({ color: 0x3b78a5, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
       this.lakes.add(new THREE.Mesh(g, this.riverMat));
     }
+  }
+
+  /**
+   * A spring at the source of every river (its first point): the model's origin on the ribbon's water at that point,
+   * its front (+Z, the model's -Y) downstream, so the water flows out of the cave into the ribbon.
+   */
+  buildSprings() {
+    for (const o of [...this.springs.children]) o.removeFromParent();
+    const t = this.t, A = t.rules.area, rim = 2000;
+    if (!t.riversIn || !SPRING_URL) return;
+    const token = this.springToken = {};
+    this.springModel ??= this.loader.loadAsync(SPRING_URL).then((g) => g.scene.getObjectByName('Spring_LOD0'));
+    this.springModel.then((proto) => {
+      if (!proto || token !== this.springToken) return;
+      /** @type {number[][]} */
+      const seen = [];
+      for (const rv of t.riversIn(A.x0 - rim, A.z0 - rim, A.x1 + rim, A.z1 + rim)) {
+        const p = rv.pts, n = p.length / 4;
+        if (n < 2) continue;
+        const x = p[0], z = p[1];
+        if (seen.some(([a, b]) => (a - x) * (a - x) + (b - z) * (b - z) < 400)) continue;   // two rivers from one source
+        seen.push([x, z]);
+        const k = Math.min(n - 1, 6) * 4;   // the way the water leaves (over the first metres of the ribbon)
+        const o = proto.clone();
+        o.position.set(x, Math.floor(p[2]) + 0.35 + (rv.id % 8) * 0.03, z);   // the ribbon's water there (buildRivers)
+        o.rotation.set(0, Math.atan2(p[k] - x, p[k + 1] - z), 0);
+        this.springs.add(o);
+      }
+    });
   }
 
   /** @param {number} w 0 = summer, 1 = full snow cover */
