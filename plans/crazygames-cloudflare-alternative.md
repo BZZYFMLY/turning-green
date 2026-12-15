@@ -28,6 +28,23 @@ A Firebase (Auth + Realtime Database) helyett a CG-build egy kis saját backende
 | Korlátok | Spark: 100 egyidejű kapcsolat; ma legfeljebb 10 szoba | szobánként skálázódik (a keretek ellenőrizendők, 6.) |
 | Szolgáltatók száma | Firebase + a token-cserélő helye | csak Cloudflare |
 
+### 2.1 Miért jobb, és miben nem
+
+**Amiben jobb lehet a Durable Object a Firebase RTDB-nél:**
+- **Szabályok kódban.** A jogosultság nem a `database.rules.json` ismétlődő feltételeiben és hosszú `.validate`-láncaiban van, hanem közönséges JavaScriptben, egységtesztelhetően. A mai szabályokat csak a Firebase-emulátor tudja ellenőrizni.
+- **Egy hely osztja a sorrendet.** Ma a kliens írja a saját tickjét, és a késve írtat minden böngésző kihagyja. A Durable Objectben a szoba osztja ki a tickeket és a sorrendet. A kiesés, a szavazások és az `ÚJ JÁTÉK EGYÜTT` döntése is a szobaobjektumba kerülhet, ami egyszerűbb a böngészőnként számolt döntésnél.
+- **Egyszerűbb CG-belépés.** A Worker közvetlenül ellenőrzi a CG-tokent (JWKS, RS256). Firebase-nél token-cserélő kell, amely egy szolgáltatásfiók-kulccsal Firebase custom tokent állít elő; nincs Firebase Auth sem, amit a CG felé magyarázni kéne.
+- **Skálázás.** A Spark csomag 100 egyidejű kapcsolata helyett (ma legfeljebb 10 szoba) szobánként skálázódik (a keretek ellenőrizendők, 6.).
+- **Egy szolgáltató.** Csak Cloudflare, nincs Firebase plusz a token-cserélő helye.
+
+**Amiben nem jobb (kockázatok):**
+- **Két backend karbantartása.** A web-build (GitHub Pages) a Firebase-nél marad, hacsak az is át nem áll (lásd 4.).
+- **Újraírás.** A `net/` réteg és a szerveroldal új (L, 1–2 hét becsléssel), míg a Firebase-es megoldás már működik és tesztelt.
+- **Ismeretlenek.** A késleltetés (a Durable Object egy helyen fut), a CG-kompatibilitás (iOS) és a pontos költség még nincs lezárva (6.).
+- **Írt SQL-sorok keret.** Az ingyenes csomagban ez a szűk pont, kötegelés nélkül (6.1).
+
+**Következtetés:** nem az a kérdés, hogy a Durable Object általában jobb-e, hanem hogy megéri-e a CG-buildért egy második backendet építeni. Ezt a 6.3 próbája után lehet eldönteni (7.).
+
 ## 3. Felépítés
 
 ```text
