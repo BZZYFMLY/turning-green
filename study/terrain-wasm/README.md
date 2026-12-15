@@ -64,6 +64,44 @@ every time). It cannot be cut shorter without changing the roads: of the failing
 cuts, about a quarter of the A* time) none is provably hopeless even with the road levels taken into account (a relaxed
 fill over cell × level), they only run out of their expansion budget; and building the walls is 2% of the time.
 
+## Speed work without changing a bit (2026-12-15)
+
+Only the Rust changed; every stage gives the same output as before (the fingerprints of `npm run bench:wasm`, and
+`npm run check` against the JavaScript):
+
+- `src/fasthash.rs`: the caches and the searches hash their integer keys with the FxHash step instead of the std
+  SipHash (no map is iterated in an order that reaches the output).
+- `route.rs`: the dense store keeps a state's g, parent and stamp side by side (one cache line), the sparse store of
+  the big searches (the JS's Maps, g in f64) is pages of states instead of two hash maps, and a state it already
+  expanded with the same g is not expanded again (in f64 that pushes nothing; it still counts against the budget; the
+  dense store cannot skip: g rounded up to f32 can push a state again, and the heap's ties would differ). The heap
+  keeps f, g and the id side by side, the cells' four corner levels sit together for the earthwork cost.
+- `build_grid` takes the river surfaces of the cells from `Terrain::river_cells` (64 × 64-cell blocks, kept): before,
+  every step of `findPath` asked every cell of its box again. `Rivers::nearest` reads its pieces from one flat
+  array per tile.
+- `terrain.rs`: the guarantee zone's warp noise only within its reach, the two warp noises of a point together
+  (`noise.rs fbm_pair`), `raw_grid` takes the lattice points from the lattice cache (the blocks share their edges)
+  and a point's lakes from the box's, `chain_height` keeps its last tile's list.
+- `world.rs raw`: the pads of the regions around a point are kept for the next point (the map tiles).
+- `.cargo/config.toml`: WebAssembly SIMD; `noise.rs corners4` hashes the four corners of a value-noise cell in one
+  `i32x4`. (`wasm-opt -O3` after it gained nothing measurable, so it is not used.)
+
+`npm run bench:wasm [-- file.wasm] [rounds]` times the stages of a module (best of the rounds) and prints a fingerprint
+of each one's output: run it for the old and the new module, alternately. Node 24, the module before and after
+(best of 4 alternating runs on the same machine, which is noisy: ±10–20%):
+
+| Stage | before | after | |
+|---|---|---|---|
+| 0.53 M corner levels (`rawGrid`) | 343 ms | 317 ms | 1.08× |
+| 100 k single points (`rawAt`) / approximate points | 205 / 274 ms | 185 / 278 ms | 1.11× / 1.0× |
+| The whole road network of the small playing area, seeds 1, 2, 3, 8 | 31.6 s | 21.2 s | 1.49× |
+| 40 3D view nodes on a routed world | 118 ms | 60 ms | 1.97× |
+| 7 map tiles | 364 ms | 193 ms | 1.89× |
+| Vegetation, 64 chunks | 83 ms | 65 ms | 1.28× |
+
+Of the road network's time the A* itself (the expansion and the heap) is now about two thirds. To go further it
+would have to change in both engines: a closed set in the dense searches, a d-ary heap, a coarse corridor first.
+
 ## Measured (Node 24, seed 1–3)
 
 | | JS | Rust / WASM |

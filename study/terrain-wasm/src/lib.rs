@@ -5,6 +5,7 @@
 //! The interface is plain exported functions on numbers and pointers into the module's memory (no wasm-bindgen; a few
 //! imports from `env`, see world.rs `host`):
 //! terrains are kept in slots by a handle; buffers are owned here and read by JavaScript right after the call.
+pub mod fasthash;
 pub mod fields;
 pub mod industry;
 pub mod mesh;

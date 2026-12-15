@@ -2,8 +2,7 @@
 //! operation: the same candidate order, the same build probe, the same A* with the same binary heap (its ties decide
 //! the road), and the network cells in their insertion order, so it places the same buildings and lays the same roads
 //! as the JavaScript (which stays the reference; `npm run check` compares the two).
-use std::collections::{HashMap, HashSet};
-use std::hash::{BuildHasherDefault, Hasher};
+use crate::fasthash::{FastMap, FastSet};
 
 use crate::fields::{Fields, Src};
 use crate::noise::hash3;
@@ -21,23 +20,6 @@ const DX: [i64; 4] = [0, 1, 0, -1];
 const DZ: [i64; 4] = [-1, 0, 1, 0];
 const TURN: f64 = 2.0;
 
-/// A fast hasher for the search's integer keys (the std SipHash dominates otherwise).
-#[derive(Default)]
-struct Fast(u64);
-impl Hasher for Fast {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0.rotate_left(5) ^ b as u64).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
-        }
-    }
-    fn write_i64(&mut self, v: i64) {
-        self.0 = (self.0.rotate_left(5) ^ v as u64).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
-    }
-}
-type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<Fast>>;
 
 /// The water of a search box: whether lakes and rivers reach into it, and the corners already asked.
 struct Wet {
@@ -84,7 +66,7 @@ pub struct Link {
 #[derive(Default)]
 struct Net {
     order: Vec<(i64, i64)>,
-    set: HashSet<(i64, i64)>,
+    set: FastSet<(i64, i64)>,
     linked: bool,
 }
 

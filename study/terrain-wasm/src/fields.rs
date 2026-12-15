@@ -2,7 +2,7 @@
 //! the same draws in the same order, the same f64 arithmetic, so it lays the same fields as the JavaScript (which stays
 //! the reference; `npm run check` compares the two). Per world: the candidates and the fields by tile, computed on
 //! demand and forgotten near a new road (invalidate).
-use std::collections::HashMap;
+use crate::fasthash::FastMap;
 
 use crate::mesh::Roads;
 use crate::noise::{hash3, unit};
@@ -76,8 +76,8 @@ pub fn overlaps_box(f: &Field, x0: f64, z0: f64, x1: f64, z1: f64) -> bool {
 pub struct Fields {
     seed: i32,
     chance: f64,
-    cand: HashMap<(i64, i64), Option<Field>>,
-    done: HashMap<(i64, i64), Option<Field>>,
+    cand: FastMap<(i64, i64), Option<Field>>,
+    done: FastMap<(i64, i64), Option<Field>>,
 }
 
 /// The world's data the fields read.
@@ -107,7 +107,7 @@ impl Src<'_> {
 
 impl Fields {
     pub fn new(seed: i32, chance: f64) -> Fields {
-        Fields { seed, chance, cand: HashMap::new(), done: HashMap::new() }
+        Fields { seed, chance, cand: FastMap::default(), done: FastMap::default() }
     }
 
     fn candidate(&mut self, s: &mut Src, ti: i64, tj: i64) -> Option<Field> {

@@ -9,7 +9,7 @@ fn js_min_f(a: f64, b: f64) -> f64 {
     if b < a { b } else { a }
 }
 use crate::terrain::{Lake, Terrain, CELL};
-use std::collections::HashMap;
+use crate::fasthash::FastMap;
 
 pub const QUADS: i64 = 32;
 const GRADE_SLOPE: f64 = 1.0;
@@ -93,9 +93,9 @@ pub fn biome_ix(level: f64, steep: f64, moisture: f64, snow_line: f64) -> usize 
 /// The road cells of a world: level (the first road to a cell sets it) and connection mask.
 #[derive(Default)]
 pub struct Roads {
-    cells: HashMap<(i64, i64), (f64, u8)>,
+    cells: FastMap<(i64, i64), (f64, u8)>,
     /// the road cells per 16 × 16 chunk, in the order they were added (settlements.js roadChunks)
-    chunks: HashMap<(i64, i64), Vec<(i64, i64)>>,
+    chunks: FastMap<(i64, i64), Vec<(i64, i64)>>,
 }
 
 impl Roads {

@@ -59,6 +59,34 @@ pub fn smoothstep(e0: f64, e1: f64, x: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// unit(hash3) of the four corners of a lattice cell: (ix, iz), (ix + 1, iz), (ix, iz + 1), (ix + 1, iz + 1).
+/// With WebAssembly SIMD the four hashes go through one i32x4 (wrapping 32-bit multiplies and logical shifts: the
+/// same integers) and the four conversions through two f64x2 (exact: a u32 and a division by 2^32).
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+#[inline]
+pub fn corners4(seed: i32, ix: i32, iz: i32) -> [f64; 4] {
+    use core::arch::wasm32::*;
+    let (ix1, iz1) = (ix.wrapping_add(1), iz.wrapping_add(1));
+    let a = u32x4_splat((seed as u32).wrapping_mul(0x27d4eb2d));
+    let b = i32x4_mul(i32x4(ix, ix1, ix, ix1), u32x4_splat(0x165667b1));
+    let c = i32x4_mul(i32x4(iz, iz, iz1, iz1), u32x4_splat(0x9e3779b9));
+    let mut h = v128_xor(v128_xor(a, b), c);
+    h = i32x4_mul(v128_xor(h, u32x4_shr(h, 15)), u32x4_splat(0x85ebca6b));
+    h = i32x4_mul(v128_xor(h, u32x4_shr(h, 13)), u32x4_splat(0xc2b2ae35));
+    h = v128_xor(h, u32x4_shr(h, 16));
+    let k = f64x2_splat(4294967296.0);
+    let lo = f64x2_div(f64x2_convert_low_u32x4(h), k);
+    let hi = f64x2_div(f64x2_convert_low_u32x4(i32x4_shuffle::<2, 3, 0, 1>(h, h)), k);
+    [f64x2_extract_lane::<0>(lo), f64x2_extract_lane::<1>(lo), f64x2_extract_lane::<0>(hi), f64x2_extract_lane::<1>(hi)]
+}
+
+#[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+#[inline]
+pub fn corners4(seed: i32, ix: i32, iz: i32) -> [f64; 4] {
+    let (ix1, iz1) = (ix.wrapping_add(1), iz.wrapping_add(1));
+    [unit(hash3(seed, ix, iz)), unit(hash3(seed, ix1, iz)), unit(hash3(seed, ix, iz1)), unit(hash3(seed, ix1, iz1))]
+}
+
 /// Value noise on the integer lattice, in [0, 1).
 #[inline]
 pub fn value2(seed: i32, x: f64, z: f64) -> f64 {
@@ -68,14 +96,29 @@ pub fn value2(seed: i32, x: f64, z: f64) -> f64 {
     let mut fz = z - zi;
     fx = fx * fx * (3.0 - 2.0 * fx);
     fz = fz * fz * (3.0 - 2.0 * fz);
-    let (ix, iz) = (to_i32(xi), to_i32(zi));
-    let a = unit(hash3(seed, ix, iz));
-    let b = unit(hash3(seed, ix.wrapping_add(1), iz));
-    let c = unit(hash3(seed, ix, iz.wrapping_add(1)));
-    let d = unit(hash3(seed, ix.wrapping_add(1), iz.wrapping_add(1)));
+    let [a, b, c, d] = corners4(seed, to_i32(xi), to_i32(zi));
     let ab = a + (b - a) * fx;
     let cd = c + (d - c) * fx;
     ab + (cd - ab) * fz
+}
+
+/// value2 of two seeds at the same point: the cell and the fade once, the same operations for each (the same bits).
+#[inline]
+pub fn value2_pair(sa: i32, sb: i32, x: f64, z: f64) -> (f64, f64) {
+    let xi = x.floor();
+    let zi = z.floor();
+    let mut fx = x - xi;
+    let mut fz = z - zi;
+    fx = fx * fx * (3.0 - 2.0 * fx);
+    fz = fz * fz * (3.0 - 2.0 * fz);
+    let (ix, iz) = (to_i32(xi), to_i32(zi));
+    let one = |seed: i32| {
+        let [a, b, c, d] = corners4(seed, ix, iz);
+        let ab = a + (b - a) * fx;
+        let cd = c + (d - c) * fx;
+        ab + (cd - ab) * fz
+    };
+    (one(sa), one(sb))
 }
 
 const RC: f64 = 0.8;
@@ -94,6 +137,23 @@ pub fn fbm(seed: i32, x: f64, z: f64, octaves: i32) -> f64 {
         pz = nz - 9.1;
     }
     sum / norm
+}
+
+/// fbm of two seeds at the same point (the warp pairs): (fbm(sa, ..), fbm(sb, ..)), the same bits.
+pub fn fbm_pair(sa: i32, sb: i32, x: f64, z: f64, octaves: i32) -> (f64, f64) {
+    let (mut s1, mut s2, mut amp, mut norm, mut px, mut pz) = (0.0, 0.0, 0.5, 0.0, x, z);
+    for k in 0..octaves {
+        let (a, b) = value2_pair(sa.wrapping_add(k.wrapping_mul(1013)), sb.wrapping_add(k.wrapping_mul(1013)), px, pz);
+        s1 += amp * a;
+        s2 += amp * b;
+        norm += amp;
+        amp *= 0.5;
+        let nx = (RC * px - RS * pz) * 2.03;
+        let nz = (RS * px + RC * pz) * 2.03;
+        px = nx + 17.3;
+        pz = nz - 9.1;
+    }
+    (s1 / norm, s2 / norm)
 }
 
 /// Ridged fractal noise, in [0, 1].

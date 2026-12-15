@@ -1,11 +1,13 @@
 // The terrain generator of study/terrain-gen/src/gen/terrain.js (createTerrain), operation for operation, so the
 // heights are the same bits as in JavaScript. Keep the two in step: `npm run check` in study/terrain-gen compares
 // them (the added groups, the lakes and the levels of many boxes) on every run.
-use crate::noise::{fbm, hash3, ridged, smoothstep, to_i32, Rng};
+use crate::noise::{fbm, fbm_pair, hash3, ridged, smoothstep, to_i32, Rng};
 use crate::rivers::{self, Domain, River, Rivers};
-use std::collections::HashMap;
+use crate::fasthash::FastMap;
 
 pub const CELL: f64 = 5.0;
+/// river_cells: cells per block side
+pub const RIVER_BLOCK: i64 = 64;
 const LAKE_REGION: f64 = 4000.0;
 const LAKE_DAM: f64 = 80.0;
 const LAKE_FALL: f64 = 150.0;
@@ -157,11 +159,17 @@ pub struct Terrain {
     cz: f64,
     pub bumps: Vec<Bump>,
     dirs: [[f64; 2]; 16],
-    chain_cache: HashMap<(i32, i32), Vec<Segment>>,
-    tile_cache: HashMap<(i32, i32), Vec<Segment>>,
-    lake_cache: HashMap<(i32, i32), Option<Lake>>,
+    chain_cache: FastMap<(i32, i32), Vec<Segment>>,
+    tile_cache: FastMap<(i32, i32), Vec<Segment>>,
+    /// the chain segments of the tile chain_height asked last
+    last_tile: (Option<(i32, i32)>, Vec<Segment>),
+    lake_cache: FastMap<(i32, i32), Option<Lake>>,
     /// the lattice values of single points (as terrain.js latPool: many queries share the lattice corners)
-    lat_cache: HashMap<(i64, i64), [f64; LS]>,
+    lat_cache: FastMap<(i64, i64), [f64; LS]>,
+    /// river_cells: the river surfaces at the cell centres, per block of cells
+    river_blocks: FastMap<(i64, i64), Option<Box<[f32]>>>,
+    /// raw_grid's lattice buffer, kept between the calls
+    grid_lat: Vec<f64>,
     /// the playing area (terrain.js rules.area)
     pub area: Domain,
     rivers: Option<Rivers>,
@@ -239,10 +247,13 @@ impl Terrain {
             cz,
             bumps: Vec::new(),
             dirs,
-            chain_cache: HashMap::new(),
-            tile_cache: HashMap::new(),
-            lake_cache: HashMap::new(),
-            lat_cache: HashMap::new(),
+            chain_cache: FastMap::default(),
+            tile_cache: FastMap::default(),
+            last_tile: (None, Vec::new()),
+            lake_cache: FastMap::default(),
+            lat_cache: FastMap::default(),
+            grid_lat: Vec::new(),
+            river_blocks: FastMap::default(),
             area: {
                 let mid = |k: f64| (k * (home_spacing + home_jitter) - home_jitter / 2.0) * CELL;
                 let cr = cfg.camera_range * sc;
@@ -422,10 +433,12 @@ impl Terrain {
 
     fn chain_height(&mut self, x: f64, z: f64) -> f64 {
         let key = (to_i32((x / TILE).floor()), to_i32((z / TILE).floor()));
-        if !self.tile_cache.contains_key(&key) {
-            self.segments_for_tile(key.0, key.1);
+        // the last tile's list is kept: the points of a box ask the same tile again and again
+        if self.last_tile.0 != Some(key) {
+            let list = self.segments_for_tile(key.0, key.1);
+            self.last_tile = (Some(key), list);
         }
-        let segs = &self.tile_cache[&key];
+        let segs = &self.last_tile.1;
         let mut best = 0.0;
         for s in segs {
             let vx = s.bx - s.ax;
@@ -486,8 +499,9 @@ impl Terrain {
         let seed = self.seed;
         let land = smoothstep(-0.01, 0.06, c);
         let mut h = if c < 0.0 { c * cfg.sea_depth * 4.0 } else { c * cfg.coast_height };
-        let wx = x + (fbm(seed.wrapping_add(51), x / 2400.0, z / 2400.0, 2) - 0.5) * WARP;
-        let wz = z + (fbm(seed.wrapping_add(52), x / 2400.0, z / 2400.0, 2) - 0.5) * WARP;
+        let (n1, n2) = fbm_pair(seed.wrapping_add(51), seed.wrapping_add(52), x / 2400.0, z / 2400.0, 2);
+        let wx = x + (n1 - 0.5) * WARP;
+        let wz = z + (n2 - 0.5) * WARP;
         let hl = fbm(seed.wrapping_add(21), wx / cfg.hill_scale, wz / cfg.hill_scale, 3);
         let hill_shape = 0.55 * fbm(seed.wrapping_add(22), wx / 1500.0, wz / 1500.0, 4) + 0.45 * ridged(seed.wrapping_add(24), wx / 2100.0, wz / 2100.0, 3);
         let hills = smoothstep(cfg.hill_start, cfg.hill_start + 0.15, hl) * cfg.hill_amount * hill_shape;
@@ -687,9 +701,14 @@ impl Terrain {
 
     /// [height, continentality, terrace mask, canyon mask, canyon line] at a point (terrain.js smoothAt).
     fn smooth_at(&mut self, x: f64, z: f64, near: &mut Vec<Lake>) -> [f64; LS] {
+        self.lakes_near(x, z, near);
+        self.smooth_with(x, z, near)
+    }
+
+    /// smooth_at with the lakes near the point already found.
+    fn smooth_with(&mut self, x: f64, z: f64, near: &[Lake]) -> [f64; LS] {
         let c = self.continent(x, z);
         let b = self.base_at(x, z, c);
-        self.lakes_near(x, z, near);
         let h = self.carve_lakes(x, z, b, near);
         let seed = self.seed;
         let cfg = self.cfg;
@@ -699,8 +718,9 @@ impl Terrain {
         let cm = if cfg.canyon_depth > 0.0 { smoothstep(cs, cs + 0.03, f) } else { 0.0 };
         let mut s = 1.0;
         if cfg.canyon_depth > 0.0 && f > cs - 0.01 {
-            let wx = x + (fbm(seed.wrapping_add(83), x / 2500.0, z / 2500.0, 2) - 0.5) * 1600.0;
-            let wz = z + (fbm(seed.wrapping_add(84), x / 2500.0, z / 2500.0, 2) - 0.5) * 1600.0;
+            let (n1, n2) = fbm_pair(seed.wrapping_add(83), seed.wrapping_add(84), x / 2500.0, z / 2500.0, 2);
+            let wx = x + (n1 - 0.5) * 1600.0;
+            let wz = z + (n2 - 0.5) * 1600.0;
             s = fbm(seed.wrapping_add(81), wx / CANYON_SCALE, wz / CANYON_SCALE, 3) - 0.5;
         }
         [h, c, tm, cm, s]
@@ -730,9 +750,16 @@ impl Terrain {
             h = top + (cfg.max_peak - top) * (u / (1.0 + u));
         }
         // the guarantee zone's edge is irregular: the distance warped by ±HOME_WARP (terrain.js)
+        // (the warp moves the distance by HOME_WARP at most: farther than that from the zone it cannot reach it, and
+        // its noise is not needed; d0 + max(-HOME_WARP, ..) >= d0 - HOME_WARP also after rounding)
         let (d0, k) = self.nearest_home(x, z);
-        let d = d0 + jmin(HOME_WARP, jmax(-HOME_WARP, (fbm(self.seed.wrapping_add(63), x / 500.0, z / 500.0, 2) - 0.5) * 4.0 * HOME_WARP));
-        if d < cfg.home_zone + cfg.home_band {
+        let zone = cfg.home_zone + cfg.home_band;
+        let d = if d0 - HOME_WARP >= zone {
+            d0
+        } else {
+            d0 + jmin(HOME_WARP, jmax(-HOME_WARP, (fbm(self.seed.wrapping_add(63), x / 500.0, z / 500.0, 2) - 0.5) * 4.0 * HOME_WARP))
+        };
+        if d < zone {
             let w = smoothstep(cfg.home_zone, cfg.home_zone + cfg.home_band, d);
             let base = jmin(60.0, jmax(jmax(3.0, self.home_level[k] - 15.0), c * cfg.coast_height + 2.0));
             let target = base + (fbm(self.seed.wrapping_add(61), x / 400.0, z / 400.0, 2) - 0.5) * 3.0;
@@ -789,6 +816,43 @@ impl Terrain {
         }
         self.ensure_rivers();
         self.rivers.as_ref().unwrap().surface_at(x, z)
+    }
+
+    /// The river surfaces (river_surface_at, NaN: none) at the centres of the RIVER_BLOCK × RIVER_BLOCK cells of a
+    /// block, a row per i; None when no river reaches the block. Kept: the road searches ask the same cells again and
+    /// again (every step of findPath builds its grid anew, and the boxes of the links overlap).
+    pub fn river_cells(&mut self, bi: i64, bj: i64) -> Option<&[f32]> {
+        if self.cfg.river_chance <= 0.0 {
+            return None;
+        }
+        if !self.river_blocks.contains_key(&(bi, bj)) {
+            let (i0, j0) = (bi * RIVER_BLOCK, bj * RIVER_BLOCK);
+            let x0 = i0 as f64 * CELL;
+            let z0 = j0 as f64 * CELL;
+            let x1 = (i0 + RIVER_BLOCK) as f64 * CELL;
+            let z1 = (j0 + RIVER_BLOCK) as f64 * CELL;
+            // (no river's reach touches the block: no surface anywhere in it, as surface_at needs the water)
+            let v = if self.any_river_in(x0, z0, x1, z1) {
+                let r = self.rivers.as_ref().unwrap();
+                let mut out = vec![f32::NAN; (RIVER_BLOCK * RIVER_BLOCK) as usize];
+                for a in 0..RIVER_BLOCK {
+                    for b in 0..RIVER_BLOCK {
+                        // (a surface is a whole number of metres: exact in f32)
+                        if let Some(sf) = r.surface_at(((i0 + a) as f64 + 0.5) * CELL, ((j0 + b) as f64 + 0.5) * CELL) {
+                            out[(a * RIVER_BLOCK + b) as usize] = sf as f32;
+                        }
+                    }
+                }
+                Some(out.into_boxed_slice())
+            } else {
+                None
+            };
+            if self.river_blocks.len() >= 8192 {
+                self.river_blocks.clear();
+            }
+            self.river_blocks.insert((bi, bj), v);
+        }
+        self.river_blocks[&(bi, bj)].as_deref()
     }
 
     /// terrain.js riverSurfaceNear.
@@ -874,11 +938,37 @@ impl Terrain {
         let gj0 = (z0 / LAT).floor();
         let gw = ((x1 / LAT).floor() - gi0 + 2.0) as usize;
         let gd = ((z1 / LAT).floor() - gj0 + 2.0) as usize;
-        let mut l = vec![0.0f64; gw * gd * LS];
+        let mut l = std::mem::take(&mut self.grid_lat);
+        l.clear();
+        l.resize(gw * gd * LS, 0.0);
+        // the lakes of the lattice's box; a point's are those within their reach (lakes_near: the same lakes in the
+        // same order, as a lake never reaches beyond the regions next to its own)
+        let lat_lakes = self.lakes_in(gi0 * LAT, gj0 * LAT, (gi0 + (gw - 1) as f64) * LAT, (gj0 + (gd - 1) as f64) * LAT);
         let mut near = Vec::new();
         for a in 0..gw {
             for b in 0..gd {
-                let s = self.smooth_at((gi0 + a as f64) * LAT, (gj0 + b as f64) * LAT, &mut near);
+                let (gi, gj) = (gi0 + a as f64, gj0 + b as f64);
+                let key = (gi as i64, gj as i64);
+                let s = match self.lat_cache.get(&key) {
+                    Some(v) => *v,
+                    None => {
+                        let (x, z) = (gi * LAT, gj * LAT);
+                        near.clear();
+                        for lk in &lat_lakes {
+                            let (dx, dz) = (x - lk.x, z - lk.z);
+                            let rr = lake_reach(lk.r);
+                            if dx * dx + dz * dz < rr * rr {
+                                near.push(*lk);
+                            }
+                        }
+                        let v = self.smooth_with(x, z, &near);
+                        if self.lat_cache.len() >= 1 << 19 {
+                            self.lat_cache.clear();
+                        }
+                        self.lat_cache.insert(key, v);
+                        v
+                    }
+                };
                 let k = (a * gd + b) * LS;
                 l[k..k + LS].copy_from_slice(&s);
             }
@@ -910,5 +1000,6 @@ impl Terrain {
                 out[(a * (d + 1) + b) as usize] = self.fine_at(x, z, h, c, tm, cm, cl, Some(&lakes));
             }
         }
+        self.grid_lat = l;
     }
 }

@@ -1,8 +1,7 @@
 // The road A* of study/terrain-gen/src/gen/settlements.js (SettlementMap.route, after grid()), operation for
 // operation, so it finds the same road: the same state ids, the same heap order (smaller f first, ties to the larger
 // g), the same g storage (f32 in the dense arrays, f64 otherwise), the same costs.
-use crate::terrain::{Terrain, CELL};
-use std::collections::HashMap;
+use crate::terrain::{Terrain, CELL, RIVER_BLOCK};
 
 const DX: [i64; 4] = [0, 1, 0, -1];
 const DZ: [i64; 4] = [-1, 0, 1, 0];
@@ -35,45 +34,46 @@ pub struct Params {
     pub h_weight: f64,
 }
 
-/// Min-heap as settlements.js Heap.
+/// A heap entry: f, g and the state id next to each other (one cache line for the comparisons of a step).
+#[derive(Clone, Copy)]
+struct Node {
+    f: f64,
+    g: f64,
+    id: i64,
+}
+
+/// Min-heap as settlements.js Heap: the same comparisons, the same moves (the ties decide the road).
 struct Heap {
-    ids: Vec<i64>,
-    f: Vec<f64>,
-    g: Vec<f64>,
+    v: Vec<Node>,
 }
 
 impl Heap {
+    #[inline]
     fn push(&mut self, id: i64, f: f64, g: f64) {
-        self.ids.push(id);
-        self.f.push(f);
-        self.g.push(g);
-        let mut k = self.ids.len() - 1;
+        let v = &mut self.v;
+        v.push(Node { f, g, id });
+        let mut k = v.len() - 1;
         while k > 0 {
             let p = (k - 1) >> 1;
-            if !(f < self.f[p] || (f == self.f[p] && g > self.g[p])) {
+            let q = v[p];
+            if !(f < q.f || (f == q.f && g > q.g)) {
                 break;
             }
-            self.ids[k] = self.ids[p];
-            self.f[k] = self.f[p];
-            self.g[k] = self.g[p];
+            v[k] = q;
             k = p;
         }
-        self.ids[k] = id;
-        self.f[k] = f;
-        self.g[k] = g;
+        v[k] = Node { f, g, id };
     }
+    #[inline]
     fn pop(&mut self) -> i64 {
-        let top = self.ids[0];
-        let n = self.ids.len() - 1;
-        let id = self.ids[n];
-        let f = self.f[n];
-        let g = self.g[n];
-        self.ids.pop();
-        self.f.pop();
-        self.g.pop();
+        let v = &mut self.v;
+        let top = v[0].id;
+        let last = v.pop().unwrap();
+        let n = v.len();
         if n == 0 {
             return top;
         }
+        let (f, g) = (last.f, last.g);
         let mut k = 0;
         loop {
             let l = 2 * k + 1;
@@ -82,97 +82,156 @@ impl Heap {
             }
             let mut m = l;
             let r = l + 1;
-            if r < n && (self.f[r] < self.f[l] || (self.f[r] == self.f[l] && self.g[r] > self.g[l])) {
+            if r < n && (v[r].f < v[l].f || (v[r].f == v[l].f && v[r].g > v[l].g)) {
                 m = r;
             }
-            if !(self.f[m] < f || (self.f[m] == f && self.g[m] > g)) {
+            let c = v[m];
+            if !(c.f < f || (c.f == f && c.g > g)) {
                 break;
             }
-            self.ids[k] = self.ids[m];
-            self.f[k] = self.f[m];
-            self.g[k] = self.g[m];
+            v[k] = c;
             k = m;
         }
-        self.ids[k] = id;
-        self.f[k] = f;
-        self.g[k] = g;
+        v[k] = last;
         top
     }
 }
 
-/// The dense arrays of the searches, kept between them: a state's g and parent count only when its stamp is the
+/// The g, the parent and the expanded mark of the search states.
+trait Store {
+    fn get_g(&self, s: i64) -> f64;
+    fn set(&mut self, s: i64, v: f64, par: i64);
+    fn get_p(&self, s: i64) -> i64;
+    /// Marks the state expanded with its present g; true if it already was (and its g has not dropped since).
+    fn expand(&mut self, s: i64) -> bool;
+}
+
+/// One state of the dense store: g as f32 (as the JS's Float32Array), the parent, the search's stamp.
+#[derive(Clone, Copy, Default)]
+struct DenseEntry {
+    g: f32,
+    p: i32,
+    stamp: u32,
+}
+
+/// The dense array of the searches, kept between them: a state's g and parent count only when its stamp is the
 /// search's generation, so a search does not have to fill millions of entries first (the same values as the JS's
-/// fresh Float32Array of Infinity and Int32Array of -1).
+/// fresh Float32Array of Infinity and Int32Array of -1). One entry per state, so a state is one cache line.
 struct Dense {
-    g: Vec<f32>,
-    p: Vec<i32>,
-    stamp: Vec<u32>,
+    e: Vec<DenseEntry>,
     gen: u32,
 }
 
 thread_local! {
-    static POOL: std::cell::RefCell<Option<Dense>> = const { std::cell::RefCell::new(None) };
+    static POOL: std::cell::RefCell<Option<Vec<DenseEntry>>> = const { std::cell::RefCell::new(None) };
+    static GEN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 impl Dense {
     fn take(n: usize) -> Dense {
-        let mut d = POOL.with(|p| p.borrow_mut().take()).unwrap_or(Dense { g: Vec::new(), p: Vec::new(), stamp: Vec::new(), gen: 0 });
-        if d.g.len() < n {
-            d.g.resize(n, 0.0);
-            d.p.resize(n, 0);
-            d.stamp.resize(n, 0);
+        let mut e = POOL.with(|p| p.borrow_mut().take()).unwrap_or_default();
+        if e.len() < n {
+            e.resize(n, DenseEntry::default());
         }
-        d.gen = d.gen.wrapping_add(1);
-        if d.gen == 0 {
-            d.stamp.iter_mut().for_each(|s| *s = 0);
-            d.gen = 1;
+        let mut gen = GEN.with(|g| g.get()).wrapping_add(1);
+        if gen == 0 {
+            e.iter_mut().for_each(|x| x.stamp = 0);
+            gen = 1;
         }
-        d
+        GEN.with(|g| g.set(gen));
+        Dense { e, gen }
     }
 }
 
-enum Store {
-    Dense(Dense),
-    Sparse { g: HashMap<i64, f64>, p: HashMap<i64, i64> },
-}
-
-impl Drop for Store {
+impl Drop for Dense {
     fn drop(&mut self) {
-        if let Store::Dense(d) = self {
-            let d = std::mem::replace(d, Dense { g: Vec::new(), p: Vec::new(), stamp: Vec::new(), gen: 0 });
-            POOL.with(|p| *p.borrow_mut() = Some(d));
-        }
+        let e = std::mem::take(&mut self.e);
+        POOL.with(|p| *p.borrow_mut() = Some(e));
     }
 }
 
-impl Store {
+impl Store for Dense {
     #[inline]
     fn get_g(&self, s: i64) -> f64 {
-        match self {
-            Store::Dense(d) => if d.stamp[s as usize] == d.gen { d.g[s as usize] as f64 } else { f64::INFINITY },
-            Store::Sparse { g, .. } => *g.get(&s).unwrap_or(&f64::INFINITY),
-        }
+        let x = &self.e[s as usize];
+        if x.stamp == self.gen { x.g as f64 } else { f64::INFINITY }
     }
     #[inline]
     fn set(&mut self, s: i64, v: f64, par: i64) {
-        match self {
-            Store::Dense(d) => {
-                d.g[s as usize] = v as f32;
-                d.p[s as usize] = par as i32;
-                d.stamp[s as usize] = d.gen;
-            }
-            Store::Sparse { g, p } => {
-                g.insert(s, v);
-                p.insert(s, par);
-            }
-        }
+        self.e[s as usize] = DenseEntry { g: v as f32, p: par as i32, stamp: self.gen };
     }
     #[inline]
     fn get_p(&self, s: i64) -> i64 {
-        match self {
-            Store::Dense(d) => if d.stamp[s as usize] == d.gen { d.p[s as usize] as i64 } else { -1 },
-            Store::Sparse { p, .. } => *p.get(&s).unwrap_or(&-1),
+        let x = &self.e[s as usize];
+        if x.stamp == self.gen { x.p as i64 } else { -1 }
+    }
+    /// Never skips: with g rounded to f32 (upwards, at times) a second expansion with the same g can push a state
+    /// again, and the heap's ties would then differ from the JavaScript's.
+    #[inline]
+    fn expand(&mut self, _: i64) -> bool {
+        false
+    }
+}
+
+/// The sparse store (the JS's Maps, g as f64) of the big searches, as pages of states allocated when first touched.
+struct Paged {
+    pages: Vec<Option<Box<[PagedEntry]>>>,
+}
+
+#[derive(Clone, Copy)]
+struct PagedEntry {
+    g: f64,
+    p: i32,
+    /// expanded with this g
+    done: bool,
+}
+
+const PAGE_BITS: u32 = 12;
+const PAGE: usize = 1 << PAGE_BITS;
+const EMPTY: PagedEntry = PagedEntry { g: f64::INFINITY, p: -1, done: false };
+
+impl Paged {
+    fn new(n: i64) -> Paged {
+        let np = ((n as usize) >> PAGE_BITS) + 1;
+        let mut pages = Vec::with_capacity(np);
+        pages.resize_with(np, || None);
+        Paged { pages }
+    }
+    #[inline]
+    fn at(&self, s: i64) -> &PagedEntry {
+        let s = s as usize;
+        match &self.pages[s >> PAGE_BITS] {
+            Some(p) => &p[s & (PAGE - 1)],
+            None => &EMPTY,
         }
+    }
+    #[inline]
+    fn at_mut(&mut self, s: i64) -> &mut PagedEntry {
+        let s = s as usize;
+        let p = self.pages[s >> PAGE_BITS].get_or_insert_with(|| vec![EMPTY; PAGE].into_boxed_slice());
+        &mut p[s & (PAGE - 1)]
+    }
+}
+
+impl Store for Paged {
+    #[inline]
+    fn get_g(&self, s: i64) -> f64 {
+        self.at(s).g
+    }
+    #[inline]
+    fn set(&mut self, s: i64, v: f64, par: i64) {
+        *self.at_mut(s) = PagedEntry { g: v, p: par as i32, done: false };
+    }
+    #[inline]
+    fn get_p(&self, s: i64) -> i64 {
+        self.at(s).p as i64
+    }
+    /// With g in f64 a second expansion with the same g relaxes every neighbour to the same value it already holds
+    /// (or a smaller one), so it pushes nothing: it is skipped (it still counts against the search's budget).
+    #[inline]
+    fn expand(&mut self, s: i64) -> bool {
+        let e = self.at_mut(s);
+        std::mem::replace(&mut e.done, true)
     }
 }
 
@@ -180,20 +239,32 @@ impl Store {
 /// `l`: the (W + 1) × (D + 1) corner levels, `centre` / `wall`: per cell (W × D), row by row as grid() builds them.
 /// `wtop`: the water surface level of the river cells (wall 2).
 pub fn route(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16]) -> Option<Vec<(i64, i64)>> {
-    let (w, d) = (p.w, p.d);
     let dirs: i64 = if p.no_dir { 1 } else { 4 };
-    let corner = |a: i64, b: i64, q: i64| l[((a + (q & 1)) * (d + 1) + b + (q >> 1)) as usize] as i64;
-    let rr = p.run.max(1);
-    let o_n = 2 * p.cut + 1;
-    let n = w * d * dirs * rr * o_n;
+    let n = p.w * p.d * dirs * p.run.max(1) * (2 * p.cut + 1);
     if n as f64 > 2e9 {
         return None;
     }
-    let mut store = if n as f64 <= 16e6 {
-        Store::Dense(Dense::take(n as usize))
+    if n as f64 <= 16e6 {
+        search(p, l, centre, wall, wtop, Dense::take(n as usize))
     } else {
-        Store::Sparse { g: HashMap::new(), p: HashMap::new() }
-    };
+        search(p, l, centre, wall, wtop, Paged::new(n))
+    }
+}
+
+fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16], mut store: S) -> Option<Vec<(i64, i64)>> {
+    let (w, d) = (p.w, p.d);
+    let dirs: i64 = if p.no_dir { 1 } else { 4 };
+    let rr = p.run.max(1);
+    let o_n = 2 * p.cut + 1;
+    // the four corner levels of every cell, next to each other (earth() reads them for every neighbour)
+    let mut quad = vec![[0i16; 4]; (w * d) as usize];
+    for a in 0..w {
+        for b in 0..d {
+            let r0 = (a * (d + 1) + b) as usize;
+            let r1 = ((a + 1) * (d + 1) + b) as usize;
+            quad[(a * d + b) as usize] = [l[r0], l[r1], l[r0 + 1], l[r1 + 1]];
+        }
+    }
     let sid = |cell: i64, dir: i64, k: i64, o: i64| ((cell * dirs + if p.no_dir { 0 } else { dir }) * rr + (k - 1)) * o_n + o;
     let near = |ci: i64, cj: i64| {
         (ci - p.pai).abs().max((cj - p.paj).abs()) <= p.near || (ci - p.pbi).abs().max((cj - p.pbj).abs()) <= p.near
@@ -201,9 +272,8 @@ pub fn route(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16]) -
     let goal_level = centre[((p.pbi - p.i0) * d + (p.pbj - p.j0)) as usize] as i64;
     let h_est = |ci: i64, cj: i64, lvl: i64| ((ci - p.pbi).abs() + (cj - p.pbj).abs()).max((lvl - goal_level).abs()) as f64 * p.h_weight;
     let earth = |cell: i64, lvl: i64| {
-        let a = cell / d;
-        let b = cell % d;
-        (corner(a, b, 0) - lvl).abs() + (corner(a, b, 1) - lvl).abs() + (corner(a, b, 2) - lvl).abs() + (corner(a, b, 3) - lvl).abs()
+        let q = &quad[cell as usize];
+        (q[0] as i64 - lvl).abs() + (q[1] as i64 - lvl).abs() + (q[2] as i64 - lvl).abs() + (q[3] as i64 - lvl).abs()
     };
     // the free cells straight ahead before a river cell, per direction (settlements.js toRiver)
     let has_river = wall.iter().any(|&x| x == 2);
@@ -235,14 +305,14 @@ pub fn route(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16]) -
             to_river.push(tt);
         }
     }
-    let mut heap = Heap { ids: Vec::with_capacity(1024), f: Vec::with_capacity(1024), g: Vec::with_capacity(1024) };
+    let mut heap = Heap { v: Vec::with_capacity(1024) };
     let start_cell = (p.pai - p.i0) * d + (p.paj - p.j0);
     let start = sid(start_cell, p.padir, rr, p.cut);
     store.set(start, 0.0, -1);
     heap.push(start, h_est(p.pai, p.paj, centre[start_cell as usize] as i64), 0.0);
     let mut expanded: i64 = 0;
     let mut goal: i64 = -1;
-    while !heap.ids.is_empty() {
+    while !heap.v.is_empty() {
         let cur = heap.pop();
         let o = cur % o_n;
         let rest = (cur - o) / o_n;
@@ -261,6 +331,9 @@ pub fn route(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16]) -
         expanded += 1;
         if expanded > p.max_expanded {
             return None;
+        }
+        if store.expand(cur) {
+            continue;
         }
         let gc = store.get_g(cur);
         let lvl = centre[cell as usize] as i64 + o - p.cut;
@@ -450,18 +523,30 @@ pub fn build_grid(t: &mut Terrain, g: &GridSpec, l: &[i16]) -> (Vec<i16>, Vec<u8
     }
     // the river cells: wall 2 (bridged only), wtop their water surface level
     let mut wtop = vec![0i16; n];
+    // (the surfaces at the cell centres, per block: Terrain::river_cells keeps them for the next search)
     if t.any_river_in(i0 as f64 * CELL, j0 as f64 * CELL, (i0 + w) as f64 * CELL, (j0 + d) as f64 * CELL) {
-        for a in 0..w {
-            for b in 0..d {
-                let k = (a * d + b) as usize;
-                if wall[k] != 0 {
-                    continue;
-                }
-                let Some(sf) = t.river_surface_at(((i0 + a) as f64 + 0.5) * CELL, ((j0 + b) as f64 + 0.5) * CELL) else { continue };
-                let top = sf.floor() as i64;
-                if corner(a, b, 0).min(corner(a, b, 1)).min(corner(a, b, 2)).min(corner(a, b, 3)) < top {
-                    wall[k] = 2;
-                    wtop[k] = top as i16;
+        for bi in i0.div_euclid(RIVER_BLOCK)..=(i0 + w - 1).div_euclid(RIVER_BLOCK) {
+            for bj in j0.div_euclid(RIVER_BLOCK)..=(j0 + d - 1).div_euclid(RIVER_BLOCK) {
+                let Some(rc) = t.river_cells(bi, bj) else { continue };
+                let (ci0, ci1) = (i0.max(bi * RIVER_BLOCK), (i0 + w).min((bi + 1) * RIVER_BLOCK));
+                let (cj0, cj1) = (j0.max(bj * RIVER_BLOCK), (j0 + d).min((bj + 1) * RIVER_BLOCK));
+                for ci in ci0..ci1 {
+                    for cj in cj0..cj1 {
+                        let (a, b) = (ci - i0, cj - j0);
+                        let k = (a * d + b) as usize;
+                        if wall[k] != 0 {
+                            continue;
+                        }
+                        let sf = rc[((ci - bi * RIVER_BLOCK) * RIVER_BLOCK + (cj - bj * RIVER_BLOCK)) as usize];
+                        if sf.is_nan() {
+                            continue;
+                        }
+                        let top = (sf as f64).floor() as i64;
+                        if corner(a, b, 0).min(corner(a, b, 1)).min(corner(a, b, 2)).min(corner(a, b, 3)) < top {
+                            wall[k] = 2;
+                            wtop[k] = top as i16;
+                        }
+                    }
                 }
             }
         }

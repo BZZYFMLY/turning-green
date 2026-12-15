@@ -6,7 +6,7 @@ use crate::mesh::{biome_ix, lake_at, pad_blend, Pad, BIOME_RGB};
 use crate::noise::{fbm, Rng};
 use crate::route;
 use crate::terrain::{Lake, Terrain, CELL};
-use std::collections::HashMap;
+use crate::fasthash::FastMap;
 
 pub const REGION: i64 = 200;
 const MIN_GAP_CELLS: i64 = 100;
@@ -165,14 +165,16 @@ pub struct Sm {
     pub homes: Vec<(i64, i64)>,
     /// the playing area in cells: i0, j0, i1, j1
     pub area: [i64; 4],
-    regions: HashMap<(i64, i64), Option<usize>>,
+    regions: FastMap<(i64, i64), Option<usize>>,
     pub sets: Vec<Settlement>,
-    blocks: HashMap<(i64, i64), (Vec<i16>, bool)>,
+    blocks: FastMap<(i64, i64), (Vec<i16>, bool)>,
     outside: usize,
-    pub links: HashMap<Key, Option<Link>>,
+    pub links: FastMap<Key, Option<Link>>,
     /// the links decided here since the last drain
     pub log: Vec<(Key, bool)>,
     grid_buf: Vec<f64>,
+    /// raw(): the regions of the last point's box and the pads of their settlements, sorted by id
+    raw_pads: (Option<(i64, i64, i64, i64)>, Vec<Pad>),
     /// ensure_area: the steps of this part done and all of them
     pub progress: (usize, usize),
     /// with a shared queue: the phase (0 links, 1 rescues), the region taken but not finished, how many done
@@ -201,8 +203,8 @@ impl Sm {
     pub fn new(handle: u32, seed: i32, models: Vec<Model>, homes: Vec<(i64, i64)>, area: [i64; 4]) -> Sm {
         Sm {
             handle, seed, models, homes, area, progress: (0, 0), queued: (0, -1, 0), waiting: false,
-            regions: HashMap::new(), sets: Vec::new(), blocks: HashMap::new(), outside: 0,
-            links: HashMap::new(), log: Vec::new(), grid_buf: Vec::new(),
+            regions: FastMap::default(), sets: Vec::new(), blocks: FastMap::default(), outside: 0,
+            links: FastMap::default(), log: Vec::new(), grid_buf: Vec::new(), raw_pads: (None, Vec::new()),
         }
     }
 
@@ -304,15 +306,31 @@ impl Sm {
     }
 
     /// world.js rawAt / rawApprox: the height with the pads.
+    ///
+    /// The pads come from the regions the point's box (PAD_EDGE cells around it) touches, the same regions
+    /// settlements_in asks, kept while the next point touches the same ones (the map tiles ask point after point).
+    /// They are all the settlements of those regions, not only the ones overlapping the box: one that does not
+    /// overlap it is at least PAD_EDGE cells away, and pad_blend skips it, so the height is the same.
     pub fn raw(&mut self, t: &mut Terrain, x: f64, z: f64, approx: bool) -> f64 {
         let h = if approx { t.raw_approx(x, z) } else { t.raw_at(x, z) };
         let (i, j) = ((x / CELL).floor() as i64, (z / CELL).floor() as i64);
-        let list = self.settlements_in(t, i - PAD_EDGE, j - PAD_EDGE, 2 * PAD_EDGE + 1, 2 * PAD_EDGE + 1);
-        if list.is_empty() {
+        let (i0, j0, n) = (i - PAD_EDGE, j - PAD_EDGE, 2 * PAD_EDGE + 1);
+        let win = (floor_div(i0, REGION), floor_div(i0 + n - 1, REGION), floor_div(j0, REGION), floor_div(j0 + n - 1, REGION));
+        if self.raw_pads.0 != Some(win) {
+            let mut list = Vec::new();
+            for rx in win.0..=win.1 {
+                for rz in win.2..=win.3 {
+                    if let Some(k) = self.region(t, rx, rz) {
+                        list.push(k);
+                    }
+                }
+            }
+            self.raw_pads = (Some(win), self.pads(&list));
+        }
+        if self.raw_pads.1.is_empty() {
             return h;
         }
-        let pads = self.pads(&list);
-        pad_blend(x, z, h, &pads)
+        pad_blend(x, z, h, &self.raw_pads.1)
     }
 
     /// world.js block: the levels of a block of BLOCK × BLOCK corners, with the pads.

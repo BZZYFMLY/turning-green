@@ -1,7 +1,7 @@
 //! Rivers (terrain-gen/src/gen/rivers.js, plans/map-generation-plan.md 4.2 method A): the same drainage, sources,
 //! surfaces, polylines and carving, with the same operations in the same order (the same bits).
 use crate::noise::{hash3, unit, Rng};
-use std::collections::HashMap;
+use crate::fasthash::FastMap;
 
 pub const RIVER_G: f64 = 100.0;
 pub const RIVER_MARGIN: f64 = 8000.0;
@@ -32,7 +32,24 @@ pub struct River {
 
 pub struct Rivers {
     pub rivers: Vec<River>,
-    tiles: HashMap<(i64, i64), Vec<i32>>,
+    tiles: FastMap<(i64, i64), Vec<Seg>>,
+}
+
+/// A river piece of a tile's list, with what nearest() reads of it next to each other: its start, its vector and
+/// squared length, the surface and the half width at its start and their change along it (the same differences
+/// nearest() took from the polyline, so the same bits).
+#[derive(Clone, Copy)]
+struct Seg {
+    id: i32,
+    ax: f64,
+    az: f64,
+    vx: f64,
+    vz: f64,
+    len2: f64,
+    s: f64,
+    ds: f64,
+    w: f64,
+    dw: f64,
 }
 
 /// The playing-area box and the inputs of the build.
@@ -239,7 +256,7 @@ pub fn build(
         }
         rivers.push(River { pts, x0, z0, x1, z1 });
     }
-    let mut tiles: HashMap<(i64, i64), Vec<i32>> = HashMap::new();
+    let mut tiles: FastMap<(i64, i64), Vec<Seg>> = FastMap::default();
     for (id, rv) in rivers.iter().enumerate() {
         let p = &rv.pts;
         let n = p.len() / STRIDE;
@@ -253,9 +270,19 @@ pub fn build(
             let tz1 = (((if p[o + 1] > p[q + 1] { p[o + 1] } else { p[q + 1] }) + reach) / TILE).floor() as i64;
             for tx in tx0..=tx1 {
                 for tz in tz0..=tz1 {
-                    let l = tiles.entry((tx, tz)).or_default();
-                    l.push(id as i32);
-                    l.push(k as i32);
+                    let (vx, vz) = (p[q] - p[o], p[q + 1] - p[o + 1]);
+                    tiles.entry((tx, tz)).or_default().push(Seg {
+                        id: id as i32,
+                        ax: p[o],
+                        az: p[o + 1],
+                        vx,
+                        vz,
+                        len2: vx * vx + vz * vz,
+                        s: p[o + 2],
+                        ds: p[q + 2] - p[o + 2],
+                        w: p[o + 3],
+                        dw: p[q + 3] - p[o + 3],
+                    });
                 }
             }
         }
@@ -275,7 +302,7 @@ impl Rivers {
         let (mut bd, mut bs, mut bw) = (f64::INFINITY, 0.0, 0.0);
         let mut e = 0;
         loop {
-            let id = if e < list.len() { list[e] } else { -2 };
+            let id = if e < list.len() { list[e].id } else { -2 };
             if id != cur {
                 if cur >= 0 && count < MAX_NEAR {
                     near[count] = [bd.sqrt(), bs, bw];
@@ -287,23 +314,19 @@ impl Rivers {
                     break;
                 }
             }
-            let p = &self.rivers[id as usize].pts;
-            let o = list[e + 1] as usize * STRIDE;
-            let q = o + STRIDE;
-            let vx = p[q] - p[o];
-            let vz = p[q + 1] - p[o + 1];
-            let len2 = vx * vx + vz * vz;
-            let mut t = if len2 > 0.0 { ((x - p[o]) * vx + (z - p[o + 1]) * vz) / len2 } else { 0.0 };
+            let sg = &list[e];
+            let (vx, vz, len2) = (sg.vx, sg.vz, sg.len2);
+            let mut t = if len2 > 0.0 { ((x - sg.ax) * vx + (z - sg.az) * vz) / len2 } else { 0.0 };
             t = if t < 0.0 { 0.0 } else if t > 1.0 { 1.0 } else { t };
-            let dx = p[o] + vx * t - x;
-            let dz = p[o + 1] + vz * t - z;
+            let dx = sg.ax + vx * t - x;
+            let dz = sg.az + vz * t - z;
             let d2 = dx * dx + dz * dz;
             if d2 < bd {
                 bd = d2;
-                bs = p[o + 2] + (p[q + 2] - p[o + 2]) * t;
-                bw = p[o + 3] + (p[q + 3] - p[o + 3]) * t;
+                bs = sg.s + sg.ds * t;
+                bw = sg.w + sg.dw * t;
             }
-            e += 2;
+            e += 1;
         }
         count
     }
