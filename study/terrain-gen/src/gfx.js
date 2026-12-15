@@ -13,6 +13,46 @@ export const PARTICLE_CAP = { OFF: 0, LOW: 500, MEDIUM: 1500, HIGH: 3000, ULTRA:
 const SHADOW_SIZE = 110;   // metres around the target (Atmosphere.js)
 /** the road vehicles with a blob shadow at most (trafficLayer.js CAR_CAP + MAX_TRUCKS) */
 const VEHICLE_BLOBS = 96;
+/** a building smaller than this (m², its footprint) gets no blob of its own (a shed, a chimney part) */
+const BLOB_MIN_AREA = 6;
+
+/** @type {Map<string, { x0: number, z0: number, x1: number, z1: number, y: number }[]>} geometry uuid -> its islands */
+const islandCache = new Map();
+/**
+ * The separate pieces of a merged mesh (a settlement's _Buildings: every building one piece), each by its box in the
+ * geometry's own coordinates (x, z extent, lowest y). The vertices are welded by position (5 cm), as the export splits
+ * them at every sharp edge.
+ * @param {THREE.BufferGeometry} geo
+ */
+function islandsOf(geo) {
+  let out = islandCache.get(geo.uuid);
+  if (out) return out;
+  const pos = geo.attributes.position, n = pos.count, idx = geo.index;
+  const parent = new Int32Array(n).map((_, k) => k);
+  const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
+  const weld = new Map();
+  for (let v = 0; v < n; v++) {
+    const k = `${Math.round(pos.getX(v) * 20)},${Math.round(pos.getY(v) * 20)},${Math.round(pos.getZ(v) * 20)}`;
+    const w = weld.get(k);
+    if (w === undefined) weld.set(k, v); else join(w, v);
+  }
+  const tri = idx ? idx.count : n;
+  for (let t = 0; t < tri; t += 3) {
+    const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
+    join(a, b); join(a, c);
+  }
+  const boxes = new Map();
+  for (let v = 0; v < n; v++) {
+    const r = find(v), x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
+    const b = boxes.get(r);
+    if (!b) boxes.set(r, { x0: x, z0: z, x1: x, z1: z, y });
+    else { b.x0 = Math.min(b.x0, x); b.z0 = Math.min(b.z0, z); b.x1 = Math.max(b.x1, x); b.z1 = Math.max(b.z1, z); b.y = Math.min(b.y, y); }
+  }
+  out = [...boxes.values()].filter((b) => (b.x1 - b.x0) * (b.z1 - b.z0) >= BLOB_MIN_AREA);
+  islandCache.set(geo.uuid, out);
+  return out;
+}
 
 export class GfxLayer {
   /** @param {import('./view3d.js').View3D} view @param {import('./smoke.js').SmokeLayer} smoke */
@@ -53,7 +93,7 @@ export class GfxLayer {
     view.scene.add(this.vehicleBlobs);
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0); this.lp = new THREE.Vector3();
-    /** @type {Map<THREE.Object3D, THREE.Mesh | null>} the placed models and their blobs */
+    /** @type {Map<THREE.Object3D, THREE.Mesh | THREE.InstancedMesh | null>} the placed models and their blobs */
     this.models = new Map();
     this.frame = 0;
     this.box = new THREE.Box3();
@@ -139,16 +179,47 @@ export class GfxLayer {
     for (const [obj, blob] of this.models) {
       let root = obj;
       while (root.parent) root = root.parent;
-      if (root !== this.view.scene) { if (blob) { blob.removeFromParent(); } this.models.delete(obj); continue; }   // taken away
+      if (root !== this.view.scene) { if (blob) { blob.removeFromParent(); /** @type {any} */ (blob).dispose?.(); } this.models.delete(obj); continue; }   // taken away
       if (blob) continue;
       this.box.setFromObject(obj);
       if (this.box.isEmpty()) continue;   // (its model is still loading)
-      const b = new THREE.Mesh(this.blobGeo, this.blobMat);
-      const sx = this.box.max.x - this.box.min.x, sz = this.box.max.z - this.box.min.z;
-      b.position.set((this.box.min.x + this.box.max.x) / 2, this.box.min.y + 0.05, (this.box.min.z + this.box.max.z) / 2);
-      b.scale.set(sx * 1.3, 1, sz * 1.3);
+      const b = this.buildingBlobs(obj) ?? new THREE.Mesh(this.blobGeo, this.blobMat);
+      if (!b.isInstancedMesh) {
+        const sx = this.box.max.x - this.box.min.x, sz = this.box.max.z - this.box.min.z;
+        b.position.set((this.box.min.x + this.box.max.x) / 2, this.box.min.y + 0.05, (this.box.min.z + this.box.max.z) / 2);
+        b.scale.set(sx * 1.3, 1, sz * 1.3);
+      }
       this.blobs.add(b);
       this.models.set(obj, b);
     }
+  }
+
+  /**
+   * A settlement (a model with a merged _Buildings mesh): a blob under every building, not one over the whole
+   * settlement (a dark patch over its streets and fields). Null for a model of one building.
+   * @param {THREE.Object3D} obj
+   */
+  buildingBlobs(obj) {
+    /** @type {{ x0: number, z0: number, x1: number, z1: number, y: number, mesh: THREE.Mesh }[]} */
+    const all = [];
+    obj.traverse((o) => {
+      if (!o.isMesh || !/_Buildings$/.test(o.name) && !/_Buildings$/.test(o.parent?.name ?? '')) return;
+      for (const b of islandsOf(/** @type {THREE.Mesh} */ (o).geometry)) all.push({ ...b, mesh: /** @type {THREE.Mesh} */ (o) });
+    });
+    if (!all.length) return null;
+    const im = new THREE.InstancedMesh(this.blobGeo, this.blobMat, all.length);
+    const box = new THREE.Box3(), v = new THREE.Vector3();
+    all.forEach((b, k) => {
+      // the building's box in the world (the settlements are turned by quarter turns: still a box)
+      box.makeEmpty();
+      for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]) box.expandByPoint(v.set(x, b.y, z).applyMatrix4(b.mesh.matrixWorld));
+      const sx = box.max.x - box.min.x, sz = box.max.z - box.min.z;
+      this.m.compose(this.p.set((box.min.x + box.max.x) / 2, box.min.y + 0.05, (box.min.z + box.max.z) / 2), this.q.identity(),
+        this.s.set(sx * 1.3 + 1, 1, sz * 1.3 + 1));
+      im.setMatrixAt(k, this.m);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    im.computeBoundingSphere();
+    return im;
   }
 }

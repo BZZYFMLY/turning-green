@@ -224,7 +224,7 @@ npm run build
     frame. Now 14 ms a frame while more than 12 pieces are missing: filled in 1–2 s.
   - The game's graphics settings under the camera (`gfx.js`, spec/pause-menu.md), to measure the performance as the
     game would run: the RENDER DISTANCE levels (260 / 420 / 700 m, setting the slider), PARTICLE QUALITY (OFF–ULTRA,
-    0–4000 particles), SHADOWS (OFF; LOW: soft blobs under the buildings and the road vehicles; MEDIUM: a 1024 sun
+    0–4000 particles), SHADOWS (OFF; LOW: soft blobs under the buildings, in a village, town or city one under every building (the pieces of its `_Buildings` mesh), and under the road vehicles; MEDIUM: a 1024 sun
     shadow map 220 m wide around the target, from the buildings and the vehicles, not the trees, as in the game,
     redrawn every frame while vehicles move (drawn every 6th frame, the trucks' shadows jumped after them); the cars,
     buses and trucks beyond it keep their blobs, as the traffic lives up to 900 m out) and the game's renderer
