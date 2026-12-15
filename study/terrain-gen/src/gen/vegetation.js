@@ -154,6 +154,15 @@ export function createVegetation(w) {
     const x0 = i0 * CELL, z0 = j0 * CELL, x1 = (i0 + cw) * CELL, z1 = (j0 + cd) * CELL;
     const rivers = w.riversIn(x0 - 50, z0 - 50, x1 + 50, z1 + 50).length > 0;
     const lakes = w.lakesIn(x0, z0, x1, z1).length > 0;
+    // cleared ground: the farm fields, the settlements, the roads with their banks and the buildings carry no wood
+    // (the far canopy reads these classes too: no crowns over a field)
+    const fs = fields.fieldsIn(x0, z0, x1, z1);
+    const sets = w.settlements.settlementsIn(i0, j0, cw, cd), roads = w.settlements.roadsIn(i0 - 1, j0 - 1, cw + 2, cd + 2);
+    const blds = w.buildings?.in(i0, j0, cw, cd) ?? [];
+    const cleared = (i, j, x, z) => (fs.length > 0 && fs.some((f) => inField(f, x, z, CELL)))
+      || sets.some((s) => i >= s.i && i < s.i + s.w && j >= s.j && j < s.j + s.d)
+      || roads.some((r) => Math.abs(r.i - i) <= 1 && Math.abs(r.j - j) <= 1)
+      || blds.some((bd) => i >= bd.i && i < bd.i + bd.w && j >= bd.j && j < bd.j + bd.d);
     const nearHomes = homes.filter((h) => h.i > i0 - CLEAR_RADIUS - 1 && h.i < i0 + cw + CLEAR_RADIUS + 1 && h.j > j0 - CLEAR_RADIUS - 1 && h.j < j0 + cd + CLEAR_RADIUS + 1);
     for (let a = 0; a < cw; a++) for (let b = 0; b < cd; b++) {
       const i = i0 + a, j = j0 + b, k = a * cd + b;
@@ -173,6 +182,7 @@ export function createVegetation(w) {
       biome[k] = bi;
       if (wet || steep > CLIFF_LEVELS) continue;
       if (nearHomes.some((h) => (h.i - i) * (h.i - i) + (h.j - j) * (h.j - j) < CLEAR_RADIUS * CLEAR_RADIUS)) continue;
+      if (cleared(i, j, x, z)) continue;
       cls[k] = forestClass(seed, x, z, BIOMES[bi], moist);
     }
     return { cls, biome, lv };
@@ -194,6 +204,11 @@ export function createVegetation(w) {
       for (let i = Math.max(i0, s.i); i < Math.min(i0 + CHUNK, s.i + s.w); i++)
         for (let j = Math.max(j0, s.j); j < Math.min(j0 + CHUNK, s.j + s.d); j++) blocked[(i - i0) * CHUNK + (j - j0)] = 1;
     }
+    // the buildings standing now (buildings.js: the start ones and the players'): no plant, rock or flower carpet in
+    // their cells; built or demolished, the view scatters their chunks again
+    for (const bd of w.buildings?.in(i0, j0, CHUNK, CHUNK) ?? [])
+      for (let i = Math.max(i0, bd.i); i < Math.min(i0 + CHUNK, bd.i + bd.w); i++)
+        for (let j = Math.max(j0, bd.j); j < Math.min(j0 + CHUNK, bd.j + bd.d); j++) blocked[(i - i0) * CHUNK + (j - j0)] = 1;
     for (const r of w.settlements.roadsIn(i0 - 1, j0 - 1, CHUNK + 2, CHUNK + 2)) {
       for (let i = r.i - 1; i <= r.i + 1; i++) for (let j = r.j - 1; j <= r.j + 1; j++)
         if (i >= i0 && i < i0 + CHUNK && j >= j0 && j < j0 + CHUNK) blocked[(i - i0) * CHUNK + (j - j0)] = 1;

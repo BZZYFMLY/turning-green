@@ -62,6 +62,7 @@ export function buildProbe(world, i, j, w, d) {
   if (high - low > limit) reasons.push(`túl nagy szintkülönbség: ${high - low} > ${limit}`);
   if (world.settlements.settlementsIn(i, j, w, d).length) reasons.push('település');
   if (world.settlements.roadsIn(i, j, w, d).length) reasons.push('út');
+  if (world.buildings?.in(i, j, w, d).length) reasons.push('épület');
   // a farm field (fields.js): its rectangle, not the cells under its edge
   if (world.fields && world.fields.fieldsIn(i * CELL, j * CELL, (i + w) * CELL, (j + d) * CELL).some((f) => overlapsBox(f, i * CELL, j * CELL, (i + w) * CELL, (j + d) * CELL))) reasons.push('mezőgazdasági terület');
   return { i, j, w, d, base, units, cost: units * EARTHWORK_COST, co2: units * EARTHWORK_CO2, low, high, limit, reasons };

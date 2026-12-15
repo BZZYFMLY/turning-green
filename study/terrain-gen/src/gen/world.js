@@ -9,6 +9,7 @@ import { CONFIG } from './config.js';
 import { wasmBlock, wasmWorldRaw, wasmShareBlocks } from './wasm.js';
 import { attachSharedLevels } from './sharedLevels.js';
 import { createFields } from './fields.js';
+import { createBuildings } from './buildings.js';
 
 /**
  * @param {number} seed
@@ -121,7 +122,8 @@ export function createWorld(seed, cfg = CONFIG, size = 'medium', engine = 'js') 
   const isWater = (i, j) => t.isWater(i, j, levelAt(i, j));
   const world = { ...t, terrain: t, settlements, rawAt, rawApprox, levelAt, levelsIn, levelOne, heightAt, isWater, shareLevels,
     /** @type {any} the shared store's description, when the page made one (main.js) */ sharedLevels: null,
-    /** @type {any} the farm fields along the roads (fields.js): not buildable, the crops on them */ fields: null };
+    /** @type {any} the farm fields along the roads (fields.js): not buildable, the crops on them */ fields: null,
+    /** the buildings standing on the map (buildings.js): built and demolished during the game */ buildings: createBuildings() };
   world.fields = createFields(world);
   return world;
 }

@@ -358,6 +358,9 @@ export class VegLayer {
   /** @param {import('./gen/world.js').World} world */
   setWorld(world) {
     this.world = world;
+    // a building put up or demolished: its chunks are scattered again (nothing in it; after a demolition the plants
+    // come back)
+    world.buildings?.onChange((b) => { if (this.world === world) this.invalidate(b.i, b.j, b.i + b.w - 1, b.j + b.d - 1); });
     this.veg = createVegetation(world);
     for (const k of [...this.chunks.keys()]) this.drop(k);
     for (const t of this.tiles.values()) if (t.mesh) { t.mesh.removeFromParent(); t.mesh.geometry.dispose(); }
@@ -376,6 +379,7 @@ export class VegLayer {
       const after = this.veg.fields.fieldsIn(...box), ids = new Set(after.map((f) => f.id)), old = new Set(before.map((f) => f.id));
       for (const f of [...before.filter((g) => !ids.has(g.id)), ...after.filter((g) => !old.has(g.id))]) {
         const [x0, z0, x1, z1] = fieldBounds(f);
+        this.dropTiles(Math.floor(x0 / CELL), Math.floor(z0 / CELL), Math.floor(x1 / CELL), Math.floor(z1 / CELL));
         for (let cx = Math.floor(x0 / CELL / CHUNK); cx <= Math.floor(x1 / CELL / CHUNK); cx++)
           for (let cz = Math.floor(z0 / CELL / CHUNK); cz <= Math.floor(z1 / CELL / CHUNK); cz++) if (this.drop(`${cx},${cz}`)) this.lastKey = '';
       }
@@ -383,6 +387,19 @@ export class VegLayer {
     for (let cx = Math.floor((i0 - 1) / CHUNK); cx <= Math.floor((i1 + 1) / CHUNK); cx++)
       for (let cz = Math.floor((j0 - 1) / CHUNK); cz <= Math.floor((j1 + 1) / CHUNK); cz++)
         if (this.drop(`${cx},${cz}`)) this.lastKey = '';
+    this.dropTiles(i0 - 1, j0 - 1, i1 + 1, j1 + 1);
+  }
+
+  /** The far canopy tiles over the cells i0..i1 × j0..j1 are built again (a road, a field or a building changed). */
+  dropTiles(i0, j0, i1, j1) {
+    for (let tx = Math.floor(i0 / TILE); tx <= Math.floor(i1 / TILE); tx++)
+      for (let tz = Math.floor(j0 / TILE); tz <= Math.floor(j1 / TILE); tz++) {
+        const rec = this.tiles.get(`${tx},${tz}`);
+        if (!rec) continue;
+        if (rec.mesh) { rec.mesh.removeFromParent(); rec.mesh.geometry.dispose(); }
+        this.tiles.delete(`${tx},${tz}`);
+        this.lastKey = '';
+      }
   }
 
   chunk(cx, cz) {

@@ -277,6 +277,21 @@ for (let s = 1; s <= SEEDS; s++) {
         }
       }
     }
+    // 5d'. a building (buildings.js) clears its cells of vegetation; demolished, the chunk is as before
+    {
+      const vb = createVegetation(w), ci = Math.floor(w.homes[0].i / CHUNK) + 2, cj = Math.floor(w.homes[0].j / CHUNK);
+      const before = vb.scatter(ci, cj), bi = ci * CHUNK + 6, bj = cj * CHUNK + 6;
+      const id = w.buildings.add('test', bi, bj, 12, 9);
+      const mid = vb.scatter(ci, cj);
+      for (let k = 0; k < mid.n; k++) {
+        const i = Math.floor(mid.p[k * 5] / 5), j = Math.floor(mid.p[k * 5 + 2] / 5);
+        if (i >= bi && i < bi + 12 && j >= bj && j < bj + 9) { fail(s, `a ${VEG_VARIANTS[mid.v[k]].name} inside a building at ${i},${j}`); break; }
+      }
+      if (!buildProbe(w, bi + 2, bj + 2, 2, 2).reasons.includes('épület')) fail(s, 'the build probe accepts a cell of a building');
+      w.buildings.remove(id);
+      const after = vb.scatter(ci, cj);
+      if (after.n !== before.n || after.p.some((v, k) => v !== before.p[k])) fail(s, 'the vegetation does not come back after a demolition');
+    }
     // 5d. vegetation (4.4): the Rust engine scatters the same elements; none on a road (or next to it), in a
     //     settlement, in the water or on a cliff
     const vj = createVegetation(w), vw = createVegetation(ww);

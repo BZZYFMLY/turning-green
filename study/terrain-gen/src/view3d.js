@@ -11,6 +11,7 @@ import { pool } from './workerPool.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildProbe } from './gen/buildProbe.js';
+import { START_BUILDINGS } from './gen/settlements.js';
 
 // the start buildings of every home (the game's start: a pumpjack and a warehouse), from assets/models/
 const START_URLS = import.meta.glob('../../../assets/models/{oil-pumpjack,warehouse}/*.glb', { query: '?url', import: 'default', eager: true });
@@ -277,6 +278,7 @@ export class TerrainView {
       const place = (slug, w, d, dx, dz) => {
         const i = Math.floor(h.x / CELL) + dx, j = Math.floor(h.z / CELL) + dz;
         const p = buildProbe(t, i, j, w, d);
+        t.buildings.add(slug, i, j, w, d);   // (the vegetation keeps off it)
         this.model(slug).then((m) => {
           if (this.t !== t) return;
           const o = m.clone();
@@ -285,8 +287,7 @@ export class TerrainView {
           this.markers.add(o);
         });
       };
-      place('oil-pumpjack', 1, 3, 3, -1);
-      place('warehouse', 3, 5, -5, -2);
+      for (const b of START_BUILDINGS) place(b.slug, b.w, b.d, b.di, b.dj);
       // the guarantee zone
       const pts = [];
       for (let a = 0; a <= 96; a++) {

@@ -164,6 +164,11 @@ npm run build
     rows: wheat, corn, lettuce, sunflower, rapeseed, potato; a ploughed field has none) to 105 m in detail and to
     360 m as plain rows; no other vegetation on a field, harvested in winter. **Not buildable**: the build probe says
     "mezőgazdasági terület".
+  - Buildings (`gen/buildings.js`, `world.buildings`): the registry of the buildings standing on the map, built and
+    demolished during a game (`add(slug, i, j, w, d)`, `remove(id)`, `in(...)`, `onChange`). The start buildings
+    (`START_BUILDINGS` in `settlements.js`) are its first entries. No vegetation or flower carpet in their cells (the
+    view scatters the chunks of a changed building again; after a demolition the plants come back), and the build
+    probe refuses them ("épület").
   - Winter: snow on the vegetation's surfaces facing up (the conifers' tiers, rocks, the canopy), in clumps so the
     green shows through, growing with the "Hó (tél)" slider.
   - "Növényzet" select: high / medium / low (shorter steps, fewer elements; for a Chromebook) / off. "Hó (tél)" ≥ 0.5:

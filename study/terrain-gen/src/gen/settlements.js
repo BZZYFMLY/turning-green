@@ -30,6 +30,15 @@ export const NEAR = 8;
 /** Metres (in lake distance) from a lake's shore line that roads and settlements keep free: its bank and rim. */
 export const LAKE_BANK = 40;
 export const PAD_EDGE = 10;
+/**
+ * The start buildings of every home (the game's start, plan 4.3): slug, footprint w × d cells, and the offset of its
+ * first cell from the home's cell (floor(x / CELL), floor(z / CELL)). The view places them and
+ * registers them in world.buildings (buildings.js), like any building the players put up later.
+ */
+export const START_BUILDINGS = /** @type {const} */ ([
+  { slug: 'oil-pumpjack', w: 1, d: 3, di: 3, dj: -1 },
+  { slug: 'warehouse', w: 3, d: 5, di: -5, dj: -2 },
+]);
 const START_CLEAR = 40;
 const ROAD_CLEAR = 12;
 const ROUTE_MARGIN = 30, ROUTE_MARGIN_WIDE = 48, ROUTE_MARGIN_FAR = 110, ROUTE_MARGIN_LONG = 300;
