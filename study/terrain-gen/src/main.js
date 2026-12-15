@@ -7,6 +7,8 @@ import { initWasm } from './gen/wasm.js';
 import wasmUrl from './wasm/terrain.wasm?url';
 import { SettlementLayer } from './settlementLayer.js';
 import { VegLayer } from './vegLayer.js';
+import { IndustryLayer } from './industryLayer.js';
+import { TrafficLayer } from './trafficLayer.js';
 import { CONFIG } from './gen/config.js';
 import { biomeOf } from './gen/biome.js';
 import { TerrainView } from './view3d.js';
@@ -56,7 +58,25 @@ const settlementLayer = new SettlementLayer(view.scene);
 if (import.meta.env.DEV) /** @type {any} */ (window).__layer = settlementLayer;
 const vegLayer = new VegLayer(view.scene);
 if (import.meta.env.DEV) /** @type {any} */ (window).__veg = vegLayer;
-view.onFrame = (target) => { settlementLayer.update(target); vegLayer.update(view.camera.position); };
+// the industrial buildings' roads go into the road network like the settlement roads: drawn, graded, no vegetation
+const industryLayer = new IndustryLayer(view.scene, (link) => {
+  const P = link.path;
+  const i0 = Math.min(...P.map((c) => c.i)), j0 = Math.min(...P.map((c) => c.j)), i1 = Math.max(...P.map((c) => c.i)), j1 = Math.max(...P.map((c) => c.j));
+  terrain.settlements.addRoad(link);
+  view.addRoads([link], [i0, j0, i1, j1]);
+  vegLayer.invalidate(i0, j0, i1, j1);
+});
+const trafficLayer = new TrafficLayer(view.scene);
+if (import.meta.env.DEV) /** @type {any} */ (window).__traffic = trafficLayer;
+let lastFrame = performance.now();
+view.onFrame = (target) => {
+  const now = performance.now(), dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+  settlementLayer.update(target);
+  industryLayer.update(dt);
+  trafficLayer.update(dt, target);
+  vegLayer.update(view.camera.position);
+};
 settlementLayer.onRoad = (i0, j0, i1, j1, link) => { view.addRoads([link], [i0, j0, i1, j1]); vegLayer.invalidate(i0, j0, i1, j1); };
 const map = new MapView($('map'), (p) => { view.focus(p.x, p.z); pick(p); }, showStats);
 
@@ -91,6 +111,8 @@ function regenerate() {
   terrain.levelsIn(Math.floor(h0.x / CELL) - 200, Math.floor(h0.z / CELL) - 200, 400, 400);
   const genMs = performance.now() - t0;
   view.setTerrain(terrain);
+  industryLayer.setWorld(terrain);   // (after the view registered the start buildings)
+  trafficLayer.setWorld(terrain);
   settlementLayer.setWorld(terrain);
   vegLayer.setWorld(terrain);
   view.setWinter(Number($('winter').value));
@@ -208,7 +230,9 @@ function renderStats() {
       return p.done >= p.total && !settlementLayer.routing ? `kész (${n} worker)` : `${Math.round((100 * p.done) / Math.max(1, p.total))}% (${n} worker)…`;
     })()],
     ['Út nélküli település', String(settlementLayer.workerIsolated ?? 0)],
-    ['Növényzet (látható elem)', `${vegLayer.drawn} (${vegLayer.chunks.size} chunk)`]);
+    ['Növényzet (látható elem)', `${vegLayer.drawn} (${vegLayer.chunks.size} chunk)`],
+    ['Ipari épület / bekötött kezdőhely', `${terrain.industry?.sites.length ?? 0} / ${terrain.industry?.nets.filter((n) => n.linked).length ?? 0} (${industryLayer.placeMs?.toFixed(0)} ms)`],
+    ['Forgalom', trafficLayer.stats()]);
   rows.push(['FPS', v.fps.toFixed(0)], ['Csomópont építése', `${v.buildMs.toFixed(1)} ms`], ['Látható csomópont', `${v.nodes} (${v.missing} vár)`],
     ['Háromszög', `${(v.triangles / 1000).toFixed(0)} e`]);
   $('stats').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');

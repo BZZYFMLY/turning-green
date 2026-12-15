@@ -169,6 +169,22 @@ npm run build
     (`START_BUILDINGS` in `settlements.js`) are its first entries. No vegetation or flower carpet in their cells (the
     view scatters the chunks of a changed building again; after a demolition the plants come back), and the build
     probe refuses them ("épület").
+  - Industry and traffic (`gen/industry.js`, `industryLayer.js`, `trafficLayer.js`): around every home one of each
+    industrial building with a road (spec "Ipari utak"; 45–80 cells from the home, on buildable ground, in
+    `world.buildings`), their industrial roads by the spec (each building to the nearest earlier road or port within
+    60 cells, the network to the nearest settlement road within 400 cells), drawn and graded like the settlement roads.
+    The traffic follows the game's rules (spec "Közúti forgalom", "Teherforgalom", "Légi forgalom"): cars and buses
+    between the settlements through their streets (never on industrial roads), trucks between the industrial
+    buildings and to the settlements, three aeroplanes at most, 45 m above the ground. Ships (the study's proposal): the
+    passenger ship and the container ship only on the open sea (at least 6 m deep, turning away from the coast), the
+    smaller boats on the sea and on the rivers wide enough for them, at the river's surface. Not yet: smoke of the
+    vehicles, the spinning propellers.
+  - The scatter runs in Rust on the Rust engine (`terrain-wasm/src/veg.rs`, the same elements bit for bit as
+    `vegetation.js`, which stays the reference; `npm run check` compares them). The farm fields and the buildings of
+    a chunk are passed in from JavaScript. `npm run bench:veg [seed]` times both on 256 chunks (2.6 × 2.6 km,
+    best of 7 rounds, the levels already computed): 2026-12-15, seeds 645959 / 1 / 7: JS 0.94 / 1.19 / 1.36 ms,
+    Rust 0.55 / 0.60 / 0.83 ms per chunk, 1.6–2.0 × as fast (the noise, the lakes and the rivers it reads were in
+    Rust already).
   - Winter: snow on the vegetation's surfaces facing up (the conifers' tiers, rocks, the canopy), in clumps so the
     green shows through, growing with the "Hó (tél)" slider.
   - "Növényzet" select: high / medium / low (shorter steps, fewer elements; for a Chromebook) / off. "Hó (tél)" ≥ 0.5:
@@ -191,5 +207,5 @@ npm run build
 1. Rivers: the river arm through the big cities (city-300-b has RiverPort_W/E for it); later a river runs in the
    canyons. (The method is decided: A, the river graph of today; method B of plan 4.2 is not built, 2026-12-14.)
 2. Bridges over valleys (today only over rivers) and tunnels (plan 4.6).
-3. Vegetation: the scatter in Rust (`vegetation.js` → terrain-wasm) if profiling in
-   the game asks for it (today 2–4 ms per 32 × 32-cell chunk in JS).
+3. Rust: the farm fields (`fields.js`) and the single-cell vegetation class (`classesIn` 1 × 1, asked by `vegAt` and
+   about a thousand times per far canopy tile) are still JavaScript only.
