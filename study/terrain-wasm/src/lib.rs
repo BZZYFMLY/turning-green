@@ -124,6 +124,23 @@ pub extern "C" fn raw_grid(h: u32, i0: i32, j0: i32, w: i32, d: i32) -> *const f
 }
 
 #[no_mangle]
+pub extern "C" fn home_count(h: u32) -> u32 {
+    with_terrain(h, |t| t.home_count() as u32)
+}
+
+/// One home: x, z (metres) into the output buffer; returns its pointer.
+#[no_mangle]
+pub extern "C" fn home(h: u32, k: u32) -> *const f64 {
+    let (x, z) = with_terrain(h, |t| t.home_xz(k as usize));
+    OUT.with(|o| {
+        let mut o = o.borrow_mut();
+        o.clear();
+        o.extend_from_slice(&[x, z]);
+        o.as_ptr()
+    })
+}
+
+#[no_mangle]
 pub extern "C" fn bump_count(h: u32) -> u32 {
     with_terrain(h, |t| t.bumps.len() as u32)
 }

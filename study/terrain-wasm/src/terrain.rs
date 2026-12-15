@@ -207,6 +207,16 @@ fn jmin(a: f64, b: f64) -> f64 {
 }
 
 impl Terrain {
+    /// The number of homes (homes.js homesFor, computed in `new`).
+    pub fn home_count(&self) -> usize {
+        self.homes.len()
+    }
+
+    /// The k-th home's position in metres (x, z): its cell times CELL.
+    pub fn home_xz(&self, k: usize) -> (f64, f64) {
+        (self.homes[k].x, self.homes[k].z)
+    }
+
     pub fn new(seed: i32, cfg: Cfg, home_spacing: f64, home_jitter: f64, players: usize) -> Terrain {
         let homes: Vec<Home> = homes_for(seed, players, home_spacing, home_jitter)
             .into_iter()

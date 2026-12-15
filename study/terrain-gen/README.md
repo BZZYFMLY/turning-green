@@ -250,5 +250,6 @@ npm run build
 1. Rivers: the river arm through the big cities (city-300-b has RiverPort_W/E for it); later a river runs in the
    canyons. (The method is decided: A, the river graph of today; method B of plan 4.2 is not built, 2026-12-14.)
 2. Tunnels (plan 4.6). Bridges stay over rivers only: there will be no valley bridges (decided 2026-12-15).
-3. Rust: the whole generation runs in Rust on the Rust engine; JavaScript keeps the reference of every part and
-   the page (three.js, the workers, the registry of the buildings, the traffic).
+3. Rust: the whole generation runs in Rust on the Rust engine (since 2026-12-15 the homes and the added mountain
+   groups too; JavaScript does not compute them again); JavaScript keeps the reference of every part and the page
+   (three.js, the workers, the registry of the buildings, the traffic).

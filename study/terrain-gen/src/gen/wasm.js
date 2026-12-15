@@ -5,6 +5,9 @@
 // Load it once before (initWasm in the browser, initWasmSync in Node); the module itself is src/wasm/terrain.wasm,
 // built by `npm run build:wasm` (needs Rust with the wasm32-unknown-unknown target).
 
+/** The cell size in metres (terrain.js CELL; not imported, terrain.js imports this module). */
+const CELL_M = 5;
+
 /** The tuning keys in the order the Rust side reads them (terrain-wasm/src/terrain.rs Cfg::from_slice). */
 export const CFG_KEYS = ['seaThreshold', 'contScale', 'landBias', 'landBiasRadius', 'coastHeight', 'seaDepth', 'hillScale',
   'hillStart', 'hillAmount', 'mountStart', 'groupHeight', 'chainRegion', 'chainChance', 'chainMinLen', 'chainMaxLen',
@@ -87,6 +90,15 @@ export function wasmTerrain(seed, cfg, spacing, jitter, players) {
     rawGrid(i0, j0, w, d) {
       const ptr = ex.raw_grid(h, i0, j0, w, d);
       return new Float64Array(ex.memory.buffer, ptr, (w + 1) * (d + 1)).slice();
+    },
+    /** The homes as Rust placed them (homes.js homesFor): cells and metres. */
+    homes() {
+      const out = [];
+      for (let k = 0; k < ex.home_count(h); k++) {
+        const ptr = ex.home(h, k), p = new Float64Array(ex.memory.buffer, ptr, 2);
+        out.push({ i: Math.round(p[0] / CELL_M), j: Math.round(p[1] / CELL_M), x: p[0], z: p[1] });
+      }
+      return out;
     },
     bumps() {
       const out = [];

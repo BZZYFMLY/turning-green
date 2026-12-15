@@ -43,7 +43,8 @@ queue of regions) and `block_get` / `block_put` (the level blocks shared by ever
 |---|---|
 | `terrain_new(seed, spacing, jitter, players)` | A terrain (the tuning is read from `scratch`). Returns a handle. |
 | `raw_at`, `raw_approx`, `raw_grid` | Heights: the exact one, the approximate one, a box of corners. |
-| `bump_count`, `bump` | The added mountain groups, for the comparison. |
+| `home_count`, `home` | The homes (`homes.js` `homesFor`): `createTerrain(..., 'wasm')` takes them from here. |
+| `bump_count`, `bump` | The added mountain groups: `createTerrain(..., 'wasm')` takes them from here too. |
 | `grid_route(...)` | The road search's grid (walls: water, cliffs, settlements, lake banks, the playing area, the start areas) and the A* or the flood fill on it (`settlements.js` `grid()`, `route()`, `reachable()`). Only the levels and the settlements' boxes go across. |
 | `route(...)` | The A* alone, on a grid built in JavaScript. |
 | `world_init`, `world_region`, `world_block`, `world_raw` | The world (`src/world.rs`, `world.js` + `settlements.js`): the settlement of a region (the same site search), the 64 × 64 level blocks with the settlements' levelled pads, a height with the pads. |

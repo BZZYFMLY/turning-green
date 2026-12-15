@@ -355,6 +355,7 @@ for (let s = 1; s <= SEEDS; s++) {
     if (size !== 'medium' && s > OTHER_SIZE_SEEDS) continue;
     const tj = createTerrain(s, CONFIG, size), tw = createTerrain(s, CONFIG, size, 'wasm');
     const tag = `seed ${s} ${size} (Rust)`;
+    if (JSON.stringify(tj.homes) !== JSON.stringify(tw.wasmHomes())) fail(tag, 'the homes differ');
     if (JSON.stringify(tj.bumps) !== JSON.stringify(tw.wasmBumps())) fail(tag, 'the added mountain groups differ');
     const A = tj.rules.area, step = Math.floor((A.x1 - A.x0) / 5 / 3);
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {

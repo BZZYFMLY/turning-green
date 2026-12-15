@@ -52,12 +52,16 @@ const DIRS = (() => {
  * @param {typeof CONFIG} [cfg]
  * @param {import('../../../../game/src/config/worldSizes.js').WorldSize} [size]
  * @param {'js' | 'wasm'} [engine] who computes the heights: this JavaScript (the reference) or the Rust module
- *   (wasm.js; the same bits, it must be loaded first). The rest (lakes, chains for the map, moisture) stays here.
+ *   (wasm.js; the same bits, it must be loaded first). On the Rust engine the homes, the added mountain groups, the
+ *   lakes, the rivers, the chains for the map and the moisture come from Rust too; this file stays their reference.
  */
 export function createTerrain(seed, cfg = CONFIG, size = 'medium', engine = 'js') {
   seed |= 0;
   const ws = WORLD_SIZES[size] ?? WORLD_SIZES.medium;
-  const homes = homesFor(seed, MAX_PLAYERS, ws.homeSpacing, ws.homeJitter).map((h) => ({ i: h.i, j: h.j, x: h.i * CELL, z: h.j * CELL }));
+  // the Rust engine (terrain-wasm/src/terrain.rs): it places the homes and the added groups itself (the same bits)
+  const rust = engine === 'wasm' ? wasmTerrain(seed, cfg, ws.homeSpacing, ws.homeJitter, MAX_PLAYERS) : null;
+  const homes = rust ? rust.homes()
+    : homesFor(seed, MAX_PLAYERS, ws.homeSpacing, ws.homeJitter).map((h) => ({ i: h.i, j: h.j, x: h.i * CELL, z: h.j * CELL }));
   // the distances of the world size: the config holds the medium ones; the others scale with the home spacing, but the
   // mountains never reach into the guarantee zones, and a mountain stays within reach of the inner homes too
   const sc = ws.homeSpacing / 1000;
@@ -231,7 +235,8 @@ export function createTerrain(seed, cfg = CONFIG, size = 'medium', engine = 'js'
   const naturalFull = (x, z, c, clear) => natural(x, z, c, clear) + detailAt(x, z, smoothstep(-0.01, 0.06, c));
 
   // ---- a mountain group 2–6 km from every home where the seed gave none (4.5) ----
-  for (let k = 0; k < homes.length; k++) {
+  if (rust) bumps.push(...rust.bumps());
+  else for (let k = 0; k < homes.length; k++) {
     const h = homes[k];
     let max = 0;
     for (let rad = rules.mountainFree; rad <= rules.mountainNear; rad += 1000 * Math.min(1, sc)) {
@@ -524,9 +529,7 @@ export function createTerrain(seed, cfg = CONFIG, size = 'medium', engine = 'js'
   }
 
   // the engine of the heights: this JavaScript, or the same generator in Rust (the same bits)
-  const impl = engine === 'wasm'
-    ? wasmTerrain(seed, cfg, ws.homeSpacing, ws.homeJitter, MAX_PLAYERS)
-    : { rawAt, rawGrid, rawApprox };
+  const impl = rust ?? { rawAt, rawGrid, rawApprox };
 
   /** Whether a cell corner is under water: the sea (level ≤ 0) or a lake (inside it, below its surface). */
   function isWater(i, j, level = levelAt(i, j)) {
@@ -561,8 +564,9 @@ export function createTerrain(seed, cfg = CONFIG, size = 'medium', engine = 'js'
     return [...set];
   }
 
-  const out = { seed, cfg, size, engine, rules, homes, bumps, wasmBumps: engine === 'wasm' ? /** @type {any} */ (impl).bumps : null,
-    wasmHandle: engine === 'wasm' ? /** @type {any} */ (impl).handle : -1,
+  const out = { seed, cfg, size, engine, rules, homes, bumps, wasmBumps: rust ? rust.bumps : null,
+    wasmHomes: rust ? rust.homes : null,
+    wasmHandle: rust ? rust.handle : -1,
     rawAt: impl.rawAt, rawGrid: impl.rawGrid, rawApprox: impl.rawApprox, lakeAt, lakesIn, lakeS, isWater,
     riversIn: rivers.riversIn, riverSurfaceAt: rivers.surfaceAt, riverSurfaceNear: rivers.surfaceNear, rivers: rivers.all, levelAt, heightAt, moistureAt, segmentsIn, continent };
   // the Rust engine answers the lakes, the chains and the moisture too (the same values: terrain-wasm/src/terrain.rs)
