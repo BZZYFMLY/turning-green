@@ -352,7 +352,8 @@ export class SettlementLayer {
     try { scene = await this.model(file); } catch { return null; }
     b = this.roadBatches.get(slug);
     if (b && b.capacity >= n) return b;
-    if (b) for (const m of b.meshes) { m.removeFromParent(); m.dispose(); }
+    // (the old batch's geometries and materials are its own clones)
+    if (b) for (const m of b.meshes) { m.removeFromParent(); m.dispose(); m.geometry.dispose(); /** @type {THREE.Material} */ (m.material).dispose(); }
     const capacity = Math.max(64, Math.ceil(n * 1.5));
     const corners = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     const meshes = [];

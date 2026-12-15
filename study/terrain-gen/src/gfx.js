@@ -179,7 +179,12 @@ export class GfxLayer {
     for (const [obj, blob] of this.models) {
       let root = obj;
       while (root.parent) root = root.parent;
-      if (root !== this.view.scene) { if (blob) { blob.removeFromParent(); /** @type {any} */ (blob).dispose?.(); } this.models.delete(obj); continue; }   // taken away
+      if (root !== this.view.scene) {   // taken away: its blob, and the skeletons of its copy (placeCopy: each its own bone texture)
+        if (blob) { blob.removeFromParent(); /** @type {any} */ (blob).dispose?.(); }
+        obj.traverse((o) => { if (/** @type {any} */ (o).isSkinnedMesh) /** @type {any} */ (o).skeleton.dispose(); });
+        this.models.delete(obj);
+        continue;
+      }
       if (blob) continue;
       this.box.setFromObject(obj);
       if (this.box.isEmpty()) continue;   // (its model is still loading)

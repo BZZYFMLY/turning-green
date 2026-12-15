@@ -178,6 +178,7 @@ function regenerate() {
     + `Világ + 160 000 szint: ${genMs.toFixed(0)} ms<br>`
     + (sameAsSaved() ? 'A mentett beállítással: a <code>npm run check</code> ugyanezt írja ki erre a seedre.' : 'A beállítás eltér a mentettől.');
   showHomes();
+  roadSeen = -1; tunnelSeen = -1;   // (the measurements of the roads: the new world's, even with as many roads)
 }
 const sameAsSaved = () => Object.keys(CONFIG).every((k) => CONFIG[k] === cfg[k]);
 
