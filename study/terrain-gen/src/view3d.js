@@ -3,7 +3,8 @@
 // farther away they are larger with the same vertex count, so the vertex budget stays flat however far one looks.
 // Vertical skirts hide the cracks between nodes of different sizes. Presentation only: it reads src/gen/.
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { CameraRig } from './cameraRig.js';
+import footprints from '../../../game/src/config/footprints.js';
 import { CELL, lakeReach } from './gen/terrain.js';
 import { HOME_COLORS } from './colors.js';
 import { QUADS, nodeIndex } from './meshBuild.js';
@@ -32,22 +33,18 @@ export class TerrainView {
    */
   constructor(host, onPick) {
     this.onPick = onPick;
-    this.viewRadius = 9000;
+    // the view distance and the field of view (the panel's sliders; the game's settings: 260 / 420 / 700 m, 40–80°)
+    this.viewRadius = 420;
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(SKY);
-    this.scene.fog = new THREE.Fog(SKY, 2500, this.viewRadius);
-    this.camera = new THREE.PerspectiveCamera(50, 1, 8, 40000);
-    this.camera.position.set(-700, 700, 900);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(0, 40, 0);
-    this.controls.maxPolarAngle = Math.PI * 0.47;
-    this.controls.minDistance = 25;
-    this.controls.maxDistance = 16000;
-    this.controls.screenSpacePanning = false;
-    this.controls.enableDamping = true;
+    this.scene.fog = new THREE.Fog(SKY, this.viewRadius * 0.55, this.viewRadius);
+    this.camera = new THREE.PerspectiveCamera(55, 1, 1, this.viewRadius * 1.25);
+    // the game's camera (cameraRig.js): the target on the ground, the camera above every roof
+    this.controls = new CameraRig(this.camera, this.renderer.domElement,
+      (x, z) => (this.t ? this.t.heightAt(x, z) : 0), (x, z) => (this.t ? this.roofAt(x, z) : 0));
 
     this.scene.add(new THREE.HemisphereLight(0xdfeaff, 0x4a5240, 1.25));
     const sun = new THREE.DirectionalLight(0xfff3df, 2.1);
@@ -128,7 +125,6 @@ export class TerrainView {
     this.frame = 0;
     this.buildTimes = [];
     this.fps = 0;
-    this.keys = new Set();
 
     this.resize = () => {
       const w = innerWidth, h = innerHeight;
@@ -138,15 +134,13 @@ export class TerrainView {
     };
     addEventListener('resize', this.resize);
     this.resize();
-    addEventListener('keydown', (e) => { if (e.target === document.body) this.keys.add(e.key.toLowerCase()); });
-    addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
 
     // a click without a drag picks a point
     const el = this.renderer.domElement;
     let down = null;
     el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
     el.addEventListener('pointerup', (e) => {
-      if (!down || Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) > 4) return;
+      if (!down || e.button !== 0 || this.controls.dragged || Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) > 4) return;
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), this.camera);
       const hit = ray.intersectObjects(this.terrainRoot.children.filter((m) => m.visible), false)[0];
@@ -171,7 +165,7 @@ export class TerrainView {
     this.buildMarkers();
     this.buildLakes();
     this.buildRivers();
-    this.controls.target.y = t.heightAt(this.controls.target.x, this.controls.target.z);
+    this.controls.update();
   }
 
   /** The water of the lakes of the playing area (and its rim): a polygon along each shore line, at the surface. */
@@ -240,27 +234,47 @@ export class TerrainView {
     this.snowLine.value = line * (1 - w) - 20 * w;
   }
 
-  /** Moves the view to a point, keeping the camera's offset. */
   /**
    * The camera may not leave the playing area (rules.area: a square around the 3 × 3 grid of home places, half the
    * home spacing beyond the outer ones; decision 2026-12-14): the world is endless, the playing area is not. The
-   * target is held inside, the camera moves with it (so dragging along the edge slides).
+   * target is held inside (so dragging along the edge slides).
    */
   keepInRange() {
     const t = this.t;
     if (!t || !t.rules.area) return;
     const tgt = this.controls.target, A = t.rules.area;
-    const nx = Math.min(A.x1, Math.max(A.x0, tgt.x)), nz = Math.min(A.z1, Math.max(A.z0, tgt.z));
-    if (nx === tgt.x && nz === tgt.z) return;
-    this.camera.position.x += nx - tgt.x; this.camera.position.z += nz - tgt.z;
-    tgt.x = nx; tgt.z = nz;
+    tgt.x = Math.min(A.x1, Math.max(A.x0, tgt.x));
+    tgt.z = Math.min(A.z1, Math.max(A.z0, tgt.z));
   }
 
+  /** Moves the view to a point (the camera keeps its turn, tilt and distance). */
   focus(x, z) {
-    const off = this.camera.position.clone().sub(this.controls.target);
-    const y = this.t.heightAt(x, z);
-    this.controls.target.set(x, y, z);
-    this.camera.position.set(x + off.x, y + off.y, z + off.z);
+    this.controls.target.set(x, this.t.heightAt(x, z), z);
+    this.controls.update();
+  }
+
+  /** The ground or the top of a settlement or a building under a point: the camera stays above it (as in the game). */
+  roofAt(x, z) {
+    const t = this.t, i = Math.floor(x / CELL), j = Math.floor(z / CELL);
+    const ground = t.heightAt(x, z);
+    let y = ground;
+    const s = t.settlements.settlementsIn(i, j, 1, 1)[0];
+    if (s) y = Math.max(y, s.pad + (footprints.models[s.slug]?.h ?? 0));
+    for (const b of t.buildings.in(i, j, 1, 1)) y = Math.max(y, ground + (footprints.models[b.slug]?.h ?? 0));
+    return y;
+  }
+
+  /** The view distance (m): the terrain, the fog and the far plane (as the game's renderDistance). */
+  setViewDistance(r) {
+    this.viewRadius = r;
+    this.camera.far = r * 1.25;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** The field of view (degrees, vertical). */
+  setFov(deg) {
+    this.camera.fov = deg;
+    this.camera.updateProjectionMatrix();
   }
 
   buildMarkers() {
@@ -285,6 +299,7 @@ export class TerrainView {
           o.userData.model = true;
           o.position.set((i + w / 2) * CELL, p.base, (j + d / 2) * CELL);
           this.markers.add(o);
+          this.smoke?.track(o);
         });
       };
       for (const b of START_BUILDINGS) place(b.slug, b.w, b.d, b.di, b.dj);
@@ -328,7 +343,7 @@ export class TerrainView {
     for (const [key, n] of this.nodes) {
       const [cells, ni, nj] = key.split(':').map(Number);
       if (cells / QUADS > 2 || ni > i1 || nj > j1 || ni + cells < i0 || nj + cells < j0) continue;
-      n.mesh.geometry.dispose(); n.mesh.removeFromParent(); this.nodes.delete(key);
+      n.stale = true;   // (it stays drawn until its new mesh arrives: no hole, no coarser stand-in flashing)
     }
     for (const key of [...this.pending.keys()]) {
       const [cells, ni, nj] = key.split(':').map(Number);
@@ -361,7 +376,10 @@ export class TerrainView {
     this.buildTimes.push(m.ms);
     if (this.buildTimes.length > 120) this.buildTimes.shift();
     const mesh = this.nodeMesh(p.i0, p.j0, m.pos, m.nor, m.col, m.rock);
-    mesh.visible = false;
+    // a node built again (a road arrived near it): the new mesh takes the old one's place in the same frame
+    const old = this.nodes.get(nodeKey);
+    mesh.visible = !!old?.mesh.visible;
+    if (old) { old.mesh.geometry.dispose(); old.mesh.removeFromParent(); }
     this.terrainRoot.add(mesh);
     this.nodes.set(nodeKey, { mesh, used: this.frame });
   }
@@ -403,7 +421,11 @@ export class TerrainView {
     for (const w of want) {
       const key = `${w.cells}:${w.i0}:${w.j0}`;
       const node = this.nodes.get(key);
-      if (node) { node.used = this.frame; show.add(node); continue; }
+      if (node) {
+        node.used = this.frame; show.add(node);
+        if (node.stale) missing.push({ ...w, key });   // built again in the background
+        continue;
+      }
       missing.push({ ...w, key });
       // until it is built, a built ancestor stands in
       let { i0, j0, cells } = w;
@@ -443,29 +465,10 @@ export class TerrainView {
     this.fps = this.fps * 0.95 + (dt > 0 ? 1 / dt : 0) * 0.05;
     this.frame++;
     if (!this.t) return;
-    // WASD / arrows move the target along the ground, faster when zoomed out
-    const fwd = new THREE.Vector3().subVectors(this.controls.target, this.camera.position).setY(0).normalize();
-    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-    const dist = this.camera.position.distanceTo(this.controls.target);
-    const move = new THREE.Vector3();
-    if (this.keys.has('w') || this.keys.has('arrowup')) move.add(fwd);
-    if (this.keys.has('s') || this.keys.has('arrowdown')) move.sub(fwd);
-    if (this.keys.has('d') || this.keys.has('arrowright')) move.add(right);
-    if (this.keys.has('a') || this.keys.has('arrowleft')) move.sub(right);
-    if (move.lengthSq() > 0) {
-      move.normalize().multiplyScalar(dist * 0.9 * dt);
-      this.controls.target.add(move);
-      this.camera.position.add(move);
-    }
-    this.controls.update();
+    // the game's camera: the keys of this frame, the target kept on the playing area, the camera above the roofs
+    this.controls.step(dt);
     this.keepInRange();
-    // the target stays on the ground, the camera above it
-    const ty = this.t.heightAt(this.controls.target.x, this.controls.target.z);
-    const dy = ty - this.controls.target.y;
-    this.controls.target.y = ty;
-    this.camera.position.y += dy;
-    const minY = Math.max(0, this.t.heightAt(this.camera.position.x, this.camera.position.z)) + 12;
-    if (this.camera.position.y < minY) this.camera.position.y = minY;
+    this.controls.update();
     this.water.position.x = Math.round(this.camera.position.x / 1000) * 1000;
     this.water.position.z = Math.round(this.camera.position.z / 1000) * 1000;
     this.scene.fog.far = this.viewRadius;

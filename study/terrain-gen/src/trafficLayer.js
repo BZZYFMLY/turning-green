@@ -14,6 +14,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import footprints from '../../../game/src/config/footprints.js';
 import { CELL } from './gen/terrain.js';
 import { DX, DZ, dirOf, turn } from './gen/settlements.js';
+import { outletsOf } from './smoke.js';
 
 const URLS = import.meta.glob('../../../assets/models/{car-*,bus-*,truck,tanker-truck,semi-truck,plane-*,boat-small,sailboat,sailboat-small,fishing-barge,river-boat,passenger-ship,cargo-ship}/*.glb',
   { query: '?url', import: 'default', eager: true });
@@ -142,7 +143,7 @@ export class TrafficLayer {
       ...Object.fromEntries(Object.keys(PLANES).map((s) => [s, MAX_PLANES])), ...Object.fromEntries(Object.keys(SHIPS).map((s) => [s, MAX_BOATS])) };
     for (const [slug, cap] of Object.entries(caps)) {
       const url = urlOf(slug);
-      if (url) this.loader.loadAsync(url).then((g) => this.fleets.set(slug, new Fleet(g.scene, this.group, cap))).catch(() => {});
+      if (url) this.loader.loadAsync(url).then((g) => { const f = new Fleet(g.scene, this.group, cap); f.outlets = outletsOf(g.scene); this.fleets.set(slug, f); }).catch(() => {});
     }
     this.rand = Math.random;
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1);
@@ -151,6 +152,7 @@ export class TrafficLayer {
   }
 
   setWorld(world) {
+    for (const v of [...(this.vehicles ?? []), ...(this.ships ?? [])]) this.unsmoke(v);
     this.world = world;
     this.vehicles = [];
     this.planes = [];
@@ -646,17 +648,17 @@ export class TrafficLayer {
       }
       if (Math.hypot(v.x - target.x, v.z - target.z) > R * 1.1) v.fadeDir = -1;
     }
-    this.ships = this.ships.filter((v) => !(v.fadeDir < 0 && v.fade <= 0));
+    this.ships = this.ships.filter((v) => { const gone = v.fadeDir < 0 && v.fade <= 0; if (gone) this.unsmoke(v); return !gone; });
   }
 
   // ---------- every frame ----------
-  /** @param {number} dt seconds @param {THREE.Vector3} target */
-  update(dt, target) {
+  /** @param {number} dt seconds @param {THREE.Vector3} target @param {number} [renderDistance] m: the view's (as the game's) */
+  update(dt, target, renderDistance = RENDER) {
     if (!this.world) return;
     this.ingest();
     dt = Math.min(dt, 0.5);
     this.time += dt;
-    const R = RENDER, steps = Math.ceil(dt / 0.1 - 1e-9);
+    const R = renderDistance, steps = Math.ceil(dt / 0.1 - 1e-9);
     for (let n = 0; n < steps; n++) {
       const h = dt / steps;
       this.spawnTimer -= h;
@@ -668,7 +670,7 @@ export class TrafficLayer {
         if (sites.length && this.countActive(true) < Math.min(MAX_TRUCKS, Math.round(sites.length * TRUCKS_PER_BUILDING))) this.spawnTruck(sites, R);
       }
       for (const v of this.vehicles) this.drive(v, h, target, R);
-      this.vehicles = this.vehicles.filter((v) => !(v.fadeDir < 0 && v.fade <= 0));
+      this.vehicles = this.vehicles.filter((v) => { const gone = v.fadeDir < 0 && v.fade <= 0; if (gone) this.unsmoke(v); return !gone; });
     }
     this.flyPlanes(dt, target, R * 1.5);
     this.sail(dt, target, R * 1.6);
@@ -683,18 +685,26 @@ export class TrafficLayer {
       const half = HALF_LENGTH(v.slug) * 0.8;
       const yf = this.yAt(v.x + v.hx * half, v.z + v.hz * half), yb = this.yAt(v.x - v.hx * half, v.z - v.hz * half);
       const pitch = Math.atan2(yf - yb, 2 * half);
-      this.put(v.slug, v.x, (yf + yb) / 2 - ROAD_Y + 0.3, v.z, v.hx, v.hz, v.truck ? -pitch : pitch, v.truck ? Math.PI : 0, v.fade);
+      this.put(v.slug, v.x, (yf + yb) / 2 - ROAD_Y + 0.3, v.z, v.hx, v.hz, v.truck ? -pitch : pitch, v.truck ? Math.PI : 0, v.fade, v);
     }
     for (const v of this.planes) this.put(v.slug, v.x, v.y, v.z, v.hx, v.hz, Math.atan2(v.vy, v.speed), 0, v.fade);
-    for (const v of this.ships) this.put(v.slug, v.x, v.y + Math.sin(v.bob * 1.3) * 0.06, v.z, v.hx, v.hz, Math.sin(v.bob * 0.9) * 0.01, 0, v.fade);
+    for (const v of this.ships) this.put(v.slug, v.x, v.y + Math.sin(v.bob * 1.3) * 0.06, v.z, v.hx, v.hz, Math.sin(v.bob * 0.9) * 0.01, 0, v.fade, v);
     for (const f of this.fleets.values()) f.end();
   }
-  put(slug, x, y, z, hx, hz, pitch, flip, fade) {
+  put(slug, x, y, z, hx, hz, pitch, flip, fade, v = null) {
     const f = this.fleets.get(slug);
     if (!f) return;
     this.q.setFromEuler(this.e.set(pitch, Math.atan2(-hx, -hz) + flip, 0, 'YXZ'));
     f.push(this.m.compose(this.p.set(x, y, z), this.q, this.one), fade);
+    // the exhausts and funnels (the models' Smoke_* nodes) smoke with the vehicle, fading with it
+    if (v && this.smoke && f.outlets?.length) {
+      v.mat = (v.mat ?? new THREE.Matrix4()).copy(this.m);
+      v.ems ??= f.outlets.map((o) => this.smoke.add({ getPos: (out) => out.copy(o.local).applyMatrix4(v.mat), params: o.params }));
+      for (const e of v.ems) e.alphaMul = fade;
+    }
   }
+  /** A vehicle gone: its outlets stop. */
+  unsmoke(v) { for (const e of v.ems ?? []) this.smoke?.remove(e); v.ems = null; }
 
   /** Counts for the info panel. */
   stats() {

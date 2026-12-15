@@ -9,6 +9,7 @@ import { SettlementLayer } from './settlementLayer.js';
 import { VegLayer } from './vegLayer.js';
 import { IndustryLayer } from './industryLayer.js';
 import { TrafficLayer } from './trafficLayer.js';
+import { SmokeLayer } from './smoke.js';
 import { CONFIG } from './gen/config.js';
 import { biomeOf } from './gen/biome.js';
 import { TerrainView } from './view3d.js';
@@ -67,6 +68,9 @@ const industryLayer = new IndustryLayer(view.scene, (link) => {
   vegLayer.invalidate(i0, j0, i1, j1);
 });
 const trafficLayer = new TrafficLayer(view.scene);
+// the smoke of the chimneys, the exhausts and the funnels (the game's SmokeSystem, smoke.js)
+const smokeLayer = new SmokeLayer(view.scene);
+settlementLayer.smoke = smokeLayer; view.smoke = smokeLayer; industryLayer.smoke = smokeLayer; trafficLayer.smoke = smokeLayer.sys;
 if (import.meta.env.DEV) /** @type {any} */ (window).__traffic = trafficLayer;
 let lastFrame = performance.now();
 view.onFrame = (target) => {
@@ -74,7 +78,8 @@ view.onFrame = (target) => {
   lastFrame = now;
   settlementLayer.update(target);
   industryLayer.update(dt);
-  trafficLayer.update(dt, target);
+  trafficLayer.update(dt, target, view.viewRadius);
+  smokeLayer.update(dt, view.camera, target, view.viewRadius);
   vegLayer.update(view.camera.position);
 };
 settlementLayer.onRoad = (i0, j0, i1, j1, link) => { view.addRoads([link], [i0, j0, i1, j1]); vegLayer.invalidate(i0, j0, i1, j1); };
@@ -93,6 +98,8 @@ for (const [key, label, min, max, step] of SLIDERS) {
   input.addEventListener('change', regenerate);
 }
 function syncSliders() {
+  /** @type {HTMLSelectElement} */ ($('vegq')).value = cfg.vegQuality ?? 'high';
+  vegLayer.setQuality(/** @type {any} */ ($('vegq').value));
   for (const [key] of SLIDERS) { outputs[key].input.value = String(cfg[key]); outputs[key].out.textContent = fmt(cfg[key]); }
 }
 const fmt = (v) => (Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 1000) / 1000));
@@ -130,8 +137,17 @@ $('size').addEventListener('change', regenerate);
 $('random').addEventListener('click', () => { $('seed').value = String(Math.floor(Math.random() * 1e6)); regenerate(); });
 $('apply').addEventListener('click', regenerate);
 $('reset').addEventListener('click', () => { cfg = { ...CONFIG }; syncSliders(); regenerate(); });
+// the camera's view distance and field of view (the game's settings: 260 / 420 / 700 m, 40–80°; kept in the browser)
+for (const [id, set] of /** @type {[string, (v: number) => void][]} */ ([['viewDist', (v) => view.setViewDistance(v)], ['fov', (v) => view.setFov(v)]])) {
+  const el = /** @type {HTMLInputElement} */ ($(id)), stored = localStorage.getItem(`terrain-gen.${id}`);
+  if (stored !== null) el.value = stored;
+  const apply = () => { $(`${id}Out`).textContent = el.value; set(Number(el.value)); localStorage.setItem(`terrain-gen.${id}`, el.value); };
+  el.addEventListener('input', apply);
+  apply();
+}
 $('winter').addEventListener('input', () => { $('winterOut').textContent = $('winter').value; view.setWinter(Number($('winter').value)); vegLayer.setWinter(Number($('winter').value)); });
-$('vegq').addEventListener('change', () => vegLayer.setQuality(/** @type {any} */ ($('vegq').value)));
+// the vegetation quality: part of the settings (cfg.vegQuality), saved with them by MENTÉS
+$('vegq').addEventListener('change', () => { cfg.vegQuality = $('vegq').value; vegLayer.setQuality(/** @type {any} */ (cfg.vegQuality)); });
 $('save').addEventListener('click', async () => {
   try {
     const res = await fetch('/__save-config', { method: 'POST', body: JSON.stringify(cfg) });

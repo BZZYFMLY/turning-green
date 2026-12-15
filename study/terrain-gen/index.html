@@ -34,6 +34,9 @@
 <body>
   <div id="view"></div>
   <div id="panel">
+    <h2>Kamera</h2>
+    <div class="row"><label for="viewDist">Látótávolság (m)</label><input id="viewDist" type="range" min="200" max="9000" step="20" value="420"><output id="viewDistOut">420</output></div>
+    <div class="row"><label for="fov">Látószög (°)</label><input id="fov" type="range" min="40" max="80" step="1" value="55"><output id="fovOut">55</output></div>
     <h2>Pálya</h2>
     <div class="row"><label for="seed">Seed</label><input id="seed" type="number" value="1"><button id="random" title="Véletlen seed">🎲</button></div>
     <div class="row"><label for="size">Világméret</label><select id="size" title="A kezdőhelyek távolsága; a kamera ennek feléig mehet el a legközelebbi kezdőhelytől">
@@ -59,7 +62,7 @@
     <div id="maptools"><span>2D-térkép</span><button id="zoomOut">−</button><button id="zoomIn">+</button><button id="bigMap">⛶</button></div>
     <canvas id="map" width="360" height="360"></canvas>
   </div>
-  <div id="help" class="note">Bal egér: forgatás · jobb egér / WASD: mozgás · görgő: nagyítás · kattintás: pont adatai</div>
+  <div id="help" class="note">Bal egér húzva / WASD: mozgás · Q / E: forgatás · jobb egér húzva: dőlés és forgatás · görgő: nagyítás · kattintás: pont adatai</div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

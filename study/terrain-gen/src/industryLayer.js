@@ -50,6 +50,7 @@ export class IndustryLayer {
         const o = m.clone();
         o.position.set((s.i + s.w / 2) * CELL, base, (s.j + s.d / 2) * CELL);
         this.group.add(o);
+        this.smoke?.track(o);
       }).catch(() => {});
     }
   }

@@ -169,6 +169,13 @@ npm run build
     (`START_BUILDINGS` in `settlements.js`) are its first entries. No vegetation or flower carpet in their cells (the
     view scatters the chunks of a changed building again; after a demolition the plants come back), and the build
     probe refuses them ("épület").
+  - Camera (2026-12-15): the game's (`cameraRig.js`, game/src/world/CameraRig.js): left drag / WASD move, the wheel
+    zooms (12–320 m), Q / E rotate, a right drag tilts and rotates; never below the ground or into a settlement or a
+    building. The panel's top: the view distance (200–9000 m; the game's 260 / 420 / 700) and the field of view
+    (40–80°, the game's 55), kept in the browser; the terrain, the fog, the far plane and the traffic follow them.
+  - Smoke (`smoke.js`: the game's SmokeSystem): the Smoke_* outlets of the settlements, the start and industrial
+    buildings within the view distance, and the exhausts and funnels of the trucks and ships.
+  - The vegetation quality is a setting (`vegQuality` in config.js and mapgen.js), saved by MENTÉS.
   - Industry and traffic (`gen/industry.js`, `industryLayer.js`, `trafficLayer.js`): around every home one of each
     industrial building with a road (spec "Ipari utak"; 45–80 cells from the home, on buildable ground, in
     `world.buildings`), their industrial roads by the spec (each building to the nearest earlier road or port within
@@ -177,8 +184,13 @@ npm run build
     between the settlements through their streets (never on industrial roads), trucks between the industrial
     buildings and to the settlements, three aeroplanes at most, 45 m above the ground. Ships (the study's proposal): the
     passenger ship and the container ship only on the open sea (at least 6 m deep, turning away from the coast), the
-    smaller boats on the sea and on the rivers wide enough for them, at the river's surface. Not yet: smoke of the
-    vehicles, the spinning propellers.
+    smaller boats on the sea and on the rivers wide enough for them, at the river's surface. Not yet: the spinning
+    propellers.
+  - The rest of the generation in Rust (2026-12-15), each part bit for bit as its JavaScript reference, which
+    `npm run check` compares: the farm fields (`fields.rs`, also read by the Rust scatter directly), the vegetation
+    classes of a cell box (`veg.rs classes`: `vegAt`, the far canopy; 1 × 1: 4–5 µs instead of 13–18 µs), the build
+    probe (`probe.rs`) and the industry (`industry.rs`: placing, roads with the same A* heap, links to the settlement
+    roads; `npm run bench:industry`: seed 1, 104 roads in 0.31 s instead of 1.3 s).
   - The scatter runs in Rust on the Rust engine (`terrain-wasm/src/veg.rs`, the same elements bit for bit as
     `vegetation.js`, which stays the reference; `npm run check` compares them). The farm fields and the buildings of
     a chunk are passed in from JavaScript. `npm run bench:veg [seed]` times both on 256 chunks (2.6 × 2.6 km,
@@ -207,5 +219,5 @@ npm run build
 1. Rivers: the river arm through the big cities (city-300-b has RiverPort_W/E for it); later a river runs in the
    canyons. (The method is decided: A, the river graph of today; method B of plan 4.2 is not built, 2026-12-14.)
 2. Bridges over valleys (today only over rivers) and tunnels (plan 4.6).
-3. Rust: the farm fields (`fields.js`) and the single-cell vegetation class (`classesIn` 1 × 1, asked by `vegAt` and
-   about a thousand times per far canopy tile) are still JavaScript only.
+3. Rust: the whole generation runs in Rust on the Rust engine; JavaScript keeps the reference of every part and
+   the page (three.js, the workers, the registry of the buildings, the traffic).

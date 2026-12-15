@@ -299,6 +299,13 @@ export class VegLayer {
     return true;
   }
 
+  /** A chunk to be scattered again (a road or a field changed): it stays drawn until its new one is made, no flash. */
+  stale(key) {
+    const c = this.chunks.get(key);
+    if (c) c.stale = true;
+    return !!c;
+  }
+
   /** @param {'low' | 'medium' | 'high' | 'off'} q */
   setQuality(q) {
     this.enabled = q !== 'off';
@@ -381,12 +388,12 @@ export class VegLayer {
         const [x0, z0, x1, z1] = fieldBounds(f);
         this.dropTiles(Math.floor(x0 / CELL), Math.floor(z0 / CELL), Math.floor(x1 / CELL), Math.floor(z1 / CELL));
         for (let cx = Math.floor(x0 / CELL / CHUNK); cx <= Math.floor(x1 / CELL / CHUNK); cx++)
-          for (let cz = Math.floor(z0 / CELL / CHUNK); cz <= Math.floor(z1 / CELL / CHUNK); cz++) if (this.drop(`${cx},${cz}`)) this.lastKey = '';
+          for (let cz = Math.floor(z0 / CELL / CHUNK); cz <= Math.floor(z1 / CELL / CHUNK); cz++) if (this.stale(`${cx},${cz}`)) this.lastKey = '';
       }
     }
     for (let cx = Math.floor((i0 - 1) / CHUNK); cx <= Math.floor((i1 + 1) / CHUNK); cx++)
       for (let cz = Math.floor((j0 - 1) / CHUNK); cz <= Math.floor((j1 + 1) / CHUNK); cz++)
-        if (this.drop(`${cx},${cz}`)) this.lastKey = '';
+        if (this.stale(`${cx},${cz}`)) this.lastKey = '';
     this.dropTiles(i0 - 1, j0 - 1, i1 + 1, j1 + 1);
   }
 
@@ -396,8 +403,7 @@ export class VegLayer {
       for (let tz = Math.floor(j0 / TILE); tz <= Math.floor(j1 / TILE); tz++) {
         const rec = this.tiles.get(`${tx},${tz}`);
         if (!rec) continue;
-        if (rec.mesh) { rec.mesh.removeFromParent(); rec.mesh.geometry.dispose(); }
-        this.tiles.delete(`${tx},${tz}`);
+        rec.stale = true;   // (drawn until its new mesh is made)
         this.lastKey = '';
       }
   }
@@ -413,6 +419,12 @@ export class VegLayer {
       keep[k] = ((Math.imul(k + 1, 2654435761) ^ Math.imul(cx, 97) ^ Math.imul(cz, 131)) >>> 0) / 4294967296;
     }
     const c = { v: s.v, m, keep, n: s.n, cx, cz, carpet: this.carpet(cx, cz, s), field: this.fieldMesh(cx, cz, s) };
+    // a stale chunk made again: the old one goes in the same frame as the new one comes
+    const old = this.chunks.get(`${cx},${cz}`);
+    if (old) {
+      if (old.carpet) { if (c.carpet) c.carpet.visible = old.carpet.visible; old.carpet.removeFromParent(); old.carpet.geometry.dispose(); }
+      if (old.field) { old.field.removeFromParent(); old.field.geometry.dispose(); }
+    }
     this.chunks.set(`${cx},${cz}`, c);
     return c;
   }
@@ -463,6 +475,8 @@ export class VegLayer {
       }
     }
     const rec = { mesh: null, tx, tz };
+    const old = this.tiles.get(`${tx},${tz}`);
+    if (old?.mesh) { old.mesh.removeFromParent(); old.mesh.geometry.dispose(); }
     if (pos.length) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -490,7 +504,7 @@ export class VegLayer {
     const want = [];
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) {
       const cx = c0x + a, cz = c0z + b, d = boxDist(cx * CHUNK_M, cz * CHUNK_M, CHUNK_M);
-      if (d < far) { want.push({ cx, cz, d }); if (!this.chunks.has(`${cx},${cz}`)) jobs.push({ d, k: 0, cx, cz }); }
+      if (d < far) { want.push({ cx, cz, d }); if (!this.chunks.get(`${cx},${cz}`) || this.chunks.get(`${cx},${cz}`).stale) jobs.push({ d, k: 0, cx, cz }); }
     }
     const TM = TILE * CELL, RT = Math.ceil(canopy / TM) + 1, t0x = Math.floor(tx / TM), t0z = Math.floor(tz / TM);
     for (let a = -RT; a <= RT; a++) for (let b = -RT; b <= RT; b++) {
@@ -499,7 +513,7 @@ export class VegLayer {
       const show = d < canopy && fd > far - FADE;
       const rec = this.tiles.get(`${x},${z}`);
       if (rec?.mesh) rec.mesh.visible = show;
-      if (show && !rec) jobs.push({ d: Math.max(d, far - FADE), k: 1, cx: x, cz: z });
+      if (show && (!rec || rec.stale)) jobs.push({ d: Math.max(d, far - FADE), k: 1, cx: x, cz: z });
     }
     jobs.sort((p, q) => p.d - q.d);
     const t0 = performance.now();

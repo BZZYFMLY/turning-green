@@ -36,5 +36,6 @@ export const CONFIG = {
   "canyonDepth": 70,
   "riverChance": 0.5,
   "riverSourceMin": 250,
-  "fieldChance": 0.85
+  "fieldChance": 0.85,
+  "vegQuality": "high"
 };

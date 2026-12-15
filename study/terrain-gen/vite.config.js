@@ -13,7 +13,8 @@ const GAME_HEAD = `// @ts-check
 
 /**
  * The SAVE button (plans/map-generation-plan.md 3.2): POST /__save-config with the tuning as JSON rewrites
- * src/gen/config.js and game/src/config/mapgen.js. Only keys that are already in the file are taken, and only finite numbers.
+ * src/gen/config.js and game/src/config/mapgen.js. Only keys that are already in the file are taken: finite numbers, and
+ * words where the file has a word (vegQuality).
  */
 function saveConfig() {
   return {
@@ -28,11 +29,12 @@ function saveConfig() {
             const next = JSON.parse(body);
             const text = readFileSync(CONFIG_FILE, 'utf8');
             const head = text.slice(0, text.indexOf('export const CONFIG'));
-            const keys = [...text.matchAll(/"(\w+)":/g)].map((m) => m[1]);
+            // the keys and their kinds as in the file: numbers (finite), or a word (the vegetation quality)
+            const keys = [...text.matchAll(/"(\w+)": ("?)/g)].map((m) => [m[1], m[2] === '"']);
             const out = {};
-            for (const k of keys) {
+            for (const [k, word] of keys) {
               const v = next[k];
-              if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`bad value for ${k}`);
+              if (word ? typeof v !== 'string' || !/^\w+$/.test(v) : typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`bad value for ${k}`);
               out[k] = v;
             }
             const json = JSON.stringify(out, null, 2);

@@ -124,7 +124,7 @@ export class SettlementLayer {
       this.placed.set(s.id, holder);
       this.group.add(holder);
       const world = w;
-      this.model(s.slug).then((scene) => { if (this.world === world) holder.add(scene.clone()); }).catch(() => {});
+      this.model(s.slug).then((scene) => { if (this.world !== world) return; const c = scene.clone(); holder.add(c); this.smoke?.track(c); }).catch(() => {});
     }
     for (const [id, o] of this.placed) if (!want.has(id)) { o.removeFromParent(); this.placed.delete(id); }
 
