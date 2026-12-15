@@ -38,5 +38,6 @@ export const MAPGEN = {
   "riverChance": 0.5,
   "riverSourceMin": 250,
   "fieldChance": 0.85,
+  "tunnels": 1,
   "vegQuality": "high"
 };

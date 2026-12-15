@@ -8,7 +8,7 @@ import { createWorld } from '../src/gen/world.js';
 import { initWasmSync, wasmRoadAdd } from '../src/gen/wasm.js';
 import { buildNodeArrays } from '../src/meshBuild.js';
 import { computeTileArrays } from '../src/mapTile.js';
-import { LAKE_BANK, BRIDGE_CLEAR, RAMP_MAX, START_BUILDINGS } from '../src/gen/settlements.js';
+import { LAKE_BANK, BRIDGE_CLEAR, RAMP_MAX, START_BUILDINGS, ROAD_KIND, TUNNEL_MAX, PORTAL_COVER } from '../src/gen/settlements.js';
 import { createIndustry, createIndustryJs } from '../src/gen/industry.js';
 import { createBuildings } from '../src/gen/buildings.js';
 import { CONFIG } from '../src/gen/config.js';
@@ -45,7 +45,7 @@ for (const f of readdirSync(GEN_DIR)) {
 if (JSON.stringify(MAPGEN) !== JSON.stringify(CONFIG)) failures.push('game/src/config/mapgen.js differs from src/gen/config.js: press SAVE in the study');
 
 const t0 = performance.now();
-let bridgeCount = 0, bridgeCells = 0;
+let bridgeCount = 0, bridgeCells = 0, tunnelCount = 0, tunnelCells = 0;
 let lakeCount = 0, riverCount = 0, riverKm = 0, settlementCount = 0, roadCount = 0, roadFails = 0, routeMs = 0, unlinked = 0, isolated = 0;
 const SIZES = ['medium', 'tiny', 'small', 'large'];
 const OTHER_SIZE_SEEDS = Math.min(SEEDS, 10);
@@ -154,7 +154,7 @@ for (let s = 1; s <= SEEDS; s++) {
     if (!linked.has(st.id)) { unlinked++; if (sm.isolated === 0) fail(s, `settlement ${st.id} is not on the road network`); }
   }
   for (const l of sm.paths) {
-    let onBridge = false;
+    let onBridge = false, tunnelRun = 0;
     // the bridge cells of this road: next to them (RAMP_MAX cells) the ramps may run high over the ground
     const deck = l.path.map((c) => {
       const sf = w.riverSurfaceAt ? w.riverSurfaceAt((c.i + 0.5) * 5, (c.j + 0.5) * 5) : null;
@@ -170,6 +170,8 @@ for (let s = 1; s <= SEEDS; s++) {
       // a bridge cell (over a river, settlements.js grid() wall 2): straight, its deck over the water
       const sf = w.riverSurfaceAt ? w.riverSurfaceAt((c.i + 0.5) * 5, (c.j + 0.5) * 5) : null;
       const bridge = sf !== null && sf !== undefined && lo < Math.floor(sf);
+      // its kind (plan 4.6): set by the road search, the same as this test (the drawing reads the kind)
+      if (bridge !== (c.kind === ROAD_KIND.bridge)) fail(s, `road cell ${c.i},${c.j}: kind ${c.kind}, but ${bridge ? '' : 'not '}over a river`);
       if (bridge) {
         bridgeCells++;
         if (!onBridge) bridgeCount++;
@@ -179,6 +181,19 @@ for (let s = 1; s <= SEEDS; s++) {
       }
       onBridge = bridge;
       if (bridge) return;
+      // a tunnel cell (plan 4.6): level with the cells before it, PORTAL_COVER under the ground (or under a cliff), in
+      // a straight run of at most TUNNEL_MAX cells; never under water or a settlement
+      if (c.kind === ROAD_KIND.tunnel) {
+        if (!tunnelRun) tunnelCount++;
+        tunnelRun++; tunnelCells++;
+        const a = l.path[k - 1], b = l.path[k + 1];
+        if (!a || !b || a.i - c.i !== c.i - b.i || a.j - c.j !== c.j - b.j || a.level !== c.level) fail(s, `tunnel cell ${c.i},${c.j} is not straight and level`);
+        if (centre - c.level < PORTAL_COVER && hi - lo <= 4) fail(s, `tunnel cell ${c.i},${c.j} is not under the ground (${centre} over ${c.level})`);
+        if (lo <= 0 || w.isWater(c.i, c.j) || sm.settlementsIn(c.i, c.j, 1, 1).length) fail(s, `tunnel cell ${c.i},${c.j} under water or a settlement`);
+        if (tunnelRun > TUNNEL_MAX) fail(s, `road ${l.id}: a tunnel longer than ${TUNNEL_MAX} cells`);
+        return;
+      }
+      tunnelRun = 0;
       if (lo <= 0) fail(s, `road cell ${c.i},${c.j} on the sea`);
       for (const lake of w.lakesIn(c.i * 5, c.j * 5, c.i * 5 + 5, c.j * 5 + 5)) {
         if ((w.lakeS(lake, (c.i + 0.5) * 5, (c.j + 0.5) * 5) - 1) * lake.r < LAKE_BANK) fail(s, `road cell ${c.i},${c.j} in the lake ${lake.id} or on its bank`);
@@ -389,6 +404,45 @@ const ms = performance.now() - t0;
   }
 }
 
+// 5e. tunnels (plan 4.6): the roads of seed 1 over its whole playing area in Rust have some; the JavaScript reference
+//     routes the same links (the first few with a tunnel) the same, bit for bit
+{
+  const t0 = performance.now();
+  const ww = createWorld(1, CONFIG, 'medium', 'wasm'), A = ww.settlements.area;
+  ww.settlements.ensureArea(A.i0, A.j0, A.i1 - A.i0, A.j1 - A.j0);
+  const withTunnel = ww.settlements.paths.filter((l) => l.path.some((c) => c.kind === ROAD_KIND.tunnel));
+  if (CONFIG.tunnels && !withTunnel.length) failures.push('seed 1: no tunnel on its whole playing area');
+  const jw = createWorld(1, CONFIG, 'medium', 'js');
+  let tunnelCompared = 0;
+  for (const l of withTunnel.filter((x) => x.id.split(',').length === 3 && x.id.split(',')[2] !== '2').slice(0, 2)) {
+    const [rx, rz, axis] = l.id.split(',').map(Number);
+    const j = jw.settlements.link(rx, rz, axis);
+    if (JSON.stringify(j?.path) !== JSON.stringify(l.path)) failures.push(`seed 1 link ${l.id}: the JavaScript routes its tunnel road differently`);
+    tunnelCompared++;
+  }
+  console.log(`tunnels: seed 1 whole playing area ${withTunnel.length} roads with a tunnel, ${tunnelCompared} compared JS = Rust (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+}
+
+// 5d. the two layers of the road cells (plan 4.6): a tunnel cell is not on the surface (roadsIn, roadCorners), but
+//     it is there with `all`, with its kind; the same in both engines. (A made-up road: no tunnels are generated yet.)
+{
+  const I = 90000, path = [0, 2, 2, 2, 0].map((kind, k) => ({ i: I + k, j: 0, level: 10 + k, kind }));
+  const seen = [];
+  for (const engine of ['js', 'wasm']) {
+    const sm = createWorld(1, CONFIG, 'medium', /** @type {any} */ (engine)).settlements;
+    sm.addRoad(/** @type {any} */ ({ id: 'tunnel-test', path, pa: { i: I, j: 0, dir: 1 }, pb: { i: I + 4, j: 0, dir: 3 } }));
+    const by = (a, b) => a.i - b.i;
+    const surface = sm.roadsIn(I, 0, 5, 1).sort(by), all = sm.roadsIn(I, 0, 5, 1, true).sort(by);
+    const tag = `road layers (${engine})`;
+    if (surface.map((c) => c.i - I).join() !== '0,4') failures.push(`${tag}: the surface has ${surface.map((c) => c.i - I).join()}`);
+    if (all.map((c) => c.kind).join() !== '0,2,2,2,0') failures.push(`${tag}: all the cells have the kinds ${all.map((c) => c.kind).join()}`);
+    if (sm.roadCorners(I + 2, 0) !== null || sm.roadCorners(I, 0) === null) failures.push(`${tag}: the ground is graded to a tunnel cell, or not to the surface`);
+    if (sm.roadKindAt(I + 2, 0) !== ROAD_KIND.tunnel || sm.roadKindAt(I + 9, 0) !== null) failures.push(`${tag}: roadKindAt`);
+    seen.push(JSON.stringify([all, sm.roadCorners(I, 0), sm.roadCorners(I + 4, 0)]));
+  }
+  if (seen[0] !== seen[1]) failures.push('road layers: the Rust engine keeps the cells differently');
+}
+
 // 6. determinism: the hash of seeds 1–5 (compare with the study page, Determinizmus panel)
 const hashes = [1, 2, 3, 4, 5].map((s) => `${s}:${levelHash(createWorld(s))}`).join('  ');
 const again = [1, 2, 3, 4, 5].map((s) => `${s}:${levelHash(createWorld(s))}`).join('  ');
@@ -396,7 +450,7 @@ if (hashes !== again) failures.push('two generations of the same seed differ');
 
 console.log(`terrain-gen check: ${SEEDS} seeds (tiny, small, large: ${OTHER_SIZE_SEEDS}) in ${(ms / 1000).toFixed(1)} s, cliff threshold ${CLIFF_LEVELS} levels`);
 console.log(`lakes in the playing areas ${lakeCount}, rivers reaching them ${riverCount} (${riverKm.toFixed(0)} km)`);
-console.log(`settlements ${settlementCount} (without road ${unlinked}, unreachable islands ${isolated}), road cells ${roadCount}, bridges ${bridgeCount} (${bridgeCells} cells), links not found ${roadFails}, routing ${(routeMs / 1000).toFixed(1)} s`);
+console.log(`settlements ${settlementCount} (without road ${unlinked}, unreachable islands ${isolated}), road cells ${roadCount}, bridges ${bridgeCount} (${bridgeCells} cells), tunnels ${tunnelCount} (${tunnelCells} cells), links not found ${roadFails}, routing ${(routeMs / 1000).toFixed(1)} s`);
 console.log(`Vegetation: ${vegChunks} chunks, ${vegItems} elements (${vegTrees} trees), JS = Rust; farm fields ${fieldCount}; industrial buildings ${industryCount} (classes, build probe, industry: JS = Rust)`);
 console.log(`Rust engine: ${wasmCompared} heights, ${meshCompared} view nodes, ${tilesCompared} map tiles compared; roads of ${WASM_ROAD_SEEDS} seeds: JS ${(jsRouteMs / 1000).toFixed(1)} s, Rust ${(wasmRouteMs / 1000).toFixed(1)} s`);
 console.log(`level hashes  ${hashes}`);

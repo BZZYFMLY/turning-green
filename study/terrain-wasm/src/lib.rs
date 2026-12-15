@@ -158,7 +158,7 @@ pub extern "C" fn bump(h: u32, k: u32) -> *const f64 {
 }
 
 /// The road A* on a grid passed in the scratch buffer: the corner levels ((w + 1) × (d + 1) i16), then the centre
-/// levels (w × d i16), then the walls (w × d u8). Returns the path length (pairs of local cell, level in
+/// levels (w × d i16), then the walls (w × d u8). Returns the path length (local cell, level, kind per cell in
 /// path_ptr()), or -1 if there is none.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
@@ -173,7 +173,8 @@ pub extern "C" fn route(
         i0: i0 as i64, j0: j0 as i64, w: w as i64, d: d as i64,
         pai: pai as i64, paj: paj as i64, padir: padir as i64, pbi: pbi as i64, pbj: pbj as i64,
         run: run as i64, cut: cut as i64, no_dir: no_dir != 0, max_expanded: max_expanded as i64, near: near as i64,
-        slope_cost, turn_cost, earth_cost, h_weight,
+        slope_cost, turn_cost, earth_cost, bridge_cost: route::ROAD_COSTS.bridge, h_weight,
+        tunnels: false, tunnel_cost: route::ROAD_COSTS.tunnel, portal_cost: route::ROAD_COSTS.portal,
     };
     let res = SCRATCH.with(|s| {
         let s = s.borrow();
@@ -193,9 +194,8 @@ pub extern "C" fn route(
         Some(path) => PATH.with(|o| {
             let mut o = o.borrow_mut();
             o.clear();
-            for (cell, level) in &path {
-                o.push(*cell as i32);
-                o.push(*level as i32);
+            for (cell, level, kind) in &path {
+                o.extend_from_slice(&[*cell as i32, *level as i32, *kind as i32]);
             }
             path.len() as i32
         }),
@@ -211,18 +211,19 @@ pub extern "C" fn path_ptr() -> *const i32 {
 /// given byte offsets: the corner levels ((w + 1) × (d + 1) i16) at 0, the settlements in the box (i, j, w, d i32
 /// each) at `s_off`, the homes (i, j i32 each) at `h_off`. `mode` 0: the A* (returns the path length, -1 if none);
 /// 1: only whether pb is reachable (1 / 0). `spec`: i0, j0, w, d, cliff span, road clear, area i0 j0 i1 j1,
-/// pa i j dir, pb i j, run, cut, no_dir, near (19 i32) and lake bank, max expanded, slope, turn, earth, h weight (6 f64),
-/// read from the scratch buffer at `spec_off`.
+/// pa i j dir, pb i j, run, cut, no_dir, near, tunnels (20 i32) and lake bank, max expanded, slope, turn, earth,
+/// h weight, bridge, tunnel, portal (9 f64), read from the scratch buffer at `spec_off`. The path: local cell, level,
+/// kind per cell.
 #[no_mangle]
 pub extern "C" fn grid_route(h: u32, mode: i32, s_off: u32, ns: u32, h_off: u32, nh: u32, spec_off: u32) -> i32 {
-    let res: Option<Option<Vec<(i64, i64)>>> = SCRATCH.with(|s| {
+    let res: Option<Option<Vec<(i64, i64, i64)>>> = SCRATCH.with(|s| {
         let s = s.borrow();
         let base = s.as_ptr() as *const u8;
         // SAFETY: JavaScript wrote these arrays into the scratch buffer at these offsets (wasm.js gridRoute)
         let (iv, fv) = unsafe {
             (
-                std::slice::from_raw_parts(base.add(spec_off as usize) as *const i32, 19),
-                std::slice::from_raw_parts(base.add(spec_off as usize + 80) as *const f64, 6),
+                std::slice::from_raw_parts(base.add(spec_off as usize) as *const i32, 20),
+                std::slice::from_raw_parts(base.add(spec_off as usize + 80) as *const f64, 9),
             )
         };
         let (w, d) = (iv[2] as i64, iv[3] as i64);
@@ -238,6 +239,7 @@ pub extern "C" fn grid_route(h: u32, mode: i32, s_off: u32, ns: u32, h_off: u32,
             lake_bank: fv[0], settlements: sets, homes,
             area: [iv[6] as i64, iv[7] as i64, iv[8] as i64, iv[9] as i64],
             ports: [iv[10] as i64, iv[11] as i64, iv[13] as i64, iv[14] as i64],
+            tunnels: iv[19] != 0,
         };
         let (centre, wall, wtop) = with_terrain(h, |t| route::build_grid(t, &spec, l));
         let start = (iv[10] as i64 - spec.i0) * d + (iv[11] as i64 - spec.j0);
@@ -249,7 +251,8 @@ pub extern "C" fn grid_route(h: u32, mode: i32, s_off: u32, ns: u32, h_off: u32,
             i0: spec.i0, j0: spec.j0, w, d,
             pai: iv[10] as i64, paj: iv[11] as i64, padir: iv[12] as i64, pbi: iv[13] as i64, pbj: iv[14] as i64,
             run: iv[15] as i64, cut: iv[16] as i64, no_dir: iv[17] != 0, max_expanded: fv[1] as i64, near: iv[18] as i64,
-            slope_cost: fv[2], turn_cost: fv[3], earth_cost: fv[4], h_weight: fv[5],
+            slope_cost: fv[2], turn_cost: fv[3], earth_cost: fv[4], bridge_cost: fv[6], h_weight: fv[5],
+            tunnels: iv[19] != 0, tunnel_cost: fv[7], portal_cost: fv[8],
         };
         Some(route::route(&p, l, &centre, &wall, &wtop))
     });
@@ -262,9 +265,8 @@ pub extern "C" fn grid_route(h: u32, mode: i32, s_off: u32, ns: u32, h_off: u32,
             PATH.with(|o| {
                 let mut o = o.borrow_mut();
                 o.clear();
-                for (cell, level) in &path {
-                    o.push(*cell as i32);
-                    o.push(*level as i32);
+                for (cell, level, kind) in &path {
+                    o.extend_from_slice(&[*cell as i32, *level as i32, *kind as i32]);
                 }
                 path.len() as i32
             })
@@ -272,14 +274,15 @@ pub extern "C" fn grid_route(h: u32, mode: i32, s_off: u32, ns: u32, h_off: u32,
     }
 }
 
-/// A road for the view's grading (settlements.js addRoad): its path from the scratch buffer as n × (i, j, level) i32.
+/// A road for the view's grading (settlements.js addRoad): its path from the scratch buffer as n × (i, j, level,
+/// kind) i32.
 #[no_mangle]
 pub extern "C" fn road_add(h: u32, n: u32, pa_dir: i32, pb_dir: i32) {
-    let path: Vec<(i64, i64, f64)> = SCRATCH.with(|s| {
+    let path: Vec<(i64, i64, f64, u8)> = SCRATCH.with(|s| {
         let s = s.borrow();
-        // SAFETY: JavaScript wrote n × 3 i32 at the start of the scratch buffer
-        let a = unsafe { std::slice::from_raw_parts(s.as_ptr() as *const i32, n as usize * 3) };
-        a.chunks_exact(3).map(|c| (c[0] as i64, c[1] as i64, c[2] as f64)).collect()
+        // SAFETY: JavaScript wrote n × 4 i32 at the start of the scratch buffer
+        let a = unsafe { std::slice::from_raw_parts(s.as_ptr() as *const i32, n as usize * 4) };
+        a.chunks_exact(4).map(|c| (c[0] as i64, c[1] as i64, c[2] as f64, c[3] as u8)).collect()
     });
     if path.is_empty() {
         return;
@@ -326,13 +329,14 @@ pub extern "C" fn road_corners(h: u32, i: i32, j: i32) -> i32 {
     })
 }
 
-/// The road cells in a rectangle (settlements.js roadsIn) into path_ptr(): i, j, mask, level each; returns how many.
+/// The road cells in a rectangle (settlements.js roadsIn) into path_ptr(): i, j, mask, level, kind each; returns how
+/// many. `all` 0: the surface layer only (no tunnel cells), 1: every cell.
 #[no_mangle]
-pub extern "C" fn roads_in(h: u32, i: i32, j: i32, w: i32, d: i32) -> u32 {
+pub extern "C" fn roads_in(h: u32, i: i32, j: i32, w: i32, d: i32, all: i32) -> u32 {
     PATH.with(|o| {
         let mut o = o.borrow_mut();
-        ROADS.with(|r| r.borrow()[h as usize].roads_in(i as i64, j as i64, w as i64, d as i64, &mut o));
-        (o.len() / 4) as u32
+        ROADS.with(|r| r.borrow()[h as usize].roads_in_kind(i as i64, j as i64, w as i64, d as i64, all != 0, &mut o));
+        (o.len() / 5) as u32
     })
 }
 
@@ -521,15 +525,15 @@ pub extern "C" fn world_rescue(h: u32, rx: i32, rz: i32) {
 }
 
 /// A link decided elsewhere (settlements.js accept): has = 0 none; else its ports' indices and its path (n × i, j,
-/// level i32) from the scratch buffer.
+/// level, kind i32) from the scratch buffer.
 #[no_mangle]
 pub extern "C" fn world_accept(h: u32, rx: i32, rz: i32, axis: i32, has: i32, pa: i32, pb: i32, n: u32) {
     let data = if has != 0 {
         let path = SCRATCH.with(|s| {
             let s = s.borrow();
-            // SAFETY: JavaScript wrote n × 3 i32 at the start of the scratch buffer
-            let a = unsafe { std::slice::from_raw_parts(s.as_ptr() as *const i32, n as usize * 3) };
-            a.chunks_exact(3).map(|c| (c[0] as i64, c[1] as i64, c[2] as i64)).collect()
+            // SAFETY: JavaScript wrote n × 4 i32 at the start of the scratch buffer
+            let a = unsafe { std::slice::from_raw_parts(s.as_ptr() as *const i32, n as usize * 4) };
+            a.chunks_exact(4).map(|c| (c[0] as i64, c[1] as i64, c[2] as i64, c[3] as i64)).collect()
         });
         Some((pa as usize, pb as usize, path))
     } else {
@@ -540,7 +544,7 @@ pub extern "C" fn world_accept(h: u32, rx: i32, rz: i32, axis: i32, has: i32, pa
 
 /// The links decided since the last call, into path_ptr() as i32: per link rx, rz, axis (2: rescue), its flag
 /// (failed / isolated), whether it has a road, then a's and b's region, the ports' indices, the path length n and
-/// n × (i, j, level). Returns the number of i32s.
+/// n × (i, j, level, kind). Returns the number of i32s.
 #[no_mangle]
 pub extern "C" fn world_drain(h: u32) -> u32 {
     with_world(h, |_, sm| {
@@ -554,8 +558,8 @@ pub extern "C" fn world_drain(h: u32) -> u32 {
                     Some(l) => {
                         let (a, b) = (&sm.sets[l.a], &sm.sets[l.b]);
                         o.extend_from_slice(&[1, a.rx as i32, a.rz as i32, b.rx as i32, b.rz as i32, l.pa as i32, l.pb as i32, l.path.len() as i32]);
-                        for &(i, j, lv) in &l.path {
-                            o.extend_from_slice(&[i as i32, j as i32, lv as i32]);
+                        for &(i, j, lv, kind) in &l.path {
+                            o.extend_from_slice(&[i as i32, j as i32, lv as i32, kind as i32]);
                         }
                     }
                 }

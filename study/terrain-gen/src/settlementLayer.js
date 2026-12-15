@@ -8,7 +8,8 @@ import { centred, placeCopy } from './modelFit.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CELL } from './gen/terrain.js';
-import { ROAD_TILE, DX, DZ, dirOf, turn } from './gen/settlements.js';
+import { gradeAt } from './meshBuild.js';
+import { ROAD_TILE, ROAD_KIND, DX, DZ, dirOf, turn } from './gen/settlements.js';
 
 const URLS = import.meta.glob('../../../assets/models/{village,town,city,road}-*/*.glb', { query: '?url', import: 'default', eager: true });
 const urlOf = (slug) => Object.entries(URLS).find(([p]) => p.endsWith(`/${slug}/${slug}.glb`))?.[1];
@@ -20,6 +21,7 @@ const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), FLAT = 
 /** bridge length (deck cells) from which a bridge is a steel truss, and from which a suspension bridge */
 const TRUSS_MIN = 7, SUSPENSION_MIN = 19;
 const CABLE_X = 3.0;   // the cable planes (road-bridge-suspension)
+const TUBE_TOP = 7.95; // metres over the road: the top of a tunnel block (road-tunnel-portal TunnelTube)
 /** A road model on cell (i, j), turned r quarters. */
 const cellMatrix = (i, j, r) => new THREE.Matrix4().compose(new THREE.Vector3((i + 0.5) * CELL, 0, (j + 0.5) * CELL),
   new THREE.Quaternion().setFromAxisAngle(UP, yawOf(r)), ONE);
@@ -159,23 +161,18 @@ export class SettlementLayer {
     if (w.settlements.roads.size !== this.roadCount || key !== this.lastRoadKey) {
       this.roadCount = w.settlements.roads.size;
       this.lastRoadKey = key;
-      this.rebuildRoads(w.settlements.roadsIn(ci - r, cj - r, 2 * r + 1, 2 * r + 1));
+      this.rebuildRoads(w.settlements.roadsIn(ci - r, cj - r, 2 * r + 1, 2 * r + 1),
+        w.settlements.roadsIn(ci - r, cj - r, 2 * r + 1, 2 * r + 1, true).filter((c) => c.kind === ROAD_KIND.tunnel));
     }
   }
 
-  /**
-   * Whether a road cell is on a bridge: the road crosses a river cell (the same test as the road search's wall 2,
-   * settlements.js grid()), which it only does on a bridge.
-   */
+  /** Whether a road cell is on a bridge: its kind, as the road search set it (plan 4.6; not worked out from heights). */
   isBridge(i, j) {
-    const w = this.world;
-    if (!w.riverSurfaceAt) return false;
-    const sf = w.riverSurfaceAt((i + 0.5) * CELL, (j + 0.5) * CELL);
-    if (sf === null || sf === undefined) return false;
-    return Math.min(w.levelAt(i, j), w.levelAt(i + 1, j), w.levelAt(i, j + 1), w.levelAt(i + 1, j + 1)) < Math.floor(sf);
+    return this.world.settlements.roadKindAt(i, j) === ROAD_KIND.bridge;
   }
 
-  rebuildRoads(cells) {
+  /** @param {any[]} cells the road cells on the surface @param {any[]} [tunnel] the tunnel cells among them */
+  rebuildRoads(cells, tunnel = []) {
     const sm = this.world.settlements;
     /** @type {Map<string, { m: THREE.Matrix4, cq: number[] }[]>} batch ('slug' or 'slug#Part') -> its instances */
     const items = new Map();
@@ -185,7 +182,7 @@ export class SettlementLayer {
     // each end, under and around the deck the structure its length calls for (bridgeStructure)
     const STRAIGHT = { 5: 0, 10: 1 };   // N+S, E+W masks -> the axis
     const bridge = new Map();
-    for (const c of cells) if (c.mask in STRAIGHT && this.isBridge(c.i, c.j)) bridge.set(`${c.i},${c.j}`, c);
+    for (const c of cells) if (c.mask in STRAIGHT && c.kind === ROAD_KIND.bridge) bridge.set(`${c.i},${c.j}`, c);
     for (const c of cells) {
       const key = `${c.i},${c.j}`;
       let tile = ROAD_TILE[c.mask];
@@ -198,13 +195,37 @@ export class SettlementLayer {
         }
       }
       if (tile) put(tile.slug, cellMatrix(c.i, c.j, tile.r), cornersOf(c));
+      // a tunnel portal (road-tunnel-portal) on the boundary to a tunnel cell, its N (into the tunnel) towards it, at
+      // the road's level
+      if (c.mask in STRAIGHT) {
+        for (let d = 0; d < 4; d++) {
+          if (!(c.mask & (1 << d)) || sm.roadKindAt(c.i + DX[d], c.j + DZ[d]) !== ROAD_KIND.tunnel) continue;
+          const p = new THREE.Vector3((c.i + 0.5 + DX[d] / 2) * CELL, c.level, (c.j + 0.5 + DZ[d] / 2) * CELL);
+          put('road-tunnel-portal#TunnelPortal', new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(UP, yawOf(rFacing(d))), ONE));
+        }
+      }
+    }
+    // the portal's block extruded on (road-tunnel-portal TunnelTube) on the first cell behind each portal and wherever the ground
+    // (as drawn: graded to the road in front of the portal) does not cover it: on a gentle slope the tunnel runs on
+    // into the hill as a gallery
+    const w = this.world;
+    for (const c of tunnel) {
+      const di = STRAIGHT[c.mask];
+      if (di === undefined) continue;
+      const dj = 1 - di;
+      const end = sm.roadKindAt(c.i + di, c.j + dj) !== ROAD_KIND.tunnel || sm.roadKindAt(c.i - di, c.j - dj) !== ROAD_KIND.tunnel;
+      let ground = Infinity;
+      for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) ground = Math.min(ground, gradeAt(sm, (c.i + a) * CELL, (c.j + b) * CELL, w.levelAt(c.i + a, c.j + b)));
+      if (!end && ground >= c.level + TUBE_TOP + 0.3) continue;
+      // (turned as the road tile of its mask: the tube runs S-N like road-bridge-span)
+      put('road-tunnel-portal#TunnelTube', cellMatrix(c.i, c.j, ROAD_TILE[c.mask].r).setPosition((c.i + 0.5) * CELL, c.level, (c.j + 0.5) * CELL));
     }
     // every bridge once, whole (also where it runs out of the window of road cells: its kind depends on its length)
     const done = new Set();
     for (const [key, c] of bridge) {
       if (done.has(key)) continue;
       const di = STRAIGHT[c.mask], dj = 1 - di;
-      const deck = (i, j) => { const r = sm.roadsIn(i, j, 1, 1)[0]; return r && r.mask === c.mask && this.isBridge(i, j) ? r : null; };
+      const deck = (i, j) => { const r = sm.roadsIn(i, j, 1, 1)[0]; return r && r.mask === c.mask && r.kind === ROAD_KIND.bridge ? r : null; };
       let i = c.i, j = c.j;
       for (let n = 0; n < 400 && deck(i - di, j - dj); n++) { i -= di; j -= dj; }
       const run = [];
@@ -347,7 +368,8 @@ export class SettlementLayer {
       const mat = bend(o.material.clone());
       // drawn in front of the terrain where the two are close: farther away the coarse terrain nodes rise a little
       // between their corners and would hide the road in dashes
-      mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -8;
+      // (not the tunnel's portal and vault: they stand in the hillside, its ground must cover them where it does)
+      if (file !== 'road-tunnel-portal') { mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -8; }
       const im = new THREE.InstancedMesh(geo, mat, capacity);
       im.count = 0;
       im.frustumCulled = false;

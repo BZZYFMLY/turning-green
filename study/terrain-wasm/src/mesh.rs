@@ -10,6 +10,7 @@ fn js_min_f(a: f64, b: f64) -> f64 {
 }
 use crate::terrain::{Lake, Terrain, CELL};
 use crate::fasthash::FastMap;
+use crate::route::KIND_TUNNEL;
 
 pub const QUADS: i64 = 32;
 const GRADE_SLOPE: f64 = 1.0;
@@ -90,20 +91,21 @@ pub fn biome_ix(level: f64, steep: f64, moisture: f64, snow_line: f64) -> usize 
     2
 }
 
-/// The road cells of a world: level (the first road to a cell sets it) and connection mask.
+/// The road cells of a world: level and kind (the first road to a cell sets them) and connection mask. Two layers
+/// (plan 4.6): the surface (on the ground, on bridges) and under it (tunnels); roads_in and corners see the surface.
 #[derive(Default)]
 pub struct Roads {
-    cells: FastMap<(i64, i64), (f64, u8)>,
+    cells: FastMap<(i64, i64), (f64, u8, u8)>,
     /// the road cells per 16 × 16 chunk, in the order they were added (settlements.js roadChunks)
     chunks: FastMap<(i64, i64), Vec<(i64, i64)>>,
 }
 
 impl Roads {
-    fn set(&mut self, i: i64, j: i64, level: f64, dir: i64) {
+    fn set(&mut self, i: i64, j: i64, level: f64, kind: u8, dir: i64) {
         let mut new = false;
         let e = self.cells.entry((i, j)).or_insert_with(|| {
             new = true;
-            (level, 0)
+            (level, 0, kind)
         });
         e.1 |= 1 << dir;
         if new {
@@ -115,34 +117,48 @@ impl Roads {
         self.cells.len()
     }
 
-    /// settlements.js roadsIn: the road cells in a cell rectangle (i, j, mask, level).
+    /// settlements.js roadsIn: the road cells of the surface layer in a cell rectangle (i, j, mask, level).
     pub fn roads_in(&self, i: i64, j: i64, w: i64, d: i64, out: &mut Vec<i32>) {
         out.clear();
+        self.each_in(i, j, w, d, false, |ci, cj, lv, mask, _| out.extend_from_slice(&[ci as i32, cj as i32, mask as i32, lv as i32]));
+    }
+
+    /// The same with the kind (i, j, mask, level, kind); `all`: the cells under the ground (tunnels) too.
+    pub fn roads_in_kind(&self, i: i64, j: i64, w: i64, d: i64, all: bool, out: &mut Vec<i32>) {
+        out.clear();
+        self.each_in(i, j, w, d, all, |ci, cj, lv, mask, kind| {
+            out.extend_from_slice(&[ci as i32, cj as i32, mask as i32, lv as i32, kind as i32])
+        });
+    }
+
+    fn each_in(&self, i: i64, j: i64, w: i64, d: i64, all: bool, mut f: impl FnMut(i64, i64, f64, u8, u8)) {
         for cx in i.div_euclid(16)..=(i + w - 1).div_euclid(16) {
             for cz in j.div_euclid(16)..=(j + d - 1).div_euclid(16) {
                 let Some(list) = self.chunks.get(&(cx, cz)) else { continue };
                 for &(ci, cj) in list {
                     if ci >= i && ci < i + w && cj >= j && cj < j + d {
-                        let (lv, mask) = self.cells[&(ci, cj)];
-                        out.extend_from_slice(&[ci as i32, cj as i32, mask as i32, lv as i32]);
+                        let (lv, mask, kind) = self.cells[&(ci, cj)];
+                        if all || kind as i64 != KIND_TUNNEL {
+                            f(ci, cj, lv, mask, kind);
+                        }
                     }
                 }
             }
         }
     }
 
-    /// settlements.js addRoad: path as (i, j, level).
-    pub fn add(&mut self, path: &[(i64, i64, f64)], pa_dir: i64, pb_dir: i64) {
+    /// settlements.js addRoad: path as (i, j, level, kind).
+    pub fn add(&mut self, path: &[(i64, i64, f64, u8)], pa_dir: i64, pb_dir: i64) {
         let dir_of = |dx: i64, dz: i64| if dz < 0 { 0 } else if dx > 0 { 1 } else if dz > 0 { 2 } else { 3 };
         let f = path[0];
-        self.set(f.0, f.1, f.2, (pa_dir + 2) % 4);
+        self.set(f.0, f.1, f.2, f.3, (pa_dir + 2) % 4);
         let l = path[path.len() - 1];
-        self.set(l.0, l.1, l.2, (pb_dir + 2) % 4);
+        self.set(l.0, l.1, l.2, l.3, (pb_dir + 2) % 4);
         for k in 0..path.len() - 1 {
             let (a, b) = (path[k], path[k + 1]);
             let d = dir_of(b.0 - a.0, b.1 - a.1);
-            self.set(a.0, a.1, a.2, d);
-            self.set(b.0, b.1, b.2, (d + 2) % 4);
+            self.set(a.0, a.1, a.2, a.3, d);
+            self.set(b.0, b.1, b.2, b.3, (d + 2) % 4);
         }
     }
 
@@ -150,9 +166,12 @@ impl Roads {
         self.cells.is_empty()
     }
 
-    /// settlements.js roadCorners: NW, NE, SW, SE.
+    /// settlements.js roadCorners: NW, NE, SW, SE; None without a road on the surface there (a tunnel cell).
     pub fn corners(&self, i: i64, j: i64) -> Option<[f64; 4]> {
-        let &(lv, mask) = self.cells.get(&(i, j))?;
+        let &(lv, mask, kind) = self.cells.get(&(i, j))?;
+        if kind as i64 == KIND_TUNNEL {
+            return None;
+        }
         let side = |dir: usize| -> Option<f64> {
             if mask & (1 << dir) != 0 { self.cells.get(&(i + DX[dir], j + DZ[dir])).map(|c| c.0) } else { None }
         };

@@ -5,13 +5,34 @@ use crate::terrain::{Terrain, CELL, RIVER_BLOCK};
 
 const DX: [i64; 4] = [0, 1, 0, -1];
 const DZ: [i64; 4] = [-1, 0, 1, 0];
-/// settlements.js BRIDGE_MAX, BRIDGE_COST, BRIDGE_CLEAR, RAMP_MAX: a bridge over the river cells (wall 2), straight,
+/// settlements.js BRIDGE_MAX, BRIDGE_CLEAR, RAMP_MAX: a bridge over the river cells (wall 2), straight,
 /// with its ramps, high enough for the ships.
 pub const BRIDGE_MAX: i64 = 60;
-pub const BRIDGE_COST: f64 = 6.0;
 pub const BRIDGE_CLEAR: i64 = 7;
 pub const RAMP_MAX: i64 = 12;
 const NONE: i64 = 32767;
+
+/// settlements.js ROAD_COSTS: the A* step costs in one table (plan 4.6), on top of 1 per step. `tunnel`: per cell
+/// under the ground, `portal`: once per tunnel (only with cfg.tunnels).
+pub struct RoadCosts {
+    pub slope: f64,
+    pub turn: f64,
+    pub earth: f64,
+    pub bridge: f64,
+    pub tunnel: f64,
+    pub portal: f64,
+}
+pub const ROAD_COSTS: RoadCosts = RoadCosts { slope: 2.0, turn: 2.0, earth: 0.5, bridge: 6.0, tunnel: 1.5, portal: 40.0 };
+/// settlements.js TUNNEL_MIN, TUNNEL_COVER, TUNNEL_MAX.
+pub const TUNNEL_MIN: i64 = 4;
+pub const TUNNEL_COVER: i64 = 12;
+pub const TUNNEL_MAX: i64 = 300;
+pub const PORTAL_COVER: i64 = 5;
+
+/// settlements.js ROAD_KIND: a road cell on the ground, on a bridge, (later) in a tunnel.
+pub const KIND_SURFACE: i64 = 0;
+pub const KIND_BRIDGE: i64 = 1;
+pub const KIND_TUNNEL: i64 = 2;
 
 pub struct Params {
     pub i0: i64,
@@ -31,7 +52,12 @@ pub struct Params {
     pub slope_cost: f64,
     pub turn_cost: f64,
     pub earth_cost: f64,
+    pub bridge_cost: f64,
     pub h_weight: f64,
+    /// tunnels allowed (cfg.tunnels), their cost per cell and per tunnel
+    pub tunnels: bool,
+    pub tunnel_cost: f64,
+    pub portal_cost: f64,
 }
 
 /// A heap entry: f, g and the state id next to each other (one cache line for the comparisons of a step).
@@ -235,10 +261,10 @@ impl Store for Paged {
     }
 }
 
-/// The road as (local cell index, level) pairs from pa to pb, or None (not found within max_expanded).
+/// The road as (local cell index, level, kind) from pa to pb, or None (not found within max_expanded).
 /// `l`: the (W + 1) × (D + 1) corner levels, `centre` / `wall`: per cell (W × D), row by row as grid() builds them.
 /// `wtop`: the water surface level of the river cells (wall 2).
-pub fn route(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16]) -> Option<Vec<(i64, i64)>> {
+pub fn route(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16]) -> Option<Vec<(i64, i64, i64)>> {
     let dirs: i64 = if p.no_dir { 1 } else { 4 };
     let n = p.w * p.d * dirs * p.run.max(1) * (2 * p.cut + 1);
     if n as f64 > 2e9 {
@@ -251,7 +277,7 @@ pub fn route(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16]) -
     }
 }
 
-fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16], mut store: S) -> Option<Vec<(i64, i64)>> {
+fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16], mut store: S) -> Option<Vec<(i64, i64, i64)>> {
     let (w, d) = (p.w, p.d);
     let dirs: i64 = if p.no_dir { 1 } else { 4 };
     let rr = p.run.max(1);
@@ -412,10 +438,54 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
                     }
                     let n = u + m + v;
                     let ns = sid(e, nd, if nd == dir { (k + n).min(rr) } else { n.min(rr) }, nl - centre[e as usize] as i64 + p.cut);
-                    let ng = gc + n as f64 + BRIDGE_COST * (n - 1) as f64 + (if p.no_dir || nd == dir { 0.0 } else { p.turn_cost }) + p.earth_cost * earth(e, nl) as f64;
+                    let ng = gc + n as f64 + p.bridge_cost * (n - 1) as f64 + (if p.no_dir || nd == dir { 0.0 } else { p.turn_cost }) + p.earth_cost * earth(e, nl) as f64;
                     if ng < store.get_g(ns) {
                         store.set(ns, ng, cur);
                         heap.push(ns, ng + h_est(ca + p.i0, cb + p.j0, nl), ng);
+                    }
+                }
+            }
+            if p.tunnels {
+                // a tunnel from here (settlements.js route): straight on at this level under the ground, to the exit
+                'tunnel: {
+                    let (dx, dz) = (DX[nd as usize], DZ[nd as usize]);
+                    let (mut ca, mut cb, mut m, mut cover) = (li + dx, lj + dz, 0i64, 0i64);
+                    while ca >= 0 && cb >= 0 && ca < w && cb < d {
+                        let c = (ca * d + cb) as usize;
+                        if wall[c] == 1 || wall[c] == 2 {
+                            break 'tunnel;
+                        }
+                        let over = centre[c] as i64 - lvl;
+                        if over <= p.cut {
+                            break;
+                        }
+                        if over > cover {
+                            cover = over;
+                        }
+                        m += 1;
+                        if m > TUNNEL_MAX {
+                            break 'tunnel;
+                        }
+                        ca += dx;
+                        cb += dz;
+                    }
+                    if m < TUNNEL_MIN || cover < TUNNEL_COVER || ca < 0 || cb < 0 || ca >= w || cb >= d {
+                        break 'tunnel;
+                    }
+                    let e = ca * d + cb;
+                    if wall[e as usize] != 0 {
+                        break 'tunnel;
+                    }
+                    let no = lvl - centre[e as usize] as i64 + p.cut;
+                    if no < 0 || no >= o_n {
+                        break 'tunnel;
+                    }
+                    let n = m + 1;
+                    let ns = sid(e, nd, if nd == dir { (k + n).min(rr) } else { n.min(rr) }, no);
+                    let ng = gc + n as f64 + p.tunnel_cost * m as f64 + p.portal_cost + (if p.no_dir || nd == dir { 0.0 } else { p.turn_cost }) + p.earth_cost * earth(e, lvl) as f64;
+                    if ng < store.get_g(ns) {
+                        store.set(ns, ng, cur);
+                        heap.push(ns, ng + h_est(ca + p.i0, cb + p.j0, lvl), ng);
                     }
                 }
             }
@@ -447,7 +517,7 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
     while s >= 0 {
         let o = s % o_n;
         let cell = (s - o) / o_n / rr / dirs;
-        path.push((cell, centre[cell as usize] as i64 + o - p.cut));
+        path.push((cell, centre[cell as usize] as i64 + o - p.cut, KIND_SURFACE));
         s = store.get_p(s);
     }
     path.reverse();
@@ -472,10 +542,21 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
                     r1 = s;
                 }
             }
+            if r0 < 0 {
+                // a tunnel: level, under the ground
+                for s in 1..n {
+                    let c = (ai + di * s) * d + aj + dj * s;
+                    let deep = centre[c as usize] as i64 - a.1 >= PORTAL_COVER || wall[c as usize] == 3;
+                    out.push((c, a.1, if deep { KIND_TUNNEL } else { KIND_SURFACE }));
+                }
+                out.push(path[k]);
+                continue;
+            }
             let pp = (top + BRIDGE_CLEAR).max(a.1);
             for s in 1..n {
                 let lv = if s < r0 { (a.1 + s).min(pp) } else if s <= r1 { pp } else { pp - (s - r1) };
-                out.push(((ai + di * s) * d + aj + dj * s, lv));
+                let c = (ai + di * s) * d + aj + dj * s;
+                out.push((c, lv, if wall[c as usize] == 2 { KIND_BRIDGE } else { KIND_SURFACE }));
             }
         }
         out.push(path[k]);
@@ -500,6 +581,8 @@ pub struct GridSpec<'a> {
     pub area: [i64; 4],
     /// the two ports (kept open): i, j, i, j
     pub ports: [i64; 4],
+    /// with tunnels a cliff is a wall of its own (3): no road on it, but a tunnel under it
+    pub tunnels: bool,
 }
 
 /// The centre level and the walls of every cell of the box (settlements.js grid(), the same rules in the same order).
@@ -516,8 +599,10 @@ pub fn build_grid(t: &mut Terrain, g: &GridSpec, l: &[i16]) -> (Vec<i16>, Vec<u8
             let hi = c00.max(c10).max(c01).max(c11);
             let k = (a * d + b) as usize;
             centre[k] = ((c00 + c10 + c01 + c11) as f64 / 4.0 + 0.5).floor() as i16;
-            if lo <= 0 || hi - lo > g.cliff_span {
+            if lo <= 0 {
                 wall[k] = 1;
+            } else if hi - lo > g.cliff_span {
+                wall[k] = if g.tunnels { 3 } else { 1 };
             }
         }
     }

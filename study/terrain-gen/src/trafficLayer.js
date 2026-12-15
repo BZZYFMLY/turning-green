@@ -13,7 +13,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import footprints from '../../../game/src/config/footprints.js';
 import { CELL } from './gen/terrain.js';
-import { DX, DZ, dirOf, turn } from './gen/settlements.js';
+import { DX, DZ, dirOf, turn, ROAD_KIND } from './gen/settlements.js';
 import { outletsOf } from './smoke.js';
 
 const URLS = import.meta.glob('../../../assets/models/{car-*,bus-*,truck,tanker-truck,semi-truck,plane-*,boat-small,sailboat,sailboat-small,fishing-barge,river-boat,passenger-ship,cargo-ship}/*.glb',
@@ -208,12 +208,27 @@ export class TrafficLayer {
     }
   }
 
+  /** A tunnel cell's road level as its four corners (marked as a tunnel), or null. */
+  tunnelCorners(i, j) {
+    const sm = this.world.settlements;
+    if (sm.roadKindAt(i, j) !== ROAD_KIND.tunnel) return null;
+    const r = sm.roadsIn(i, j, 1, 1, true)[0];
+    if (!r) return null;
+    const c = [r.level, r.level, r.level, r.level];
+    c.tunnel = true;
+    return c;
+  }
+  /** Whether a point is in a tunnel (its road cell's corners say so; yAt has looked them up). */
+  inTunnel(x, z) {
+    return !!this.corners.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))?.tunnel;
+  }
+
   /** The road surface (bilinear in the cell's corner levels), a settlement's pad, or the ground under a point. */
   yAt(x, z) {
     const w = this.world, i = Math.floor(x / CELL), j = Math.floor(z / CELL), k = key(i, j);
     if (this.roads.has(k) || this.ind.has(k)) {
       let c = this.corners.get(k);
-      if (!c) { c = w.settlements.roadCorners(i, j) ?? [w.levelAt(i, j), w.levelAt(i + 1, j), w.levelAt(i, j + 1), w.levelAt(i + 1, j + 1)]; this.corners.set(k, c); }
+      if (!c) { c = w.settlements.roadCorners(i, j) ?? this.tunnelCorners(i, j) ?? [w.levelAt(i, j), w.levelAt(i + 1, j), w.levelAt(i, j + 1), w.levelAt(i + 1, j + 1)]; this.corners.set(k, c); }
       const u = x / CELL - i, v = z / CELL - j;
       return (c[0] + (c[1] - c[0]) * u) * (1 - v) + (c[2] + (c[3] - c[2]) * u) * v + ROAD_Y;
     }
@@ -689,6 +704,9 @@ export class TrafficLayer {
       // on the slope of the road: the height under the front and the back
       const half = HALF_LENGTH(v.slug) * 0.8;
       const yf = this.yAt(v.x + v.hx * half, v.z + v.hz * half), yb = this.yAt(v.x - v.hx * half, v.z - v.hz * half);
+      // in a tunnel: out of sight (and its exhaust with it)
+      this.yAt(v.x, v.z);
+      if (this.inTunnel(v.x, v.z)) { for (const e of v.ems ?? []) e.alphaMul = 0; continue; }
       const pitch = Math.atan2(yf - yb, 2 * half);
       this.put(v.slug, v.x, (yf + yb) / 2 - ROAD_Y + 0.3, v.z, v.hx, v.hz, v.truck ? -pitch : pitch, v.truck ? Math.PI : 0, v.fade, v);
       if (this.fleets.has(v.slug)) spots.push(v.x, (yf + yb) / 2 - ROAD_Y + 0.3, v.z, Math.atan2(-v.hx, -v.hz), 2 * HALF_LENGTH(v.slug), v.truck || BUS.has(v.slug) ? 2.6 : 2.0, v.fade);

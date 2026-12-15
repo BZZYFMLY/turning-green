@@ -17,6 +17,7 @@ import { TerrainView } from './view3d.js';
 import { MapView } from './map2d.js';
 import { BIOME_LABEL, HOME_COLORS } from './colors.js';
 import { buildProbe } from './gen/buildProbe.js';
+import { tunnelCandidates, tunnelsOf } from './tunnelStats.js';
 import { TECHS, footprintOf } from '../../../game/src/config/buildings.js';
 import { BALANCE } from '../../../game/src/config/balance.js';
 
@@ -104,7 +105,13 @@ for (const [key, label, min, max, step] of SLIDERS) {
   input.addEventListener('input', () => { cfg[key] = Number(input.value); out.textContent = fmt(cfg[key]); });
   input.addEventListener('change', regenerate);
 }
+function syncTunnels() {
+  /** @type {HTMLInputElement} */ ($('tunnels')).checked = !!cfg.tunnels;
+  $('tunnelsNote').textContent = cfg.tunnels ? 'be' : 'ki';
+}
+$('tunnels').addEventListener('change', () => { cfg.tunnels = /** @type {HTMLInputElement} */ ($('tunnels')).checked ? 1 : 0; syncTunnels(); tunnelSeen = -1; regenerate(); });
 function syncSliders() {
+  syncTunnels();
   /** @type {HTMLSelectElement} */ ($('vegq')).value = cfg.vegQuality ?? 'high';
   vegLayer.setQuality(/** @type {any} */ ($('vegq').value));
   for (const [key] of SLIDERS) { outputs[key].input.value = String(cfg[key]); outputs[key].out.textContent = fmt(cfg[key]); }
@@ -290,8 +297,37 @@ function renderStats() {
     ['Háromszög', `${(v.triangles / 1000).toFixed(0)} e`]);
   $('stats').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
 }
+// the tunnel measurement (plan 4.6): again whenever roads came
+let tunnelSeen = -1, tunnelBest = [], tunnelList = [];
+function renderTunnels() {
+  const links = terrain.settlements.paths;
+  if (links.length === tunnelSeen) return;
+  tunnelSeen = links.length;
+  const r = tunnelCandidates(links);
+  tunnelBest = r.best;
+  tunnelList = tunnelsOf(links);
+  const km = (m) => (m / 1000).toFixed(1).replace('.', ',');
+  const total = tunnelList.reduce((s, t) => s + t.length, 0);
+  $('tunnelStats').innerHTML = `<div class="sum"><div><span>Alagutak (${tunnelList.length})</span><span>${km(total)} km</span></div></div>`
+    + tunnelList.slice(0, 8).map((t, k) => `<div class="tunnel" data-t="${k}" style="cursor:pointer" title="Kattintásra a kamera az alagút szájához ugrik">`
+      + `<b>${k + 1}. ${t.id}</b> <span class="note">${Math.round(t.length)} m, ${terrain.levelAt(t.mid.i, t.mid.j) - t.mid.level} m föld fölötte</span></div>`).join('')
+    + `<div class="note" style="margin-top:8px">A legnagyobb kerülők és emelkedések:</div><div class="sum">`
+    + `<div><span>Utak (${r.roads})</span><span>${r.km.toFixed(1).replace('.', ',')} km, ebből kerülő ${r.extraKm.toFixed(1).replace('.', ',')} km</span></div>`
+    + `<div><span>Emelkedés összesen</span><span>${Math.round(r.climb)} m</span></div></div>`
+    + r.best.map((c, k) => `<div class="tunnel" data-k="${k}" style="cursor:pointer;margin-top:4px" title="Kattintásra a kamera az út legmagasabb pontjára ugrik">`
+      + `<b>${k + 1}. ${c.id}</b><br><span class="note">${km(c.length)} km (légvonal ${km(c.straight)}), kerülő +${km(c.extra)} km, `
+      + `emelkedés ${Math.round(c.climb)} m, hágó ${Math.round(c.pass)} m</span></div>`).join('');
+}
+$('tunnelStats').addEventListener('click', (e) => {
+  const el = /** @type {HTMLElement} */ (e.target).closest('.tunnel');
+  const ds = el && /** @type {HTMLElement} */ (el).dataset;
+  const c = ds && (ds.t !== undefined ? tunnelList[Number(ds.t)] : tunnelBest[Number(ds.k)]);
+  if (c) view.focus(c.at.x, c.at.z);
+});
+
 setInterval(() => {
   renderStats();
+  renderTunnels();
   const tg = view.controls.target, c = view.camera.position;
   const dx = tg.x - c.x, dz = tg.z - c.z, l = Math.sqrt(dx * dx + dz * dz) || 1;
   map.setView(tg.x, tg.z, { x: dx / l, z: dz / l });

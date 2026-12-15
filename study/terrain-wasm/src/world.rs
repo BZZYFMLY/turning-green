@@ -8,6 +8,9 @@ use crate::route;
 use crate::terrain::{Lake, Terrain, CELL};
 use crate::fasthash::FastMap;
 
+/// A road cell of a link: i, j, its level and its kind (route::KIND_*).
+pub type RoadCell = (i64, i64, i64, i64);
+
 pub const REGION: i64 = 200;
 const MIN_GAP_CELLS: i64 = 100;
 const RUN: i64 = 10;
@@ -23,9 +26,6 @@ const ROUTE_MARGIN_LONG: i64 = 300;
 const SPAWN_CHANCE: f64 = 0.8;
 const LINK_CHANCE: f64 = 0.9;
 const SITE_TRIES: usize = 14;
-const SLOPE_COST: f64 = 2.0;
-const TURN_COST: f64 = 2.0;
-const EARTH_COST: f64 = 0.5;
 const CLIFF_SPAN: i64 = 4;
 const CUT_SMALL: i64 = 1;
 const CUT_BIG: i64 = 4;
@@ -152,7 +152,7 @@ pub struct Link {
     pub b: usize,
     pub pa: usize,
     pub pb: usize,
-    pub path: Vec<(i64, i64, i64)>,
+    pub path: Vec<RoadCell>,
 }
 
 /// A link key: region and axis (0, 1; 2 = the rescue link).
@@ -554,7 +554,7 @@ impl Sm {
     /// The grid of the search box (settlements.js box() and grid()) and the search on it: mode 0 the A*, 1 the
     /// flood fill (Some(empty) when reachable).
     #[allow(clippy::too_many_arguments)]
-    fn search(&mut self, t: &mut Terrain, mode: u8, pa: Port, pb: Port, margin: i64, cliff_span: i64, run: i64, cut: i64, no_dir: bool, max_expanded: i64) -> Option<Vec<(i64, i64, i64)>> {
+    fn search(&mut self, t: &mut Terrain, mode: u8, pa: Port, pb: Port, margin: i64, cliff_span: i64, run: i64, cut: i64, no_dir: bool, max_expanded: i64) -> Option<Vec<RoadCell>> {
         let i0 = pa.i.min(pb.i) - margin;
         let j0 = pa.j.min(pb.j) - margin;
         let w = pa.i.max(pb.i) + margin - i0 + 1;
@@ -568,7 +568,7 @@ impl Sm {
         let homes: Vec<i32> = self.homes.iter().flat_map(|h| [h.0 as i32, h.1 as i32]).collect();
         let spec = route::GridSpec {
             i0, j0, w, d, cliff_span, road_clear: ROAD_CLEAR, lake_bank: LAKE_BANK, settlements: &sets, homes: &homes,
-            area: self.area, ports: [pa.i, pa.j, pb.i, pb.j],
+            area: self.area, ports: [pa.i, pa.j, pb.i, pb.j], tunnels: t.tunnels(),
         };
         let (centre, wall, wtop) = route::build_grid(t, &spec, &l);
         if mode == 1 {
@@ -578,15 +578,17 @@ impl Sm {
         }
         let p = route::Params {
             i0, j0, w, d, pai: pa.i, paj: pa.j, padir: pa.dir, pbi: pb.i, pbj: pb.j, run, cut, no_dir, max_expanded, near: NEAR,
-            slope_cost: SLOPE_COST, turn_cost: TURN_COST, earth_cost: EARTH_COST, h_weight: H_WEIGHT,
+            slope_cost: route::ROAD_COSTS.slope, turn_cost: route::ROAD_COSTS.turn, earth_cost: route::ROAD_COSTS.earth,
+            bridge_cost: route::ROAD_COSTS.bridge, h_weight: H_WEIGHT,
+            tunnels: t.tunnels(), tunnel_cost: route::ROAD_COSTS.tunnel, portal_cost: route::ROAD_COSTS.portal,
         };
         route::route(&p, &l, &centre, &wall, &wtop).map(|path| {
-            path.iter().map(|&(cell, level)| (cell / d + i0, cell % d + j0, level)).collect()
+            path.iter().map(|&(cell, level, kind)| (cell / d + i0, cell % d + j0, level, kind)).collect()
         })
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn route(&mut self, t: &mut Terrain, pa: Port, pb: Port, run: i64, margin: i64, max_expanded: i64, cut: i64, cliff_span: i64, no_dir: bool) -> Option<Vec<(i64, i64, i64)>> {
+    fn route(&mut self, t: &mut Terrain, pa: Port, pb: Port, run: i64, margin: i64, max_expanded: i64, cut: i64, cliff_span: i64, no_dir: bool) -> Option<Vec<RoadCell>> {
         self.search(t, 0, pa, pb, margin, cliff_span, run, cut, no_dir, max_expanded)
     }
 
@@ -595,7 +597,7 @@ impl Sm {
     }
 
     /// settlements.js findPath.
-    fn find_path(&mut self, t: &mut Terrain, pa: Port, pb: Port, last: bool) -> Option<Vec<(i64, i64, i64)>> {
+    fn find_path(&mut self, t: &mut Terrain, pa: Port, pb: Port, last: bool) -> Option<Vec<RoadCell>> {
         if let Some(p) = self.route(t, pa, pb, RUN, ROUTE_MARGIN, 40000, 0, CLIFF_SPAN, false) {
             return Some(p);
         }
@@ -614,7 +616,7 @@ impl Sm {
         if last { self.long_route(t, pa, pb) } else { None }
     }
 
-    fn long_route(&mut self, t: &mut Terrain, pa: Port, pb: Port) -> Option<Vec<(i64, i64, i64)>> {
+    fn long_route(&mut self, t: &mut Terrain, pa: Port, pb: Port) -> Option<Vec<RoadCell>> {
         if !self.reachable(t, pa, pb, ROUTE_MARGIN_LONG) {
             return None;
         }
@@ -708,7 +710,7 @@ impl Sm {
     }
 
     /// settlements.js accept: a link decided elsewhere (another route worker), kept so it is not searched again.
-    pub fn accept(&mut self, t: &mut Terrain, key: Key, data: Option<(usize, usize, Vec<(i64, i64, i64)>)>) {
+    pub fn accept(&mut self, t: &mut Terrain, key: Key, data: Option<(usize, usize, Vec<RoadCell>)>) {
         if self.links.contains_key(&key) {
             return;
         }

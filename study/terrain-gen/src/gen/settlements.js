@@ -46,9 +46,28 @@ const SPAWN_CHANCE = 0.8;
 const LINK_CHANCE = 0.9;
 /** Positions tried per region (the flattest dry one wins). */
 const SITE_TRIES = 14;
-/** Extra A* cost of a sloping road cell (one level between its corners) and of a turn. */
-const SLOPE_COST = 2, TURN_COST = 2;
-const EARTH_COST = 0.5;          // per earthwork unit (one corner one level off the road level)
+/**
+ * The A* step costs (plan 4.6: one table, so a new kind of step is a new row, not new code). A step to the next cell
+ * costs 1; on top of it:
+ * - slope: a sloping road cell (one level between its ends);
+ * - turn: a turn;
+ * - earth: per earthwork unit (one corner one level off the road level);
+ * - bridge: per raised cell of a bridge (its ramps and its deck);
+ * - tunnel: per cell under the ground; portal: once per tunnel (its two portals). Tunnels only with cfg.tunnels.
+ * The Rust engine gets the same table (terrain-wasm/src/route.rs ROAD_COSTS; npm run check compares the roads).
+ */
+export const ROAD_COSTS = Object.freeze({ slope: 2, turn: 2, earth: 0.5, bridge: 6, tunnel: 1.5, portal: 40 });
+// tunnels (plan 4.6): straight and level through the ground, at least TUNNEL_MIN cells under the ground (more than
+// `cut` levels of it over the road on every one), TUNNEL_COVER levels of it at the deepest (a mountain, not a cut),
+// at most TUNNEL_MAX cells (1.5 km); never under water, a settlement or out of the playing area (cliffs are fine)
+// (its cells under less than PORTAL_COVER levels of ground, cliffs aside, stay on the surface: a cut before the portal)
+export const TUNNEL_MIN = 4, TUNNEL_COVER = 12, TUNNEL_MAX = 300, PORTAL_COVER = 5;
+const SLOPE_COST = ROAD_COSTS.slope, TURN_COST = ROAD_COSTS.turn, EARTH_COST = ROAD_COSTS.earth;
+/**
+ * The kind of a road cell (plan 4.6): on the ground, on a bridge, later in a tunnel. The drawing, the traffic and the
+ * save read it from the road, they do not work it out from the heights.
+ */
+export const ROAD_KIND = Object.freeze({ surface: 0, bridge: 1, tunnel: 2 });
 const CLIFF_SPAN = 4;            // a cell with more than this between its corners is a cliff: no road (plan 4.5)
 const CUT_SMALL = 1, CUT_BIG = 4;   // the road may lie this many levels below / above the cell's centre level
 const CUT_DEEP = 8, CLIFF_DEEP = 16; // the last chance of a settlement: a cut up to 8 m deep, through rock bands
@@ -57,7 +76,7 @@ const H_WEIGHT = 2.5;
 // over at most RAMP_MAX free cells (one level per cell), the deck flat over the river cells (wall 2 in grid(), at most
 // BRIDGE_MAX) at least BRIDGE_CLEAR levels over the highest water, so ships pass under it (about 6 m under the beam),
 // then a ramp down to the first cell where the road may lie again; BRIDGE_COST per raised cell
-export const BRIDGE_MAX = 60, BRIDGE_COST = 6, BRIDGE_CLEAR = 7, RAMP_MAX = 12;
+export const BRIDGE_MAX = 60, BRIDGE_COST = ROAD_COSTS.bridge, BRIDGE_CLEAR = 7, RAMP_MAX = 12;
 const WEIGHTS = {
   'village-50-a': 3, 'village-50-b': 3, 'village-100-a': 2, 'village-100-b': 2,
   'town-50-a': 1.6, 'town-50-b': 1.6, 'town-100-a': 1.2, 'town-100-b': 1.2,
@@ -96,7 +115,8 @@ const hash = (seed, x, z, salt) => (Math.imul(seed ^ salt, 73856093) ^ Math.imul
  * @typedef {{ i: number, j: number, dir: number, x: number, z: number }} Port
  * @typedef {{ id: string, slug: string, i: number, j: number, w: number, d: number, r: number, rx: number, rz: number,
  *   ports: Port[], pad: number }} Settlement   pad: the level of its levelled ground
- * @typedef {{ id: string, a: Settlement, b: Settlement, pa: Port, pb: Port, path: { i: number, j: number, level: number }[] }} Link
+ * @typedef {{ id: string, a: Settlement, b: Settlement, pa: Port, pb: Port, path: RoadCell[] }} Link
+ * @typedef {{ i: number, j: number, level: number, kind?: number }} RoadCell  kind: ROAD_KIND (missing: surface)
  */
 
 export class SettlementMap {
@@ -129,6 +149,8 @@ export class SettlementMap {
     this.isolated = 0;
     /** road cells: "i,j" -> the road's level there (the first road to a cell sets it) */
     this.roadLevel = new Map();
+    /** road cells: "i,j" -> its ROAD_KIND (the first road to a cell sets it, like the level) */
+    this.roadKind = new Map();
     /** @type {Link[]} */
     this.paths = [];
     /** the links decided here, in order (for the route workers: what to post back) */
@@ -518,11 +540,17 @@ export class SettlementMap {
   wasmSearch(mode, pa, pb, margin, cliffSpan, run = 1, cut = 0, noDir = false, maxExpanded = 0) {
     const box = this.box(pa, pb, margin);
     return wasmGridRoute(this.ground.wasmHandle, mode, box, this.settlementsIn(box.i0, box.j0, box.W, box.D), this.homes, this.area, pa, pb,
-      { cliffSpan, roadClear: ROAD_CLEAR, lakeBank: LAKE_BANK, run, cut, noDir, maxExpanded, near: NEAR, slope: SLOPE_COST, turn: TURN_COST, earth: EARTH_COST, hWeight: H_WEIGHT });
+      { cliffSpan, roadClear: ROAD_CLEAR, lakeBank: LAKE_BANK, run, cut, noDir, maxExpanded, near: NEAR, slope: SLOPE_COST, turn: TURN_COST, earth: EARTH_COST, bridge: BRIDGE_COST, hWeight: H_WEIGHT,
+        tunnels: this.tunnels, tunnel: ROAD_COSTS.tunnel, portal: ROAD_COSTS.portal });
   }
 
+  /** Whether this world's roads may go through tunnels (cfg.tunnels: the study's switch). */
+  get tunnels() { return !!this.ground.cfg?.tunnels; }
+
   grid(pa, pb, margin, cliffSpan = CLIFF_SPAN) {
-    // corner levels of the box, then per cell: the centre level, the corners (for the earthwork) and walls
+    // corner levels of the box, then per cell: the centre level, the corners (for the earthwork) and walls; with the
+    // tunnels a cliff is a wall of its own (3): no road on it, but a tunnel may go under it
+    const cliffWall = this.tunnels ? 3 : 1;
     const { i0, j0, W, D, L } = this.box(pa, pb, margin);
     const centre = new Int16Array(W * D);
     const wall = new Uint8Array(W * D);
@@ -531,7 +559,8 @@ export class SettlementMap {
       const c00 = corner(a, b, 0), c10 = corner(a, b, 1), c01 = corner(a, b, 2), c11 = corner(a, b, 3);
       const lo = Math.min(c00, c10, c01, c11), hi = Math.max(c00, c10, c01, c11);
       centre[a * D + b] = Math.floor((c00 + c10 + c01 + c11) / 4 + 0.5);
-      if (lo <= 0 || hi - lo > cliffSpan) wall[a * D + b] = 1;
+      if (lo <= 0) wall[a * D + b] = 1;
+      else if (hi - lo > cliffSpan) wall[a * D + b] = cliffWall;
     }
     // a river cell (the water under the corners, under the centre's surface): wall 2, crossed only on a bridge;
     // wtop: its water surface level
@@ -609,12 +638,14 @@ export class SettlementMap {
    * levels of the cell's centre level: the difference is earthwork (cut or embankment, its slope drawn by the view).
    * Walls: water, cliffs (more than CLIFF_SPAN levels in a cell), settlements, the start areas. Costs: a step, a turn,
    * a level change, and the earthwork (the sum of |corner − road level|). Other roads may be crossed.
-   * @returns {{ i: number, j: number, level: number }[] | null}
+   * Every cell of the road says its kind (ROAD_KIND): the deck over the river cells is a bridge, the rest surface.
+   * @returns {RoadCell[] | null}
    */
   route(pa, pb, run, margin = ROUTE_MARGIN, maxExpanded = 600000, cut = CUT_SMALL, cliffSpan = CLIFF_SPAN, noDir = false) {
     // the Rust engine: the grid and the same search in WebAssembly (the same road; terrain-wasm/src/route.rs)
     if (this.ground.engine === 'wasm') return /** @type {any} */ (this.wasmSearch(0, pa, pb, margin, cliffSpan, run, cut, noDir, maxExpanded));
     const { i0, j0, W, D, L, centre, wall, wtop } = this.grid(pa, pb, margin, cliffSpan);
+    const tunnels = this.tunnels;
     // without directions (the long last-chance roads): 4 × fewer states, no turn cost, any step at any time
     const DIRS = noDir ? 1 : 4;
     const corner = (a, b, q) => L[(a + (q & 1)) * (D + 1) + b + (q >> 1)];
@@ -713,6 +744,32 @@ export class SettlementMap {
             heap.push(ns, ng + hEst(ca + i0, cb + j0, nl), ng);
           }
         }
+        if (tunnels) tunnel: {
+          // a tunnel from here: straight on at this level while the ground is over the road's reach (cliffs too), to
+          // the first cell where the road may lie on it again (the exit)
+          let ca = li + DX[nd], cb = lj + DZ[nd], m = 0, cover = 0;
+          while (ca >= 0 && cb >= 0 && ca < W && cb < D) {
+            const c = ca * D + cb;
+            if (wall[c] === 1 || wall[c] === 2) break tunnel;
+            const over = centre[c] - lvl;
+            if (over <= cut) break;
+            if (over > cover) cover = over;
+            if (++m > TUNNEL_MAX) break tunnel;
+            ca += DX[nd]; cb += DZ[nd];
+          }
+          if (m < TUNNEL_MIN || cover < TUNNEL_COVER || ca < 0 || cb < 0 || ca >= W || cb >= D) break tunnel;
+          const e = ca * D + cb;
+          if (wall[e]) break tunnel;
+          const no = lvl - centre[e] + cut;
+          if (no < 0 || no >= O) break tunnel;
+          const n = m + 1;
+          const ns = sid(e, nd, nd === dir ? Math.min(k + n, R) : Math.min(n, R), no);
+          const ng = gc + n + ROAD_COSTS.tunnel * m + ROAD_COSTS.portal + (noDir || nd === dir ? 0 : TURN_COST) + EARTH_COST * earth(e, lvl);
+          if (ng < getG(ns)) {
+            setG(ns, ng, cur);
+            heap.push(ns, ng + hEst(ca + i0, cb + j0, lvl), ng);
+          }
+        }
         if (wall[nc]) continue;
         const nk = nd === dir ? Math.min(k + 1, R) : 1;
         for (let dl = -1; dl <= 1; dl++) {
@@ -730,10 +787,11 @@ export class SettlementMap {
     const path = [];
     for (let s = goal; s >= 0; s = getP(s)) {
       const o = s % O, cell = Math.floor((s - o) / O / R / DIRS);
-      path.push({ i: Math.floor(cell / D) + i0, j: (cell % D) + j0, level: centre[cell] + o - cut });
+      path.push({ i: Math.floor(cell / D) + i0, j: (cell % D) + j0, level: centre[cell] + o - cut, kind: ROAD_KIND.surface });
     }
     path.reverse();
-    // the bridges filled in: ramp up, the deck over the river, ramp down (as the search built them)
+    // the bridges filled in: ramp up, the deck over the river, ramp down (as the search built them); a step over cells
+    // without a river is a tunnel: level, under the ground
     const out = [];
     for (let k = 0; k < path.length; k++) {
       const b = path[k];
@@ -745,9 +803,20 @@ export class SettlementMap {
           const c = (a.i + di * s - i0) * D + (a.j + dj * s - j0);
           if (wall[c] === 2) { if (wtop[c] > top) top = wtop[c]; if (r0 < 0) r0 = s; r1 = s; }
         }
+        if (r0 < 0) {
+          for (let s = 1; s < n; s++) {
+            const c = (a.i + di * s - i0) * D + (a.j + dj * s - j0);
+            const deep = centre[c] - a.level >= PORTAL_COVER || wall[c] === 3;
+            out.push({ i: a.i + di * s, j: a.j + dj * s, level: a.level, kind: deep ? ROAD_KIND.tunnel : ROAD_KIND.surface });
+          }
+          out.push(b);
+          continue;
+        }
         const P = Math.max(top + BRIDGE_CLEAR, a.level);
         for (let s = 1; s < n; s++) {
-          out.push({ i: a.i + di * s, j: a.j + dj * s, level: s < r0 ? Math.min(a.level + s, P) : s <= r1 ? P : P - (s - r1) });
+          const c = (a.i + di * s - i0) * D + (a.j + dj * s - j0);
+          out.push({ i: a.i + di * s, j: a.j + dj * s, level: s < r0 ? Math.min(a.level + s, P) : s <= r1 ? P : P - (s - r1),
+            kind: wall[c] === 2 ? ROAD_KIND.bridge : ROAD_KIND.surface });
         }
       }
       out.push(b);
@@ -762,7 +831,7 @@ export class SettlementMap {
     if (this.wasm !== null) { wasmRoadAdd(this.wasm, link); return; }
     const set = (c, dir) => {
       const key = `${c.i},${c.j}`;
-      if (!this.roadLevel.has(key)) this.roadLevel.set(key, c.level);
+      if (!this.roadLevel.has(key)) { this.roadLevel.set(key, c.level); this.roadKind.set(key, c.kind ?? ROAD_KIND.surface); }
       if (!this.roads.has(key)) {
         this.roads.set(key, 0);
         const ck = `${Math.floor(c.i / 16)},${Math.floor(c.j / 16)}`;
@@ -781,16 +850,23 @@ export class SettlementMap {
     }
   }
 
+  /** A road cell's ROAD_KIND, or null if no road. */
+  roadKindAt(i, j) {
+    if (this.wasm !== null) { const r = wasmRoadsIn(this.wasm, i, j, 1, 1, true)[0]; return r ? r.kind : null; }
+    return this.roadKind.get(`${i},${j}`) ?? null;
+  }
+
   /**
    * The heights of a road cell's four corners (NW, NE, SW, SE) for drawing: its own level, averaged at every corner
-   * with the levels of the road cells it connects to there, so the tiles form a continuous ramp. Null if no road.
+   * with the levels of the road cells it connects to there, so the tiles form a continuous ramp. Null if no road on
+   * the surface there (a tunnel cell is not on the surface: the ground is not graded to it).
    * @returns {[number, number, number, number] | null}
    */
   roadCorners(i, j) {
     if (this.wasm !== null) return wasmRoadCorners(this.wasm, i, j);
     const key = `${i},${j}`;
     const lv = this.roadLevel.get(key);
-    if (lv === undefined) return null;
+    if (lv === undefined || this.roadKind.get(key) === ROAD_KIND.tunnel) return null;
     const mask = /** @type {number} */ (this.roads.get(key));
     const side = (dir) => (mask & (1 << dir) ? this.roadLevel.get(`${i + DX[dir]},${j + DZ[dir]}`) : undefined);
     const n = side(0), e = side(1), so = side(2), w = side(3);
@@ -798,15 +874,23 @@ export class SettlementMap {
     return [avg(n, w), avg(n, e), avg(so, w), avg(so, e)];
   }
 
-  /** Road cells already routed in a cell rectangle. @returns {{ i: number, j: number, mask: number }[]} */
-  roadsIn(i, j, w, d) {
-    if (this.wasm !== null) return wasmRoadsIn(this.wasm, i, j, w, d);
+  /**
+   * Road cells already routed in a cell rectangle. The occupancy has two layers (plan 4.6): by default only the
+   * surface (on the ground and on bridges: what takes the place of a building, a field or a tree); `all` adds the
+   * cells under the ground (tunnels: a building may later stand over them).
+   * @returns {{ i: number, j: number, mask: number, level: number, kind: number }[]}
+   */
+  roadsIn(i, j, w, d, all = false) {
+    if (this.wasm !== null) return wasmRoadsIn(this.wasm, i, j, w, d, all);
     const out = [];
     for (let cx = Math.floor(i / 16); cx <= Math.floor((i + w - 1) / 16); cx++) {
       for (let cz = Math.floor(j / 16); cz <= Math.floor((j + d - 1) / 16); cz++) {
         for (const key of this.roadChunks.get(`${cx},${cz}`) ?? []) {
           const [ci, cj] = key.split(',').map(Number);
-          if (ci >= i && ci < i + w && cj >= j && cj < j + d) out.push({ i: ci, j: cj, mask: /** @type {number} */ (this.roads.get(key)), level: /** @type {number} */ (this.roadLevel.get(key)) });
+          if (ci < i || ci >= i + w || cj < j || cj >= j + d) continue;
+          const kind = /** @type {number} */ (this.roadKind.get(key));
+          if (kind === ROAD_KIND.tunnel && !all) continue;
+          out.push({ i: ci, j: cj, mask: /** @type {number} */ (this.roads.get(key)), level: /** @type {number} */ (this.roadLevel.get(key)), kind });
         }
       }
     }

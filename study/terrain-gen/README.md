@@ -143,6 +143,33 @@ npm run build
   The limits are `TRUSS_MIN` / `SUSPENSION_MIN` (`__layer.bridgeKinds` in the console, for trying them out). The
   pieces bend with the deck's corner levels as the road tiles do. Under a bridge the
   view does not fill the river (no embankment on river water). `npm run check` counts them and checks the deck.
+- Tunnels (plan 4.6, `cfg.tunnels`, on by default; the panel's "Alagút" switch turns them off and regenerates):
+  - the A* jumps through a mountain in one step, straight and level (both engines, bit for bit): at least 4 cells
+    under the ground, 12 levels of it over the road at the deepest, at most 300 cells; never under water, a
+    settlement or out of the playing area. With tunnels a cliff is a wall of its own (3): no road on it, a tunnel
+    under it. Cost: `ROAD_COSTS.tunnel` per cell, `ROAD_COSTS.portal` per tunnel; where less than 5 levels of ground
+    cover it the cells stay on the surface (a cut before the portal);
+  - the portal (`assets/models/road-tunnel-portal`, part `TunnelPortal`) stands on the boundary between the last
+    surface cell and the first tunnel cell; the head wall's rectangular block runs on behind it (part `TunnelTube`, one per
+    cell) on the first tunnel cell behind each portal and on every tunnel cell the drawn ground (graded to the road)
+    does not cover, so on a gentle slope the block runs on into the hill, not a wall with a hole; the two parts have no polygon offset (the hillside covers
+    them where it does); the ground over the tunnel stays; the vehicles run at the road's level in a tunnel and are
+    hidden there;
+  - `npm run check` checks every tunnel cell (straight, level, under the ground, at most 300 cells), counts the
+    tunnels, and routes two links of seed 1 that have one in the JavaScript reference too (JS = Rust);
+  - the panel lists the tunnels (a click takes the camera to the first portal).
+- Tunnel preparation (plan 4.6):
+  - every road cell has a kind (`ROAD_KIND`: surface, bridge, tunnel), set by the road search (the deck over the
+    river cells is a bridge) and kept with the road like its level (`roadKindAt`, `roadsIn` give it, in Rust too);
+    the drawing takes the bridges from it, not from the heights; `npm run check` checks that it is the river test;
+  - the A* step costs are one table, `ROAD_COSTS` (slope, turn, earth, bridge, tunnel, portal), the same
+    in Rust (`route.rs ROAD_COSTS`, the bridge cost goes across with the others);
+  - the road cells have two layers: `roadsIn` and `roadCorners` see the surface only (what takes the place of a
+    building, a field or a tree, and what the ground is graded to), `roadsIn(..., true)` the cells under the ground
+    too; `npm run check` tries it on a made-up tunnel in both engines;
+  - under the "Alagút" switch the measurement: the roads between
+    the settlements, ranked by the A* cost of their detour and climb (`src/tunnelStats.js`: length against the
+    shortest possible road, climb, pass height; a click takes the camera to the road's highest point).
 - The 2D map cannot be zoomed out or panned past the generated map (the playing area and its 1 km rim).
 - Vegetation (plan 4.4, 6.4; all 11 families: `veg-broadleaf`, `veg-conifer`, `veg-solitary`, `veg-dead`, `veg-bush`,
   `veg-steppe`, `veg-wetland`, `veg-ground`, `veg-rock`, `veg-alpine`, `veg-shore`: 56 variants, LOD0 + LOD1 (small
@@ -249,7 +276,8 @@ npm run build
 
 1. Rivers: the river arm through the big cities (city-300-b has RiverPort_W/E for it); later a river runs in the
    canyons. (The method is decided: A, the river graph of today; method B of plan 4.2 is not built, 2026-12-14.)
-2. Tunnels (plan 4.6). Bridges stay over rivers only: there will be no valley bridges (decided 2026-12-15).
+2. Tunnels (plan 4.6; in the study since 2026-12-15, see above): into the game with the `mapVersion` and the spec.
+   Bridges stay over rivers only: there will be no valley bridges (decided 2026-12-15).
 3. Rust: the whole generation runs in Rust on the Rust engine (since 2026-12-15 the homes and the added mountain
    groups too; JavaScript does not compute them again); JavaScript keeps the reference of every part and the page
    (three.js, the workers, the registry of the buildings, the traffic).

@@ -67,9 +67,11 @@ pub struct Cfg {
     pub camera_range: f64,
     pub river_chance: f64,
     pub river_source_min: f64,
+    /// settlements.js: the roads may go through tunnels (1) or not (0)
+    pub tunnels: f64,
 }
 
-pub const CFG_LEN: usize = 33;
+pub const CFG_LEN: usize = 34;
 
 impl Cfg {
     pub fn from_slice(v: &[f64]) -> Cfg {
@@ -107,6 +109,7 @@ impl Cfg {
             camera_range: v[30],
             river_chance: v[31],
             river_source_min: v[32],
+            tunnels: v[33],
         }
     }
 }
@@ -207,6 +210,11 @@ fn jmin(a: f64, b: f64) -> f64 {
 }
 
 impl Terrain {
+    /// Whether the roads may go through tunnels (cfg.tunnels).
+    pub fn tunnels(&self) -> bool {
+        self.cfg.tunnels != 0.0
+    }
+
     /// The number of homes (homes.js homesFor, computed in `new`).
     pub fn home_count(&self) -> usize {
         self.homes.len()

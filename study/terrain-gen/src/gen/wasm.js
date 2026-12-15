@@ -13,7 +13,7 @@ export const CFG_KEYS = ['seaThreshold', 'contScale', 'landBias', 'landBiasRadiu
   'hillStart', 'hillAmount', 'mountStart', 'groupHeight', 'chainRegion', 'chainChance', 'chainMinLen', 'chainMaxLen',
   'chainHalfWidth', 'chainPeakMin', 'chainPeakMax', 'passDrop', 'maxPeak', 'terraceStart', 'terraceStep', 'homeZone',
   'homeBand', 'mountainClear', 'mountainNear', 'lakeChance', 'lakeMinSize', 'lakeMaxSize', 'canyonDepth',
-  'cameraRange', 'riverChance', 'riverSourceMin'];
+  'cameraRange', 'riverChance', 'riverSourceMin', 'tunnels'];
 
 /** @type {any} */
 let ex = null;
@@ -128,29 +128,29 @@ export function wasmGridRoute(handle, mode, box, settlements, homes, area, pa, p
   const { i0, j0, W, D, L } = box;
   const nl = (W + 1) * (D + 1);
   const sOff = Math.ceil((nl * 2) / 8) * 8, hOff = sOff + settlements.length * 16, specOff = Math.ceil((hOff + homes.length * 8) / 8) * 8;
-  const p = ex.scratch(specOff + 80 + 48);
+  const p = ex.scratch(specOff + 80 + 72);
   const buf = ex.memory.buffer;
   new Int16Array(buf, p, nl).set(L);
   const S = new Int32Array(buf, p + sOff, settlements.length * 4);
   settlements.forEach((s, k) => { S[4 * k] = s.i; S[4 * k + 1] = s.j; S[4 * k + 2] = s.w; S[4 * k + 3] = s.d; });
   const H = new Int32Array(buf, p + hOff, homes.length * 2);
   homes.forEach((h, k) => { H[2 * k] = h.i; H[2 * k + 1] = h.j; });
-  new Int32Array(buf, p + specOff, 19).set([i0, j0, W, D, o.cliffSpan, o.roadClear, area.i0, area.j0, area.i1, area.j1,
-    pa.i, pa.j, pa.dir, pb.i, pb.j, o.run, o.cut, o.noDir ? 1 : 0, o.near]);
-  new Float64Array(buf, p + specOff + 80, 6).set([o.lakeBank, o.maxExpanded, o.slope, o.turn, o.earth, o.hWeight]);
+  new Int32Array(buf, p + specOff, 20).set([i0, j0, W, D, o.cliffSpan, o.roadClear, area.i0, area.j0, area.i1, area.j1,
+    pa.i, pa.j, pa.dir, pb.i, pb.j, o.run, o.cut, o.noDir ? 1 : 0, o.near, o.tunnels ? 1 : 0]);
+  new Float64Array(buf, p + specOff + 80, 9).set([o.lakeBank, o.maxExpanded, o.slope, o.turn, o.earth, o.hWeight, o.bridge, o.tunnel, o.portal]);
   const n = ex.grid_route(handle, mode, sOff, settlements.length, hOff, homes.length, specOff);
   if (mode === 1) return n === 1;
   if (n < 0) return null;
-  const a = new Int32Array(ex.memory.buffer, ex.path_ptr(), n * 2), path = new Array(n);
-  for (let k = 0; k < n; k++) { const cell = a[2 * k]; path[k] = { i: Math.floor(cell / D) + i0, j: (cell % D) + j0, level: a[2 * k + 1] }; }
+  const a = new Int32Array(ex.memory.buffer, ex.path_ptr(), n * 3), path = new Array(n);
+  for (let k = 0; k < n; k++) { const cell = a[3 * k]; path[k] = { i: Math.floor(cell / D) + i0, j: (cell % D) + j0, level: a[3 * k + 1], kind: a[3 * k + 2] }; }
   return path;
 }
 
 /** A road for the view's grading in Rust (settlements.js addRoad). @param {number} handle */
 export function wasmRoadAdd(handle, link) {
-  const P = link.path, p = ex.scratch(P.length * 12);
-  const a = new Int32Array(ex.memory.buffer, p, P.length * 3);
-  P.forEach((c, k) => { a[3 * k] = c.i; a[3 * k + 1] = c.j; a[3 * k + 2] = c.level; });
+  const P = link.path, p = ex.scratch(P.length * 16);
+  const a = new Int32Array(ex.memory.buffer, p, P.length * 4);
+  P.forEach((c, k) => { a[4 * k] = c.i; a[4 * k + 1] = c.j; a[4 * k + 2] = c.level; a[4 * k + 3] = c.kind ?? 0; });
   ex.road_add(handle, P.length, link.pa.dir, link.pb.dir);
 }
 
@@ -169,9 +169,10 @@ export function wasmRoadCorners(handle, i, j) {
   const o = new Float64Array(ex.memory.buffer, ex.out_ptr(), 4);
   return /** @type {[number, number, number, number]} */ ([o[0], o[1], o[2], o[3]]);
 }
-export function wasmRoadsIn(handle, i, j, w, d) {
-  const n = ex.roads_in(handle, i, j, w, d), v = new Int32Array(ex.memory.buffer, ex.path_ptr(), n * 4), out = new Array(n);
-  for (let k = 0; k < n; k++) out[k] = { i: v[4 * k], j: v[4 * k + 1], mask: v[4 * k + 2], level: v[4 * k + 3] };
+/** all: the cells under the ground (tunnels) too, not only the surface layer (settlements.js roadsIn). */
+export function wasmRoadsIn(handle, i, j, w, d, all = false) {
+  const n = ex.roads_in(handle, i, j, w, d, all ? 1 : 0), v = new Int32Array(ex.memory.buffer, ex.path_ptr(), n * 5), out = new Array(n);
+  for (let k = 0; k < n; k++) out[k] = { i: v[5 * k], j: v[5 * k + 1], mask: v[5 * k + 2], level: v[5 * k + 3], kind: v[5 * k + 4] };
   return out;
 }
 
@@ -269,16 +270,16 @@ export const wasmRescue = (handle, rx, rz) => ex.world_rescue(handle, rx, rz);
 /** A link decided elsewhere: null, or its ports' indices and its path. */
 export function wasmAccept(handle, rx, rz, axis, data) {
   if (!data) { ex.world_accept(handle, rx, rz, axis, 0, 0, 0, 0); return; }
-  const P = data.path, p = ex.scratch(Math.max(1, P.length) * 12);
-  const a = new Int32Array(ex.memory.buffer, p, P.length * 3);
-  P.forEach((c, k) => { a[3 * k] = c.i; a[3 * k + 1] = c.j; a[3 * k + 2] = c.level; });
+  const P = data.path, p = ex.scratch(Math.max(1, P.length) * 16);
+  const a = new Int32Array(ex.memory.buffer, p, P.length * 4);
+  P.forEach((c, k) => { a[4 * k] = c.i; a[4 * k + 1] = c.j; a[4 * k + 2] = c.level; a[4 * k + 3] = c.kind ?? 0; });
   ex.world_accept(handle, rx, rz, axis, 1, data.pa, data.pb, P.length);
 }
 
 /**
  * The links Rust decided since the last call.
  * @returns {{ rx: number, rz: number, axis: number, flag: boolean, a?: number[], b?: number[], pa?: number, pb?: number,
- *   path?: { i: number, j: number, level: number }[] }[]}
+ *   path?: { i: number, j: number, level: number, kind: number }[] }[]}
  */
 export function wasmDrain(handle) {
   const n = ex.world_drain(handle);
@@ -292,8 +293,8 @@ export function wasmDrain(handle) {
       const len = v[k + 7];
       e.a = [v[k + 1], v[k + 2]]; e.b = [v[k + 3], v[k + 4]]; e.pa = v[k + 5]; e.pb = v[k + 6];
       e.path = new Array(len);
-      for (let q = 0; q < len; q++) e.path[q] = { i: v[k + 8 + 3 * q], j: v[k + 9 + 3 * q], level: v[k + 10 + 3 * q] };
-      k += 8 + 3 * len;
+      for (let q = 0; q < len; q++) e.path[q] = { i: v[k + 8 + 4 * q], j: v[k + 9 + 4 * q], level: v[k + 10 + 4 * q], kind: v[k + 11 + 4 * q] };
+      k += 8 + 4 * len;
     } else k += 8;
     out.push(e);
   }

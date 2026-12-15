@@ -19,8 +19,9 @@
     #seed { width: 110px; }
     button { background: #2a3746; color: #e8edf2; border: 1px solid #44566b; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
     button:hover { background: #34465a; }
-    #stats div, #info div { display: flex; justify-content: space-between; gap: 8px; }
-    #stats span:last-child, #info span:last-child { font-variant-numeric: tabular-nums; }
+    #stats div, #info div, #tunnelStats .sum div { display: flex; justify-content: space-between; gap: 8px; }
+    #stats span:last-child, #info span:last-child, #tunnelStats .sum span:last-child { font-variant-numeric: tabular-nums; }
+    #tunnelStats .tunnel:hover b { color: #9fd0ff; }
     #mapbox { position: fixed; right: 8px; bottom: 8px; background: #11161ddd; padding: 6px; border-radius: 6px; }
     #mapbox.big { right: 8px; top: 8px; }
     #map { display: block; width: 360px; height: 360px; cursor: crosshair; image-rendering: pixelated; }
@@ -55,6 +56,10 @@
     <div id="saveMsg" class="note"></div>
     <h2>Mérések (a térkép területén)</h2>
     <div id="stats"></div>
+    <h2>Alagút (terv 4.6)</h2>
+    <div class="row"><label for="tunnels">Alagút</label><input id="tunnels" type="checkbox" title="Az útkeresés a hegyek alatt egyenes, vízszintes alagutat áshat (cfg.tunnels; ROAD_COSTS.tunnel cellánként, ROAD_COSTS.portal alagutanként). Kikapcsolva a térkép útjai a régiek."><span class="note" id="tunnelsNote"></span></div>
+    <div class="note">Az alagutak, és ahol még nyerne egy: a települések közötti utak a kerülő és az emelkedés A*-költsége szerint (kattintásra oda ugrik a kamera).</div>
+    <div id="tunnelStats"></div>
     <h2>Kijelölt pont</h2>
     <div class="row"><label for="probeSlug">Építés-próba</label><select id="probeSlug" title="Kattintásra ez az épület kerül a kijelölt cellára (a talp közepe): építhető-e, mi az alapszint, mennyi a földmunka, az ára és a CO₂-pontja (terv 4.3)"></select></div>
     <div class="row"><label for="probeRot">Forgatás</label><select id="probeRot"><option value="0">0°</option><option value="1">90°</option></select>
