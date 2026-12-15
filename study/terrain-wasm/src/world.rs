@@ -164,7 +164,7 @@ pub struct Sm {
     models: Vec<Model>,
     pub homes: Vec<(i64, i64)>,
     /// the playing area in cells: i0, j0, i1, j1
-    area: [i64; 4],
+    pub area: [i64; 4],
     regions: HashMap<(i64, i64), Option<usize>>,
     pub sets: Vec<Settlement>,
     blocks: HashMap<(i64, i64), (Vec<i16>, bool)>,

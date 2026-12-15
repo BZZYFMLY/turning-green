@@ -9,6 +9,7 @@ import { CELL } from './terrain.js';
 import { buildProbe } from './buildProbe.js';
 import { START_BUILDINGS } from './settlements.js';
 import { hash3 } from './noise.js';
+import { wasmIndustryNew, wasmIndustryNextRoad, wasmIndustryLinkHome } from './wasm.js';
 
 /** The industrial buildings with a road (spec "Ipari utak"), the big ones first (they need the most room). */
 export const INDUSTRY = ['coal-mine', 'uranium-mine', 'loading-warehouse', 'oil-refinery', 'nuclear-plant', 'power-station',
@@ -26,8 +27,48 @@ const TURN = 2;
  * @typedef {{ path: { i: number, j: number, level: number }[], pa: { i: number, j: number, dir: number }, pb: { i: number, j: number, dir: number }, industrial: true }} Link
  */
 
-/** @param {import('./world.js').World} w */
+/**
+ * The industry of a world: in Rust on the Rust engine (terrain-wasm/src/industry.rs, the same buildings and roads;
+ * createIndustryJs is its reference, npm run check compares them).
+ * @param {import('./world.js').World} w
+ */
 export function createIndustry(w) {
+  if (!(w.engine === 'wasm' && /** @type {any} */ (w.fields)?.rust)) return createIndustryJs(w);
+  const h = /** @type {any} */ (w).wasmHandle;
+  const port = (slug) => footprints.ports[slug]?.[0]?.x ?? 0;
+  const slugs = [...START_BUILDINGS.map((b) => b.slug), ...INDUSTRY];
+  /** @type {Site[]} */
+  const sites = [];
+  // (until place: the start buildings, as createIndustryJs lists them)
+  w.homes.forEach((hm, k) => {
+    for (const b of START_BUILDINGS) {
+      const fp = footprints.models[b.slug], i = Math.floor(hm.x / CELL) + b.di, j = Math.floor(hm.z / CELL) + b.dj;
+      sites.push({ slug: b.slug, i, j, w: fp.w, d: fp.d, home: k, port: { i: Math.floor(((i + fp.w / 2) * CELL + port(b.slug)) / CELL), j: j + fp.d, dir: 2 } });
+    }
+  });
+  const nets = w.homes.map(() => ({ linked: false }));
+  function place() {
+    const starts = START_BUILDINGS.map((b) => { const fp = footprints.models[b.slug]; return [b.di, b.dj, fp.w, fp.d, port(b.slug)]; });
+    const kinds = INDUSTRY.map((slug) => { const fp = footprints.models[slug]; return [fp.w, fp.d, port(slug)]; });
+    const list = wasmIndustryNew(h, starts, kinds, w.buildings.all());
+    sites.length = 0;
+    for (const r of list) {
+      const s = { slug: slugs[r.kind], i: r.i, j: r.j, w: r.w, d: r.d, home: r.home, port: { i: r.pi, j: r.pj, dir: 2 } };
+      sites.push(s);
+      if (r.kind >= START_BUILDINGS.length) w.buildings.add(s.slug, s.i, s.j, s.w, s.d);
+    }
+  }
+  const asLink = (l) => (l ? { ...l, industrial: /** @type {true} */ (true) } : l);
+  const nextRoad = () => asLink(wasmIndustryNextRoad(h));
+  return {
+    sites, nets, place, nextRoad,
+    internalRoads() { const out = []; for (let l = nextRoad(); l !== undefined; l = nextRoad()) if (l) out.push(l); return out; },
+    linkHome(k) { const l = asLink(wasmIndustryLinkHome(h, k)); if (l) nets[k].linked = true; return l; },
+  };
+}
+
+/** The industry in JavaScript: the reference of the Rust one. @param {import('./world.js').World} w */
+export function createIndustryJs(w) {
   /** @type {Site[]} */
   const sites = [];
   /** per home: the cells of its industrial network (ports and roads) and whether it reaches a settlement road */

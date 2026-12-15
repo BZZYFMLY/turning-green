@@ -4,6 +4,7 @@
 //!
 //! The world's data comes from this module (levels with the pads, lakes, rivers, moisture, roads, settlements, homes);
 //! the farm fields and the buildings live in JavaScript (fields.js, buildings.js) and are passed in per chunk.
+use crate::fields::Field;
 use crate::mesh::{biome_ix, forest_class, lake_at, Roads};
 use crate::noise::{fbm, hash3, unit};
 use crate::terrain::{Lake, Terrain, CELL};
@@ -166,27 +167,6 @@ fn pick(list: Table, r: f64) -> u8 {
     list[list.len() - 1].0
 }
 
-/// A farm field (fields.js): middle, direction along the road, size, yaw, crop.
-pub struct Field {
-    pub x: f64,
-    pub z: f64,
-    pub ux: f64,
-    pub uz: f64,
-    pub len: f64,
-    pub wid: f64,
-    pub yaw: f64,
-    pub crop: i64,
-}
-
-impl Field {
-    /// fields.js inside
-    fn inside(&self, x: f64, z: f64, m: f64) -> bool {
-        let dx = x - self.x;
-        let dz = z - self.z;
-        (dx * self.ux + dz * self.uz).abs() <= self.len / 2.0 + m && (-dx * self.uz + dz * self.ux).abs() <= self.wid / 2.0 + m
-    }
-}
-
 /// A building's footprint (buildings.js): i, j, w, d.
 pub type Bld = (i64, i64, i64, i64);
 
@@ -334,6 +314,14 @@ impl Ctx<'_> {
 
 /// vegetation.js scatter: the elements of the chunk (ci, cj), with the farm fields and the buildings over it.
 #[allow(clippy::too_many_arguments)]
+/// vegetation.js classesIn: the classes, the landscape types (cw × cd, row by row) and the corner levels of a cell box.
+#[allow(clippy::too_many_arguments)]
+pub fn classes(t: &mut Terrain, sm: &mut Sm, roads: &Roads, seed: i32, snow: f64, i0: i64, j0: i64, cw: i64, cd: i64, fs: &[Field], blds: &[Bld]) -> (Vec<u8>, Vec<u8>, Vec<i16>) {
+    let mut cx = Ctx { t, sm, roads, seed, snow, buf: Vec::new(), tmp: Vec::new() };
+    let (cls, biome, lv, _) = cx.classes_in(i0, j0, cw, cd, fs, blds);
+    (cls, biome, lv)
+}
+
 pub fn scatter(t: &mut Terrain, sm: &mut Sm, roads: &Roads, seed: i32, snow: f64, ci: i64, cj: i64, fs: &[Field], blds: &[Bld]) -> Out {
     let mut cx = Ctx { t, sm, roads, seed, snow, buf: Vec::new(), tmp: Vec::new() };
     let n = CHUNK as usize;

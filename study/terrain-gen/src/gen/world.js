@@ -6,7 +6,7 @@ import { createTerrain, CELL } from './terrain.js';
 import { SettlementMap, PAD_EDGE } from './settlements.js';
 import { smoothstep } from './noise.js';
 import { CONFIG } from './config.js';
-import { wasmBlock, wasmWorldRaw, wasmShareBlocks } from './wasm.js';
+import { wasmBlock, wasmWorldRaw, wasmShareBlocks, wasmFields } from './wasm.js';
 import { attachSharedLevels } from './sharedLevels.js';
 import { createFields } from './fields.js';
 import { createBuildings } from './buildings.js';
@@ -124,7 +124,8 @@ export function createWorld(seed, cfg = CONFIG, size = 'medium', engine = 'js') 
     /** @type {any} the shared store's description, when the page made one (main.js) */ sharedLevels: null,
     /** @type {any} the farm fields along the roads (fields.js): not buildable, the crops on them */ fields: null,
     /** the buildings standing on the map (buildings.js): built and demolished during the game */ buildings: createBuildings() };
-  world.fields = createFields(world);
+  // the Rust engine: the fields in Rust (fields.rs; fields.js is its reference, npm run check compares them)
+  world.fields = engine === 'wasm' ? wasmFields(t.wasmHandle, cfg.fieldChance ?? 0.85) : createFields(world);
   return world;
 }
 

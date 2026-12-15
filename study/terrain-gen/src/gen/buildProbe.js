@@ -3,6 +3,7 @@
 // numbers only): the game's canPlace will use the same rules (plan 8.).
 import { CELL, CLIFF_LEVELS } from './terrain.js';
 import { overlapsBox } from './fields.js';
+import { wasmBuildProbe } from './wasm.js';
 
 /** $ per earthwork unit (one corner 1 m off the base level, about 25 m³); approved 2026-12-14, BALANCE.earthworkCostPerUnit later */
 export const EARTHWORK_COST = 4;
@@ -37,6 +38,20 @@ export function spanLimit(w, d) {
  * @returns {Probe}
  */
 export function buildProbe(world, i, j, w, d) {
+  // the Rust engine: the probe in Rust (probe.rs; buildProbeJs is its reference, npm run check compares them)
+  if (world.engine === 'wasm' && world.fields?.rust) {
+    const r = wasmBuildProbe(world.wasmHandle, i, j, w, d, world.buildings?.in(i, j, w, d) ?? []);
+    const reasons = [];
+    for (const [bit, text] of /** @type {[number, string][]} */ ([[1, 'a játéktéren kívül'], [2, 'víz'], [4, 'sziklafal'],
+      [8, `túl nagy szintkülönbség: ${r.high - r.low} > ${r.limit}`], [16, 'település'], [32, 'út'], [64, 'épület'], [128, 'mezőgazdasági terület']]))
+      if (r.bits & bit) reasons.push(text);
+    return { i, j, w, d, base: r.base, units: r.units, cost: r.units * EARTHWORK_COST, co2: r.units * EARTHWORK_CO2, low: r.low, high: r.high, limit: r.limit, reasons };
+  }
+  return buildProbeJs(world, i, j, w, d);
+}
+
+/** buildProbe in JavaScript: the reference of the Rust probe. @returns {Probe} */
+export function buildProbeJs(world, i, j, w, d) {
   const W = w + 1, D = d + 1, lv = new Int32Array(W * D);
   let sum = 0, low = Infinity, high = -Infinity, water = false;
   for (let a = 0; a < W; a++) for (let b = 0; b < D; b++) {

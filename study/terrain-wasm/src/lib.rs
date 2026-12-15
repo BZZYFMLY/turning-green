@@ -5,8 +5,11 @@
 //! The interface is plain exported functions on numbers and pointers into the module's memory (no wasm-bindgen; a few
 //! imports from `env`, see world.rs `host`):
 //! terrains are kept in slots by a handle; buffers are owned here and read by JavaScript right after the call.
+pub mod fields;
+pub mod industry;
 pub mod mesh;
 pub mod noise;
+pub mod probe;
 pub mod rivers;
 pub mod route;
 pub mod terrain;
@@ -27,6 +30,8 @@ thread_local! {
     static OUT8: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUT16: RefCell<Vec<i16>> = const { RefCell::new(Vec::new()) };
     static VEG: RefCell<veg::Out> = RefCell::new(veg::Out::default());
+    static INDUSTRY: RefCell<Vec<Option<industry::Industry>>> = const { RefCell::new(Vec::new()) };
+    static FIELDS: RefCell<Vec<Option<fields::Fields>>> = const { RefCell::new(Vec::new()) };
 }
 
 fn with_world<R>(h: u32, f: impl FnOnce(&mut Terrain, &mut world::Sm) -> R) -> R {
@@ -588,24 +593,12 @@ pub extern "C" fn veg_variant_count() -> u32 {
 /// veg_lv (33 × 33 i16).
 #[no_mangle]
 pub extern "C" fn veg_scatter(h: u32, ci: i32, cj: i32, snow_line: f64) -> u32 {
-    let (fs, blds) = SCRATCH.with(|s| {
-        let s = s.borrow();
-        // SAFETY: JavaScript wrote the counts and the records as f64 at the start of the scratch buffer
-        let head = unsafe { std::slice::from_raw_parts(s.as_ptr() as *const f64, 2) };
-        let (nf, nb) = (head[0] as usize, head[1] as usize);
-        let a = unsafe { std::slice::from_raw_parts(s.as_ptr() as *const f64, 2 + nf * 8 + nb * 4) };
-        let fs: Vec<veg::Field> = a[2..2 + nf * 8].chunks_exact(8)
-            .map(|c| veg::Field { x: c[0], z: c[1], ux: c[2], uz: c[3], len: c[4], wid: c[5], yaw: c[6], crop: c[7] as i64 })
-            .collect();
-        let blds: Vec<veg::Bld> = a[2 + nf * 8..].chunks_exact(4).map(|c| (c[0] as i64, c[1] as i64, c[2] as i64, c[3] as i64)).collect();
-        (fs, blds)
-    });
-    let out = ROADS.with(|r| {
-        let r = r.borrow();
-        with_world(h, |t, sm| {
-            let seed = t.seed;
-            veg::scatter(t, sm, &r[h as usize], seed, snow_line, ci as i64, cj as i64, &fs, &blds)
-        })
+    let blds = scratch_blds();
+    let out = with_fields(h, |src, fs| {
+        let c = veg::CHUNK as f64 * terrain::CELL;
+        let list = fs.fields_in(src, ci as f64 * c, cj as f64 * c, (ci + 1) as f64 * c, (cj + 1) as f64 * c);
+        let seed = src.t.seed;
+        veg::scatter(src.t, src.sm, src.roads, seed, snow_line, ci as i64, cj as i64, &list, &blds)
     });
     let n = out.v.len() as u32;
     VEG.with(|v| {
@@ -631,4 +624,190 @@ pub extern "C" fn veg_p() -> *const f32 {
 #[no_mangle]
 pub extern "C" fn veg_lv() -> *const i16 {
     VEG.with(|v| v.borrow().lv.as_ptr())
+}
+
+/// The fields of a world and the world's data they read (fields.rs).
+fn with_fields<R>(h: u32, f: impl FnOnce(&mut fields::Src, &mut fields::Fields) -> R) -> R {
+    ROADS.with(|r| {
+        let r = r.borrow();
+        FIELDS.with(|fl| {
+            let mut fl = fl.borrow_mut();
+            let fs = fl[h as usize].as_mut().expect("fields_init first");
+            with_world(h, |t, sm| {
+                let mut src = fields::Src { t, sm, roads: &r[h as usize], buf: Vec::new(), tmp: Vec::new() };
+                f(&mut src, fs)
+            })
+        })
+    })
+}
+
+/// The farm fields of a world (fields.js createFields): after world_init, with the config's fieldChance.
+#[no_mangle]
+pub extern "C" fn fields_init(h: u32, chance: f64) {
+    let seed = with_terrain(h, |t| t.seed);
+    FIELDS.with(|fl| {
+        let mut fl = fl.borrow_mut();
+        while fl.len() <= h as usize {
+            fl.push(None);
+        }
+        fl[h as usize] = Some(fields::Fields::new(seed, chance));
+    });
+}
+
+/// fields.js fieldsIn: the number of fields; 9 f64 each in out_ptr(): x, z, ux, uz, len, wid, yaw, crop, pri.
+#[no_mangle]
+pub extern "C" fn fields_in(h: u32, x0: f64, z0: f64, x1: f64, z1: f64) -> u32 {
+    let list = with_fields(h, |src, fs| fs.fields_in(src, x0, z0, x1, z1));
+    OUT.with(|o| {
+        let mut o = o.borrow_mut();
+        o.clear();
+        for f in &list {
+            o.extend_from_slice(&[f.x, f.z, f.ux, f.uz, f.len, f.wid, f.yaw, f.crop as f64, f.pri]);
+        }
+    });
+    list.len() as u32
+}
+
+/// fields.js invalidate
+#[no_mangle]
+pub extern "C" fn fields_invalidate(h: u32, i0: i32, j0: i32, i1: i32, j1: i32) {
+    FIELDS.with(|fl| {
+        if let Some(Some(fs)) = fl.borrow_mut().get_mut(h as usize) {
+            fs.invalidate(i0 as i64, j0 as i64, i1 as i64, j1 as i64);
+        }
+    });
+}
+
+/// The buildings of a box, from JavaScript (buildings.js): in the scratch buffer, their number and i, j, w, d as f64.
+fn scratch_blds() -> Vec<veg::Bld> {
+    SCRATCH.with(|s| {
+        let s = s.borrow();
+        // SAFETY: JavaScript wrote the count and the records as f64 at the start of the scratch buffer
+        let nb = unsafe { *(s.as_ptr() as *const f64) } as usize;
+        let a = unsafe { std::slice::from_raw_parts(s.as_ptr() as *const f64, 1 + nb * 4) };
+        a[1..].chunks_exact(4).map(|c| (c[0] as i64, c[1] as i64, c[2] as i64, c[3] as i64)).collect()
+    })
+}
+
+/// vegetation.js classesIn of a cell box (its buildings in the scratch buffer): the classes then the landscape types
+/// (cw × cd u8 each) at veg_v(), the corner levels at veg_lv().
+#[no_mangle]
+pub extern "C" fn veg_classes(h: u32, i0: i32, j0: i32, cw: i32, cd: i32, snow_line: f64) -> *const u8 {
+    let blds = scratch_blds();
+    let (i0, j0, cw, cd) = (i0 as i64, j0 as i64, cw as i64, cd as i64);
+    let (cls, biome, lv) = with_fields(h, |src, fs| {
+        let c = terrain::CELL;
+        let list = fs.fields_in(src, i0 as f64 * c, j0 as f64 * c, (i0 + cw) as f64 * c, (j0 + cd) as f64 * c);
+        let seed = src.t.seed;
+        veg::classes(src.t, src.sm, src.roads, seed, snow_line, i0, j0, cw, cd, &list, &blds)
+    });
+    VEG.with(|v| {
+        let mut v = v.borrow_mut();
+        v.v.clear();
+        v.v.extend_from_slice(&cls);
+        v.v.extend_from_slice(&biome);
+        v.lv = lv;
+        v.v.as_ptr()
+    })
+}
+
+/// buildProbe.js buildProbe (the buildings standing in the scratch buffer, as for veg_classes): in out_ptr() as f64
+/// base, units, low, high, limit and the reasons (probe.rs bits).
+#[no_mangle]
+pub extern "C" fn build_probe(h: u32, i: i32, j: i32, w: i32, d: i32) -> *const f64 {
+    let blds = scratch_blds();
+    let p = with_fields(h, |src, fs| probe::probe(src, fs, &blds, i as i64, j as i64, w as i64, d as i64));
+    OUT.with(|o| {
+        let mut o = o.borrow_mut();
+        o.clear();
+        o.extend_from_slice(&[p.base as f64, p.units as f64, p.low as f64, p.high as f64, p.limit as f64, p.reasons as f64]);
+        o.as_ptr()
+    })
+}
+
+/// The industrial buildings of a world (industry.rs; industry.js createIndustry and place). In the scratch buffer as
+/// f64: the number of start kinds and di, dj, w, d, port x each; the number of industrial kinds and w, d, port x each;
+/// the number of buildings standing and i, j, w, d each. Returns the number of sites; 8 f64 each in out_ptr(): kind
+/// (the start kinds first), i, j, w, d, home, port i, port j.
+#[no_mangle]
+pub extern "C" fn industry_new(h: u32) -> u32 {
+    let (starts, kinds, blds) = SCRATCH.with(|s| {
+        let s = s.borrow();
+        let mut k = 0;
+        let mut next = || {
+            let v = f64::from_bits(s[k]);
+            k += 1;
+            v
+        };
+        let ns = next() as usize;
+        let starts: Vec<(i64, i64, industry::Kind)> = (0..ns).map(|_| {
+            let (di, dj, w, d, px) = (next() as i64, next() as i64, next() as i64, next() as i64, next());
+            (di, dj, industry::Kind { w, d, px })
+        }).collect();
+        let nk = next() as usize;
+        let kinds: Vec<industry::Kind> = (0..nk).map(|_| industry::Kind { w: next() as i64, d: next() as i64, px: next() }).collect();
+        let nb = next() as usize;
+        let blds: Vec<veg::Bld> = (0..nb).map(|_| (next() as i64, next() as i64, next() as i64, next() as i64)).collect();
+        (starts, kinds, blds)
+    });
+    let ind = with_fields(h, |src, fs| {
+        let seed = src.t.seed;
+        let mut ind = industry::Industry::new(src, seed, &starts, blds);
+        ind.place(src, fs, &kinds, starts.len());
+        ind
+    });
+    let n = ind.sites.len() as u32;
+    OUT.with(|o| {
+        let mut o = o.borrow_mut();
+        o.clear();
+        for st in &ind.sites {
+            o.extend_from_slice(&[st.kind as f64, st.i as f64, st.j as f64, st.w as f64, st.d as f64, st.home as f64, st.port.i as f64, st.port.j as f64]);
+        }
+    });
+    INDUSTRY.with(|v| {
+        let mut v = v.borrow_mut();
+        while v.len() <= h as usize {
+            v.push(None);
+        }
+        v[h as usize] = Some(ind);
+    });
+    n
+}
+
+/// A road for JavaScript: its length; in out_ptr() the ports (i, j, dir each) and i, j, level per cell.
+fn put_link(l: &Option<industry::Link>) -> i32 {
+    let Some(l) = l else { return 0 };
+    OUT.with(|o| {
+        let mut o = o.borrow_mut();
+        o.clear();
+        o.extend_from_slice(&[l.pa.i as f64, l.pa.j as f64, l.pa.dir as f64, l.pb.i as f64, l.pb.j as f64, l.pb.dir as f64]);
+        for c in &l.path {
+            o.extend_from_slice(&[c.0 as f64, c.1 as f64, c.2 as f64]);
+        }
+    });
+    l.path.len() as i32
+}
+
+fn with_industry<R>(h: u32, f: impl FnOnce(&mut fields::Src, &mut industry::Industry) -> R) -> R {
+    INDUSTRY.with(|v| {
+        let mut v = v.borrow_mut();
+        let ind = v[h as usize].as_mut().expect("industry_new first");
+        with_fields(h, |src, _| f(src, ind))
+    })
+}
+
+/// industry.js nextRoad: -1 when every building has had its turn, 0 no road, else the road (put_link).
+#[no_mangle]
+pub extern "C" fn industry_next_road(h: u32) -> i32 {
+    match with_industry(h, |src, ind| ind.next_road(src)) {
+        Err(()) => -1,
+        Ok(l) => put_link(&l),
+    }
+}
+
+/// industry.js linkHome: 0 no road (yet), else the road (put_link).
+#[no_mangle]
+pub extern "C" fn industry_link_home(h: u32, k: u32) -> i32 {
+    let l = with_industry(h, |src, ind| ind.link_home(src, k as usize));
+    put_link(&l)
 }

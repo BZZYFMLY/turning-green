@@ -311,13 +311,12 @@ export const wasmVegVariants = () => (ex && ex.veg_variant_count ? ex.veg_varian
  * JavaScript). The arrays are copies (the module's memory is reused by the next call).
  * @returns {{ v: Uint8Array, p: Float32Array, n: number, cls: Uint8Array, meadow: Uint8Array, lv: Int16Array }}
  */
-export function wasmVegScatter(handle, ci, cj, snowLine, fields, blds, chunk) {
-  const nf = fields.length, nb = blds.length;
-  const p0 = ex.scratch((2 + nf * 8 + nb * 4) * 8);
-  const a = new Float64Array(ex.memory.buffer, p0, 2 + nf * 8 + nb * 4);
-  a[0] = nf; a[1] = nb;
-  let k = 2;
-  for (const f of fields) { a[k++] = f.x; a[k++] = f.z; a[k++] = f.ux; a[k++] = f.uz; a[k++] = f.len; a[k++] = f.wid; a[k++] = f.yaw; a[k++] = f.crop; }
+export function wasmVegScatter(handle, ci, cj, snowLine, blds, chunk) {
+  // the chunk's farm fields come from Rust (fields.rs), its buildings from here (buildings.js)
+  const nb = blds.length, p0 = ex.scratch((1 + nb * 4) * 8);
+  const a = new Float64Array(ex.memory.buffer, p0, 1 + nb * 4);
+  a[0] = nb;
+  let k = 1;
   for (const b of blds) { a[k++] = b.i; a[k++] = b.j; a[k++] = b.w; a[k++] = b.d; }
   const n = ex.veg_scatter(handle, ci, cj, snowLine), cc = chunk * chunk;
   const v8 = new Uint8Array(ex.memory.buffer, ex.veg_v(), n + 2 * cc);
@@ -327,3 +326,69 @@ export function wasmVegScatter(handle, ci, cj, snowLine, fields, blds, chunk) {
     lv: new Int16Array(ex.memory.buffer, ex.veg_lv(), (chunk + 1) * (chunk + 1)).slice(),
   };
 }
+
+/** The farm fields of a Rust world (fields.rs, the same as fields.js createFields): after the world's init. */
+export function wasmFields(handle, chance) {
+  ex.fields_init(handle, chance);
+  return {
+    /** @returns {import('./fields.js').Field[]} */
+    fieldsIn(x0, z0, x1, z1) {
+      const n = ex.fields_in(handle, x0, z0, x1, z1), a = new Float64Array(ex.memory.buffer, ex.out_ptr(), n * 9), out = [];
+      for (let k = 0; k < n; k++) {
+        const q = k * 9;
+        out.push({ id: `${Math.round(a[q])},${Math.round(a[q + 1])}`, x: a[q], z: a[q + 1], ux: a[q + 2], uz: a[q + 3], len: a[q + 4], wid: a[q + 5], yaw: a[q + 6], crop: a[q + 7], pri: a[q + 8] });
+      }
+      return out;
+    },
+    invalidate(i0, j0, i1, j1) { ex.fields_invalidate(handle, i0, j0, i1, j1); },
+    TILE: 450,
+    rust: true,
+  };
+}
+
+/** vegetation.js classesIn of a Rust world (veg.rs classes): the classes, the landscape types, the corner levels. */
+export function wasmVegClasses(handle, i0, j0, cw, cd, snowLine, blds) {
+  const nb = blds.length, a = new Float64Array(ex.memory.buffer, ex.scratch((1 + nb * 4) * 8), 1 + nb * 4);
+  a[0] = nb;
+  let k = 1;
+  for (const b of blds) { a[k++] = b.i; a[k++] = b.j; a[k++] = b.w; a[k++] = b.d; }
+  const p = ex.veg_classes(handle, i0, j0, cw, cd, snowLine), n = cw * cd;
+  const v8 = new Uint8Array(ex.memory.buffer, p, 2 * n);
+  return { cls: v8.slice(0, n), biome: v8.slice(n), lv: new Int16Array(ex.memory.buffer, ex.veg_lv(), (cw + 1) * (cd + 1)).slice() };
+}
+
+/** buildProbe.js buildProbe of a Rust world (probe.rs): base, units, low, high, limit and the reason bits. */
+export function wasmBuildProbe(handle, i, j, w, d, blds) {
+  const nb = blds.length, a = new Float64Array(ex.memory.buffer, ex.scratch((1 + nb * 4) * 8), 1 + nb * 4);
+  a[0] = nb;
+  let k = 1;
+  for (const b of blds) { a[k++] = b.i; a[k++] = b.j; a[k++] = b.w; a[k++] = b.d; }
+  const r = new Float64Array(ex.memory.buffer, ex.build_probe(handle, i, j, w, d), 6);
+  return { base: r[0], units: r[1], low: r[2], high: r[3], limit: r[4], bits: r[5] };
+}
+
+/** The industrial buildings of a Rust world (industry.rs): the start kinds [di, dj, w, d, port x], the industrial
+ *  kinds [w, d, port x], the buildings standing; the placed sites (the start buildings first). */
+export function wasmIndustryNew(handle, starts, kinds, blds) {
+  const vals = [starts.length, ...starts.flat(), kinds.length, ...kinds.flat(), blds.length, ...blds.flatMap((b) => [b.i, b.j, b.w, b.d])];
+  new Float64Array(ex.memory.buffer, ex.scratch(vals.length * 8), vals.length).set(vals);
+  const n = ex.industry_new(handle), a = new Float64Array(ex.memory.buffer, ex.out_ptr(), n * 8), out = [];
+  for (let k = 0; k < n; k++) { const q = k * 8; out.push({ kind: a[q], i: a[q + 1], j: a[q + 2], w: a[q + 3], d: a[q + 4], home: a[q + 5], pi: a[q + 6], pj: a[q + 7] }); }
+  return out;
+}
+
+/** A road from Rust (industry.rs): its ports and cells. */
+function industryLink(n) {
+  if (n <= 0) return null;
+  const a = new Float64Array(ex.memory.buffer, ex.out_ptr(), 6 + n * 3), path = [];
+  for (let k = 0; k < n; k++) path.push({ i: a[6 + 3 * k], j: a[7 + 3 * k], level: a[8 + 3 * k] });
+  return { path, pa: { i: a[0], j: a[1], dir: a[2] }, pb: { i: a[3], j: a[4], dir: a[5] } };
+}
+
+/** industry.js nextRoad of a Rust world: undefined when done, null for no road. */
+export function wasmIndustryNextRoad(handle) {
+  const n = ex.industry_next_road(handle);
+  return n < 0 ? undefined : industryLink(n);
+}
+
+export function wasmIndustryLinkHome(handle, k) { return industryLink(ex.industry_link_home(handle, k)); }

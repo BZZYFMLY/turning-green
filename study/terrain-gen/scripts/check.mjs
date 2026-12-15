@@ -8,17 +8,19 @@ import { createWorld } from '../src/gen/world.js';
 import { initWasmSync, wasmRoadAdd } from '../src/gen/wasm.js';
 import { buildNodeArrays } from '../src/meshBuild.js';
 import { computeTileArrays } from '../src/mapTile.js';
-import { LAKE_BANK, BRIDGE_CLEAR, RAMP_MAX } from '../src/gen/settlements.js';
+import { LAKE_BANK, BRIDGE_CLEAR, RAMP_MAX, START_BUILDINGS } from '../src/gen/settlements.js';
+import { createIndustry, createIndustryJs } from '../src/gen/industry.js';
+import { createBuildings } from '../src/gen/buildings.js';
 import { CONFIG } from '../src/gen/config.js';
 import { MAPGEN } from '../../../game/src/config/mapgen.js';
-import { buildProbe } from '../src/gen/buildProbe.js';
+import { buildProbe, buildProbeJs } from '../src/gen/buildProbe.js';
 import { createVegetation, VEG_VARIANTS, CHUNK } from '../src/gen/vegetation.js';
 import { bounds as fieldBounds, inside as inField, overlapsBox, overlapsField } from '../src/gen/fields.js';
 
 const SEEDS = Number(process.argv[2]) || 100;
 const ROAD_SEEDS = Math.min(SEEDS, 20);
 const WASM_ROAD_SEEDS = Math.min(SEEDS, 5);
-let fieldCount = 0;
+let fieldCount = 0, industryCount = 0;
 let jsRouteMs = 0, wasmRouteMs = 0, meshCompared = 0, tilesCompared = 0, wasmCompared = 0;
 let vegItems = 0, vegTrees = 0, vegChunks = 0;
 // the Rust engine (src/wasm/terrain.wasm, built from study/terrain-wasm by npm run build:wasm)
@@ -292,6 +294,34 @@ for (let s = 1; s <= SEEDS; s++) {
       const after = vb.scatter(ci, cj);
       if (after.n !== before.n || after.p.some((v, k) => v !== before.p[k])) fail(s, 'the vegetation does not come back after a demolition');
     }
+    // 5e. the rest of the generation in Rust: the vegetation classes of single cells and boxes (veg.rs classes), the
+    //     build probe (probe.rs) and the industry (industry.rs: buildings around every home, their roads) give the
+    //     same as the JavaScript (the JS engine's world against the Rust engine's)
+    {
+      const cj = createVegetation(w), cw = createVegetation(ww), h0 = w.homes[0];
+      let bad = 0;
+      for (let a = -150; a < 150 && !bad; a += 7) for (let b = -150; b < 150; b += 7) {
+        const A = cj.classesIn(h0.i + a, h0.j + b, 1, 1), B = cw.classesIn(h0.i + a, h0.j + b, 1, 1);
+        if (A.cls[0] !== B.cls[0] || A.biome[0] !== B.biome[0]) { fail(s, `the Rust classes differ at ${h0.i + a},${h0.j + b}`); bad++; break; }
+      }
+      for (let a = -150; a < 150 && !bad; a += 9) for (let b = -150; b < 150; b += 11) {
+        const i = h0.i + a, j = h0.j + b, bw = 1 + ((a + b) & 7), bd = 1 + ((a * 3) & 7);
+        if (JSON.stringify(buildProbeJs(w, i, j, bw, bd)) !== JSON.stringify(buildProbe(ww, i, j, bw, bd))) { fail(s, `the Rust build probe differs at ${i},${j} (${bw} × ${bd})`); bad++; break; }
+      }
+      const industry = (world, make) => {
+        const v = { ...world, buildings: createBuildings() };
+        for (const h of v.homes) for (const b of START_BUILDINGS) v.buildings.add(b.slug, h.i + b.di, h.j + b.dj, b.w, b.d);
+        const ind = make(v), roads = [];
+        ind.place();
+        for (let l = ind.nextRoad(); l !== undefined; l = ind.nextRoad()) if (l) roads.push(l);
+        v.homes.forEach((_, k) => { const l = ind.linkHome(k); if (l) roads.push(l); });
+        return { ind, sig: JSON.stringify([ind.sites.map((t) => [t.slug, t.i, t.j, t.port.i, t.port.j]), roads.map((l) => [l.pa.i, l.pa.j, l.pa.dir, l.pb.i, l.pb.j, l.pb.dir, l.path])]) };
+      };
+      const ij = industry(w, createIndustryJs), iw = industry(ww, createIndustry);
+      if (ij.sig !== iw.sig) fail(s, 'the Rust industry places other buildings or lays other roads');
+      if (ij.ind.sites.length !== w.homes.length * 13) fail(s, `only ${ij.ind.sites.length} industrial buildings around ${w.homes.length} homes`);
+      industryCount += iw.ind.sites.length;
+    }
     // 5d. vegetation (4.4): the Rust engine scatters the same elements; none on a road (or next to it), in a
     //     settlement, in the water or on a cliff
     const vj = createVegetation(w), vw = createVegetation(ww);
@@ -366,7 +396,7 @@ if (hashes !== again) failures.push('two generations of the same seed differ');
 console.log(`terrain-gen check: ${SEEDS} seeds (tiny, small, large: ${OTHER_SIZE_SEEDS}) in ${(ms / 1000).toFixed(1)} s, cliff threshold ${CLIFF_LEVELS} levels`);
 console.log(`lakes in the playing areas ${lakeCount}, rivers reaching them ${riverCount} (${riverKm.toFixed(0)} km)`);
 console.log(`settlements ${settlementCount} (without road ${unlinked}, unreachable islands ${isolated}), road cells ${roadCount}, bridges ${bridgeCount} (${bridgeCells} cells), links not found ${roadFails}, routing ${(routeMs / 1000).toFixed(1)} s`);
-console.log(`Vegetation: ${vegChunks} chunks, ${vegItems} elements (${vegTrees} trees), JS = Rust; farm fields ${fieldCount}`);
+console.log(`Vegetation: ${vegChunks} chunks, ${vegItems} elements (${vegTrees} trees), JS = Rust; farm fields ${fieldCount}; industrial buildings ${industryCount} (classes, build probe, industry: JS = Rust)`);
 console.log(`Rust engine: ${wasmCompared} heights, ${meshCompared} view nodes, ${tilesCompared} map tiles compared; roads of ${WASM_ROAD_SEEDS} seeds: JS ${(jsRouteMs / 1000).toFixed(1)} s, Rust ${(wasmRouteMs / 1000).toFixed(1)} s`);
 console.log(`level hashes  ${hashes}`);
 if (failures.length) {

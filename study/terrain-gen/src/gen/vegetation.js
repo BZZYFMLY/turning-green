@@ -11,7 +11,7 @@ import { CELL, CLIFF_LEVELS } from './terrain.js';
 import { BIOMES, biomeOf } from './biome.js';
 import { fbm, hash3, unit } from './noise.js';
 import { createFields, inside as inField } from './fields.js';
-import { wasmVegScatter, wasmVegVariants } from './wasm.js';
+import { wasmVegScatter, wasmVegVariants, wasmVegClasses } from './wasm.js';
 
 export const VEG_CLASSES = /** @type {const} */ (['none', 'scrub', 'sparse', 'forest', 'denseForest']);
 /** cells: around every home a meadow (the start is free to build on, as today) */
@@ -189,8 +189,14 @@ export function createVegetation(w) {
     return { cls, biome, lv };
   }
 
+  // the Rust engine: the classes in Rust too (veg.rs classes; this function is its reference, npm run check compares)
+  const classesJs = classesIn;
+  const classesRust = w.engine === 'wasm' && wasmVegVariants() === VEG_VARIANTS.length
+    ? (i0, j0, cw, cd) => wasmVegClasses(w.wasmHandle, i0, j0, cw, cd, snowLine, w.buildings?.in(i0, j0, cw, cd) ?? []) : null;
+  const classes = classesRust ?? classesJs;
+
   /** The vegetation class of one cell (0 none … 4 denseForest), for the simulation. */
-  const vegAt = (i, j) => classesIn(i, j, 1, 1).cls[0];
+  const vegAt = (i, j) => classes(i, j, 1, 1).cls[0];
 
   /**
    * The elements of one chunk: per element its variant, position, yaw and scale. Cells with a road (and their
@@ -369,11 +375,10 @@ export function createVegetation(w) {
   // them); the farm fields and the buildings of the chunk are passed in. scatterJs stays for comparing and measuring.
   const rust = w.engine === 'wasm' && wasmVegVariants() === VEG_VARIANTS.length;
   const scatterRust = (ci, cj) => {
-    const i0 = ci * CHUNK, j0 = cj * CHUNK;
-    const fs = fields.fieldsIn(i0 * CELL, j0 * CELL, (i0 + CHUNK) * CELL, (j0 + CHUNK) * CELL);
-    return wasmVegScatter(w.wasmHandle, ci, cj, snowLine, fs, w.buildings?.in(i0, j0, CHUNK, CHUNK) ?? [], CHUNK);
+    const i0 = ci * CHUNK, j0 = cj * CHUNK;   // (its farm fields: the world's, in Rust)
+    return wasmVegScatter(w.wasmHandle, ci, cj, snowLine, w.buildings?.in(i0, j0, CHUNK, CHUNK) ?? [], CHUNK);
   };
-  return { classesIn, vegAt, scatter: rust ? scatterRust : scatter, scatterJs: scatter, scatterRust: rust ? scatterRust : null, fields };
+  return { classesIn: classes, classesJs, classesRust, vegAt, scatter: rust ? scatterRust : scatter, scatterJs: scatter, scatterRust: rust ? scatterRust : null, fields };
 }
 
 /**
