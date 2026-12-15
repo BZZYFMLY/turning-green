@@ -36,7 +36,12 @@
   <div id="panel">
     <h2>Kamera</h2>
     <div class="row"><label for="viewDist">Látótávolság (m)</label><input id="viewDist" type="range" min="200" max="9000" step="20" value="420"><output id="viewDistOut">420</output></div>
+    <div class="row"><label for="renderPreset">Játék-fokozat</label><select id="renderPreset" title="A játék RENDER DISTANCE állásai"><option value="">egyedi</option><option value="NEAR">közeli (260 m)</option><option value="MEDIUM">közepes (420 m)</option><option value="FAR">távoli (700 m)</option></select></div>
     <div class="row"><label for="fov">Látószög (°)</label><input id="fov" type="range" min="40" max="80" step="1" value="55"><output id="fovOut">55</output></div>
+    <div class="row"><label for="particles">Részecskék</label><select id="particles" title="A játék PARTICLE QUALITY állásai: legfeljebb 0 / 500 / 1500 / 3000 / 4000 részecske"><option>OFF</option><option>LOW</option><option selected>MEDIUM</option><option>HIGH</option><option>ULTRA</option></select></div>
+    <div class="row"><label for="shadows">Árnyékok</label><select id="shadows" title="A játék SHADOWS állásai: nincs / folt az épületek alatt / valódi napárnyék (1024-es árnyéktérkép)"><option>OFF</option><option selected>LOW</option><option>MEDIUM</option></select></div>
+    <div class="row"><label for="gameRenderer">Játék renderere</label><input id="gameRenderer" type="checkbox" checked title="Mint a játékban: 1-es pixelarány, élsimítás nélkül. Kikapcsolva: a képernyő pixelaránya, élsimítással (az élsimítás az oldal újratöltésekor vált)."></div>
+    <div class="row"><span id="fps" class="note"></span></div>
     <h2>Pálya</h2>
     <div class="row"><label for="seed">Seed</label><input id="seed" type="number" value="1"><button id="random" title="Véletlen seed">🎲</button></div>
     <div class="row"><label for="size">Világméret</label><select id="size" title="A kezdőhelyek távolsága; a kamera ennek feléig mehet el a legközelebbi kezdőhelytől">

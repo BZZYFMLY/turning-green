@@ -35,8 +35,10 @@ export class TerrainView {
     this.onPick = onPick;
     // the view distance and the field of view (the panel's sliders; the game's settings: 260 / 420 / 700 m, 40–80°)
     this.viewRadius = 420;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // the game's renderer: no antialiasing, pixel ratio 1 (gfx.js; the panel's "Játék renderere", taken on reload)
+    const gameRenderer = localStorage.getItem('terrain-gen.gameRenderer') !== '0';
+    this.renderer = new THREE.WebGLRenderer({ antialias: !gameRenderer, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(gameRenderer ? 1 : Math.min(devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(SKY);
@@ -50,6 +52,8 @@ export class TerrainView {
     const sun = new THREE.DirectionalLight(0xfff3df, 2.1);
     sun.position.set(-0.6, 1, 0.45);
     this.scene.add(sun);
+    /** (its shadow: gfx.js) */
+    this.sun = sun;
 
     // snow in the shader: above the snow line, on surfaces facing up (the winter slider moves the line down)
     this.snowLine = { value: 650 };
@@ -362,6 +366,7 @@ export class TerrainView {
     g.setIndex(new THREE.BufferAttribute(this.index.slice(), 1));
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, this.material);
+    mesh.receiveShadow = true;   // (the sun's shadow at SHADOWS MEDIUM, gfx.js)
     mesh.position.set(i0 * CELL, 0, j0 * CELL);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();

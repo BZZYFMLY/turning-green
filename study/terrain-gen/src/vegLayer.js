@@ -118,7 +118,8 @@ function carpetMaterial(far) {
 
 const TILE = 128;         // cells: a canopy tile (640 m)
 const BLOCK = 8;          // cells: a canopy block (40 m)
-const BUDGET_MS = 6;      // generation per frame
+const BUDGET_MS = 6;      // generation per frame (a moving camera stays smooth)
+const FILL_MS = 14;       // ... while much is missing near the eye (after a jump or a new world): filled sooner
 
 // ---- dithered fading: a material whose pixels are dropped by distance (fade in over uIn, out over uOut) ----
 const DITHER_VERT_HEAD = 'varying float vVegD;\nvarying vec3 vVegN;\nvarying vec3 vVegW;\n';
@@ -315,11 +316,34 @@ export class VegLayer {
       for (const t of this.tiles.values()) if (t.mesh) { t.mesh.removeFromParent(); t.mesh.geometry.dispose(); }
       this.tiles.clear();
     }
-    this.q = VEG_QUALITY[q];
-    const { near, far, canopy } = this.q;
+    this.level = q;
+    this.applyRanges();
+  }
+
+  /**
+   * The view distance (m, the panel's slider): nothing is scattered or drawn beyond it, where the fog hides everything
+   * anyway (at 1.2 km of trees the GPU drew 9.5 M triangles of them, unseen ones too, and the page went to 15 fps).
+   */
+  setViewDistance(r) {
+    this.viewDistance = r;
+    if (this.level) this.applyRanges();
+  }
+
+  /** The quality level's distances, cut at the view distance. */
+  applyRanges() {
+    const base = VEG_QUALITY[this.level], R = this.viewDistance ?? Infinity;
+    const far = Math.max(FADE + BAND * 2, Math.min(base.far, R));
+    this.q = {
+      ...base, far,
+      near: Math.min(base.near, far * 0.6),
+      bushFar: Math.min(base.bushFar, far),
+      // the canopy tiles only beyond the trees' step and within the view
+      canopy: R > far + FADE ? Math.min(base.canopy, R) : 0,
+    };
+    const { near, canopy } = this.q;
     this.fade[0].uIn.value.set(NONE_IN, 1); this.fade[0].uOut.value.set(near - BAND / 2, BAND);
     this.fade[1].uIn.value.set(near - BAND / 2, BAND); this.fade[1].uOut.value.set(far - FADE, FADE);
-    this.fade[2].uIn.value.set(far - FADE, FADE); this.fade[2].uOut.value.set(canopy - 400, 400);
+    this.fade[2].uIn.value.set(far - FADE, FADE); this.fade[2].uOut.value.set(Math.max(far, canopy - 400), 400);
     this.lastKey = '';
   }
 
@@ -516,10 +540,10 @@ export class VegLayer {
       if (show && (!rec || rec.stale)) jobs.push({ d: Math.max(d, far - FADE), k: 1, cx: x, cz: z });
     }
     jobs.sort((p, q) => p.d - q.d);
-    const t0 = performance.now();
+    const t0 = performance.now(), budget = jobs.length > 12 ? FILL_MS : BUDGET_MS;
     let added = false;
     for (const j of jobs) {
-      if (performance.now() - t0 > BUDGET_MS) break;
+      if (performance.now() - t0 > budget) break;
       if (j.k === 0) { this.chunk(j.cx, j.cz); added = true; } else this.tile(j.cx, j.cz);
     }
     // forget far chunks and tiles

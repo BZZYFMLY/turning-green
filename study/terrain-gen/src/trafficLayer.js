@@ -149,6 +149,8 @@ export class TrafficLayer {
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1);
     this.world = null;
     this.time = 0;
+    /** @type {number[]} the road vehicles drawn this frame, 7 numbers each (draw(): their blob shadows, gfx.js) */
+    this.spots = [];
   }
 
   setWorld(world) {
@@ -679,6 +681,9 @@ export class TrafficLayer {
 
   draw() {
     for (const f of this.fleets.values()) f.begin();
+    // the road vehicles' ground spots for their blob shadows (gfx.js): x, y, z, heading, length, width, fade
+    const spots = this.spots;
+    spots.length = 0;
     for (const v of this.vehicles) {
       if (!v.line) continue;
       // on the slope of the road: the height under the front and the back
@@ -686,6 +691,7 @@ export class TrafficLayer {
       const yf = this.yAt(v.x + v.hx * half, v.z + v.hz * half), yb = this.yAt(v.x - v.hx * half, v.z - v.hz * half);
       const pitch = Math.atan2(yf - yb, 2 * half);
       this.put(v.slug, v.x, (yf + yb) / 2 - ROAD_Y + 0.3, v.z, v.hx, v.hz, v.truck ? -pitch : pitch, v.truck ? Math.PI : 0, v.fade, v);
+      if (this.fleets.has(v.slug)) spots.push(v.x, (yf + yb) / 2 - ROAD_Y + 0.3, v.z, Math.atan2(-v.hx, -v.hz), 2 * HALF_LENGTH(v.slug), v.truck || BUS.has(v.slug) ? 2.6 : 2.0, v.fade);
     }
     for (const v of this.planes) this.put(v.slug, v.x, v.y, v.z, v.hx, v.hz, Math.atan2(v.vy, v.speed), 0, v.fade);
     for (const v of this.ships) this.put(v.slug, v.x, v.y + Math.sin(v.bob * 1.3) * 0.06, v.z, v.hx, v.hz, Math.sin(v.bob * 0.9) * 0.01, 0, v.fade, v);

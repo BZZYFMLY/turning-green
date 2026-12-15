@@ -173,6 +173,18 @@ npm run build
     zooms (12–320 m), Q / E rotate, a right drag tilts and rotates; never below the ground or into a settlement or a
     building. The panel's top: the view distance (200–9000 m; the game's 260 / 420 / 700) and the field of view
     (40–80°, the game's 55), kept in the browser; the terrain, the fog, the far plane and the traffic follow them.
+  - The vegetation ends at the view distance too (the fog hides everything beyond it): at 1.2 km of trees the GPU
+    drew 9.5 M unseen triangles and the page fell to 15 fps, so a jump took over 15 s to fill with trees at 6 ms a
+    frame. Now 14 ms a frame while more than 12 pieces are missing: filled in 1–2 s.
+  - The game's graphics settings under the camera (`gfx.js`, spec/pause-menu.md), to measure the performance as the
+    game would run: the RENDER DISTANCE levels (260 / 420 / 700 m, setting the slider), PARTICLE QUALITY (OFF–ULTRA,
+    0–4000 particles), SHADOWS (OFF; LOW: soft blobs under the buildings and the road vehicles; MEDIUM: a 1024 sun
+    shadow map 220 m wide around the target, from the buildings and the vehicles, not the trees, as in the game,
+    redrawn every frame while vehicles move (drawn every 6th frame, the trucks' shadows jumped after them); the cars,
+    buses and trucks beyond it keep their blobs, as the traffic lives up to 900 m out) and the game's renderer
+    (pixel ratio 1, no antialiasing; off: the screen's ratio, antialiased after a reload). A line shows fps, frame
+    time, draw calls and triangles. Measured (seed 1, Chrome): FAR/OFF/OFF 49 fps, FAR/MEDIUM/ULTRA 42 fps,
+    MEDIUM/LOW/MEDIUM 56 fps, NEAR/OFF/LOW 66 fps.
   - Smoke (`smoke.js`: the game's SmokeSystem): the Smoke_* outlets of the settlements, the start and industrial
     buildings within the view distance, and the exhausts and funnels of the trucks and ships.
   - The vegetation quality is a setting (`vegQuality` in config.js and mapgen.js), saved by MENTÉS.

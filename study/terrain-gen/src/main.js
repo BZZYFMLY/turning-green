@@ -10,6 +10,7 @@ import { VegLayer } from './vegLayer.js';
 import { IndustryLayer } from './industryLayer.js';
 import { TrafficLayer } from './trafficLayer.js';
 import { SmokeLayer } from './smoke.js';
+import { GfxLayer, RENDER_METRES } from './gfx.js';
 import { CONFIG } from './gen/config.js';
 import { biomeOf } from './gen/biome.js';
 import { TerrainView } from './view3d.js';
@@ -70,7 +71,10 @@ const industryLayer = new IndustryLayer(view.scene, (link) => {
 const trafficLayer = new TrafficLayer(view.scene);
 // the smoke of the chimneys, the exhausts and the funnels (the game's SmokeSystem, smoke.js)
 const smokeLayer = new SmokeLayer(view.scene);
-settlementLayer.smoke = smokeLayer; view.smoke = smokeLayer; industryLayer.smoke = smokeLayer; trafficLayer.smoke = smokeLayer.sys;
+// the game's graphics settings (gfx.js): every placed model smokes and casts its shadow by them
+const gfx = new GfxLayer(view, smokeLayer);
+const placed = { track: (o) => { smokeLayer.track(o); gfx.track(o); } };
+settlementLayer.smoke = placed; view.smoke = placed; industryLayer.smoke = placed; trafficLayer.smoke = smokeLayer.sys;
 if (import.meta.env.DEV) /** @type {any} */ (window).__traffic = trafficLayer;
 let lastFrame = performance.now();
 view.onFrame = (target) => {
@@ -80,6 +84,8 @@ view.onFrame = (target) => {
   industryLayer.update(dt);
   trafficLayer.update(dt, target, view.viewRadius);
   smokeLayer.update(dt, view.camera, target, view.viewRadius);
+  gfx.update(target, trafficLayer);
+  fpsMeter(dt);
   vegLayer.update(view.camera.position);
 };
 settlementLayer.onRoad = (i0, j0, i1, j1, link) => { view.addRoads([link], [i0, j0, i1, j1]); vegLayer.invalidate(i0, j0, i1, j1); };
@@ -137,14 +143,44 @@ $('size').addEventListener('change', regenerate);
 $('random').addEventListener('click', () => { $('seed').value = String(Math.floor(Math.random() * 1e6)); regenerate(); });
 $('apply').addEventListener('click', regenerate);
 $('reset').addEventListener('click', () => { cfg = { ...CONFIG }; syncSliders(); regenerate(); });
+// the game's graphics settings (gfx.js), kept in the browser like the game's
+for (const [id, set] of /** @type {[string, (v: string) => void][]} */ ([['particles', (v) => gfx.setParticles(/** @type {any} */ (v))], ['shadows', (v) => gfx.setShadows(/** @type {any} */ (v))]])) {
+  const el = /** @type {HTMLSelectElement} */ ($(id)), stored = localStorage.getItem(`terrain-gen.${id}`);
+  if (stored !== null) el.value = stored;
+  el.addEventListener('change', () => { set(el.value); localStorage.setItem(`terrain-gen.${id}`, el.value); });
+  set(el.value);
+}
+{
+  const el = /** @type {HTMLInputElement} */ ($('gameRenderer'));
+  el.checked = localStorage.getItem('terrain-gen.gameRenderer') !== '0';
+  el.addEventListener('change', () => { localStorage.setItem('terrain-gen.gameRenderer', el.checked ? '1' : '0'); gfx.setPixelRatio(el.checked); });
+}
+// the frame rate (averaged over a second) and the frame time, to compare the settings
+let fpsN = 0, fpsT = 0;
+function fpsMeter(dt) {
+  fpsN++; fpsT += dt;
+  if (fpsT < 1) return;
+  const r = view.renderer.info.render;
+  $('fps').textContent = `${Math.round(fpsN / fpsT)} fps · ${(1000 * fpsT / fpsN).toFixed(1)} ms · ${r.calls} hívás · ${(r.triangles / 1e6).toFixed(2)} M háromszög`;
+  fpsN = 0; fpsT = 0;
+}
 // the camera's view distance and field of view (the game's settings: 260 / 420 / 700 m, 40–80°; kept in the browser)
-for (const [id, set] of /** @type {[string, (v: number) => void][]} */ ([['viewDist', (v) => view.setViewDistance(v)], ['fov', (v) => view.setFov(v)]])) {
+for (const [id, set] of /** @type {[string, (v: number) => void][]} */ ([['viewDist', (v) => { view.setViewDistance(v); vegLayer.setViewDistance(v); }], ['fov', (v) => view.setFov(v)]])) {
   const el = /** @type {HTMLInputElement} */ ($(id)), stored = localStorage.getItem(`terrain-gen.${id}`);
   if (stored !== null) el.value = stored;
   const apply = () => { $(`${id}Out`).textContent = el.value; set(Number(el.value)); localStorage.setItem(`terrain-gen.${id}`, el.value); };
-  el.addEventListener('input', apply);
+  el.addEventListener('input', () => { apply(); if (id === 'viewDist') /** @type {HTMLSelectElement} */ ($('renderPreset')).value = ''; });
   apply();
 }
+// the game's RENDER DISTANCE levels set the slider
+$('renderPreset').addEventListener('change', () => {
+  const v = /** @type {HTMLSelectElement} */ ($('renderPreset')).value;
+  if (!v) return;
+  const el = /** @type {HTMLInputElement} */ ($('viewDist'));
+  el.value = String(RENDER_METRES[v]);
+  el.dispatchEvent(new Event('input'));
+  /** @type {HTMLSelectElement} */ ($('renderPreset')).value = v;
+});
 $('winter').addEventListener('input', () => { $('winterOut').textContent = $('winter').value; view.setWinter(Number($('winter').value)); vegLayer.setWinter(Number($('winter').value)); });
 // the vegetation quality: part of the settings (cfg.vegQuality), saved with them by MENTÉS
 $('vegq').addEventListener('change', () => { cfg.vegQuality = $('vegq').value; vegLayer.setQuality(/** @type {any} */ (cfg.vegQuality)); });
