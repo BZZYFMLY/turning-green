@@ -186,7 +186,7 @@ szint = egészre kerekítve; a tenger szintje 0
 
 - **Utak:**
   - a meglévő `road-*` elemek a lejtőn **a terephez hajlítva** jelennek meg (a csúcsok függőleges eltolása a cella sarkainak szintje szerint); ehhez nem kell új modell;
-  - egy cellán legfeljebb egy szint, azaz 20% az emelkedő (jóváhagyva, 2026-12-14);
+  - egy cellán legfeljebb egy szint, azaz 20% az emelkedő (jóváhagyva, 2026-12-14); a tanulmányban hangolható (`cfg.roadMaxGrade`, 5–35%, alapérték 20%, 2026-12-15): 20% fölött egy cellán két szint is lehet, de 5 cellán belül átlagban legfeljebb a beállított emelkedő; a hidak rámpái legfeljebb 20%-osak;
   - a bevágás és a töltés rézsűje eljárással készül;
   - az A* költségei: emelkedő, bevágás és töltés, híd; a szerpentin ebből magától adódik.
 - **Építés lejtőn** (döntés, 2026-12-14):

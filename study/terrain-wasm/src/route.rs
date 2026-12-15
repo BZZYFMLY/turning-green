@@ -58,6 +58,46 @@ pub struct Params {
     pub tunnels: bool,
     pub tunnel_cost: f64,
     pub portal_cost: f64,
+    /// the steepest road in % (cfg.roadMaxGrade; grade_rule)
+    pub grade: i64,
+}
+
+/// settlements.js gradeRule: the steepest road as a leaky bucket in quarter levels: (rate, m, cap, e_n, g).
+pub fn grade_rule(grade: i64) -> (i64, i64, i64, i64, i64) {
+    let rate = ((grade as f64 / 5.0).round() as i64).max(1);
+    let m = (rate + 3) / 4;
+    let cap = 4 * (m - 1) + rate + 3;
+    let g = (4 + rate - 1) / rate;
+    let mut e_n = 1;
+    let mut grew = true;
+    while grew {
+        grew = false;
+        for e in 0..e_n {
+            for dl in 0..=m {
+                let d = e + 4 * dl;
+                if d <= cap && d - rate + 1 > e_n {
+                    e_n = d - rate + 1;
+                    grew = true;
+                }
+            }
+        }
+    }
+    (rate, m, cap, e_n, g)
+}
+
+/// settlements.js rampDebt: what is left in the bucket after a ramp of v cells, one level per g cells.
+pub fn ramp_debt(v: i64, g: i64, rate: i64) -> i64 {
+    let mut e = 0;
+    for s in 1..=v {
+        e = (e + if (s - 1) % g == 0 { 4 } else { 0 } - rate).max(0);
+    }
+    e
+}
+
+/// settlements.js rampUp: the levels a ramp has climbed s cells from its foot, one level per g cells: ceil(s / g).
+#[inline]
+pub fn ramp_up(s: i64, g: i64) -> i64 {
+    (s + g - 1).div_euclid(g)
 }
 
 /// A heap entry: f, g and the state id next to each other (one cache line for the comparisons of a step).
@@ -266,7 +306,7 @@ impl Store for Paged {
 /// `wtop`: the water surface level of the river cells (wall 2).
 pub fn route(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[i16]) -> Option<Vec<(i64, i64, i64)>> {
     let dirs: i64 = if p.no_dir { 1 } else { 4 };
-    let n = p.w * p.d * dirs * p.run.max(1) * (2 * p.cut + 1);
+    let n = p.w * p.d * dirs * p.run.max(1) * grade_rule(p.grade).3 * (2 * p.cut + 1);
     if n as f64 > 2e9 {
         return None;
     }
@@ -282,6 +322,9 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
     let dirs: i64 = if p.no_dir { 1 } else { 4 };
     let rr = p.run.max(1);
     let o_n = 2 * p.cut + 1;
+    // the steepest road (settlements.js route, gradeRule): a state also carries what is left in the grade's bucket
+    // (0..e_n-1); the bridges' ramps one level per gg cells
+    let (rate, ms, cap, e_n, gg) = grade_rule(p.grade);
     // the four corner levels of every cell, next to each other (earth() reads them for every neighbour)
     let mut quad = vec![[0i16; 4]; (w * d) as usize];
     for a in 0..w {
@@ -291,12 +334,12 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
             quad[(a * d + b) as usize] = [l[r0], l[r1], l[r0 + 1], l[r1 + 1]];
         }
     }
-    let sid = |cell: i64, dir: i64, k: i64, o: i64| ((cell * dirs + if p.no_dir { 0 } else { dir }) * rr + (k - 1)) * o_n + o;
+    let sid = |cell: i64, dir: i64, k: i64, e: i64, o: i64| (((cell * dirs + if p.no_dir { 0 } else { dir }) * rr + (k - 1)) * e_n + e) * o_n + o;
     let near = |ci: i64, cj: i64| {
         (ci - p.pai).abs().max((cj - p.paj).abs()) <= p.near || (ci - p.pbi).abs().max((cj - p.pbj).abs()) <= p.near
     };
     let goal_level = centre[((p.pbi - p.i0) * d + (p.pbj - p.j0)) as usize] as i64;
-    let h_est = |ci: i64, cj: i64, lvl: i64| ((ci - p.pbi).abs() + (cj - p.pbj).abs()).max((lvl - goal_level).abs()) as f64 * p.h_weight;
+    let h_est = |ci: i64, cj: i64, lvl: i64| (((ci - p.pbi).abs() + (cj - p.pbj).abs()) as f64).max(((lvl - goal_level).abs() * 4) as f64 / rate as f64) * p.h_weight;
     let earth = |cell: i64, lvl: i64| {
         let q = &quad[cell as usize];
         (q[0] as i64 - lvl).abs() + (q[1] as i64 - lvl).abs() + (q[2] as i64 - lvl).abs() + (q[3] as i64 - lvl).abs()
@@ -333,7 +376,7 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
     }
     let mut heap = Heap { v: Vec::with_capacity(1024) };
     let start_cell = (p.pai - p.i0) * d + (p.paj - p.j0);
-    let start = sid(start_cell, p.padir, rr, p.cut);
+    let start = sid(start_cell, p.padir, rr, 0, p.cut);
     store.set(start, 0.0, -1);
     heap.push(start, h_est(p.pai, p.paj, centre[start_cell as usize] as i64), 0.0);
     let mut expanded: i64 = 0;
@@ -341,7 +384,9 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
     while !heap.v.is_empty() {
         let cur = heap.pop();
         let o = cur % o_n;
-        let rest = (cur - o) / o_n;
+        let rest0 = (cur - o) / o_n;
+        let wait = rest0 % e_n;
+        let rest = rest0 / e_n;
         let k = rest % rr + 1;
         let rest2 = rest / rr;
         let dir = rest2 % dirs;
@@ -384,7 +429,7 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
                 continue;
             }
             let nc = ni * d + nj;
-            if has_river && (to_river[nd as usize][cell as usize] as i64) <= RAMP_MAX {
+            if has_river && wait == 0 && (to_river[nd as usize][cell as usize] as i64) <= RAMP_MAX * gg {
                 // a bridge from here (settlements.js route): ramp up, the river, ramp down to the landing cell
                 'bridge: {
                     let u = to_river[nd as usize][cell as usize] as i64;
@@ -402,17 +447,20 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
                         cb += DZ[nd as usize];
                     }
                     let pp = (top + BRIDGE_CLEAR).max(lvl);
-                    if lvl + u < pp {
+                    if lvl + ramp_up(u, gg) < pp {
+                        break 'bridge;
+                    }
+                    if gg > 1 && (if pp > lvl { u - (pp - lvl - 1) * gg - 1 } else { gg - 1 + u }) + m < gg - 1 {
                         break 'bridge;
                     }
                     for s in 1..=u {
                         let x = (li + DX[nd as usize] * s) * d + lj + DZ[nd as usize] * s;
-                        if (lvl + s).min(pp) - centre[x as usize] as i64 + p.cut < 0 {
+                        if (lvl + ramp_up(s, gg)).min(pp) - centre[x as usize] as i64 + p.cut < 0 {
                             break 'bridge;
                         }
                     }
                     let (mut v, mut e, mut nl) = (1i64, -1i64, 0i64);
-                    while v <= RAMP_MAX {
+                    while v <= RAMP_MAX * gg {
                         if ca < 0 || cb < 0 || ca >= w || cb >= d {
                             break 'bridge;
                         }
@@ -420,13 +468,13 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
                         if wall[c as usize] != 0 {
                             break 'bridge;
                         }
-                        let no = pp - v - centre[c as usize] as i64 + p.cut;
+                        let no = pp - ramp_up(v, gg) - centre[c as usize] as i64 + p.cut;
                         if no < 0 {
                             break 'bridge;
                         }
                         if no < o_n {
                             e = c;
-                            nl = pp - v;
+                            nl = pp - ramp_up(v, gg);
                             break;
                         }
                         v += 1;
@@ -437,7 +485,7 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
                         break 'bridge;
                     }
                     let n = u + m + v;
-                    let ns = sid(e, nd, if nd == dir { (k + n).min(rr) } else { n.min(rr) }, nl - centre[e as usize] as i64 + p.cut);
+                    let ns = sid(e, nd, if nd == dir { (k + n).min(rr) } else { n.min(rr) }, ramp_debt(v, gg, rate), nl - centre[e as usize] as i64 + p.cut);
                     let ng = gc + n as f64 + p.bridge_cost * (n - 1) as f64 + (if p.no_dir || nd == dir { 0.0 } else { p.turn_cost }) + p.earth_cost * earth(e, nl) as f64;
                     if ng < store.get_g(ns) {
                         store.set(ns, ng, cur);
@@ -481,7 +529,7 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
                         break 'tunnel;
                     }
                     let n = m + 1;
-                    let ns = sid(e, nd, if nd == dir { (k + n).min(rr) } else { n.min(rr) }, no);
+                    let ns = sid(e, nd, if nd == dir { (k + n).min(rr) } else { n.min(rr) }, (wait - rate * n).max(0), no);
                     let ng = gc + n as f64 + p.tunnel_cost * m as f64 + p.portal_cost + (if p.no_dir || nd == dir { 0.0 } else { p.turn_cost }) + p.earth_cost * earth(e, lvl) as f64;
                     if ng < store.get_g(ns) {
                         store.set(ns, ng, cur);
@@ -493,14 +541,18 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
                 continue;
             }
             let nk = if nd == dir { (k + 1).min(rr) } else { 1 };
-            for dl in -1..=1i64 {
+            for dl in -ms..=ms {
+                let bucket = wait + 4 * dl.abs();
+                if bucket > cap {
+                    continue;
+                }
                 let nl = lvl + dl;
                 let no = nl - centre[nc as usize] as i64 + p.cut;
                 if no < 0 || no >= o_n {
                     continue;
                 }
-                let ns = sid(nc, nd, nk, no);
-                let ng = gc + 1.0 + (if p.no_dir || nd == dir { 0.0 } else { p.turn_cost }) + (if dl != 0 { p.slope_cost } else { 0.0 }) + p.earth_cost * earth(nc, nl) as f64;
+                let ns = sid(nc, nd, nk, (bucket - rate).max(0), no);
+                let ng = gc + 1.0 + (if p.no_dir || nd == dir { 0.0 } else { p.turn_cost }) + (if dl != 0 { p.slope_cost * dl.abs() as f64 } else { 0.0 }) + p.earth_cost * earth(nc, nl) as f64;
                 if ng >= store.get_g(ns) {
                     continue;
                 }
@@ -516,7 +568,7 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
     let mut s = goal;
     while s >= 0 {
         let o = s % o_n;
-        let cell = (s - o) / o_n / rr / dirs;
+        let cell = (s - o) / o_n / e_n / rr / dirs;
         path.push((cell, centre[cell as usize] as i64 + o - p.cut, KIND_SURFACE));
         s = store.get_p(s);
     }
@@ -554,7 +606,7 @@ fn search<S: Store>(p: &Params, l: &[i16], centre: &[i16], wall: &[u8], wtop: &[
             }
             let pp = (top + BRIDGE_CLEAR).max(a.1);
             for s in 1..n {
-                let lv = if s < r0 { (a.1 + s).min(pp) } else if s <= r1 { pp } else { pp - (s - r1) };
+                let lv = if s < r0 { (a.1 + ramp_up(s, gg)).min(pp) } else if s <= r1 { pp } else { pp - ramp_up(s - r1, gg) };
                 let c = (ai + di * s) * d + aj + dj * s;
                 out.push((c, lv, if wall[c as usize] == 2 { KIND_BRIDGE } else { KIND_SURFACE }));
             }

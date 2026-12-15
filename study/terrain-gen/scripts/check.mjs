@@ -8,7 +8,7 @@ import { createWorld } from '../src/gen/world.js';
 import { initWasmSync, wasmRoadAdd } from '../src/gen/wasm.js';
 import { buildNodeArrays } from '../src/meshBuild.js';
 import { computeTileArrays } from '../src/mapTile.js';
-import { LAKE_BANK, BRIDGE_CLEAR, RAMP_MAX, START_BUILDINGS, ROAD_KIND, TUNNEL_MAX, PORTAL_COVER } from '../src/gen/settlements.js';
+import { LAKE_BANK, BRIDGE_CLEAR, RAMP_MAX, START_BUILDINGS, ROAD_KIND, TUNNEL_MAX, PORTAL_COVER, gradeRule } from '../src/gen/settlements.js';
 import { createIndustry, createIndustryJs } from '../src/gen/industry.js';
 import { createBuildings } from '../src/gen/buildings.js';
 import { CONFIG } from '../src/gen/config.js';
@@ -154,7 +154,8 @@ for (let s = 1; s <= SEEDS; s++) {
     if (!linked.has(st.id)) { unlinked++; if (sm.isolated === 0) fail(s, `settlement ${st.id} is not on the road network`); }
   }
   for (const l of sm.paths) {
-    let onBridge = false, tunnelRun = 0;
+    let onBridge = false, tunnelRun = 0, bucket = 0;
+    const grade = gradeRule(sm.maxGrade);
     // the bridge cells of this road: next to them (RAMP_MAX cells) the ramps may run high over the ground
     const deck = l.path.map((c) => {
       const sf = w.riverSurfaceAt ? w.riverSurfaceAt((c.i + 0.5) * 5, (c.j + 0.5) * 5) : null;
@@ -164,6 +165,12 @@ for (let s = 1; s <= SEEDS; s++) {
     const ramp = (k) => deck.some((b, q) => b && Math.abs(q - k) <= RAMP_MAX);
     l.path.forEach((c, k) => {
       roadCount++;
+      // the steepest road (cfg.roadMaxGrade, gradeRule): its bucket never overflows, ramps of bridges too
+      if (k > 0) {
+        const d = bucket + 4 * Math.abs(c.level - l.path[k - 1].level);
+        if (d > grade.C) fail(s, `road ${l.id} steeper than ${sm.maxGrade}% at ${c.i},${c.j}`);
+        bucket = Math.max(0, d - grade.rate);
+      }
       const v = [w.levelAt(c.i, c.j), w.levelAt(c.i + 1, c.j), w.levelAt(c.i, c.j + 1), w.levelAt(c.i + 1, c.j + 1)];
       const lo = Math.min(...v), hi = Math.max(...v), centre = Math.floor((v[0] + v[1] + v[2] + v[3]) / 4 + 0.5);
       const port = k === 0 || k === l.path.length - 1;
@@ -201,7 +208,7 @@ for (let s = 1; s <= SEEDS; s++) {
       // (a deep cut through a rock band is allowed only as a settlement's last chance: 8 m, 16 levels in a cell)
       if (!port && hi - lo > 16) fail(s, `road cell ${c.i},${c.j} on a cliff (${v.join(',')})`);
       if (Math.abs(c.level - centre) > 8 && !ramp(k)) fail(s, `road cell ${c.i},${c.j}: ${c.level} is ${c.level - centre} levels off the ground`);
-      if (k > 0 && Math.abs(c.level - l.path[k - 1].level) > 1) fail(s, `road ${l.id} climbs more than one level per cell at ${c.i},${c.j}`);
+      if (k > 0 && Math.abs(c.level - l.path[k - 1].level) > grade.m) fail(s, `road ${l.id} climbs more than ${grade.m} level(s) per cell at ${c.i},${c.j}`);
       if (!port && sm.settlementsIn(c.i, c.j, 1, 1).length) fail(s, `road cell ${c.i},${c.j} inside a settlement`);
     });
   }

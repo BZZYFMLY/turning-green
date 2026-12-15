@@ -12,9 +12,10 @@ const GAME_HEAD = `// @ts-check
 `;
 
 /**
- * The SAVE button (plans/map-generation-plan.md 3.2): POST /__save-config with the tuning as JSON rewrites
- * src/gen/config.js and game/src/config/mapgen.js. Only keys that are already in the file are taken: finite numbers, and
- * words where the file has a word (vegQuality).
+ * The SAVE button (plans/map-generation-plan.md 3.2): POST /__save-config with { cfg, study } as JSON rewrites
+ * src/gen/config.js (CONFIG: every setting of the generator, STUDY: the study's own view and graphics settings) and
+ * game/src/config/mapgen.js (CONFIG only). Every key the panel sends is written (the file's keys in their order, new ones
+ * after them); a value must be a finite number or a word.
  */
 function saveConfig() {
   return {
@@ -28,17 +29,30 @@ function saveConfig() {
           try {
             const next = JSON.parse(body);
             const text = readFileSync(CONFIG_FILE, 'utf8');
-            const head = text.slice(0, text.indexOf('export const CONFIG'));
-            // the keys and their kinds as in the file: numbers (finite), or a word (the vegetation quality)
-            const keys = [...text.matchAll(/"(\w+)": ("?)/g)].map((m) => [m[1], m[2] === '"']);
-            const out = {};
-            for (const [k, word] of keys) {
-              const v = next[k];
-              if (word ? typeof v !== 'string' || !/^\w+$/.test(v) : typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`bad value for ${k}`);
-              out[k] = v;
+            const at = text.indexOf('export const CONFIG'), atStudy = text.indexOf('\n// The study\'s own settings');
+            const head = text.slice(0, at);
+            const studyPart = atStudy > at ? text.slice(atStudy) : '';
+            // the keys in the file's order, then the new ones; every value a finite number or a word
+            const ordered = (section, values) => {
+              const keys = [...section.matchAll(/"(\w+)":/g)].map((m) => m[1]);
+              for (const k of Object.keys(values)) if (!keys.includes(k)) keys.push(k);
+              const out = {};
+              for (const k of keys) {
+                const v = values[k];
+                if (v === undefined) continue;
+                if (!/^\w+$/.test(k) || !(typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string' && /^\w+$/.test(v))) throw new Error(`bad value for ${k}`);
+                out[k] = v;
+              }
+              return out;
+            };
+            const cfg = ordered(text.slice(at, atStudy > at ? atStudy : undefined), next.cfg ?? next);
+            const json = JSON.stringify(cfg, null, 2);
+            let study = studyPart;
+            if (next.study) {
+              const comment = studyPart ? studyPart.slice(0, studyPart.indexOf('export const STUDY')) : "\n// The study's own settings (its view and graphics, not the generator's; not copied to the game): its start values,\n// unless the browser has its own. The SAVE button writes them too.\n";
+              study = `${comment}export const STUDY = ${JSON.stringify(ordered(studyPart, next.study), null, 2)};\n`;
             }
-            const json = JSON.stringify(out, null, 2);
-            writeFileSync(CONFIG_FILE, `${head}export const CONFIG = ${json};\n`);
+            writeFileSync(CONFIG_FILE, `${head}export const CONFIG = ${json};\n${study}`);
             writeFileSync(GAME_CONFIG_FILE, `${GAME_HEAD}export const MAPGEN = ${json};\n`);
             res.end('ok');
           } catch (e) {

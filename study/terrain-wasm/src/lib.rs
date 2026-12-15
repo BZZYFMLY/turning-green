@@ -174,7 +174,7 @@ pub extern "C" fn route(
         pai: pai as i64, paj: paj as i64, padir: padir as i64, pbi: pbi as i64, pbj: pbj as i64,
         run: run as i64, cut: cut as i64, no_dir: no_dir != 0, max_expanded: max_expanded as i64, near: near as i64,
         slope_cost, turn_cost, earth_cost, bridge_cost: route::ROAD_COSTS.bridge, h_weight,
-        tunnels: false, tunnel_cost: route::ROAD_COSTS.tunnel, portal_cost: route::ROAD_COSTS.portal,
+        tunnels: false, tunnel_cost: route::ROAD_COSTS.tunnel, portal_cost: route::ROAD_COSTS.portal, grade: 20,
     };
     let res = SCRATCH.with(|s| {
         let s = s.borrow();
@@ -211,7 +211,7 @@ pub extern "C" fn path_ptr() -> *const i32 {
 /// given byte offsets: the corner levels ((w + 1) × (d + 1) i16) at 0, the settlements in the box (i, j, w, d i32
 /// each) at `s_off`, the homes (i, j i32 each) at `h_off`. `mode` 0: the A* (returns the path length, -1 if none);
 /// 1: only whether pb is reachable (1 / 0). `spec`: i0, j0, w, d, cliff span, road clear, area i0 j0 i1 j1,
-/// pa i j dir, pb i j, run, cut, no_dir, near, tunnels (20 i32) and lake bank, max expanded, slope, turn, earth,
+/// pa i j dir, pb i j, run, cut, no_dir, near, tunnels, grade (21 i32; the f64 from +88) and lake bank, max expanded, slope, turn, earth,
 /// h weight, bridge, tunnel, portal (9 f64), read from the scratch buffer at `spec_off`. The path: local cell, level,
 /// kind per cell.
 #[no_mangle]
@@ -222,8 +222,8 @@ pub extern "C" fn grid_route(h: u32, mode: i32, s_off: u32, ns: u32, h_off: u32,
         // SAFETY: JavaScript wrote these arrays into the scratch buffer at these offsets (wasm.js gridRoute)
         let (iv, fv) = unsafe {
             (
-                std::slice::from_raw_parts(base.add(spec_off as usize) as *const i32, 20),
-                std::slice::from_raw_parts(base.add(spec_off as usize + 80) as *const f64, 9),
+                std::slice::from_raw_parts(base.add(spec_off as usize) as *const i32, 21),
+                std::slice::from_raw_parts(base.add(spec_off as usize + 88) as *const f64, 9),
             )
         };
         let (w, d) = (iv[2] as i64, iv[3] as i64);
@@ -252,7 +252,7 @@ pub extern "C" fn grid_route(h: u32, mode: i32, s_off: u32, ns: u32, h_off: u32,
             pai: iv[10] as i64, paj: iv[11] as i64, padir: iv[12] as i64, pbi: iv[13] as i64, pbj: iv[14] as i64,
             run: iv[15] as i64, cut: iv[16] as i64, no_dir: iv[17] != 0, max_expanded: fv[1] as i64, near: iv[18] as i64,
             slope_cost: fv[2], turn_cost: fv[3], earth_cost: fv[4], bridge_cost: fv[6], h_weight: fv[5],
-            tunnels: iv[19] != 0, tunnel_cost: fv[7], portal_cost: fv[8],
+            tunnels: iv[19] != 0, tunnel_cost: fv[7], portal_cost: fv[8], grade: iv[20] as i64,
         };
         Some(route::route(&p, l, &centre, &wall, &wtop))
     });

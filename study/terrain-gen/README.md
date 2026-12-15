@@ -23,7 +23,9 @@ npm run build
   - `biome.js`: the landscape types (plan 4.2).
   - `vegetation.js`: the vegetation class per cell (`vegAt`: none, scrub, sparse, forest, denseForest) and the element
     scatter per 32 × 32-cell chunk (plan 4.4).
-  - `config.js`: the tuning; rewritten by the SAVE button.
+  - `config.js`: the tuning (`CONFIG`, copied to the game) and the study's own start settings (`STUDY`: seed, size,
+    winter, view distance, field of view, particles, shadows, game renderer); both rewritten by the SAVE button, so every
+    setting of the panel goes into the file.
 - `src/view3d.js`: the 3D view, a quadtree of terrain nodes (32 × 32 quads each; near the camera one vertex per cell
   corner, so the surface is exactly the simulation's levels), skirts against cracks, snow in the shader.
 - `src/map2d.js`: the 2D map (landscape colours, hill shading, contours every 100 m, chains, homes, the 3D view).
@@ -143,6 +145,14 @@ npm run build
   The limits are `TRUSS_MIN` / `SUSPENSION_MIN` (`__layer.bridgeKinds` in the console, for trying them out). The
   pieces bend with the deck's corner levels as the road tiles do. Under a bridge the
   view does not fill the river (no embankment on river water). `npm run check` counts them and checks the deck.
+- The steepest road (`cfg.roadMaxGrade`, the Utak tab's slider, 5–35 %, 20 % by default): settlements.js `gradeRule`, a
+  leaky bucket in quarter levels: a step of n levels puts 4n in, every cell lets grade / 5 out, the bucket never holds
+  more than its cap. At 20 % that is one level per cell (the roads of before, the A* states unchanged); at 35 % up to two
+  levels in a cell (2-2-2-1 over 4 cells); below 20 % flat cells between the sloped ones. The bridges' ramps one level
+  per ceil(20 / grade) cells. `npm run check` replays every road's bucket.
+- The panel: tabs (Pálya, Hangolás, Utak, Mérések, Pont, Grafika), the sliders in groups, a collapsible panel and
+  minimap (kept in the browser); Mérések: tiles, the shares of the map with bars, landscapes, settlements and roads (km,
+  sloped share, bridges, tunnels, climb), vegetation and traffic, frame rate.
 - Tunnels (plan 4.6, `cfg.tunnels`, on by default; the panel's "Alagút" switch turns them off and regenerates):
   - the A* jumps through a mountain in one step, straight and level (both engines, bit for bit): at least 4 cells
     under the ground, 12 levels of it over the road at the deepest, at most 300 cells; never under water, a

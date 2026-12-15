@@ -11,45 +11,80 @@ import { IndustryLayer } from './industryLayer.js';
 import { TrafficLayer } from './trafficLayer.js';
 import { SmokeLayer } from './smoke.js';
 import { GfxLayer, RENDER_METRES } from './gfx.js';
-import { CONFIG } from './gen/config.js';
+import { CONFIG, STUDY } from './gen/config.js';
 import { biomeOf } from './gen/biome.js';
 import { TerrainView } from './view3d.js';
 import { MapView } from './map2d.js';
-import { BIOME_LABEL, HOME_COLORS } from './colors.js';
+import { BIOME_COLOR, BIOME_LABEL, HOME_COLORS } from './colors.js';
+import { ROAD_KIND } from './gen/settlements.js';
 import { buildProbe } from './gen/buildProbe.js';
 import { tunnelCandidates, tunnelsOf } from './tunnelStats.js';
 import { TECHS, footprintOf } from '../../../game/src/config/buildings.js';
 import { BALANCE } from '../../../game/src/config/balance.js';
 
 /** The sliders: [config key, label, min, max, step]. */
+/** [cfg key, label, min, max, step, group (the panel's sliders-<group>), its value shown (default: the number)] */
 const SLIDERS = [
-  ['seaThreshold', 'Tenger aránya', 0.3, 0.5, 0.005],
-  ['contScale', 'Kontinens lépték (m)', 12000, 60000, 1000],
-  ['maxPeak', 'Legmagasabb csúcs (m)', 300, 1200, 10],
-  ['chainChance', 'Hegyláncok esélye', 0, 1, 0.02],
-  ['chainMinLen', 'Lánc min. hossz (m)', 5000, 50000, 1000],
-  ['chainMaxLen', 'Lánc max. hossz (m)', 10000, 80000, 1000],
-  ['chainHalfWidth', 'Lánc félszélesség (m)', 1000, 5000, 100],
-  ['chainPeakMin', 'Láncgerinc min. (m)', 200, 900, 10],
-  ['chainPeakMax', 'Láncgerinc max. (m)', 300, 1100, 10],
-  ['passDrop', 'Hágók mélysége (m)', 0, 400, 10],
-  ['mountStart', 'Hegycsoportok küszöbe', 0.5, 0.8, 0.005],
-  ['groupHeight', 'Hegycsoport magasság (m)', 100, 900, 10],
-  ['hillStart', 'Dombvidék küszöbe', 0.35, 0.7, 0.005],
-  ['hillAmount', 'Dombok magassága (m)', 0, 200, 5],
-  ['terraceStart', 'Teraszok küszöbe', 0.7, 0.95, 0.005],
-  ['terraceStep', 'Teraszlépcső (m)', 6, 40, 1],
-  ['snowLine', 'Hóhatár nyáron (m)', 300, 1000, 10],
-  ['lakeChance', 'Tavak gyakorisága (4 km-enként)', 0, 1, 0.01],
-  ['lakeMinSize', 'Tó legkisebb sugara (m)', 40, 1000, 10],
-  ['lakeMaxSize', 'Tó legnagyobb sugara (m)', 40, 1000, 10],
-  ['canyonDepth', 'Kanyonok mélysége (m, a teraszos vidéken)', 0, 200, 5],
-  ['riverChance', 'Folyóforrások esélye (3 km-enként)', 0, 1, 0.05],
-  ['riverSourceMin', 'Forrás legalacsonyabb pontja (m)', 100, 600, 10],
-  ['fieldChance', 'Szántóföldek gyakorisága (450 m-enként, út mentén)', 0, 1, 0.05],
+  ['seaThreshold', 'Tenger aránya', 0.3, 0.5, 0.005, 'relief'],
+  ['contScale', 'Kontinens lépték (m)', 12000, 60000, 1000, 'relief'],
+  ['maxPeak', 'Legmagasabb csúcs (m)', 300, 1200, 10, 'relief'],
+  ['chainChance', 'Hegyláncok esélye', 0, 1, 0.02, 'mountains'],
+  ['chainMinLen', 'Lánc min. hossz (m)', 5000, 50000, 1000, 'mountains'],
+  ['chainMaxLen', 'Lánc max. hossz (m)', 10000, 80000, 1000, 'mountains'],
+  ['chainHalfWidth', 'Lánc félszélesség (m)', 1000, 5000, 100, 'mountains'],
+  ['chainPeakMin', 'Láncgerinc min. (m)', 200, 900, 10, 'mountains'],
+  ['chainPeakMax', 'Láncgerinc max. (m)', 300, 1100, 10, 'mountains'],
+  ['passDrop', 'Hágók mélysége (m)', 0, 400, 10, 'mountains'],
+  ['mountStart', 'Hegycsoportok küszöbe', 0.5, 0.8, 0.005, 'mountains'],
+  ['groupHeight', 'Hegycsoport magasság (m)', 100, 900, 10, 'mountains'],
+  ['hillStart', 'Dombvidék küszöbe', 0.35, 0.7, 0.005, 'relief'],
+  ['hillAmount', 'Dombok magassága (m)', 0, 200, 5, 'relief'],
+  ['terraceStart', 'Teraszok küszöbe', 0.7, 0.95, 0.005, 'relief'],
+  ['terraceStep', 'Teraszlépcső (m)', 6, 40, 1, 'relief'],
+  ['snowLine', 'Hóhatár nyáron (m)', 300, 1000, 10, 'snow'],
+  ['lakeChance', 'Tavak gyakorisága (4 km-enként)', 0, 1, 0.01, 'water'],
+  ['lakeMinSize', 'Tó legkisebb sugara (m)', 40, 1000, 10, 'water'],
+  ['lakeMaxSize', 'Tó legnagyobb sugara (m)', 40, 1000, 10, 'water'],
+  ['canyonDepth', 'Kanyonok mélysége (m, a teraszos vidéken)', 0, 200, 5, 'water'],
+  ['riverChance', 'Folyóforrások esélye (3 km-enként)', 0, 1, 0.05, 'water'],
+  ['riverSourceMin', 'Forrás legalacsonyabb pontja (m)', 100, 600, 10, 'water'],
+  ['fieldChance', 'Szántóföldek gyakorisága (450 m-enként, út mentén)', 0, 1, 0.05, 'fields'],
+  ['roadMaxGrade', 'Legnagyobb emelkedés (átlag, 5 cellán belül)', 5, 35, 5, 'roads', (v) => `${v}%`],
 ];
 
 const $ = (id) => document.getElementById(id);
+
+// ---- the panel: tabs, and the panel and the map collapsible (kept in the browser) ----
+const UI_KEY = 'terrain-gen-ui';
+const ui = (() => { try { return { tab: 'map', panel: true, map: true, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }; } catch { return { tab: 'map', panel: true, map: true }; } })();
+const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch { /* (private mode) */ } };
+function showTab(tab) {
+  ui.tab = tab; saveUi();
+  for (const el of document.querySelectorAll('#tabs button, .tab')) el.classList.toggle('on', /** @type {HTMLElement} */ (el).dataset.tab === tab);
+  if (tab === 'point') document.querySelector('#tabs [data-tab="point"] .dot')?.remove();
+}
+function showPanel(open) {
+  ui.panel = open; saveUi();
+  $('panel').classList.toggle('collapsed', !open);
+  $('panelToggle').textContent = open ? '−' : '+';
+}
+function showMap(open) {
+  ui.map = open; saveUi();
+  $('mapbox').classList.toggle('collapsed', !open);
+  $('mapToggle').textContent = open ? '▾' : '▸';
+}
+$('tabs').addEventListener('click', (e) => { const b = /** @type {HTMLElement} */ (e.target).closest('button'); if (b) showTab(/** @type {string} */ (b.dataset.tab)); });
+$('panelToggle').addEventListener('click', () => showPanel(!ui.panel));
+$('mapToggle').addEventListener('click', () => showMap(!ui.map));
+showTab(document.querySelector(`.tab[data-tab="${ui.tab}"]`) ? ui.tab : 'map');
+// the study's own settings as saved (config.js STUDY) are the start values; the browser's own choices go before them
+{
+  const put = (id, v) => { const el = /** @type {HTMLInputElement} */ ($(id)); if (v === undefined) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v); };
+  put('seed', STUDY.seed); put('size', STUDY.size); put('winter', STUDY.winter); $('winterOut').textContent = String(STUDY.winter ?? 0);
+  for (const id of ['viewDist', 'fov', 'particles', 'shadows', 'gameRenderer']) if (localStorage.getItem(`terrain-gen.${id}`) === null) put(id, STUDY[id]);
+}
+showPanel(ui.panel);
+showMap(ui.map);
 // ?js: the JavaScript reference instead of the Rust engine (for comparing, and for what Rust does not have yet)
 const ENGINE = new URLSearchParams(location.search).has('js') ? 'js' : 'wasm';
 let cfg = { ...CONFIG };
@@ -95,14 +130,15 @@ const map = new MapView($('map'), (p) => { view.focus(p.x, p.z); pick(p); }, sho
 
 // ---- sliders ----
 const outputs = {};
-for (const [key, label, min, max, step] of SLIDERS) {
+const fmt = (v) => (Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 1000) / 1000));
+for (const [key, label, min, max, step, group, show] of SLIDERS) {
   const row = document.createElement('div');
   row.className = 'row';
   row.innerHTML = `<label for="s-${key}">${label}</label><input id="s-${key}" type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
-  $('sliders').appendChild(row);
+  $(`sliders-${group}`).appendChild(row);
   const input = row.querySelector('input'), out = row.querySelector('output');
-  outputs[key] = { input, out };
-  input.addEventListener('input', () => { cfg[key] = Number(input.value); out.textContent = fmt(cfg[key]); });
+  outputs[key] = { input, out, show: show ?? fmt };
+  input.addEventListener('input', () => { cfg[key] = Number(input.value); out.textContent = outputs[key].show(cfg[key]); });
   input.addEventListener('change', regenerate);
 }
 function syncTunnels() {
@@ -114,9 +150,8 @@ function syncSliders() {
   syncTunnels();
   /** @type {HTMLSelectElement} */ ($('vegq')).value = cfg.vegQuality ?? 'high';
   vegLayer.setQuality(/** @type {any} */ ($('vegq').value));
-  for (const [key] of SLIDERS) { outputs[key].input.value = String(cfg[key]); outputs[key].out.textContent = fmt(cfg[key]); }
+  for (const [key] of SLIDERS) { outputs[key].input.value = String(cfg[key]); outputs[key].out.textContent = outputs[key].show(cfg[key]); }
 }
-const fmt = (v) => (Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 1000) / 1000));
 
 function regenerate() {
   const seed = Number($('seed').value) | 0;
@@ -160,16 +195,20 @@ for (const [id, set] of /** @type {[string, (v: string) => void][]} */ ([['parti
 }
 {
   const el = /** @type {HTMLInputElement} */ ($('gameRenderer'));
-  el.checked = localStorage.getItem('terrain-gen.gameRenderer') !== '0';
+  const stored = localStorage.getItem('terrain-gen.gameRenderer');
+  el.checked = stored === null ? !!(STUDY.gameRenderer ?? 1) : stored !== '0';
   el.addEventListener('change', () => { localStorage.setItem('terrain-gen.gameRenderer', el.checked ? '1' : '0'); gfx.setPixelRatio(el.checked); });
 }
 // the frame rate (averaged over a second) and the frame time, to compare the settings
 let fpsN = 0, fpsT = 0;
+/** the last second's frame rate and draw counts (the header and the measurements) */
+let perf = { fps: 0, ms: 0, calls: 0, triangles: 0 };
 function fpsMeter(dt) {
   fpsN++; fpsT += dt;
   if (fpsT < 1) return;
   const r = view.renderer.info.render;
-  $('fps').textContent = `${Math.round(fpsN / fpsT)} fps · ${(1000 * fpsT / fpsN).toFixed(1)} ms · ${r.calls} hívás · ${(r.triangles / 1e6).toFixed(2)} M háromszög`;
+  perf = { fps: fpsN / fpsT, ms: (1000 * fpsT) / fpsN, calls: r.calls, triangles: r.triangles };
+  $('fps').textContent = `${Math.round(perf.fps)} fps · ${perf.ms.toFixed(1)} ms`;
   fpsN = 0; fpsT = 0;
 }
 // the camera's view distance and field of view (the game's settings: 260 / 420 / 700 m, 40–80°; kept in the browser)
@@ -194,8 +233,12 @@ $('winter').addEventListener('input', () => { $('winterOut').textContent = $('wi
 $('vegq').addEventListener('change', () => { cfg.vegQuality = $('vegq').value; vegLayer.setQuality(/** @type {any} */ (cfg.vegQuality)); });
 $('save').addEventListener('click', async () => {
   try {
-    const res = await fetch('/__save-config', { method: 'POST', body: JSON.stringify(cfg) });
-    $('saveMsg').textContent = res.ok ? 'Mentve: src/gen/config.js és game/src/config/mapgen.js.' : `Hiba: ${await res.text()}`;
+    // every setting of the panel: the generator's (CONFIG, the game's copy too) and the study's own view and graphics
+    const val = (id) => /** @type {HTMLInputElement} */ ($(id)).value;
+    const study = { seed: Number(val('seed')) | 0, size: val('size'), winter: Number(val('winter')), viewDist: Number(val('viewDist')),
+      fov: Number(val('fov')), particles: val('particles'), shadows: val('shadows'), gameRenderer: /** @type {HTMLInputElement} */ ($('gameRenderer')).checked ? 1 : 0 };
+    const res = await fetch('/__save-config', { method: 'POST', body: JSON.stringify({ cfg, study }) });
+    $('saveMsg').textContent = res.ok ? 'Mentve: src/gen/config.js (generátor + a tanulmány nézete) és game/src/config/mapgen.js (generátor).' : `Hiba: ${await res.text()}`;
   } catch {
     $('saveMsg').textContent = 'Mentés csak a fejlesztői szerveren (npm run dev) működik.';
   }
@@ -250,6 +293,9 @@ function pick({ x, z }) {
   if (lake) rows.push(['Tó', `${lake.id}: vízszint ${lake.surface} m, sugár ${Math.round(lake.r)} m, mélység ${lake.depth.toFixed(1)} m`]);
   rows.push(...probeRows(i, j));
   $('info').classList.remove('note');
+  // (a mark on the tab when the point's data came while another tab is open)
+  const pt = document.querySelector('#tabs [data-tab="point"]');
+  if (ui.tab !== 'point' && pt && !pt.querySelector('.dot')) pt.insertAdjacentHTML('beforeend', '<span class="dot"></span>');
   $('info').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
 }
 
@@ -269,33 +315,68 @@ function showHomes() {
     return best;
   });
 }
-function renderStats() {
-  const v = view.stats(), s = mapStats;
-  const pct = (x) => `${(x * 100).toFixed(1)}%`;
-  const rows = [];
-  if (s) {
-    rows.push(['Terület', `${s.areaKm.toFixed(1)} × ${s.areaKm.toFixed(1)} km`], ['Tenger', pct(s.sea)], ['Tó', `${pct(s.lake ?? 0)} (${(() => { const A = terrain.rules.area; return terrain.lakesIn(A.x0, A.z0, A.x1, A.z1).length; })()} db a játéktéren)`], ['Szárazföld', pct(s.land)],
-      ['Hegyvidék (≥150 m) a szárazföldön', pct(s.mountain)], ['Legmagasabb pont', `${Math.round(s.maxPeak)} m`]);
-    const order = ['shore', 'meadow', 'steppe', 'woodland', 'conifer', 'rock', 'snow', 'cliff'];
-    for (const b of order) if (s.biomes[b]) rows.push([`– ${BIOME_LABEL[b]}`, pct(s.biomes[b] / s.landCount)]);
+/** The roads' summary (length, bridges, tunnels, slopes), again whenever roads came. */
+let roadSeen = -1, roadSum = null;
+function roadSummary() {
+  const paths = terrain.settlements.paths;
+  if (paths.length === roadSeen && roadSum) return roadSum;
+  roadSeen = paths.length;
+  let cells = 0, sloped = 0, bridges = 0, bridgeCells = 0, tunnels = 0, tunnelCells = 0, climb = 0, longest = 0;
+  for (const l of paths) {
+    const P = l.path;
+    let run = 0;
+    for (let k = 0; k < P.length; k++) {
+      const c = P[k], prev = P[k - 1];
+      cells++;
+      if (c.kind === ROAD_KIND.bridge) { bridgeCells++; if (prev?.kind !== ROAD_KIND.bridge) bridges++; }
+      if (c.kind === ROAD_KIND.tunnel) { tunnelCells++; if (prev?.kind !== ROAD_KIND.tunnel) tunnels++; }
+      if (prev && c.level !== prev.level) { sloped++; climb += Math.abs(c.level - prev.level); run++; longest = Math.max(longest, run); } else run = 0;
+    }
   }
-  rows.push(['Legközelebbi hegy', homeDist.map((d, k) => `<span style="color:${HOME_COLORS[k]}">${d === Infinity ? '–' : (d / 1000).toFixed(1)}</span>`).join(' ') + ' km']);
-  const sm = terrain.settlements;
-  rows.push(['Települések (betöltve)', String([...sm.regions.values()].filter(Boolean).length)],
-    ['Utak / sikertelen', `${sm.paths.length} / ${settlementLayer.workerFailed ?? 0}`],
-    ['Úthálózat a játéktéren', (() => {
-      const p = settlementLayer.progress;
-      if (!p) return 'tervezés…';
-      const n = settlementLayer.workers.length;
-      return p.done >= p.total && !settlementLayer.routing ? `kész (${n} worker)` : `${Math.round((100 * p.done) / Math.max(1, p.total))}% (${n} worker)…`;
-    })()],
-    ['Út nélküli település', String(settlementLayer.workerIsolated ?? 0)],
-    ['Növényzet (látható elem)', `${vegLayer.drawn} (${vegLayer.chunks.size} chunk)`],
-    ['Ipari épület / bekötött kezdőhely', `${terrain.industry?.sites.length ?? 0} / ${terrain.industry?.nets.filter((n) => n.linked).length ?? 0} (${industryLayer.placeMs?.toFixed(0)} ms)`],
-    ['Forgalom', trafficLayer.stats()]);
-  rows.push(['FPS', v.fps.toFixed(0)], ['Csomópont építése', `${v.buildMs.toFixed(1)} ms`], ['Látható csomópont', `${v.nodes} (${v.missing} vár)`],
-    ['Háromszög', `${(v.triangles / 1000).toFixed(0)} e`]);
-  $('stats').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
+  roadSum = { km: (cells * CELL) / 1000, sloped: cells ? sloped / cells : 0, bridges, bridgeKm: (bridgeCells * CELL) / 1000, tunnels,
+    tunnelKm: (tunnelCells * CELL) / 1000, climb, longestSlope: longest * CELL };
+  return roadSum;
+}
+function renderStats() {
+  const v = view.stats(), s = mapStats, sm = terrain.settlements;
+  const pct = (x) => `${(x * 100).toFixed(1).replace('.', ',')}%`;
+  const num = (x, d = 1) => x.toFixed(d).replace('.', ',');
+  const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
+  const row = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+  // a share with its bar (x: 0..1)
+  const share = (a, x, color) => `<div><span class="lab">${color ? `<i class="sw" style="background:${color}"></i>` : ''}${a}</span>`
+    + `<span class="bar"><i style="width:${Math.min(100, x * 100).toFixed(1)}%;background:${color ?? '#6fb1ef'}"></i></span><span class="val">${pct(x)}</span></div>`;
+  const group = (title, html) => `<div class="group"><h3>${title}</h3><div class="kv">${html}</div></div>`;
+  const tile = (value, label) => `<div><b>${value}</b><span>${label}</span></div>`;
+  const r = roadSummary();
+  const p = settlementLayer.progress, nw = settlementLayer.workers.length;
+  const net = !p ? 0 : p.done >= p.total && !settlementLayer.routing ? 1 : p.done / Math.max(1, p.total);
+  const html = [];
+  // the headline numbers
+  html.push(`<div class="tiles">${tile(s ? `${num(s.areaKm)} km` : '–', 'játéktér oldala')}${tile(s ? `${Math.round(s.maxPeak)} m` : '–', 'legmagasabb pont')}`
+    + `${tile(`${num(r.km, 0)} km`, 'út')}${tile(String([...sm.regions.values()].filter(Boolean).length), 'település')}`
+    + `${tile(String(r.bridges), 'híd')}${tile(String(r.tunnels), 'alagút')}</div>`);
+  if (s) {
+    const A = terrain.rules.area, lakes = terrain.lakesIn(A.x0, A.z0, A.x1, A.z1).length;
+    html.push(group('A játéktér', share('Tenger', s.sea, rgb(BIOME_COLOR.sea)) + share(`Tó (${lakes} db)`, s.lake ?? 0, '#5b9bc4')
+      + share('Szárazföld', s.land, rgb(BIOME_COLOR.meadow)) + share('Hegyvidék ≥ 150 m', s.mountain * s.land, rgb(BIOME_COLOR.rock))
+      + row('Hegy a kezdőhelyektől', homeDist.map((d, k) => `<span style="color:${HOME_COLORS[k]}">${d === Infinity ? '–' : num(d / 1000)}</span>`).join(' ') + ' km')));
+    const order = ['shore', 'meadow', 'steppe', 'woodland', 'conifer', 'rock', 'snow', 'cliff'];
+    html.push(group('Tájegységek a szárazföldön', order.filter((b) => s.biomes[b]).map((b) => share(BIOME_LABEL[b], s.biomes[b] / s.landCount, rgb(BIOME_COLOR[b]))).join('')));
+  }
+  html.push(group('Települések és utak', share(`Úthálózat (${nw} worker)`, net) + row('Utak / sikertelen', `${sm.paths.length} / ${settlementLayer.workerFailed ?? 0}`)
+    + row('Út nélküli település', String(settlementLayer.workerIsolated ?? 0))
+    + row('Hidak', `${r.bridges} db, ${num(r.bridgeKm, 2)} km`) + row('Alagutak', `${r.tunnels} db, ${num(r.tunnelKm, 2)} km`)
+    + share('Emelkedő / lejtő útcella', r.sloped) + row('Szintkülönbség összesen', `${num(r.climb / 1000, 1)} km`)
+    + row('Leghosszabb folyamatos emelkedő', `${r.longestSlope} m`)
+    + row('Legnagyobb emelkedés (beállítás)', `${cfg.roadMaxGrade ?? 20}%`)));
+  html.push(group('Növényzet, ipar, forgalom', row('Növényzet (látható elem)', `${vegLayer.drawn} (${vegLayer.chunks.size} chunk)`)
+    + row('Ipari épület / bekötött kezdőhely', `${terrain.industry?.sites.length ?? 0} / ${terrain.industry?.nets.filter((n) => n.linked).length ?? 0} (${industryLayer.placeMs?.toFixed(0)} ms)`)
+    + row('Forgalom', trafficLayer.stats())));
+  html.push(group('Teljesítmény', row('Képkocka', `${Math.round(perf.fps)} fps, ${num(perf.ms)} ms`) + row('Rajzolási hívás', String(perf.calls))
+    + row('Háromszög', `${num(perf.triangles / 1e6, 2)} M`) + row('Csomópont építése', `${num(v.buildMs)} ms`)
+    + row('Látható csomópont', `${v.nodes} (${v.missing} vár)`)));
+  $('stats').innerHTML = html.join('');
 }
 // the tunnel measurement (plan 4.6): again whenever roads came
 let tunnelSeen = -1, tunnelBest = [], tunnelList = [];
@@ -308,15 +389,15 @@ function renderTunnels() {
   tunnelList = tunnelsOf(links);
   const km = (m) => (m / 1000).toFixed(1).replace('.', ',');
   const total = tunnelList.reduce((s, t) => s + t.length, 0);
-  $('tunnelStats').innerHTML = `<div class="sum"><div><span>Alagutak (${tunnelList.length})</span><span>${km(total)} km</span></div></div>`
-    + tunnelList.slice(0, 8).map((t, k) => `<div class="tunnel" data-t="${k}" style="cursor:pointer" title="Kattintásra a kamera az alagút szájához ugrik">`
-      + `<b>${k + 1}. ${t.id}</b> <span class="note">${Math.round(t.length)} m, ${terrain.levelAt(t.mid.i, t.mid.j) - t.mid.level} m föld fölötte</span></div>`).join('')
-    + `<div class="note" style="margin-top:8px">A legnagyobb kerülők és emelkedések:</div><div class="sum">`
-    + `<div><span>Utak (${r.roads})</span><span>${r.km.toFixed(1).replace('.', ',')} km, ebből kerülő ${r.extraKm.toFixed(1).replace('.', ',')} km</span></div>`
-    + `<div><span>Emelkedés összesen</span><span>${Math.round(r.climb)} m</span></div></div>`
-    + r.best.map((c, k) => `<div class="tunnel" data-k="${k}" style="cursor:pointer;margin-top:4px" title="Kattintásra a kamera az út legmagasabb pontjára ugrik">`
-      + `<b>${k + 1}. ${c.id}</b><br><span class="note">${km(c.length)} km (légvonal ${km(c.straight)}), kerülő +${km(c.extra)} km, `
-      + `emelkedés ${Math.round(c.climb)} m, hágó ${Math.round(c.pass)} m</span></div>`).join('');
+  const row = (a, b, attrs = '') => `<div ${attrs}><span>${a}</span><span>${b}</span></div>`;
+  $('tunnelStats').innerHTML = `<div class="kv" style="margin-top:6px">${row(`<b>${tunnelList.length} alagút</b>`, `${km(total)} km`)}`
+    + tunnelList.slice(0, 8).map((t, k) => row(`<b>${k + 1}.</b> ${t.id}`, `${Math.round(t.length)} m · ${terrain.levelAt(t.mid.i, t.mid.j) - t.mid.level} m föld`,
+      `class="tunnel" data-t="${k}" style="cursor:pointer" title="Kattintásra a kamera az alagút szájához ugrik"`)).join('')
+    + `</div><h3 style="margin-top:10px">Ahol még nyerne alagút</h3><div class="kv">`
+    + row(`Utak (${r.roads})`, `${km(r.km * 1000)} km, kerülő ${km(r.extraKm * 1000)} km`) + row('Emelkedés összesen', `${Math.round(r.climb)} m`)
+    + r.best.map((c, k) => row(`<b>${k + 1}.</b> ${c.id}<br><span class="note">${km(c.length)} km (légvonal ${km(c.straight)}), +${km(c.extra)} km</span>`,
+      `↑ ${Math.round(c.climb)} m<br><span class="note">hágó ${Math.round(c.pass)} m</span>`,
+      `class="tunnel" data-k="${k}" style="cursor:pointer" title="Kattintásra a kamera az út legmagasabb pontjára ugrik"`)).join('') + '</div>';
 }
 $('tunnelStats').addEventListener('click', (e) => {
   const el = /** @type {HTMLElement} */ (e.target).closest('.tunnel');

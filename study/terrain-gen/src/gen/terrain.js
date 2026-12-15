@@ -75,7 +75,7 @@ export function createTerrain(seed, cfg = CONFIG, size = 'medium', engine = 'js'
     cameraRange: cfg.cameraRange * sc,                                // half the home spacing (medium 2 500 m)
     /** @type {{ x0: number, z0: number, x1: number, z1: number }} */ area: { x0: 0, z0: 0, x1: 0, z1: 0 },
   };
-  // the playing area (decision 2026-12-14): a square around the 3 × 3 grid of home places (8 homes, the 9th place
+  // the playing area (decision 2026-12-14): a square around the 3 × 3 grid of home places (8 homes on the ring, the middle place
   // empty), reaching cameraRange beyond the outer places' middles; the camera may not leave it
   {
     const mid = (k) => (k * (ws.homeSpacing + ws.homeJitter) - ws.homeJitter / 2) * CELL;   // a place's middle (m)

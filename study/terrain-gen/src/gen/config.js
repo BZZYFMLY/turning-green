@@ -1,6 +1,7 @@
 // @ts-check
 // Tuning of the terrain generator (plans/map-generation-plan.md 3.2, 4.2, 4.5). Lengths in metres.
-// The study's SAVE button rewrites this file on the dev server (vite.config.js); keep it a plain object.
+// The study's SAVE button rewrites this file on the dev server (vite.config.js): every setting of its panel; keep them
+// plain objects.
 export const CONFIG = {
   "seaThreshold": 0.49,
   "contScale": 12000,
@@ -38,5 +39,19 @@ export const CONFIG = {
   "riverSourceMin": 250,
   "fieldChance": 0.85,
   "tunnels": 1,
-  "vegQuality": "high"
+  "roadMaxGrade": 20,
+  "vegQuality": "medium"
+};
+
+// The study's own settings (its view and graphics, not the generator's; not copied to the game): its start values,
+// unless the browser has its own. The SAVE button writes them too.
+export const STUDY = {
+  "seed": 184604,
+  "size": "large",
+  "winter": 0,
+  "viewDist": 5180,
+  "fov": 62,
+  "particles": "MEDIUM",
+  "shadows": "LOW",
+  "gameRenderer": 1
 };

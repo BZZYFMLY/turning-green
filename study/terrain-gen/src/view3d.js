@@ -8,6 +8,7 @@ import { CameraRig } from './cameraRig.js';
 import footprints from '../../../game/src/config/footprints.js';
 import { CELL, lakeReach } from './gen/terrain.js';
 import { HOME_COLORS } from './colors.js';
+import { STUDY } from './gen/config.js';
 import { QUADS, nodeIndex } from './meshBuild.js';
 import { pool } from './workerPool.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -39,7 +40,8 @@ export class TerrainView {
     // the view distance and the field of view (the panel's sliders; the game's settings: 260 / 420 / 700 m, 40–80°)
     this.viewRadius = 420;
     // the game's renderer: no antialiasing, pixel ratio 1 (gfx.js; the panel's "Játék renderere", taken on reload)
-    const gameRenderer = localStorage.getItem('terrain-gen.gameRenderer') !== '0';
+    const storedRenderer = localStorage.getItem('terrain-gen.gameRenderer');
+    const gameRenderer = storedRenderer === null ? !!(STUDY.gameRenderer ?? 1) : storedRenderer !== '0';
     this.renderer = new THREE.WebGLRenderer({ antialias: !gameRenderer, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(gameRenderer ? 1 : Math.min(devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);

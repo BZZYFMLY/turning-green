@@ -13,7 +13,7 @@ export const CFG_KEYS = ['seaThreshold', 'contScale', 'landBias', 'landBiasRadiu
   'hillStart', 'hillAmount', 'mountStart', 'groupHeight', 'chainRegion', 'chainChance', 'chainMinLen', 'chainMaxLen',
   'chainHalfWidth', 'chainPeakMin', 'chainPeakMax', 'passDrop', 'maxPeak', 'terraceStart', 'terraceStep', 'homeZone',
   'homeBand', 'mountainClear', 'mountainNear', 'lakeChance', 'lakeMinSize', 'lakeMaxSize', 'canyonDepth',
-  'cameraRange', 'riverChance', 'riverSourceMin', 'tunnels'];
+  'cameraRange', 'riverChance', 'riverSourceMin', 'tunnels', 'roadMaxGrade'];
 
 /** @type {any} */
 let ex = null;
@@ -128,16 +128,16 @@ export function wasmGridRoute(handle, mode, box, settlements, homes, area, pa, p
   const { i0, j0, W, D, L } = box;
   const nl = (W + 1) * (D + 1);
   const sOff = Math.ceil((nl * 2) / 8) * 8, hOff = sOff + settlements.length * 16, specOff = Math.ceil((hOff + homes.length * 8) / 8) * 8;
-  const p = ex.scratch(specOff + 80 + 72);
+  const p = ex.scratch(specOff + 88 + 72);
   const buf = ex.memory.buffer;
   new Int16Array(buf, p, nl).set(L);
   const S = new Int32Array(buf, p + sOff, settlements.length * 4);
   settlements.forEach((s, k) => { S[4 * k] = s.i; S[4 * k + 1] = s.j; S[4 * k + 2] = s.w; S[4 * k + 3] = s.d; });
   const H = new Int32Array(buf, p + hOff, homes.length * 2);
   homes.forEach((h, k) => { H[2 * k] = h.i; H[2 * k + 1] = h.j; });
-  new Int32Array(buf, p + specOff, 20).set([i0, j0, W, D, o.cliffSpan, o.roadClear, area.i0, area.j0, area.i1, area.j1,
-    pa.i, pa.j, pa.dir, pb.i, pb.j, o.run, o.cut, o.noDir ? 1 : 0, o.near, o.tunnels ? 1 : 0]);
-  new Float64Array(buf, p + specOff + 80, 9).set([o.lakeBank, o.maxExpanded, o.slope, o.turn, o.earth, o.hWeight, o.bridge, o.tunnel, o.portal]);
+  new Int32Array(buf, p + specOff, 21).set([i0, j0, W, D, o.cliffSpan, o.roadClear, area.i0, area.j0, area.i1, area.j1,
+    pa.i, pa.j, pa.dir, pb.i, pb.j, o.run, o.cut, o.noDir ? 1 : 0, o.near, o.tunnels ? 1 : 0, o.grade ?? 20]);
+  new Float64Array(buf, p + specOff + 88, 9).set([o.lakeBank, o.maxExpanded, o.slope, o.turn, o.earth, o.hWeight, o.bridge, o.tunnel, o.portal]);
   const n = ex.grid_route(handle, mode, sOff, settlements.length, hOff, homes.length, specOff);
   if (mode === 1) return n === 1;
   if (n < 0) return null;

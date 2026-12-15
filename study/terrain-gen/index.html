@@ -8,26 +8,71 @@
     html, body { margin: 0; height: 100%; background: #9fb8cf; overflow: hidden; font: 12px system-ui, sans-serif; color: #e8edf2; }
     #view { position: fixed; inset: 0; }
     #view canvas { display: block; }
-    #panel { position: fixed; top: 8px; left: 8px; width: 290px; max-height: calc(100% - 16px); overflow: auto;
-      background: #11161ddd; padding: 8px 10px; border-radius: 6px; }
-    #panel h2 { font-size: 12px; margin: 10px 0 4px; color: #9fd0ff; text-transform: uppercase; letter-spacing: .04em; }
-    #panel h2:first-child { margin-top: 0; }
-    .row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
-    .row label { flex: 0 0 118px; }
-    .row input[type=range] { flex: 1; min-width: 0; }
-    .row output { flex: 0 0 48px; text-align: right; font-variant-numeric: tabular-nums; }
+    /* the control panel: a header, tabs, the tab's content (scrolls) and the actions at its foot */
+    #panel { position: fixed; top: 8px; left: 8px; width: 330px; max-height: calc(100% - 52px); display: flex; flex-direction: column;
+      background: #11161de6; border: 1px solid #2a3746; border-radius: 8px; box-shadow: 0 4px 18px #0006; }
+    .phead { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; border-bottom: 1px solid #2a3746; }
+    .phead b { font-size: 13px; letter-spacing: .02em; }
+    .phead .fps { flex: 1; text-align: right; color: #9aa7b4; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .icon { width: 24px; height: 22px; padding: 0; line-height: 20px; text-align: center; }
+    #panel.collapsed #panelBody, #mapbox.collapsed #map, #mapbox.collapsed .mapzoom { display: none; }
+    #panel.collapsed .phead, #mapbox.collapsed #maptools { border-bottom: 0; margin-bottom: 0; }
+    #panelBody { display: flex; flex-direction: column; min-height: 0; }
+    #tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid #2a3746; }
+    #tabs button { background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; padding: 5px 7px;
+      color: #9aa7b4; margin-bottom: -1px; }
+    #tabs button:hover { color: #e8edf2; background: #1b2430; }
+    #tabs button.on { color: #e8edf2; background: #1b2430; border-color: #2a3746; border-bottom: 1px solid #1b2430; }
+    #tabs button .dot { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: #ffd24d; margin-left: 4px; vertical-align: middle; }
+    .tab { display: none; overflow: auto; padding: 8px 12px 10px; background: #1b2430; }
+    /* a thin, dark scrollbar in the panel's colours (Firefox: scrollbar-*; Chromium, Safari: ::-webkit-scrollbar) */
+    .tab { scrollbar-gutter: stable; }
+    /* (only for Firefox: in Chromium the standard properties would switch the rounded ::-webkit-scrollbar off) */
+    @supports (-moz-appearance: none) { .tab { scrollbar-width: thin; scrollbar-color: #4a5a6d transparent; } }
+    .tab::-webkit-scrollbar { width: 8px; }
+    .tab::-webkit-scrollbar-track { background: transparent; margin: 4px 0; }
+    .tab::-webkit-scrollbar-thumb { background: #3d4b5c; border-radius: 4px; border: 2px solid #1b2430; }
+    .tab::-webkit-scrollbar-thumb:hover { background: #5a6d83; }
+    .tab::-webkit-scrollbar-button { display: none; height: 0; }
+    .tab.on { display: block; }
+    .group { margin: 0 0 10px; }
+    .group:last-child { margin-bottom: 0; }
+    .group h3 { font-size: 11px; margin: 0 0 4px; color: #9fd0ff; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+    .actions { display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid #2a3746; }
+    .actions button { flex: 1; }
+    .actions button.primary { background: #2f5d8a; border-color: #4a7fb3; }
+    .actions button.primary:hover { background: #386ea3; }
+    #saveMsg:empty { display: none; }
+    #saveMsg { padding: 0 12px 8px; }
+    .row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+    .row label { flex: 0 0 128px; color: #c7d0d9; }
+    .row input[type=range] { flex: 1; min-width: 0; accent-color: #6fb1ef; }
+    .row output { flex: 0 0 58px; text-align: right; font-variant-numeric: tabular-nums; }
+    .row select, .row input[type=number] { background: #11161d; color: #e8edf2; border: 1px solid #44566b; border-radius: 4px; padding: 2px 4px; }
     #seed { width: 110px; }
-    button { background: #2a3746; color: #e8edf2; border: 1px solid #44566b; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+    button { background: #2a3746; color: #e8edf2; border: 1px solid #44566b; border-radius: 4px; padding: 3px 8px; cursor: pointer; font: inherit; }
     button:hover { background: #34465a; }
-    #stats div, #info div, #tunnelStats .sum div { display: flex; justify-content: space-between; gap: 8px; }
-    #stats span:last-child, #info span:last-child, #tunnelStats .sum span:last-child { font-variant-numeric: tabular-nums; }
+    /* the measurements: rows of a label and a value, some with a share bar */
+    .kv div, #info div, #tunnelStats .sum div { display: flex; justify-content: space-between; gap: 8px; }
+    .kv > div { padding: 2px 0; border-bottom: 1px solid #ffffff0d; }
+    .kv span:last-child, #info span:last-child, #tunnelStats .sum span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+    .kv .bar { position: relative; flex: 0 0 90px; height: 8px; margin-top: 4px; background: #ffffff14; border-radius: 4px; overflow: hidden; }
+    .kv .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+    .kv .lab { flex: 1; }
+    .kv .val { flex: 0 0 62px; }
+    .kv .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .tiles div { background: #11161d; border: 1px solid #2a3746; border-radius: 6px; padding: 5px 6px; }
+    .tiles b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .tiles span { color: #9aa7b4; font-size: 11px; }
     #tunnelStats .tunnel:hover b { color: #9fd0ff; }
-    #mapbox { position: fixed; right: 8px; bottom: 8px; background: #11161ddd; padding: 6px; border-radius: 6px; }
+    #mapbox { position: fixed; right: 8px; bottom: 8px; background: #11161de6; border: 1px solid #2a3746; padding: 6px; border-radius: 8px; }
     #mapbox.big { right: 8px; top: 8px; }
     #map { display: block; width: 360px; height: 360px; cursor: crosshair; image-rendering: pixelated; }
-    #mapbox.big #map { width: min(calc(100vh - 60px), calc(100vw - 330px)); height: min(calc(100vh - 60px), calc(100vw - 330px)); }
+    #mapbox.big #map { width: min(calc(100vh - 60px), calc(100vw - 350px)); height: min(calc(100vh - 60px), calc(100vw - 350px)); }
     #maptools { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
-    #maptools span { flex: 1; }
+    #maptools span { flex: 1; font-weight: 600; padding-left: 2px; }
+    .mapzoom { display: flex; gap: 4px; }
     #help { position: fixed; bottom: 8px; left: 8px; background: #11161dcc; padding: 4px 8px; border-radius: 4px; }
     .note { color: #9aa7b4; }
   </style>
@@ -35,41 +80,69 @@
 <body>
   <div id="view"></div>
   <div id="panel">
-    <h2>Kamera</h2>
-    <div class="row"><label for="viewDist">Látótávolság (m)</label><input id="viewDist" type="range" min="200" max="9000" step="20" value="420"><output id="viewDistOut">420</output></div>
-    <div class="row"><label for="renderPreset">Játék-fokozat</label><select id="renderPreset" title="A játék RENDER DISTANCE állásai"><option value="">egyedi</option><option value="NEAR">közeli (260 m)</option><option value="MEDIUM">közepes (420 m)</option><option value="FAR">távoli (700 m)</option></select></div>
-    <div class="row"><label for="fov">Látószög (°)</label><input id="fov" type="range" min="40" max="80" step="1" value="55"><output id="fovOut">55</output></div>
-    <div class="row"><label for="particles">Részecskék</label><select id="particles" title="A játék PARTICLE QUALITY állásai: legfeljebb 0 / 500 / 1500 / 3000 / 4000 részecske"><option>OFF</option><option>LOW</option><option selected>MEDIUM</option><option>HIGH</option><option>ULTRA</option></select></div>
-    <div class="row"><label for="shadows">Árnyékok</label><select id="shadows" title="A játék SHADOWS állásai: nincs / folt az épületek alatt / valódi napárnyék (1024-es árnyéktérkép)"><option>OFF</option><option selected>LOW</option><option>MEDIUM</option></select></div>
-    <div class="row"><label for="gameRenderer">Játék renderere</label><input id="gameRenderer" type="checkbox" checked title="Mint a játékban: 1-es pixelarány, élsimítás nélkül. Kikapcsolva: a képernyő pixelaránya, élsimítással (az élsimítás az oldal újratöltésekor vált)."></div>
-    <div class="row"><span id="fps" class="note"></span></div>
-    <h2>Pálya</h2>
-    <div class="row"><label for="seed">Seed</label><input id="seed" type="number" value="1"><button id="random" title="Véletlen seed">🎲</button></div>
-    <div class="row"><label for="size">Világméret</label><select id="size" title="A kezdőhelyek távolsága; a kamera ennek feléig mehet el a legközelebbi kezdőhelytől">
-      <option value="tiny">Apró (2 km)</option><option value="small">Kicsi (3,5 km)</option><option value="medium" selected>Közepes (5 km)</option><option value="large">Nagy (7 km)</option>
-    </select></div>
-    <div class="row"><label for="vegq">Növényzet</label><select id="vegq" title="A növényzet minősége: a közeli és a középső lépcső távolsága és a sűrűség (alacsony: Chromebook)"><option value="high" selected>magas</option><option value="medium">közepes</option><option value="low">alacsony</option><option value="off">ki</option></select></div>
-    <div class="row"><label for="winter">Hó (tél)</label><input id="winter" type="range" min="0" max="1" step="0.05" value="0"><output id="winterOut">0</output></div>
-    <h2>Hangolás</h2>
-    <div id="sliders"></div>
-    <div class="row"><button id="apply">Újragenerálás</button><button id="save" title="A beállítás a src/gen/config.js-be és a játék game/src/config/mapgen.js fájljába kerül (csak a fejlesztői szerveren)">MENTÉS</button><button id="reset">Alap</button></div>
-    <div id="saveMsg" class="note"></div>
-    <h2>Mérések (a térkép területén)</h2>
-    <div id="stats"></div>
-    <h2>Alagút (terv 4.6)</h2>
-    <div class="row"><label for="tunnels">Alagút</label><input id="tunnels" type="checkbox" title="Az útkeresés a hegyek alatt egyenes, vízszintes alagutat áshat (cfg.tunnels; ROAD_COSTS.tunnel cellánként, ROAD_COSTS.portal alagutanként). Kikapcsolva a térkép útjai a régiek."><span class="note" id="tunnelsNote"></span></div>
-    <div class="note">Az alagutak, és ahol még nyerne egy: a települések közötti utak a kerülő és az emelkedés A*-költsége szerint (kattintásra oda ugrik a kamera).</div>
-    <div id="tunnelStats"></div>
-    <h2>Kijelölt pont</h2>
-    <div class="row"><label for="probeSlug">Építés-próba</label><select id="probeSlug" title="Kattintásra ez az épület kerül a kijelölt cellára (a talp közepe): építhető-e, mi az alapszint, mennyi a földmunka, az ára és a CO₂-pontja (terv 4.3)"></select></div>
-    <div class="row"><label for="probeRot">Forgatás</label><select id="probeRot"><option value="0">0°</option><option value="1">90°</option></select>
-      <label for="probeDay" title="A szén-díj a játéknappal nő (BALANCE.carbonFeePerDay)">Nap</label><input id="probeDay" type="number" min="0" max="200" value="10" style="width:4em"></div>
-    <div id="info" class="note">Kattints a terepre vagy a térképre.</div>
-    <h2>Determinizmus</h2>
-    <div id="hash" class="note"></div>
+    <div class="phead"><b>Terepgenerálás</b><span id="fps" class="fps"></span><button id="panelToggle" class="icon" title="A panel összecsukása / kinyitása">−</button></div>
+    <div id="panelBody">
+      <nav id="tabs">
+        <button data-tab="map">Pálya</button><button data-tab="tune">Hangolás</button><button data-tab="roads">Utak</button><button data-tab="stats">Mérések</button><button data-tab="point">Pont</button><button data-tab="gfx">Grafika</button>
+      </nav>
+      <section class="tab" data-tab="map">
+        <div class="group"><h3>Világ</h3>
+          <div class="row"><label for="seed">Seed</label><input id="seed" type="number" value="1"><button id="random" title="Véletlen seed">🎲</button></div>
+          <div class="row"><label for="size">Világméret</label><select id="size" title="A kezdőhelyek távolsága; a kamera ennek feléig mehet el a legközelebbi kezdőhelytől">
+            <option value="tiny">Apró (2 km)</option><option value="small">Kicsi (3,5 km)</option><option value="medium" selected>Közepes (5 km)</option><option value="large">Nagy (7 km)</option>
+          </select></div>
+        </div>
+        <div class="group"><h3>Évszak és növényzet</h3>
+          <div class="row"><label for="winter">Hó (tél)</label><input id="winter" type="range" min="0" max="1" step="0.05" value="0"><output id="winterOut">0</output></div>
+          <div class="row"><label for="vegq">Növényzet</label><select id="vegq" title="A növényzet minősége: a közeli és a középső lépcső távolsága és a sűrűség (alacsony: Chromebook)"><option value="high" selected>magas</option><option value="medium">közepes</option><option value="low">alacsony</option><option value="off">ki</option></select></div>
+        </div>
+        <div class="group"><h3>Determinizmus</h3><div id="hash" class="note"></div></div>
+      </section>
+      <section class="tab" data-tab="tune">
+        <div class="group"><h3>Domborzat</h3><div id="sliders-relief"></div></div>
+        <div class="group"><h3>Hegyláncok és hegycsoportok</h3><div id="sliders-mountains"></div></div>
+        <div class="group"><h3>Tavak és folyók</h3><div id="sliders-water"></div></div>
+        <div class="group"><h3>Hó</h3><div id="sliders-snow"></div></div>
+      </section>
+      <section class="tab" data-tab="roads">
+        <div class="group"><h3>Utak</h3><div id="sliders-roads"></div>
+          <div class="row"><label for="tunnels">Alagutak</label><input id="tunnels" type="checkbox" title="Az útkeresés a hegyek alatt egyenes, vízszintes alagutat áshat (cfg.tunnels; ROAD_COSTS.tunnel cellánként, ROAD_COSTS.portal alagutanként). Kikapcsolva a térkép útjai a régiek."><span class="note" id="tunnelsNote"></span></div>
+        </div>
+        <div class="group"><h3>Földek</h3><div id="sliders-fields"></div></div>
+        <div class="group"><h3>Alagutak (terv 4.6)</h3>
+          <div class="note">Az alagutak, és ahol még nyerne egy: a települések közötti utak a kerülő és az emelkedés A*-költsége szerint (kattintásra oda ugrik a kamera).</div>
+          <div id="tunnelStats"></div>
+        </div>
+      </section>
+      <section class="tab" data-tab="stats">
+        <div id="stats"></div>
+      </section>
+      <section class="tab" data-tab="point">
+        <div class="group"><h3>Építés-próba</h3>
+          <div class="row"><label for="probeSlug">Épület</label><select id="probeSlug" title="Kattintásra ez az épület kerül a kijelölt cellára (a talp közepe): építhető-e, mi az alapszint, mennyi a földmunka, az ára és a CO₂-pontja (terv 4.3)"></select></div>
+          <div class="row"><label for="probeRot">Forgatás</label><select id="probeRot"><option value="0">0°</option><option value="1">90°</option></select>
+            <label for="probeDay" title="A szén-díj a játéknappal nő (BALANCE.carbonFeePerDay)" style="flex:0 0 auto">Nap</label><input id="probeDay" type="number" min="0" max="200" value="10" style="width:4em"></div>
+        </div>
+        <div class="group"><h3>Kijelölt pont</h3><div id="info" class="note">Kattints a terepre vagy a térképre.</div></div>
+      </section>
+      <section class="tab" data-tab="gfx">
+        <div class="group"><h3>Kamera</h3>
+          <div class="row"><label for="viewDist">Látótávolság (m)</label><input id="viewDist" type="range" min="200" max="9000" step="20" value="420"><output id="viewDistOut">420</output></div>
+          <div class="row"><label for="renderPreset">Játék-fokozat</label><select id="renderPreset" title="A játék RENDER DISTANCE állásai"><option value="">egyedi</option><option value="NEAR">közeli (260 m)</option><option value="MEDIUM">közepes (420 m)</option><option value="FAR">távoli (700 m)</option></select></div>
+          <div class="row"><label for="fov">Látószög (°)</label><input id="fov" type="range" min="40" max="80" step="1" value="55"><output id="fovOut">55</output></div>
+        </div>
+        <div class="group"><h3>A játék grafikai beállításai</h3>
+          <div class="row"><label for="particles">Részecskék</label><select id="particles" title="A játék PARTICLE QUALITY állásai: legfeljebb 0 / 500 / 1500 / 3000 / 4000 részecske"><option>OFF</option><option>LOW</option><option selected>MEDIUM</option><option>HIGH</option><option>ULTRA</option></select></div>
+          <div class="row"><label for="shadows">Árnyékok</label><select id="shadows" title="A játék SHADOWS állásai: nincs / folt az épületek alatt / valódi napárnyék (1024-es árnyéktérkép)"><option>OFF</option><option selected>LOW</option><option>MEDIUM</option></select></div>
+          <div class="row"><label for="gameRenderer">Játék renderere</label><input id="gameRenderer" type="checkbox" checked title="Mint a játékban: 1-es pixelarány, élsimítás nélkül. Kikapcsolva: a képernyő pixelaránya, élsimítással (az élsimítás az oldal újratöltésekor vált)."></div>
+        </div>
+      </section>
+      <div class="actions"><button id="apply" class="primary">Újragenerálás</button><button id="save" title="A beállítás a src/gen/config.js-be és a játék game/src/config/mapgen.js fájljába kerül (csak a fejlesztői szerveren)">Mentés</button><button id="reset" title="A mentett beállítás vissza">Alap</button></div>
+      <div id="saveMsg" class="note"></div>
+    </div>
   </div>
   <div id="mapbox">
-    <div id="maptools"><span>2D-térkép</span><button id="zoomOut">−</button><button id="zoomIn">+</button><button id="bigMap">⛶</button></div>
+    <div id="maptools"><span>2D-térkép</span><span class="mapzoom"><button id="zoomOut" class="icon" title="Kicsinyítés">−</button><button id="zoomIn" class="icon" title="Nagyítás">+</button><button id="bigMap" class="icon" title="Nagy térkép">⛶</button></span><button id="mapToggle" class="icon" title="A térkép összecsukása / kinyitása">▾</button></div>
     <canvas id="map" width="360" height="360"></canvas>
   </div>
   <div id="help" class="note">Bal egér húzva / WASD: mozgás · Q / E: forgatás · jobb egér húzva: dőlés és forgatás · görgő: nagyítás · kattintás: pont adatai</div>

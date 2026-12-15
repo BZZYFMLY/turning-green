@@ -69,9 +69,11 @@ pub struct Cfg {
     pub river_source_min: f64,
     /// settlements.js: the roads may go through tunnels (1) or not (0)
     pub tunnels: f64,
+    /// settlements.js maxGrade: the steepest road in % (gradeRule)
+    pub road_max_grade: f64,
 }
 
-pub const CFG_LEN: usize = 34;
+pub const CFG_LEN: usize = 35;
 
 impl Cfg {
     pub fn from_slice(v: &[f64]) -> Cfg {
@@ -110,6 +112,7 @@ impl Cfg {
             river_chance: v[31],
             river_source_min: v[32],
             tunnels: v[33],
+            road_max_grade: v[34],
         }
     }
 }
@@ -181,7 +184,7 @@ pub struct Terrain {
 /// homes.js homesFor: the cells of the n homes.
 fn homes_for(seed: i32, n: usize, s: f64, j: f64) -> Vec<(f64, f64)> {
     let mut r = Rng::new((seed ^ 0x40e5) as u32);
-    let cells: [(f64, f64); 8] = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (2.0, 0.0), (2.0, 1.0), (0.0, 2.0), (1.0, 2.0)];
+    let cells: [(f64, f64); 8] = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (2.0, 2.0), (2.0, 0.0), (2.0, 1.0), (0.0, 2.0), (1.0, 2.0)];
     let mut out = Vec::new();
     for k in 0..n.min(8) {
         if k == 0 {
@@ -213,6 +216,11 @@ impl Terrain {
     /// Whether the roads may go through tunnels (cfg.tunnels).
     pub fn tunnels(&self) -> bool {
         self.cfg.tunnels != 0.0
+    }
+
+    /// The steepest road in % (settlements.js maxGrade; the route rounds it).
+    pub fn max_grade(&self) -> i64 {
+        self.cfg.road_max_grade.round() as i64
     }
 
     /// The number of homes (homes.js homesFor, computed in `new`).

@@ -580,7 +580,7 @@ impl Sm {
             i0, j0, w, d, pai: pa.i, paj: pa.j, padir: pa.dir, pbi: pb.i, pbj: pb.j, run, cut, no_dir, max_expanded, near: NEAR,
             slope_cost: route::ROAD_COSTS.slope, turn_cost: route::ROAD_COSTS.turn, earth_cost: route::ROAD_COSTS.earth,
             bridge_cost: route::ROAD_COSTS.bridge, h_weight: H_WEIGHT,
-            tunnels: t.tunnels(), tunnel_cost: route::ROAD_COSTS.tunnel, portal_cost: route::ROAD_COSTS.portal,
+            tunnels: t.tunnels(), tunnel_cost: route::ROAD_COSTS.tunnel, portal_cost: route::ROAD_COSTS.portal, grade: t.max_grade(),
         };
         route::route(&p, &l, &centre, &wall, &wtop).map(|path| {
             path.iter().map(|&(cell, level, kind)| (cell / d + i0, cell % d + j0, level, kind)).collect()

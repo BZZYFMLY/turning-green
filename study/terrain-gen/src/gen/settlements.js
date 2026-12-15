@@ -77,6 +77,34 @@ const H_WEIGHT = 2.5;
 // BRIDGE_MAX) at least BRIDGE_CLEAR levels over the highest water, so ships pass under it (about 6 m under the beam),
 // then a ramp down to the first cell where the road may lie again; BRIDGE_COST per raised cell
 export const BRIDGE_MAX = 60, BRIDGE_COST = ROAD_COSTS.bridge, BRIDGE_CLEAR = 7, RAMP_MAX = 12;
+/** The levels a ramp has climbed s cells from its foot, one level per g cells (the first at once): ceil(s / g). */
+export const rampUp = (s, g) => Math.floor((s + g - 1) / g);
+/**
+ * The steepest road (cfg.roadMaxGrade, in %: 5..35; plan 4.3): a leaky bucket in quarter levels. A step of |dl| levels
+ * puts 4·|dl| in it (at most `C` there), every cell lets `rate` = grade / 5 out; a state carries what is left in it
+ * (0..E-1). So a road climbs `rate` quarter levels per cell on average (20 %: one level per cell, 35 %: 2-2-2-1 levels
+ * over 4 cells), at most `m` levels in one cell (2 above 20 %). The bridges' ramps: one level per `g` cells (never
+ * steeper than the grade, at most 20 %). At 20 % the bucket is always empty (E = 1): the roads of before.
+ * @param {number} grade
+ */
+export function gradeRule(grade) {
+  const rate = Math.max(1, Math.round(grade / 5)), m = Math.ceil(rate / 4), C = 4 * (m - 1) + rate + 3, g = Math.ceil(4 / rate);
+  let E = 1;
+  for (let grew = true; grew;) {
+    grew = false;
+    for (let e = 0; e < E; e++) for (let dl = 0; dl <= m; dl++) {
+      const d = e + 4 * dl;
+      if (d <= C && d - rate + 1 > E) { E = d - rate + 1; grew = true; }
+    }
+  }
+  return { rate, m, C, E, g };
+}
+/** What is left in the bucket (gradeRule) after a ramp of v cells, one level per g cells, from an empty one. */
+export function rampDebt(v, g, rate) {
+  let e = 0;
+  for (let s = 1; s <= v; s++) e = Math.max(0, e + ((s - 1) % g === 0 ? 4 : 0) - rate);
+  return e;
+}
 const WEIGHTS = {
   'village-50-a': 3, 'village-50-b': 3, 'village-100-a': 2, 'village-100-b': 2,
   'town-50-a': 1.6, 'town-50-b': 1.6, 'town-100-a': 1.2, 'town-100-b': 1.2,
@@ -541,11 +569,13 @@ export class SettlementMap {
     const box = this.box(pa, pb, margin);
     return wasmGridRoute(this.ground.wasmHandle, mode, box, this.settlementsIn(box.i0, box.j0, box.W, box.D), this.homes, this.area, pa, pb,
       { cliffSpan, roadClear: ROAD_CLEAR, lakeBank: LAKE_BANK, run, cut, noDir, maxExpanded, near: NEAR, slope: SLOPE_COST, turn: TURN_COST, earth: EARTH_COST, bridge: BRIDGE_COST, hWeight: H_WEIGHT,
-        tunnels: this.tunnels, tunnel: ROAD_COSTS.tunnel, portal: ROAD_COSTS.portal });
+        tunnels: this.tunnels, tunnel: ROAD_COSTS.tunnel, portal: ROAD_COSTS.portal, grade: Math.round(this.maxGrade) });
   }
 
   /** Whether this world's roads may go through tunnels (cfg.tunnels: the study's switch). */
   get tunnels() { return !!this.ground.cfg?.tunnels; }
+  /** The steepest road in % (cfg.roadMaxGrade: 5..35, 20: one level per cell; gradeRule). */
+  get maxGrade() { return this.ground.cfg?.roadMaxGrade ?? 20; }
 
   grid(pa, pb, margin, cliffSpan = CLIFF_SPAN) {
     // corner levels of the box, then per cell: the centre level, the corners (for the earthwork) and walls; with the
@@ -646,11 +676,14 @@ export class SettlementMap {
     if (this.ground.engine === 'wasm') return /** @type {any} */ (this.wasmSearch(0, pa, pb, margin, cliffSpan, run, cut, noDir, maxExpanded));
     const { i0, j0, W, D, L, centre, wall, wtop } = this.grid(pa, pb, margin, cliffSpan);
     const tunnels = this.tunnels;
+    // the steepest road (gradeRule): a state also carries what is left in the grade's bucket (0..E-1); at 20 % E is 1
+    // and the states are those of before
+    const { rate, m: MS, C: CAP, E, g: G } = gradeRule(this.maxGrade);
     // without directions (the long last-chance roads): 4 × fewer states, no turn cost, any step at any time
     const DIRS = noDir ? 1 : 4;
     const corner = (a, b, q) => L[(a + (q & 1)) * (D + 1) + b + (q >> 1)];
     const R = Math.max(1, run), O = 2 * cut + 1;
-    const N = W * D * DIRS * R * O;
+    const N = W * D * DIRS * R * E * O;
     if (N > 2e9) return null;
     // (small searches use dense arrays, the big ones a Map: with the road levels a dense array would be too big)
     const dense = N <= 16e6;
@@ -659,12 +692,12 @@ export class SettlementMap {
     const getG = dense ? (s) => gArr[s] : (s) => gMap.get(s) ?? Infinity;
     const setG = dense ? (s, v, p) => { gArr[s] = v; pArr[s] = p; } : (s, v, p) => { gMap.set(s, v); pMap.set(s, p); };
     const getP = dense ? (s) => pArr[s] : (s) => pMap.get(s) ?? -1;
-    const sid = (cell, dir, k, o) => ((cell * DIRS + (noDir ? 0 : dir)) * R + (k - 1)) * O + o;
+    const sid = (cell, dir, k, e, o) => (((cell * DIRS + (noDir ? 0 : dir)) * R + (k - 1)) * E + e) * O + o;
     const near = (ci, cj) => Math.max(Math.abs(ci - pa.i), Math.abs(cj - pa.j)) <= NEAR
       || Math.max(Math.abs(ci - pb.i), Math.abs(cj - pb.j)) <= NEAR;
     const goalLevel = centre[(pb.i - i0) * D + (pb.j - j0)];
     // weighted A* (the costs make the plain estimate weak): much faster, the road is at most H_WEIGHT × the best
-    const hEst = (ci, cj, lvl) => Math.max(Math.abs(ci - pb.i) + Math.abs(cj - pb.j), Math.abs(lvl - goalLevel)) * H_WEIGHT;
+    const hEst = (ci, cj, lvl) => Math.max(Math.abs(ci - pb.i) + Math.abs(cj - pb.j), (Math.abs(lvl - goalLevel) * 4) / rate) * H_WEIGHT;
     const earth = (cell, lvl) => {
       const a = Math.floor(cell / D), b = cell % D;
       return Math.abs(corner(a, b, 0) - lvl) + Math.abs(corner(a, b, 1) - lvl) + Math.abs(corner(a, b, 2) - lvl) + Math.abs(corner(a, b, 3) - lvl);
@@ -691,13 +724,13 @@ export class SettlementMap {
     }
     const heap = new Heap();
     const startCell = (pa.i - i0) * D + (pa.j - j0);
-    const start = sid(startCell, pa.dir, R, cut);
+    const start = sid(startCell, pa.dir, R, 0, cut);
     setG(start, 0, -1);
     heap.push(start, hEst(pa.i, pa.j, centre[startCell]), 0);
     let expanded = 0, goal = -1;
     while (heap.size) {
       const cur = heap.pop();
-      const o = cur % O, rest = (cur - o) / O, k = (rest % R) + 1, rest2 = Math.floor(rest / R);
+      const o = cur % O, rest0 = (cur - o) / O, wait = rest0 % E, rest = (rest0 - wait) / E, k = (rest % R) + 1, rest2 = Math.floor(rest / R);
       const dir = rest2 % DIRS, cell = Math.floor(rest2 / DIRS);
       const li = Math.floor(cell / D), lj = cell % D, ci = li + i0, cj = lj + j0;
       if (ci === pb.i && cj === pb.j) { goal = cur; break; }
@@ -711,8 +744,9 @@ export class SettlementMap {
         const ni = li + DX[nd], nj = lj + DZ[nd];
         if (ni < 0 || nj < 0 || ni >= W || nj >= D) continue;
         const nc = ni * D + nj;
-        if (hasRiver && toRiver[nd][cell] <= RAMP_MAX) bridge: {
-          // a bridge from here: the ramp up (u free cells), the river (m cells), the ramp down to the landing cell
+        if (hasRiver && wait === 0 && toRiver[nd][cell] <= RAMP_MAX * G) bridge: {
+          // a bridge from here: the ramp up (u free cells), the river (m cells), the ramp down to the landing cell;
+          // the ramps one level per G cells (rampUp, rampDown), as steep as the roads
           const u = toRiver[nd][cell];
           let ca = li + DX[nd] * (u + 1), cb = lj + DZ[nd] * (u + 1), m = 0, top = -NONE;
           while (ca >= 0 && cb >= 0 && ca < W && cb < D && wall[ca * D + cb] === 2) {
@@ -721,23 +755,25 @@ export class SettlementMap {
             ca += DX[nd]; cb += DZ[nd];
           }
           const P = Math.max(top + BRIDGE_CLEAR, lvl);
-          if (lvl + u < P) break bridge;
+          if (lvl + rampUp(u, G) < P) break bridge;
+          // before the ramp down the road is level for at least G - 1 cells (the deck, and the ramp up past its top)
+          if (G > 1 && (P > lvl ? u - (P - lvl - 1) * G - 1 : G - 1 + u) + m < G - 1) break bridge;
           for (let s = 1; s <= u; s++) {
             const x = (li + DX[nd] * s) * D + lj + DZ[nd] * s;
-            if (Math.min(lvl + s, P) - centre[x] + cut < 0) break bridge;
+            if (Math.min(lvl + rampUp(s, G), P) - centre[x] + cut < 0) break bridge;
           }
           let v = 1, e = -1, nl = 0;
-          for (; v <= RAMP_MAX; v++, ca += DX[nd], cb += DZ[nd]) {
+          for (; v <= RAMP_MAX * G; v++, ca += DX[nd], cb += DZ[nd]) {
             if (ca < 0 || cb < 0 || ca >= W || cb >= D) break bridge;
             const c = ca * D + cb;
             if (wall[c]) break bridge;
-            const no = P - v - centre[c] + cut;
+            const no = P - rampUp(v, G) - centre[c] + cut;
             if (no < 0) break bridge;
-            if (no < O) { e = c; nl = P - v; break; }
+            if (no < O) { e = c; nl = P - rampUp(v, G); break; }
           }
           if (e < 0) break bridge;
           const n = u + m + v;
-          const ns = sid(e, nd, nd === dir ? Math.min(k + n, R) : Math.min(n, R), nl - centre[e] + cut);
+          const ns = sid(e, nd, nd === dir ? Math.min(k + n, R) : Math.min(n, R), rampDebt(v, G, rate), nl - centre[e] + cut);
           const ng = gc + n + BRIDGE_COST * (n - 1) + (noDir || nd === dir ? 0 : TURN_COST) + EARTH_COST * earth(e, nl);
           if (ng < getG(ns)) {
             setG(ns, ng, cur);
@@ -763,7 +799,7 @@ export class SettlementMap {
           const no = lvl - centre[e] + cut;
           if (no < 0 || no >= O) break tunnel;
           const n = m + 1;
-          const ns = sid(e, nd, nd === dir ? Math.min(k + n, R) : Math.min(n, R), no);
+          const ns = sid(e, nd, nd === dir ? Math.min(k + n, R) : Math.min(n, R), Math.max(0, wait - rate * n), no);
           const ng = gc + n + ROAD_COSTS.tunnel * m + ROAD_COSTS.portal + (noDir || nd === dir ? 0 : TURN_COST) + EARTH_COST * earth(e, lvl);
           if (ng < getG(ns)) {
             setG(ns, ng, cur);
@@ -772,11 +808,13 @@ export class SettlementMap {
         }
         if (wall[nc]) continue;
         const nk = nd === dir ? Math.min(k + 1, R) : 1;
-        for (let dl = -1; dl <= 1; dl++) {
+        for (let dl = -MS; dl <= MS; dl++) {
+          const bucket = wait + 4 * Math.abs(dl);
+          if (bucket > CAP) continue;   // (steeper than the grade)
           const nl = lvl + dl, no = nl - centre[nc] + cut;
           if (no < 0 || no >= O) continue;
-          const ns = sid(nc, nd, nk, no);
-          const ng = gc + 1 + (noDir || nd === dir ? 0 : TURN_COST) + (dl ? SLOPE_COST : 0) + EARTH_COST * earth(nc, nl);
+          const ns = sid(nc, nd, nk, Math.max(0, bucket - rate), no);
+          const ng = gc + 1 + (noDir || nd === dir ? 0 : TURN_COST) + (dl ? SLOPE_COST * Math.abs(dl) : 0) + EARTH_COST * earth(nc, nl);
           if (ng >= getG(ns)) continue;
           setG(ns, ng, cur);
           heap.push(ns, ng + hEst(ni + i0, nj + j0, nl), ng);
@@ -786,7 +824,7 @@ export class SettlementMap {
     if (goal < 0) return null;
     const path = [];
     for (let s = goal; s >= 0; s = getP(s)) {
-      const o = s % O, cell = Math.floor((s - o) / O / R / DIRS);
+      const o = s % O, cell = Math.floor((s - o) / O / E / R / DIRS);
       path.push({ i: Math.floor(cell / D) + i0, j: (cell % D) + j0, level: centre[cell] + o - cut, kind: ROAD_KIND.surface });
     }
     path.reverse();
@@ -815,7 +853,7 @@ export class SettlementMap {
         const P = Math.max(top + BRIDGE_CLEAR, a.level);
         for (let s = 1; s < n; s++) {
           const c = (a.i + di * s - i0) * D + (a.j + dj * s - j0);
-          out.push({ i: a.i + di * s, j: a.j + dj * s, level: s < r0 ? Math.min(a.level + s, P) : s <= r1 ? P : P - (s - r1),
+          out.push({ i: a.i + di * s, j: a.j + dj * s, level: s < r0 ? Math.min(a.level + rampUp(s, G), P) : s <= r1 ? P : P - rampUp(s - r1, G),
             kind: wall[c] === 2 ? ROAD_KIND.bridge : ROAD_KIND.surface });
         }
       }
