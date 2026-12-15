@@ -130,7 +130,18 @@ npm run build
   wall of their own (2) for the road search; the A* crosses them straight in one step: a ramp up over at most 12
   cells (one level per cell), the deck flat over the river (at most 60 cells) at least 7 levels over the water so
   ships pass under it, then a ramp down to the first cell where the road may lie again (6 extra per raised cell). In 3D the deck cells get the span, the straight road cell at each
-  end the bridge head and every 4th deck cell a pier (footing in the bed, 1 m shafts up to the cap). Under a bridge the
+  end the bridge head, and under and around the deck the structure the bridge's length calls for
+  (`settlementLayer.js bridgeStructure`, every bridge measured whole, also where it runs out of the shown roads):
+  - up to 6 deck cells (30 m): the concrete beam bridge, a pier (footing in the bed, 1 m shafts up to the cap) under
+    every 4th deck cell;
+  - 7 to 18 cells: a steel through truss (`road-bridge-truss`: a Warren panel on every deck cell, the end panels with
+    the inclined end posts and the portal at the two ends, 5.8 m clear over the road), a pier every 6th cell;
+  - from 19 cells (95 m): a suspension bridge (`road-bridge-suspension`): two towers a fifth of the length from the
+    ends, stacked from the river bed (footing, 1 m legs, the beam under the deck, struts, the top with the saddles)
+    as high as the main span's sag (a ninth of it) needs; the cables in three parabolas over the saddles into the
+    anchorages beside the bridge heads, a hanger down to the deck girders on every deck cell.
+  The limits are `TRUSS_MIN` / `SUSPENSION_MIN` (`__layer.bridgeKinds` in the console, for trying them out). The
+  pieces bend with the deck's corner levels as the road tiles do. Under a bridge the
   view does not fill the river (no embankment on river water). `npm run check` counts them and checks the deck.
 - The 2D map cannot be zoomed out or panned past the generated map (the playing area and its 1 km rim).
 - Vegetation (plan 4.4, 6.4; all 11 families: `veg-broadleaf`, `veg-conifer`, `veg-solitary`, `veg-dead`, `veg-bush`,

@@ -16,6 +16,19 @@ const urlOf = (slug) => Object.entries(URLS).find(([p]) => p.endsWith(`/${slug}/
 const SETTLEMENT_RADIUS = 5000;  // metres: settlements shown this far
 const ROAD_RADIUS = 4000;        // metres: roads routed and shown this far
 const yawOf = (r = 0) => -r * Math.PI / 2;   // as game/src/config/buildings.js
+const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), FLAT = [0, 0, 0, 0];
+/** bridge length (deck cells) from which a bridge is a steel truss, and from which a suspension bridge */
+const TRUSS_MIN = 7, SUSPENSION_MIN = 19;
+const CABLE_X = 3.0;   // the cable planes (road-bridge-suspension)
+/** A road model on cell (i, j), turned r quarters. */
+const cellMatrix = (i, j, r) => new THREE.Matrix4().compose(new THREE.Vector3((i + 0.5) * CELL, 0, (j + 0.5) * CELL),
+  new THREE.Quaternion().setFromAxisAngle(UP, yawOf(r)), ONE);
+/** The turn that points a model's N (its -Z) in direction d. */
+function rFacing(d) {
+  let r = 0;
+  while (r < 4) { const v = turn(DX[0], DZ[0], r); if (dirOf(v.x, v.z) === d) break; r++; }
+  return r;
+}
 
 /** Route workers: as many as the machine has cores to spare (1–4). */
 const ROUTE_WORKERS = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
@@ -33,6 +46,8 @@ export class SettlementLayer {
     this.placed = new Map();
     /** @type {Map<string, { meshes: THREE.InstancedMesh[], corners: THREE.InstancedBufferAttribute }>} */
     this.roadBatches = new Map();
+    /** the bridge lengths (deck cells) from which a bridge is a truss and a suspension bridge (tunable for tests) */
+    this.bridgeKinds = { truss: TRUSS_MIN, suspension: SUSPENSION_MIN };
     this.roadCount = -1;
     this.lastRoadKey = '';
     this.lastAreaKey = '';
@@ -161,98 +176,159 @@ export class SettlementLayer {
   }
 
   rebuildRoads(cells) {
-    const bySlug = new Map();
+    const sm = this.world.settlements;
+    /** @type {Map<string, { m: THREE.Matrix4, cq: number[] }[]>} batch ('slug' or 'slug#Part') -> its instances */
+    const items = new Map();
+    const put = (key, m, cq = FLAT) => { if (!items.has(key)) items.set(key, []); items.get(key).push({ m, cq }); };
+    const cornersOf = (c) => sm.roadCorners(c.i, c.j) ?? [c.level, c.level, c.level, c.level];
     // bridges: the deck cells (road-bridge-span), a bridge head (road-bridge-abutment) on the straight road cell at
-    // each end, a pier (road-bridge-pier) under every 4th deck cell
+    // each end, under and around the deck the structure its length calls for (bridgeStructure)
     const STRAIGHT = { 5: 0, 10: 1 };   // N+S, E+W masks -> the axis
-    const bridge = new Set();
-    for (const c of cells) if (c.mask in STRAIGHT && this.isBridge(c.i, c.j)) bridge.add(`${c.i},${c.j}`);
-    const piers = [];
+    const bridge = new Map();
+    for (const c of cells) if (c.mask in STRAIGHT && this.isBridge(c.i, c.j)) bridge.set(`${c.i},${c.j}`, c);
     for (const c of cells) {
       const key = `${c.i},${c.j}`;
       let tile = ROAD_TILE[c.mask];
-      if (bridge.has(key)) {
-        tile = { slug: 'road-bridge-span', r: tile.r };
-        if ((STRAIGHT[c.mask] === 0 ? c.j : c.i) % 4 === 0) piers.push(c);
-      } else if (c.mask in STRAIGHT && bridge.size) {
+      if (bridge.has(key)) tile = { slug: 'road-bridge-span', r: tile.r };
+      else if (c.mask in STRAIGHT && bridge.size) {
         for (let d = 0; d < 4; d++) {
           if (!(c.mask & (1 << d)) || !bridge.has(`${c.i + DX[d]},${c.j + DZ[d]}`)) continue;
-          // the model's N (its bridge side) turned towards the bridge
-          let r = 0;
-          while (r < 4) { const v = turn(DX[0], DZ[0], r); if (dirOf(v.x, v.z) === d) break; r++; }
-          tile = { slug: 'road-bridge-abutment', r };
+          tile = { slug: 'road-bridge-abutment', r: rFacing(d) };   // the model's N (its bridge side) towards the bridge
           break;
         }
       }
-      if (!tile) continue;
-      if (!bySlug.has(tile.slug)) bySlug.set(tile.slug, []);
-      bySlug.get(tile.slug).push({ ...c, r: tile.r });
+      if (tile) put(tile.slug, cellMatrix(c.i, c.j, tile.r), cornersOf(c));
     }
-    for (const slug of new Set([...bySlug.keys(), ...this.roadBatches.keys()])) {
-      const list = bySlug.get(slug) ?? [];
-      this.roadBatch(slug, list.length).then((b) => {
+    // every bridge once, whole (also where it runs out of the window of road cells: its kind depends on its length)
+    const done = new Set();
+    for (const [key, c] of bridge) {
+      if (done.has(key)) continue;
+      const di = STRAIGHT[c.mask], dj = 1 - di;
+      const deck = (i, j) => { const r = sm.roadsIn(i, j, 1, 1)[0]; return r && r.mask === c.mask && this.isBridge(i, j) ? r : null; };
+      let i = c.i, j = c.j;
+      for (let n = 0; n < 400 && deck(i - di, j - dj); n++) { i -= di; j -= dj; }
+      const run = [];
+      for (let r = deck(i, j); r && run.length < 400; r = deck(i + run.length * di, j + run.length * dj)) {
+        run.push(r);
+        done.add(`${r.i},${r.j}`);
+      }
+      this.bridgeStructure(run, di, dj, run.map(cornersOf), put);
+    }
+    for (const key of new Set([...items.keys(), ...this.roadBatches.keys()])) {
+      const list = items.get(key) ?? [];
+      this.roadBatch(key, list.length).then((b) => {
         if (!b) return;
-        const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-        const sm = this.world.settlements;
-        list.forEach((c, k) => {
-          q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yawOf(c.r));
-          m.compose(p.set((c.i + 0.5) * CELL, 0, (c.j + 0.5) * CELL), q, one);
+        list.forEach(({ m, cq }, k) => {
           for (const mesh of b.meshes) mesh.setMatrixAt(k, m);
-          const cq = sm.roadCorners(c.i, c.j) ?? [c.level, c.level, c.level, c.level];
           b.corners.setXYZW(k, cq[0], cq[1], cq[2], cq[3]);
         });
         for (const mesh of b.meshes) { mesh.count = list.length; mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); }
         b.corners.needsUpdate = true;
       });
     }
-    this.buildPiers(piers);
   }
 
-  /** The piers: a footing in the river bed, the 1 m shafts stacked up to the cap, the cap under the deck. */
-  buildPiers(list) {
-    const world = this.world;
-    this.model('road-bridge-pier').then((scene) => {
-      if (this.world !== world) return;
-      for (const m of this.pierMeshes ?? []) { m.removeFromParent(); m.dispose(); }
-      this.pierMeshes = [];
-      const part = (name) => {
-        let geo = null, mat = null;
-        scene.traverse((o) => { if (!geo && o.isMesh && (o.name === name || o.parent?.name === name)) { geo = o.geometry; mat = o.material; } });
-        return { geo, mat };
-      };
-      const sm = world.settlements, place = [];
-      for (const c of list) {
-        const cq = sm.roadCorners(c.i, c.j) ?? [c.level, c.level, c.level, c.level];
-        const deck = Math.min(cq[0], cq[1], cq[2], cq[3]) - 0.5;   // the deck's underside
-        const ground = Math.min(world.levelAt(c.i, c.j), world.levelAt(c.i + 1, c.j), world.levelAt(c.i, c.j + 1), world.levelAt(c.i + 1, c.j + 1)) - 1.5;
-        place.push({ x: (c.i + 0.5) * CELL, z: (c.j + 0.5) * CELL, yaw: c.mask === 5 ? 0 : Math.PI / 2, deck, ground });
+  /**
+   * The structure of one bridge, by its length in deck cells (run: from one bridge head to the other, along +di/+dj;
+   * cq: the deck cells' corner levels):
+   * - short (< TRUSS_MIN): the concrete beam bridge, a pier under every 4th cell;
+   * - medium: a steel through truss on both sides (road-bridge-truss: end panels at the two ends), a pier every 6th;
+   * - long (>= SUSPENSION_MIN): a suspension bridge (road-bridge-suspension): two towers at a fifth of the length
+   *   from the ends, as high as the main span's sag needs, the cables over them into the anchorages beside the
+   *   bridge heads, a hanger to the girders at every deck cell.
+   */
+  bridgeStructure(run, di, dj, cq, put) {
+    const n = run.length, w = this.world, sm = w.settlements;
+    if (!n) return;
+    const r0 = ROAD_TILE[run[0].mask].r, yaw = yawOf(r0);
+    const level = (k) => (cq[k][0] + cq[k][1] + cq[k][2] + cq[k][3]) / 4;
+    const ground = (c) => Math.min(w.levelAt(c.i, c.j), w.levelAt(c.i + 1, c.j), w.levelAt(c.i, c.j + 1), w.levelAt(c.i + 1, c.j + 1)) - 1.5;
+    // a point at s cells along the bridge (s = k: deck cell k's centre), off metres across it, at height y
+    const at = (s, off, y) => new THREE.Vector3((run[0].i + 0.5 + s * di) * CELL + dj * off, y, (run[0].j + 0.5 + s * dj) * CELL + di * off);
+    const upright = (p, sy = 1) => new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3(1, sy, 1));
+    const kind = n >= this.bridgeKinds.suspension ? 'suspension' : n >= this.bridgeKinds.truss ? 'truss' : 'beam';
+    if (kind !== 'suspension') {
+      const every = kind === 'truss' ? 6 : 4, off = Math.floor(((n - 1) % every) / 2);
+      for (let k = off; k < n; k += every) {
+        const deckUnder = Math.min(...cq[k]) - 0.5, g = ground(run[k]);
+        put('road-bridge-pier#PierFooting', upright(at(k, 0, g)));
+        put('road-bridge-pier#PierCap', upright(at(k, 0, deckUnder - 0.6)));
+        for (let y = deckUnder - 1.6; y > g; y -= 1) put('road-bridge-pier#PierShaft', upright(at(k, 0, y)));
       }
-      const specs = [['PierFooting', (p) => [p.ground]], ['PierCap', (p) => [p.deck - 0.6]],
-        ['PierShaft', (p) => { const ys = []; for (let y = p.deck - 0.6 - 1; y > p.ground; y -= 1) ys.push(y); return ys; }]];
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-      for (const [name, ys] of specs) {
-        const { geo, mat } = part(name);
-        if (!geo) continue;
-        const all = place.flatMap((p) => ys(p).map((y) => ({ p, y })));
-        const im = new THREE.InstancedMesh(geo, mat, Math.max(1, all.length));
-        all.forEach(({ p, y }, k) => {
-          q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.yaw);
-          im.setMatrixAt(k, m.compose(v.set(p.x, y, p.z), q, one));
-        });
-        im.count = all.length;
-        im.computeBoundingSphere();
-        this.pierMeshes.push(im);
-        this.group.add(im);
+    }
+    if (kind === 'truss') {
+      for (let k = 0; k < n; k++) {
+        const c = run[k], end = n > 1 && (k === 0 || k === n - 1);
+        // an end panel's N (its truss side) towards the bridge
+        const r = end ? rFacing(k === 0 ? dirOf(di, dj) : dirOf(-di, -dj)) : r0;
+        put(end ? 'road-bridge-truss#TrussEnd' : 'road-bridge-truss#TrussPanel', cellMatrix(c.i, c.j, r), cq[k]);
       }
-    }).catch(() => {});
+      return;
+    }
+    if (kind !== 'suspension') return;
+    for (let k = 0; k < n; k++) put('road-bridge-suspension#DeckGirder', cellMatrix(run[k].i, run[k].j, r0), cq[k]);
+    const kA = Math.max(1, Math.round(n * 0.2)), kB = n - 1 - kA;
+    // the main span's sag is a ninth of it; the towers rise so that its lowest point stays 1.6 m above the deck
+    // (the cable axis is 2.1 m above TowerTop's origin)
+    const sag = (kB - kA) * CELL / 9, H = Math.max(12, sag - 0.5);
+    const top = (k) => level(k) + H + 2.1;
+    for (const k of [kA, kB]) {
+      const y0 = level(k), g = ground(run[k]);
+      put('road-bridge-suspension#TowerFooting', upright(at(k, 0, g)));
+      for (let y = g + 1; y < y0 + H; y += 1) put('road-bridge-suspension#TowerLeg', upright(at(k, 0, y)));
+      put('road-bridge-suspension#TowerDeckBeam', upright(at(k, 0, y0)));
+      put('road-bridge-suspension#TowerStrut', upright(at(k, 0, y0 + 7.5)));
+      if (H > 22) put('road-bridge-suspension#TowerStrut', upright(at(k, 0, y0 + (7.5 + H) / 2)));
+      put('road-bridge-suspension#TowerTop', upright(at(k, 0, y0 + H)));
+      put('road-bridge-suspension#TowerSaddles', upright(at(k, 0, y0 + H)));
+    }
+    // the anchorages: beside the bridge heads, the road cells before and after the deck
+    const headLevel = (s) => {
+      const i = run[0].i + s * di, j = run[0].j + s * dj, r = sm.roadsIn(i, j, 1, 1)[0];
+      return (r ? r.level : w.levelAt(i, j)) - 0.2;
+    };
+    const ha = headLevel(-1), hb = headLevel(n);
+    put('road-bridge-suspension#Anchorage', upright(at(-1, 0, ha)));
+    put('road-bridge-suspension#Anchorage', upright(at(n, 0, hb)));
+    // the cable: three parabolas (side span, main span, side span) through the anchorages and the saddles
+    const spans = [[-1, ha + 2.0, kA, top(kA), 0.03], [kA, top(kA), kB, top(kB), sag / ((kB - kA) || 1)], [kB, top(kB), n, hb + 2.0, 0.03]];
+    const cableY = (s) => {
+      for (const [s0, y0, s1, y1, f] of spans) {
+        if (s > s1) continue;
+        const t = (s - s0) / (s1 - s0);
+        return y0 + (y1 - y0) * t - 4 * f * (s1 - s0) * t * (1 - t);
+      }
+      return hb + 2.0;
+    };
+    const dir = new THREE.Vector3(), q = new THREE.Quaternion();
+    for (const off of [-CABLE_X, CABLE_X]) {
+      for (const [s0, , s1] of spans) {
+        const steps = Math.max(1, Math.round((s1 - s0) * 2));
+        for (let k = 0; k < steps; k++) {
+          const a = s0 + (s1 - s0) * k / steps, b = s0 + (s1 - s0) * (k + 1) / steps;
+          const p0 = at(a, off, cableY(a)), p1 = at(b, off, cableY(b));
+          dir.subVectors(p1, p0);
+          const len = dir.length();
+          q.setFromUnitVectors(UP, dir.divideScalar(len));
+          put('road-bridge-suspension#CableUnit', new THREE.Matrix4().compose(p0, q.clone(), new THREE.Vector3(1, len, 1)));
+        }
+      }
+      for (let k = 0; k < n; k++) {
+        if (k === kA || k === kB) continue;
+        const bottom = level(k) + 0.1, len = cableY(k) - 0.2 - bottom;
+        if (len > 0.3) put('road-bridge-suspension#Hanger', upright(at(k, off, bottom), len));
+      }
+    }
   }
 
   /** One instanced mesh per part of a road model, with room for at least n tiles. */
   async roadBatch(slug, n) {
     let b = this.roadBatches.get(slug);
     if (b && b.capacity >= n) return b;
+    // 'slug#Part': only that object of the model, in its own coordinates (the kits' parts stand apart in the file)
+    const [file, part] = slug.split('#');
     let scene;
-    try { scene = await this.model(slug); } catch { return null; }
+    try { scene = await this.model(file); } catch { return null; }
     b = this.roadBatches.get(slug);
     if (b && b.capacity >= n) return b;
     if (b) for (const m of b.meshes) { m.removeFromParent(); m.dispose(); }
@@ -260,9 +336,13 @@ export class SettlementLayer {
     const corners = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     const meshes = [];
     scene.updateMatrixWorld(true);
-    scene.traverse((o) => {
+    let root = scene;
+    if (part) { root = null; scene.traverse((o) => { if (!root && o.name === part) root = o; }); }
+    if (!root) return null;
+    const inv = part ? root.matrixWorld.clone().invert() : new THREE.Matrix4();
+    root.traverse((o) => {
       if (!o.isMesh) return;
-      const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      const geo = o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld));
       geo.setAttribute('aCorners', corners);
       const mat = bend(o.material.clone());
       // drawn in front of the terrain where the two are close: farther away the coarse terrain nodes rise a little
