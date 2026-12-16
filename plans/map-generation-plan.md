@@ -20,6 +20,8 @@
 > - a stég, a hajók és a világítótorony (régi M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./map-water-decor-plan.md);
 > - **világméret és játéktér** (4.7): négy méret (tiny, small, medium, large) állítja a kezdőhelyek távolságát; a kamera egy négyzetes játéktéren belül marad; részletes világ (szintek, települések, utak, növényzet) csak a játéktéren belül készül, kívül csak durva háttér.
 >
+> **Beépítés a játékba:** a 7–9. fejezet részletes végrehajtási terve: [`terrain-integration-plan.md`](./terrain-integration-plan.md) (2026-12-16; a köd és a minitérkép is ott van).
+>
 > **Viszony a többi tervhez:** független a reszponzív felület és a CrazyGames tervétől. Az éles bevezetés viszont a szimulációt érinti, ezért a többjátékos determinizmus szabályai rá is vonatkoznak.
 >
 > Munkaigény-jelölés: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
