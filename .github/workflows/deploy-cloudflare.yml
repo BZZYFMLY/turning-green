@@ -1,0 +1,93 @@
+name: Deploy main (Cloudflare)
+
+# The main branch is the Cloudflare build (plans/dual-deploy-plan.md): no Firebase; the Worker serves the game and
+# its server (game/server/, game/cloudflare.config.ts), with CrazyGames accounts and guests. It deploys after both
+# backends' tests pass. The develop branch deploys the Firebase build to GitHub Pages (deploy-pages.yml).
+#
+# The "cloudflare" environment holds:
+#   secrets  CLOUDFLARE_API_TOKEN   an API token with Workers Scripts: Edit (and Account Settings: Read)
+#            CLOUDFLARE_ACCOUNT_ID  the account of the Worker
+#            CF_AUTH_SECRET         signs the guest tokens (a long random string; changing it signs every guest out)
+#   variables CG_GAME_ID            the CrazyGames game id (a CrazyGames token must be for this game)
+#             CF_SERVER_URL         the Worker's https URL (https://turning-green.<subdomain>.workers.dev): the
+#                                   CrazyGames package talks to it
+#             ALLOWED_ORIGINS       optional: the browser origins besides the Worker's own (cloudflare.config.ts)
+#
+# After the deploy, the "crazygames" job builds the same client for CrazyGames (npm run build:cg): static files that
+# use this Worker as their server. The run's artifact "turning-green-crazygames" holds them. CrazyGames does not take
+# a zip upload: extract it and drag the files into the Developer Portal's upload zone.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    environment: cloudflare
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - name: Install game dependencies
+        working-directory: game
+        run: npm ci
+      - name: Deploy to Cloudflare
+        working-directory: game
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_AUTH_SECRET: ${{ secrets.CF_AUTH_SECRET }}
+          CG_GAME_ID: ${{ vars.CG_GAME_ID }}
+          ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CF_AUTH_SECRET" ]; then
+            echo "::error::The cloudflare environment needs CLOUDFLARE_API_TOKEN and CF_AUTH_SECRET."
+            exit 1
+          fi
+          [ -n "$ALLOWED_ORIGINS" ] || unset ALLOWED_ORIGINS
+          node -e "require('fs').writeFileSync(process.env.RUNNER_TEMP + '/secrets.json', JSON.stringify({ AUTH_SECRET: process.env.CF_AUTH_SECRET }))"
+          npx cf deploy --mode cloudflare --secrets-file "$RUNNER_TEMP/secrets.json" --message "${GITHUB_SHA::7}"
+          rm -f "$RUNNER_TEMP/secrets.json"
+
+  crazygames:
+    needs: deploy
+    runs-on: ubuntu-latest
+    environment: cloudflare
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - name: Install game dependencies
+        working-directory: game
+        run: npm ci
+      - name: Build the CrazyGames package
+        working-directory: game
+        env:
+          VITE_CF_SERVER: ${{ vars.CF_SERVER_URL }}
+        run: npm run build:cg
+      # The artifact download is itself a zip of these files.
+      - name: Upload the CrazyGames package
+        uses: actions/upload-artifact@v4
+        with:
+          name: turning-green-crazygames
+          path: game/dist-crazygames
+          retention-days: 30

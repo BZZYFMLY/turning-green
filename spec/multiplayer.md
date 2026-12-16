@@ -10,8 +10,23 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 - A többjátékos mód **kiegészíti** az egyjátékos módot, nem váltja ki. Az egyjátékos mód továbbra is szerver nélkül, a GitHub Pagesről működik.
 - 2–8 játékos játszik **egy közös pályán**, valós időben (jóváhagyva 2026-12-08; korábban 2–4). Mindenki a saját **cégét** építi.
-- Belépés **csak Google-fiókkal**. Vendég és e-mail/jelszó belépés nincs. Korhatár-nyilatkozat nincs; a Google-fiók saját szabályai érvényesek.
-  - **Megvalósítva (2026-12-11):** a névtelen belépés megszűnt; a jogosultsági szabályok csak Google-fiókkal belépett játékost engednek olvasni és írni (`auth.token.firebase.sign_in_provider === 'google.com'`). Élesben a böngésző a belépést megjegyzi; az emulátoron csak a böngészőlap idejére, így két lap két teszt-fiók lehet (a belépési ablakban `Add new account`).
+- ~~Belépés **csak Google-fiókkal**. Vendég és e-mail/jelszó belépés nincs.~~ Korhatár-nyilatkozat nincs; a fiókszolgáltató saját szabályai érvényesek.
+- **Döntés (2026-12-16): vendégmód mindkét változatban.**
+  - Aki még nem lépett be, automatikusan **vendég** lesz: választ nevet (név#címke), és beléphet szobákba, játszhat.
+  - **A vendég nem használhatja a barátlistát, a meghívókat és a felhőmentést** (döntés 2026-12-16). Ezek gombjai a vendégnek nem jelennek meg, és a jogosultsági szabályok is elutasítják (`saves`, `saveStates`, `friends`, `friendRequests`, `sentRequests`, `requestAt`, `invites`: `sign_in_provider !== 'anonymous'`). A mentés a vendégnek csak helyi (a CrazyGames-csomagban a CG Data modulban).
+  - Aki belép (Google, illetve CrazyGames-fiók), azonnal megkapja ezeket; a Firebase-változatban a vendég neve megmarad.
+  - **CrazyGames-csomag** (docs/crazy-games/requirements/05-account-integration.md): a játékban nincs kilépés (a CG nem engedi), és nincs „kilépett” állapot: a CG-fiókkal belépett játékos mindig az, a többiek vendégek. Ha a vendég játék közben belép a CG-be, a játék azonnal átvált a CG-fiókjára (auth listener); a vendégnév nem öröklődik. Fióktörlés után azonnal újra belép (CG-fiók friss adatokkal, vagy új vendég).
+    - A Firebase-változatban ez a Firebase névtelen (Anonymous) belépése.
+    - A Cloudflare- és CrazyGames-változatban a játék szerverének vendégazonosítója.
+    - A vendég azonosítója és neve csak abban a böngészőben marad meg.
+  - **Belépés:**
+    - A Firebase-változatban Google-lel. Ilyenkor a vendégfiók a Google-fiókhoz kapcsolódik, így a neve és az adatai megmaradnak. Ha az a Google-fiók már játékos, abba lép be.
+    - A Cloudflare- és CrazyGames-változatban CrazyGames-fiókkal, külön azonosítóval.
+  - A jogosultsági szabályok ezért nem kérnek Google-fiókot, csak belépést (`auth != null`); belépés nélküli kliens továbbra sem olvas és nem ír.
+  - Kilépés után ebben a böngészőben nem lesz automatikusan vendég: `BELÉPÉS` vagy `JÁTÉK VENDÉGKÉNT`.
+  - **Ár:** a Google-feltétel eddig visszaélés elleni védelem volt. Névtelen fiók korlátlanul nyitható, így a Firebase-változatban innentől az App Check a fő védelem.
+  - **Élesítéshez:** a Firebase-konzolban (Authentication → Sign-in method) be kell kapcsolni az **Anonymous** szolgáltatót.
+  - **Megvalósítva (2026-12-11), 2026-12-16-tól felülírva a vendégmóddal:** a névtelen belépés megszűnt; a jogosultsági szabályok csak Google-fiókkal belépett játékost engednek olvasni és írni (`auth.token.firebase.sign_in_provider === 'google.com'`). Élesben a böngésző a belépést megjegyzi; az emulátoron csak a böngészőlap idejére, így két lap két teszt-fiók lehet (a belépési ablakban `Add new account`).
 - A háttérszolgáltatás a **Firebase** (Authentication + Realtime Database); saját játékszerver nincs.
 
 ## Mi saját és mi közös

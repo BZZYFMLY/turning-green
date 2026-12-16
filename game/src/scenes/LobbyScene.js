@@ -198,8 +198,8 @@ export class LobbyScene extends Phaser.Scene {
     g.lineBetween(left, y, right, y);
     y += 24;
     ui.text(left, y, L.players(order.length, size), { size: 15, bold: true, color: T.c.accent });
-    // Any player of the room invites friends while it is in the lobby and has room.
-    if (lobby && order.length < size) {
+    // Any player of the room invites friends while it is in the lobby and has room (not a guest: no friends).
+    if (lobby && order.length < size && !this.conn.guest) {
       ui.button(right - BTN_W, y - 10, BTN_W, 40, S.invites.inviteFriend, () => this.openInvites(), { style: 'outline', size: 14 });
     }
     y += 36;

@@ -12,6 +12,7 @@ import { drawCloudList, cloudListHeight } from '../ui/cloudList.js';
 import { followCloudSaves } from '../net/cloudSaves.js';
 import { firebaseConfigured } from '../net/config.js';
 
+import { midgameAd } from '../platform/crazyGames.js';
 export class GameOverScene extends Phaser.Scene {
   constructor() { super('GameOver'); }
 
@@ -19,6 +20,10 @@ export class GameOverScene extends Phaser.Scene {
   init(data) { this.session = data.session; }
 
   create() {
+    // The end of a game is the one place for a CrazyGames midgame ad (it decides whether one comes): the screen takes
+    // no input until it is over (platform/crazyGames.js).
+    this.input.enabled = false;
+    midgameAd(this.game).then(() => { if (this.sys.isActive()) this.input.enabled = true; });
     this.ui = new Ui(this);
     this.picking = false;
     this.selected = null;

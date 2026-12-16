@@ -14,6 +14,7 @@ import { setRoster } from '../ui/players.js';
 
 const DRAG_THRESHOLD = 6;
 
+import { setPlaying } from '../platform/crazyGames.js';
 export class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
@@ -142,6 +143,8 @@ export class GameScene extends Phaser.Scene {
   update(_t, delta) {
     const dt = Math.min(delta / 1000, 0.1);
     const running = this.session.running;
+    // CrazyGames measures the playing time: a game screen without the pause menu over it.
+    setPlaying(!this.session.isOpen('Pause'));
     // Multiplayer: the room's clock and command log drive the game (LedgerDriver), menus do not stop it.
     if (this.session.net) /** @type {any} */ (this.session.driver).update();
     else if (running) this.sim.advance(dt);
@@ -164,6 +167,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   cleanup() {
+    setPlaying(false);
     this.session.dispose();
     this.session = null;
     this.scale.off('resize', this.onResize);

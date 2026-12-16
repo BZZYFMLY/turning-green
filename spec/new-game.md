@@ -45,6 +45,10 @@ Kapcsolódó specek: [Főmenü](./main-menu.md) · [Menürendszer](./ui_menu-sys
 - **Megvalósítva (2026-12-11):**
   - Kilépve a jobb felső sarokban `BELÉPÉS GOOGLE-LEL`; a Google felugró ablakban kér fiókot. Ha az ablakot bezárják vagy a böngésző letiltja, piros üzenet jelzi.
   - Belépve: a Google-profilkép a választott szín gyűrűjében (kép nélkül színes pötty), `Név#1234` a választott színnel (rákattintva a névválasztó ablak nyílik) és `KILÉPÉS`.
+  - **Vendégmód (döntés 2026-12-16, [többjátékos spec](./multiplayer.md#áttekintés)):**
+    - Belépés nélkül a játékos automatikusan vendég.
+    - A sarokban a neve mellett `KILÉPÉS` helyett `BELÉPÉS GOOGLE-LEL` áll; a Cloudflare- és CrazyGames-változatban `BELÉPÉS CRAZYGAMES-SZEL`.
+    - Kilépés után: `BELÉPÉS …` és `JÁTÉK VENDÉGKÉNT`, a többjátékos fülön is.
   - **Névválasztó ablak:** `JÁTÉKOSNEVED`, névmező, rövid szabály, a 8 szín, `MENTÉS` (és `MÉGSE`, ha már van név). Az első belépéskor magától nyílik, és nem zárható be, amíg nincs név. Hibák: túl rövid, túl hosszú, nem engedett karakter, trágár név, nincs szabad címke, mentési hiba.
 
 ## Egyjátékos fül

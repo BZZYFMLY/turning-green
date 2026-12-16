@@ -1,0 +1,102 @@
+{
+  "room": "B6US02",
+  "server": "wss://tg-cf-room-spike.bozzay-viktor.workers.dev",
+  "players": 4,
+  "speed": 10,
+  "seed": 4242,
+  "doColo": "FRA",
+  "workerColo": "VIE",
+  "delayTicks": 100,
+  "realMinutes": 1.62,
+  "gameDays": 7.77,
+  "finalTick": 9326,
+  "commands": {
+    "sent": 54,
+    "logEntries": 53,
+    "applied": 45,
+    "refusedBySim": 8
+  },
+  "messages": {
+    "incomingTotal": 98,
+    "perMinute": [
+      89
+    ],
+    "perMinuteAvg": 60
+  },
+  "sqlRows": {
+    "written": 53,
+    "perRealHour": 1967,
+    "perGameDay": 6.8
+  },
+  "serverStats": {
+    "t": "stats",
+    "logRows": 58,
+    "dbBytes": 24576,
+    "members": 1
+  },
+  "latency": {
+    "rttP50": 32,
+    "rttP95": 40,
+    "marginP5": 966,
+    "marginP50": 973,
+    "late": 0,
+    "stale": 0
+  },
+  "errors": [
+    {},
+    {},
+    {},
+    {}
+  ],
+  "network": {
+    "reconnects": 0,
+    "downSeconds": 0,
+    "droppedCommands": 82,
+    "resyncs": 0,
+    "closes": [
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "determinism": {
+    "days": 7,
+    "daysAllAgree": 1,
+    "finalHashes": [
+      "084df106d249fd",
+      "1ad84821a55736",
+      "084df106d249fd",
+      "16b27d2a81308d"
+    ],
+    "observerHash": "1ad84821a55736",
+    "offlineHash": "084df106d249fd",
+    "allEqual": false
+  },
+  "companies": [
+    {
+      "id": "p1",
+      "money": 99,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "p2",
+      "money": 151,
+      "units": 4,
+      "out": false
+    },
+    {
+      "id": "p3",
+      "money": 84,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "p4",
+      "money": 523,
+      "units": 3,
+      "out": false
+    }
+  ]
+}

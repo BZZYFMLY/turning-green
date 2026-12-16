@@ -13,6 +13,7 @@ import { rankingRows } from '../session/ranking.js';
 import { playerName, playerCss } from '../ui/players.js';
 import { decideDay } from '../session/consensus.js';
 
+import { midgameAd } from '../platform/crazyGames.js';
 export class MatchEndScene extends Phaser.Scene {
   constructor() { super('MatchEnd'); }
 
@@ -24,6 +25,10 @@ export class MatchEndScene extends Phaser.Scene {
   }
 
   create() {
+    // The end of a game is the one place for a CrazyGames midgame ad (it decides whether one comes): the screen takes
+    // no input until it is over (platform/crazyGames.js).
+    this.input.enabled = false;
+    midgameAd(this.game).then(() => { if (this.sys.isActive()) this.input.enabled = true; });
     this.ui = new Ui(this);
     /** null: still checking the day votes */
     this.disputed = null;

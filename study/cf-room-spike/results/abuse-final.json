@@ -1,0 +1,45 @@
+{
+  "label": "final",
+  "server": "wss://tg-cf-room-spike.bozzay-viktor.workers.dev",
+  "startedAt": "2026-12-16T14:08:32.241Z",
+  "origins": {
+    "foreign": {
+      "origin": "https://evil.example",
+      "connected": false,
+      "closeCode": 1006,
+      "error": ""
+    },
+    "crazygames": {
+      "origin": "https://tg-connection-probe.game-files.crazygames.com",
+      "connected": true,
+      "closeCode": null,
+      "error": null
+    },
+    "none": {
+      "origin": null,
+      "connected": true,
+      "closeCode": null,
+      "error": null
+    }
+  },
+  "big": {
+    "reply": "cmd-too-long"
+  },
+  "full": {
+    "first8Connected": 8,
+    "ninthConnected": false,
+    "ninthError": "room-full",
+    "ninthCloseCode": null
+  },
+  "flood": {
+    "sent": 50,
+    "accepted": 10,
+    "rateLimited": 29,
+    "otherErrors": 10,
+    "seconds": 1.8,
+    "closedByServer": true,
+    "closeCode": 4008,
+    "logRowsAfter": 10
+  },
+  "endedAt": "2026-12-16T14:08:42.888Z"
+}

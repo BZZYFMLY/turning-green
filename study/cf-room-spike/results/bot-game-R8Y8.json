@@ -1,0 +1,212 @@
+{
+  "room": "R8Y8",
+  "server": "wss://tg-cf-room-spike.bozzay-viktor.workers.dev",
+  "players": 8,
+  "speed": 1,
+  "seed": 4250,
+  "doColo": "FRA",
+  "workerColo": "VIE",
+  "delayTicks": 10,
+  "realMinutes": 60.39,
+  "gameDays": 30.03,
+  "finalTick": 36040,
+  "commands": {
+    "sent": 259,
+    "logEntries": 267,
+    "applied": 156,
+    "refusedBySim": 111
+  },
+  "messages": {
+    "incomingTotal": 6012,
+    "perMinute": [
+      138,
+      123,
+      119,
+      118,
+      103,
+      103,
+      103,
+      99,
+      99,
+      99,
+      99,
+      100,
+      97,
+      96,
+      98,
+      99,
+      100,
+      98,
+      97,
+      97,
+      98,
+      97,
+      100,
+      98,
+      100,
+      99,
+      101,
+      89,
+      99,
+      97,
+      99,
+      96,
+      100,
+      97,
+      97,
+      98,
+      101,
+      98,
+      104,
+      97,
+      97,
+      97,
+      98,
+      97,
+      99,
+      101,
+      98,
+      98,
+      100,
+      98,
+      98,
+      100,
+      91,
+      97,
+      102,
+      100,
+      98,
+      98,
+      98
+    ],
+    "perMinuteAvg": 99.5
+  },
+  "sqlRows": {
+    "written": 267,
+    "perRealHour": 265,
+    "perGameDay": 8.9
+  },
+  "serverStats": {
+    "t": "stats",
+    "logRows": 267,
+    "dbBytes": 45056,
+    "members": 1
+  },
+  "latency": {
+    "rttP50": 32,
+    "rttP95": 38,
+    "marginP5": 912,
+    "marginP50": 929,
+    "late": 0,
+    "stale": 0
+  },
+  "errors": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  "network": {
+    "reconnects": 0,
+    "downSeconds": 0,
+    "droppedCommands": 0,
+    "resyncs": 0,
+    "closes": [
+      {
+        "1000": 1
+      },
+      {
+        "1000": 1
+      },
+      {
+        "1000": 1
+      },
+      {
+        "1000": 1
+      },
+      {
+        "1000": 1
+      },
+      {
+        "1000": 1
+      },
+      {
+        "1000": 1
+      },
+      {
+        "1000": 1
+      }
+    ]
+  },
+  "determinism": {
+    "days": 30,
+    "daysAllAgree": 30,
+    "finalHashes": [
+      "0e51f0e69ca8fc",
+      "0e51f0e69ca8fc",
+      "0e51f0e69ca8fc",
+      "0e51f0e69ca8fc",
+      "0e51f0e69ca8fc",
+      "0e51f0e69ca8fc",
+      "0e51f0e69ca8fc",
+      "0e51f0e69ca8fc"
+    ],
+    "observerHash": "0e51f0e69ca8fc",
+    "offlineHash": "0e51f0e69ca8fc",
+    "allEqual": true
+  },
+  "companies": [
+    {
+      "id": "p1",
+      "money": 196,
+      "units": 3,
+      "out": false
+    },
+    {
+      "id": "p2",
+      "money": 95,
+      "units": 7,
+      "out": false
+    },
+    {
+      "id": "p3",
+      "money": 20,
+      "units": 4,
+      "out": false
+    },
+    {
+      "id": "p4",
+      "money": 23,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "p5",
+      "money": 49,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "p6",
+      "money": 9,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "p7",
+      "money": 18,
+      "units": 4,
+      "out": false
+    },
+    {
+      "id": "p8",
+      "money": 54,
+      "units": 3,
+      "out": false
+    }
+  ]
+}
