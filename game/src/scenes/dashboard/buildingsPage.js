@@ -16,8 +16,8 @@ export function buildBuildingsPage(ui, R, ctx) {
   const visible = Math.max(1, Math.floor((R.y + R.h - top + gap) / (cardH + gap)));
   const maxScroll = Math.max(0, units.length - visible);
   const scroll = Math.min(memory.scroll.buildings ?? 0, maxScroll);
-  ui.text(R.x, R.y, L.header(units.length, maxScroll > 0), { size: 12, bold: true, color: T.c.dim });
-  if (!units.length) ui.text(R.x, top + 10, L.none, { size: 15, color: T.c.dim });
+  ui.text(R.x, R.y, L.header(units.length, maxScroll > 0), { size: T.f.s, bold: true, color: T.c.dim });
+  if (!units.length) ui.text(R.x, top + 10, L.none, { size: T.f.ml, color: T.c.dim });
 
   const refreshers = [];
   const btn = 36, textX = R.x + 60, midX = R.x + Math.max(330, Math.round(R.w * 0.34));
@@ -29,11 +29,11 @@ export function buildBuildingsPage(ui, R, ctx) {
     ui.rect(R.x, y, R.w, cardH, T.panel2, 1, { radius: 8, stroke: tracked ? 2 : 0, strokeColor: T.accent });
     ui.image(R.x + 30, y + cardH / 2, `icon-${u.slug}`, 40);
     const carried = u.attachments.length ? `  + ${u.attachments.map((a) => nameOf(a.slug)).join(', ')}` : '';
-    ui.text(textX, y + 10, `${nameOf(u.slug).toUpperCase()}  #${u.id}`, { size: 15, bold: true, wrap: midX - textX - 12 });
+    ui.text(textX, y + 10, `${nameOf(u.slug).toUpperCase()}  #${u.id}`, { size: T.f.ml, bold: true, wrap: midX - textX - 12 });
     const c = { x: Math.floor(u.center.x), z: Math.floor(u.center.z) };
-    const second = ui.text(textX, y + 36, '', { size: 13, color: T.c.dim, wrap: midX - textX - 12 });
-    const prod = ui.text(midX, y + 10, '', { size: 13, wrap: midW });
-    const use = ui.text(midX, y + 36, '', { size: 13, color: T.c.dim, wrap: midW });
+    const second = ui.text(textX, y + 36, '', { size: T.f.sm, color: T.c.dim, wrap: midX - textX - 12 });
+    const prod = ui.text(midX, y + 10, '', { size: T.f.sm, wrap: midW });
+    const use = ui.text(midX, y + 36, '', { size: T.f.sm, color: T.c.dim, wrap: midW });
     refreshers.push(() => {
       const pct = u.ratio > 0 && u.ratio < 1 ? ` (${Math.round(u.ratio * 100)}%)` : '';
       second.setText(`${L.coords(c.x, c.z)} · ${S.status[u.status]}${pct}`);

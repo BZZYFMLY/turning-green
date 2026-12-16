@@ -68,19 +68,19 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
     ui.clear();
     const W = scene.scale.width, H = scene.scale.height;
     const m = ui.modal(Math.min(780, W - 40), Math.min(660, H - 40), { title: F.title });
-    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', close, { style: 'plain', size: 18 });
+    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', close, { style: 'plain', size: T.f.lg });
     let y = m.y + 64;
-    ui.text(m.x + 24, y, F.addLabel, { size: 13, bold: true, color: T.c.accent });
+    ui.text(m.x + 24, y, F.addLabel, { size: T.f.sm, bold: true, color: T.c.accent });
     y += 22;
     const fw = m.w - 48 - 160;
     if (!field) {
-      field = textField(m.x + 24, y, fw, 44, { size: 17, maxLength: 21, onInput: () => field?.setInvalid(false), onEnter: send });
+      field = textField(m.x + 24, y, fw, 44, { size: T.f.l, maxLength: 21, onInput: () => field?.setInvalid(false), onEnter: send });
       field.el.placeholder = F.placeholder;
     }
     field.setInvalid(bad && !!message);
-    ui.button(m.x + m.w - 24 - 148, y, 148, 44, F.send, send, { style: 'filled', size: 15, enabled: !busy && !!view.net });
+    ui.button(m.x + m.w - 24 - 148, y, 148, 44, F.send, send, { style: 'filled', size: T.f.ml, enabled: !busy && !!view.net });
     y += 52;
-    if (message) ui.text(m.x + 24, y, message, { size: 13, color: bad ? T.c.bad : T.c.good, wrap: m.w - 48 });
+    if (message) ui.text(m.x + 24, y, message, { size: T.f.sm, color: bad ? T.c.bad : T.c.good, wrap: m.w - 48 });
     y += 30;
 
     // The list: requests received and sent, friends, blocked players.
@@ -88,22 +88,22 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
     listRect = { x: lx, y: ly, w: lw, h: lh };
     ui.rect(lx, ly, lw, lh, T.panel, 0.55, { radius: 8 });
     const d = view.data;
-    if (!d) { ui.text(lx + 16, ly + 14, F.loading, { size: 14, color: T.c.dim }); return; }
+    if (!d) { ui.text(lx + 16, ly + 14, F.loading, { size: T.f.m, color: T.c.dim }); return; }
     /** @type {{ h: number, draw: (y: number) => void }[]} */
     const rows = [];
-    const header = (text) => rows.push({ h: HEAD, draw: (ry) => ui.text(lx + 14, ry + 10, text, { size: 13, bold: true, color: T.c.accent }) });
+    const header = (text) => rows.push({ h: HEAD, draw: (ry) => ui.text(lx + 14, ry + 10, text, { size: T.f.sm, bold: true, color: T.c.accent }) });
     const person = (p, sub, subColor, buttons) => rows.push({
       h: ROW,
       draw: (ry) => {
         ui.rect(lx + 6, ry, lw - 12, ROW - 4, T.panel2, 1, { radius: 6 });
         const color = p ? PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0] : 0x556677;
         drawAvatar(ui, lx + 30, ry + (ROW - 4) / 2, 15, color, p?.photo);
-        ui.text(lx + 54, ry + (sub ? 5 : 13), handle(p), { size: 15, bold: true, color: `#${color.toString(16).padStart(6, '0')}` });
-        if (sub) ui.text(lx + 54, ry + 25, sub, { size: 12, bold: true, color: subColor });
+        ui.text(lx + 54, ry + (sub ? 5 : 13), handle(p), { size: T.f.ml, bold: true, color: `#${color.toString(16).padStart(6, '0')}` });
+        if (sub) ui.text(lx + 54, ry + 25, sub, { size: T.f.s, bold: true, color: subColor });
         let bx = lx + lw - 12;
         for (const [label, onClick, style] of buttons.slice().reverse()) {
           bx -= 112;
-          ui.button(bx, ry + 6, 106, 32, label, onClick, { style, size: 12, enabled: !busy });
+          ui.button(bx, ry + 6, 106, 32, label, onClick, { style, size: T.f.s, enabled: !busy });
         }
       },
     });
@@ -122,7 +122,7 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
       for (const r of d.sent) person(r.profile, F.pending, T.c.dim, [[F.cancel, () => act((m2, net) => m2.cancelFriendRequest(net, r.uid)), 'outline']]);
     }
     header(F.list(d.friends.length));
-    if (!d.friends.length) rows.push({ h: 52, draw: (ry) => ui.text(lx + 14, ry + 4, F.none, { size: 13, color: T.c.dim, wrap: lw - 28 }) });
+    if (!d.friends.length) rows.push({ h: 52, draw: (ry) => ui.text(lx + 14, ry + 4, F.none, { size: T.f.sm, color: T.c.dim, wrap: lw - 28 }) });
     for (const f of d.friends) {
       person(f.profile, F.states[f.state], STATE_COLOR[f.state], [
         [F.remove, () => confirmDialog(scene, F.confirmRemove(handle(f.profile)), () => act((m2, net) => m2.removeFriend(net, f.uid))), 'outline'],
@@ -142,8 +142,8 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
     let ry = ly + 8;
     for (let k = top; k < total && ry + rows[k].h <= ly + lh - 8; k++) { rows[k].draw(ry); ry += rows[k].h; }
     if (maxTop > 0) {
-      ui.button(lx + lw - 76, ly - 34, 34, 28, '▲', () => { top = Math.max(0, top - 1); rebuild(); }, { style: 'outline', size: 12, enabled: top > 0 });
-      ui.button(lx + lw - 36, ly - 34, 34, 28, '▼', () => { top += 1; rebuild(); }, { style: 'outline', size: 12, enabled: top < maxTop });
+      ui.button(lx + lw - 76, ly - 34, 34, 28, '▲', () => { top = Math.max(0, top - 1); rebuild(); }, { style: 'outline', size: T.f.s, enabled: top > 0 });
+      ui.button(lx + lw - 36, ly - 34, 34, 28, '▼', () => { top += 1; rebuild(); }, { style: 'outline', size: T.f.s, enabled: top < maxTop });
     }
   }
   build();

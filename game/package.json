@@ -19,6 +19,7 @@
     "economy": "node scripts/economy.js",
     "footprints": "node scripts/footprints.js",
     "typecheck": "tsc -p jsconfig.json",
+    "uishots": "node scripts/uishots.mjs",
     "dev:cf": "vite --mode cloudflare",
     "build:cf": "vite build --mode cloudflare",
     "deploy:cf": "cf deploy",

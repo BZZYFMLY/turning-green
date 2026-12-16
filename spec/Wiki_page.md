@@ -15,7 +15,7 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu
 - Mennyibe kerül a tech tree-ben feloldani?
 - Mennyibe kerül megépíteni?
 
-A díszítő elemeknél (erdő, tó, famező, bokormező) a termelési és ársorok helyén a `DECORATION` felirat látszik; a járműveknél a +1% eladási bónusz.
+~~A díszítő elemeknél (erdő, tó, famező, bokormező) a termelési és ársorok helyén a `DECORATION` felirat látszik~~ (2026-12-16: a díszítő elemek kikerültek a listából); a járműveknél a +1% eladási bónusz.
 
 **Jóváhagyva (2026-12-06):** a lista minden sorában az asset ikonja látszik, a díszítő elemeknek is saját ikonjuk van (erdő: három fenyő, famező: két lombos fa, bokormező: bokrok, tó: víztükör hullámokkal). Az ikonok 32×32 px-es, egyszínű, átlátszó hátterű PNG-k az `assets/icons/` mappában, a többi ikon stílusában; forrásuk és licencük: `assets/icons/LICENSES.md`.
 
@@ -31,7 +31,7 @@ A díszítő elemeknél (erdő, tó, famező, bokormező) a termelési és árso
 +----------------+-------------------------------------------------+
 ```
 
-- Balra görgethető lista az assetekről, tier szerint, majd a díszítő elemek; jobbra a kiválasztott asset.
+- Balra görgethető lista az épületekről és járművekről, tier szerint; jobbra a kiválasztott asset. **Jóváhagyva (2026-12-16):** a díszítő elemek (erdők, tó, famező, bokormező) nem szerepelnek a listában; az Atomerőmű az utolsó.
 - Bal felül vagy jobb felül vissza gomb (`BACK`), illetve az `Esc` visszavisz a főmenübe.
 - Az adatok ugyanabból a konfigurációból jönnek, mint a játékéi; kézzel írt, külön szöveg nincs.
 - A 3D képet ugyanaz a közös kártya-renderer rajzolja, mint a [`BUILD` kártyákat](./dashboard.md#élő-3d-modell-a-kártyán); egy WebGL-kontextus, csak a látható modell rajzolódik. A füstjelölős modellek itt is füstölnek.
