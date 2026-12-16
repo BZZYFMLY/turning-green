@@ -1,5 +1,7 @@
 # Study: Cloudflare room spike (Worker + Durable Object)
 
+> **2026-12-16: a telepített `tg-cf-room-spike` Worker törölve** (a Durable Object adataival együtt). A végleges backend a `turning-green` Worker (`game/server/`). A próba és a bot-játékok újra futtathatók egy friss `npm run deploy` után.
+
 A [Cloudflare-alternatíva terv](../../plans/crazygames-cloudflare-alternative.md) 6.3-as próbájának **első, primitív MVP-je**. Azt validálja, hogy a Firebase Realtime Database szobái helyett egy Worker és szobánként egy Durable Object (hibernáló WebSockettel, SQLite-tárral) elvégzi-e a feladatot.
 
 A játék szimulációját még **nem** köti be (az a 6.3/C második lépése): a parancsok itt álparancsok (`build` egy véletlen mezőre), a „napló-hash” pedig a sorrendbe rakott napló FNV-hash-e.
