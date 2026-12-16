@@ -9,3 +9,6 @@ __pycache__/
 .firebase/
 firebase-debug.log
 database-debug.log
+
+# Blender auto-backups (never committed)
+*.blend1
