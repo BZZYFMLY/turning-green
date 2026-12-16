@@ -1,0 +1,105 @@
+// @ts-check
+// Who the player is in the Cloudflare build (plans/dual-deploy-plan.md, 3.: no Firebase there):
+//   - on CrazyGames: the CrazyGames user token (docs/crazy-games/sdk/05-user.md), an RS256 JWT checked against the
+//     CrazyGames JWKS and the game's id; uid = "cg-" + userId
+//   - elsewhere: a guest token this server signed (HMAC-SHA256 with AUTH_SECRET), kept by the browser; uid = "g-" + random
+// The result is the `auth` object the rules see. The rules were written for Google accounts on Firebase and require
+// auth.token.firebase.sign_in_provider === 'google.com' for "a verified account": both kinds above are verified
+// accounts, so they carry that claim; `picture` is not set (the rules accept only Google pictures).
+
+const CG_JWKS_URL = 'https://userportal.crazygames.com/.well-known/jwks.json';
+const GUEST_TTL_S = 365 * 24 * 3600;
+const enc = new TextEncoder();
+
+/** @param {string} s */
+function b64urlToBytes(s) {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** @param {Uint8Array} bytes */
+function bytesToB64url(bytes) {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** @param {string} uid */
+const authFor = (uid, extra = {}) => ({ uid, provider: extra.provider, token: { firebase: { sign_in_provider: 'google.com' }, ...extra } });
+
+// ---------- guests ----------
+
+/** @param {string} secret */
+async function hmacKey(secret) {
+  return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+
+/** A new guest identity and its token. @param {string} secret @returns {Promise<{ uid: string, token: string }>} */
+export async function newGuest(secret) {
+  const id = bytesToB64url(crypto.getRandomValues(new Uint8Array(15)));
+  const uid = `g-${id.replace(/[^A-Za-z0-9]/g, 'x')}`;
+  const exp = Math.floor(Date.now() / 1000) + GUEST_TTL_S;
+  const body = `${uid}.${exp}`;
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(body)));
+  return { uid, token: `guest.${body}.${bytesToB64url(sig)}` };
+}
+
+/** @param {string} token @param {string} secret */
+async function verifyGuest(token, secret) {
+  const [kind, uid, exp, sig] = token.split('.');
+  if (kind !== 'guest' || !uid || !exp || !sig || !/^g-[A-Za-z0-9]{10,40}$/.test(uid)) return null;
+  if (Number(exp) < Date.now() / 1000) return null;
+  const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), b64urlToBytes(sig), enc.encode(`${uid}.${exp}`));
+  return ok ? authFor(uid, { provider: 'guest' }) : null;
+}
+
+// ---------- CrazyGames ----------
+
+/** @type {{ at: number, keys: any[] } | null} */
+let jwksCache = null;
+
+async function cgKeys() {
+  if (jwksCache && Date.now() - jwksCache.at < 3600_000) return jwksCache.keys;
+  const res = await fetch(CG_JWKS_URL, { cf: { cacheTtl: 3600 } });
+  if (!res.ok) throw new Error(`JWKS ${res.status}`);
+  const keys = (await res.json()).keys ?? [];
+  jwksCache = { at: Date.now(), keys };
+  return keys;
+}
+
+/** @param {string} token @param {string} gameId */
+async function verifyCrazyGames(token, gameId) {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])));
+  const payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1])));
+  if (header.alg !== 'RS256') return null;
+  const jwk = (await cgKeys()).find((k) => k.kid === header.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlToBytes(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`));
+  if (!ok) return null;
+  const now = Date.now() / 1000;
+  if (typeof payload.exp !== 'number' || payload.exp < now - 30) return null;
+  // A token of another game must not sign in here (docs/crazy-games/sdk/05-user.md#verify-the-token).
+  if (!gameId || String(payload.gameId) !== String(gameId)) return null;
+  if (typeof payload.userId !== 'string' || !/^[A-Za-z0-9_-]{4,64}$/.test(payload.userId)) return null;
+  return authFor(`cg-${payload.userId}`, { provider: 'crazygames', username: String(payload.username ?? '') });
+}
+
+/**
+ * The auth object for a token, or null if it is not valid.
+ * @param {string | null} token @param {{ AUTH_SECRET?: string, CG_GAME_ID?: string }} env
+ */
+export async function verifyToken(token, env) {
+  if (!token) return null;
+  try {
+    if (token.startsWith('guest.')) return env.AUTH_SECRET ? await verifyGuest(token, env.AUTH_SECRET) : null;
+    return await verifyCrazyGames(token, env.CG_GAME_ID ?? '');
+  } catch {
+    return null;
+  }
+}

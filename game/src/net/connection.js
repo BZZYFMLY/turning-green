@@ -6,7 +6,7 @@
 // this browser (local persistence); on the emulator it lasts as long as the browser tab (session persistence), so two
 // tabs can be two test accounts. The account's profile (net/profile.js) is followed live: name#tag, colour and the
 // running game it can return to (private/{uid}/game, readable by the player only).
-import { firebaseConfig, useEmulator, appCheckSiteKey } from './config.js';
+import { firebaseConfig, useEmulator, appCheckSiteKey, cloudflareBackend } from './config.js';
 
 /**
  * @typedef {{ name: string, tag: string, color: number, photo?: string }} Profile
@@ -84,10 +84,25 @@ function emulatorHost() {
   return h.includes(':') && !h.startsWith('[') ? `[${h}]` : h;
 }
 
-async function open() {
+/**
+ * The backend's modules: Firebase, or in the Cloudflare build (vite --mode cloudflare, plans/dual-deploy-plan.md) the
+ * same API over the game's own server (net/cf/), with the CrazyGames account or a guest identity instead of Google.
+ * Only the chosen one is in the bundle.
+ */
+async function backend() {
+  // Written out (not cloudflareBackend): Vite puts the build's value here, so the other backend's chunk is not built.
+  if (import.meta.env.VITE_NET_BACKEND === 'cloudflare') {
+    const [A, D] = await Promise.all([import('./cf/auth.js'), import('./cf/database.js')]);
+    return { initializeApp: /** @type {(c: any) => any} */ (() => null), A: /** @type {any} */ (A), D: /** @type {any} */ (D) };
+  }
   const [{ initializeApp }, A, D] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/database')]);
+  return { initializeApp, A, D };
+}
+
+async function open() {
+  const { initializeApp, A, D } = await backend();
   const app = initializeApp(firebaseConfig);
-  if (appCheckSiteKey && !useEmulator) {
+  if (appCheckSiteKey && !useEmulator && !cloudflareBackend) {
     // Before Auth and the database: their requests carry the App Check token from the first one on.
     const { initializeAppCheck, ReCaptchaV3Provider } = await import('firebase/app-check');
     initializeAppCheck(app, { provider: new ReCaptchaV3Provider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
@@ -97,7 +112,7 @@ async function open() {
     popupRedirectResolver: A.browserPopupRedirectResolver,
   });
   const db = D.getDatabase(app);
-  if (useEmulator) {
+  if (useEmulator && !cloudflareBackend) {
     // The emulators run on the machine that serves the page (npm run dev --host): from another computer of the
     // network that is the page's own host, not 127.0.0.1.
     const host = emulatorHost();

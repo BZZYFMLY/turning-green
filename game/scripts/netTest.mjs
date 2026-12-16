@@ -6,7 +6,11 @@
 // returning to the running game from the latest checkpoint.
 import { initializeApp, deleteApp } from 'firebase/app';
 import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymously, signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
-import * as D from 'firebase/database';
+// NET_BACKEND=cloudflare: the same checks against the Cloudflare build's server (`npm run dev:cf`, then
+// `npm run nettest:cf`; plans/dual-deploy-plan.md): its database client has the firebase/database API.
+const cloudflare = process.env.NET_BACKEND === 'cloudflare' || process.argv.includes('--cloudflare');
+const CF_SERVER = process.env.CF_SERVER ?? 'http://localhost:5173';
+const D = /** @type {typeof import('firebase/database')} */ (cloudflare ? await import('../src/net/cf/database.js') : await import('firebase/database'));
 import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { BALANCE } from '../src/config/balance.js';
 import { LedgerDriver } from '../src/session/LedgerDriver.js';
@@ -82,6 +86,7 @@ const refusedRead = async (fn) => { try { await fn(); return false; } catch { re
  * which the rules must refuse everywhere.
  */
 async function client(name, { google = true } = {}) {
+  if (cloudflare) return cfClient(name);
   const app = initializeApp(config, name);
   const auth = initializeAuth(app, { persistence: inMemoryPersistence });
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -101,6 +106,27 @@ async function client(name, { google = true } = {}) {
   if (google) D.onValue(D.ref(db, `private/${user.uid}/game`), (s) => { game = s.val(); });
   return { app, conn: { D, db, uid: user.uid, photo: safePhoto(user.photoURL), serverNow: () => Date.now() + offset, get profile() { return profile; }, get game() { return game; } } };
 }
+
+/** A guest of the Cloudflare server (server/auth.js), on a connection of its own. @param {string} name */
+async function cfClient(name) {
+  const res = await fetch(`${CF_SERVER}/api/guest`, { method: 'POST' });
+  if (!res.ok) throw new Error(`guest sign-in: ${res.status} (is the server running? npm run dev:cf)`);
+  const { uid, token } = await res.json();
+  const db = /** @type {any} */ (D).getDatabase(null, CF_SERVER, `${name}-${uid}`);
+  db.setToken(token);
+  const conn = /** @type {any} */ ({ D, db, uid, photo: null, serverNow: () => db.serverNow() });
+  /** @type {any} */
+  let profile = null;
+  /** @type {string | null} */
+  let game = null;
+  D.onValue(D.ref(db, `profiles/${uid}`), (s) => { profile = s.val(); });
+  D.onValue(D.ref(db, `private/${uid}/game`), (s) => { game = s.val(); });
+  Object.defineProperties(conn, { profile: { get: () => profile }, game: { get: () => game } });
+  return { app: null, conn };
+}
+
+/** Closes a client's connection. @param {{ app: any, conn: any }} cl */
+const closeClient = (cl) => (cloudflare ? (D.goOffline(cl.conn.db), Promise.resolve()) : deleteApp(cl.app));
 
 /** A build command the company can afford on a free place near home (tried on a copy of the game). */
 function buildNearHome(sim, player, slug) {
@@ -125,7 +151,7 @@ function buildNearHome(sim, player, slug) {
   check(decideDay({ q: v('A', 1) }, o4) === null, 'only the players of the room vote');
 }
 
-const timeout = setTimeout(() => { console.error('FAIL  timed out (is the emulator running? npm run emulators)'); process.exit(1); }, 220000);
+const timeout = setTimeout(() => { console.error(`FAIL  timed out (${cloudflare ? 'is the server running? npm run dev:cf' : 'is the emulator running? npm run emulators'})`); process.exit(1); }, 220000);
 const a = await client('a');
 const b = await client('b');
 const c = await client('c');
@@ -159,14 +185,24 @@ try { await D.set(D.ref(c.conn.db, `profiles/${c.conn.uid}`), { name: 'Zed', tag
 check(!unhandled, 'a profile needs its own name#tag entry');
 const renamed = await saveProfile(c.conn, { name: 'Cecília', color: 2 });
 check(renamed.name === 'Cecília' && (await D.get(D.ref(a.conn.db, `handles/${handleKey('Cili', renamed.tag)}`))).val() === null, 'renaming frees the old name#tag');
-const anon = await client('anon', { google: false });
-let anonProfile = true;
-try { await D.update(D.ref(anon.conn.db), { [`handles/anon_0001`]: anon.conn.uid, [`profiles/${anon.conn.uid}`]: { name: 'anon', tag: '0001', color: 1 } }); } catch { anonProfile = false; }
-check(!anonProfile, 'an anonymous account cannot write (Google only)');
-let anonRead = true;
-try { await D.get(D.ref(anon.conn.db, 'slots')); } catch { anonRead = false; }
-check(!anonRead, 'an anonymous account cannot read the rooms');
-await deleteApp(anon.app);
+if (cloudflare) {
+  // No anonymous accounts on the Cloudflare server: a connection needs a valid token (server/auth.js).
+  const forged = await new Promise((resolve) => {
+    const ws = new WebSocket(`${CF_SERVER.replace(/^http/, 'ws')}/db?token=guest.g-forged0000000.9999999999.AAAA`);
+    ws.onopen = () => { ws.close(); resolve(false); };
+    ws.onerror = () => resolve(true);
+  });
+  check(forged, 'a forged token cannot connect');
+} else {
+  const anon = await client('anon', { google: false });
+  let anonProfile = true;
+  try { await D.update(D.ref(anon.conn.db), { [`handles/anon_0001`]: anon.conn.uid, [`profiles/${anon.conn.uid}`]: { name: 'anon', tag: '0001', color: 1 } }); } catch { anonProfile = false; }
+  check(!anonProfile, 'an anonymous account cannot write (Google only)');
+  let anonRead = true;
+  try { await D.get(D.ref(anon.conn.db, 'slots')); } catch { anonRead = false; }
+  check(!anonRead, 'an anonymous account cannot read the rooms');
+  await deleteApp(anon.app);
+}
 
 // Friends (phase 8): request by name#tag, accept, decline, remove, block; the state only for friends.
 {
@@ -351,7 +387,8 @@ check(colors.get(a.conn.uid) === 0 && colors.get(b.conn.uid) === 1, 'the same co
 let fakeName = true;
 try { await D.set(D.ref(b.conn.db, `rooms/${code}/players/${b.conn.uid}/name`), 'x'); } catch { fakeName = false; }
 check(!fakeName, 'a player entry needs a proper name');
-check(room0.players[a.conn.uid]?.photo === a.conn.photo && !!a.conn.photo, "the room shows the players' Google pictures");
+// Google pictures exist only on Firebase (the Cloudflare build has CrazyGames and guest accounts).
+if (!cloudflare) check(room0.players[a.conn.uid]?.photo === a.conn.photo && !!a.conn.photo, "the room shows the players' Google pictures");
 let fakePhoto = true;
 try { await D.set(D.ref(b.conn.db, `rooms/${code}/players/${b.conn.uid}/photo`), 'https://evil.example.com/x.png'); } catch { fakePhoto = false; }
 check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only a Google profile picture is accepted');
@@ -675,6 +712,6 @@ check((await sweepRooms(c.conn)).length === MAX_ROOMS, 'every slot is free again
 
 for (const d of [drvA, drvB, drvLate]) d.dispose();
 clearTimeout(timeout);
-await Promise.all([a, b, c].map((x) => deleteApp(x.app)));
+await Promise.all([a, b, c].map(closeClient));
 console.log(failed ? `${failed} check(s) failed` : 'all multiplayer checks passed');
 process.exit(failed ? 1 : 0);

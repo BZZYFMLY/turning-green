@@ -12,3 +12,7 @@ database-debug.log
 
 # Blender auto-backups (never committed)
 *.blend1
+
+# Cloudflare build of the game (cf build / vite --mode cloudflare) and its local secrets
+.cloudflare/
+.dev.vars

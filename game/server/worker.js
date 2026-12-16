@@ -1,0 +1,64 @@
+// @ts-check
+// The Cloudflare build's server (plans/dual-deploy-plan.md): the game's static files, a guest sign-in, and the
+// database connection to the World Durable Object (server/world.js).
+//   POST /api/guest  → { uid, token }     a new guest identity (outside CrazyGames)
+//   GET  /api/whoami?token=…  → { uid, provider }  checks a token
+//   GET  /db?token=…  WebSocket           the database connection, as the player of the token
+// Everything else is a static file of the game (cloudflare.config.ts assets).
+import { verifyToken, newGuest } from './auth.js';
+
+export { World } from './world.js';
+
+/** Browser origins that may open the database (the CrazyGames game frame, measured in plan 6.3/B; local dev). */
+function originAllowed(origin, list, own) {
+  if (!origin || origin === own) return true;
+  const patterns = String(list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!patterns.length) return true;
+  return patterns.some((p) => new RegExp(`^${p.replace(/[.+?^$()|[\]\\{}]/g, '\\$&').replace(/\*/g, '[A-Za-z0-9.-]+')}$`).test(origin));
+}
+
+const json = (v, init = {}) => Response.json(v, { ...init, headers: { 'Cache-Control': 'no-store', ...(init.headers ?? {}) } });
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const origin = request.headers.get('Origin');
+    const cors = origin && originAllowed(origin, env.ALLOWED_ORIGINS, url.origin)
+      ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' }
+      : {};
+
+    if (url.pathname.startsWith('/api/') || url.pathname === '/db') {
+      if (origin && !originAllowed(origin, env.ALLOWED_ORIGINS, url.origin)) return new Response('Origin not allowed', { status: 403 });
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      // New connections and guest identities per address (approximate, see plans/cloudflare-vs-firebase-test-results.md, 7.).
+      if (env.CONNECT_LIMITER && (url.pathname === '/db' || url.pathname === '/api/guest')) {
+        const { success } = await env.CONNECT_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' });
+        if (!success) return new Response('Too many connections', { status: 429, headers: cors });
+      }
+    }
+
+    if (url.pathname === '/api/guest' && request.method === 'POST') {
+      if (!env.AUTH_SECRET) return json({ error: 'guests are not enabled' }, { status: 503, headers: cors });
+      return json(await newGuest(env.AUTH_SECRET), { headers: cors });
+    }
+
+    if (url.pathname === '/api/whoami') {
+      const auth = await verifyToken(url.searchParams.get('token'), env);
+      return auth ? json({ uid: auth.uid, provider: auth.provider }, { headers: cors }) : json({ error: 'invalid token' }, { status: 401, headers: cors });
+    }
+
+    if (url.pathname === '/db') {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
+      const auth = await verifyToken(url.searchParams.get('token'), env);
+      if (!auth) return new Response('Invalid token', { status: 401 });
+      const world = ctx.exports.World;
+      const stub = world.get(world.idFromName('world'));
+      const headers = new Headers(request.headers);
+      headers.set('X-Auth', JSON.stringify(auth));
+      return stub.fetch(new Request(request, { headers }));
+    }
+
+    // Static files never reach the Worker (cloudflare.config.ts runWorkerFirst lists only /api/* and /db).
+    return new Response('Not found', { status: 404 });
+  },
+};

@@ -15,6 +15,28 @@
 > - A [Cloudflare-alternatíva](./crazygames-cloudflare-alternative.md) próbájára épül, a mérések: [mérési eredmények](./cloudflare-vs-firebase-test-results.md).
 > - A [pályagenerálás](./map-generation-plan.md) 8. fejezete (szimuláció, mentések, többjátékos mód) **erre a tervre vár**: a terepfrissítés már mindkét backendre egyszerre kerül be.
 
+> **Megvalósítás (2026-12-16):**
+> - A gazda döntése: **teljes** Cloudflare-változat (3.). Mindkét ág védett, a workflow-k elkészültek (4.).
+> - A szerver a 2. fejezet `RoomTransport`-javaslatánál egyszerűbb lett.
+>   - A Cloudflare-változat ugyanazt az adatfát tárolja, mint a Firebase: egyetlen **World Durable Object**-ban (`game/server/world.js`).
+>   - Minden olvasást és írást **ugyanazzal a `database.rules.json`-nal** ellenőriz. Ehhez a szerveren saját szabályértelmező fut (`game/server/rules.js`).
+>   - A kliens a `firebase/database` általa használt részét kapja meg (`game/src/net/cf/database.js`), WebSocketen.
+>   - Így a játék hálózati kódja (`rooms.js`, `LedgerDriver.js`, `chat.js` …) és a teljes többjátékos tesztsor (`netTest.mjs`) **változatlanul fut mindkét backenden**. A szabályok sem csúszhatnak el, mert egyetlen fájlban vannak.
+> - Egy World DO elég, mert egyszerre legfeljebb 10 szoba lehet (`MAX_ROOMS`).
+>   - A jelenlét (`status/`, `rooms/*/online`) csak memóriában él, sor írása nélkül.
+>   - Ezért a WebSocketek nem hibernálnak. Ennek ára legfeljebb napi ~10 800 GB-s, ami az ingyenes 13 000-en belül van.
+> - Azonosítás (`game/server/auth.js`): CrazyGames-en a CG-fiók (RS256-token, JWKS, `gameId`-ellenőrzés), máshol a szerver által aláírt vendégtoken.
+> - Build: `vite --mode cloudflare` (`npm run dev:cf`, `npm run build:cf`, `npx cf deploy --mode cloudflare`). Mindkét build csak a saját backendjének kódját tartalmazza (ellenőrizve).
+> - Tesztek, mind zöld:
+>   - `npm run nettest:cf` a helyi Cloudflare-szerveren;
+>   - `npm run nettest` és `npm run rulestest` a Firebase-emulátoron;
+>   - `typecheck`.
+> - Hátravan:
+>   - CG Data mentés és CG-reklámok;
+>   - a felhőmentés, a barátok és a meghívók viselkedése CG-n (ma a vendégeknek is működnek, ugyanazokkal a szabályokkal);
+>   - a `cloudflare` és `firebase` GitHub Environment titkai;
+>   - kötelező ellenőrzések az ágvédelemben.
+
 ## 1. Cél
 
 - Ugyanabból a kódból kétféle build, ugyanazzal a játékkal; csak a hálózati réteg különbözik.
@@ -56,7 +78,7 @@ A [pályagenerálási terv](./map-generation-plan.md) 8. fejezete alapján:
 
 ## 3. Mit visz át a Cloudflare-változat
 
-**Nyitott döntés (a projekt gazdája dönti el). Javaslat: vegyes.**
+**Döntés (2026-12-16): teljes.** A Cloudflare-változatban nincs Firebase.
 
 - **Vegyes:** a 2. fejezet minden adata a DO-n megy. A bejelentkezés, a profil, a barátok, a meghívók és a felhőmentés a Firebase-en marad.
   - A DO a Firebase ID-tokent ellenőrzi csatlakozáskor (Google JWKS).
@@ -133,7 +155,9 @@ Becslés: az 1–6. lépés kb. 2–3 hét. A [Cloudflare-terv](./crazygames-clo
 
 ## 7. A projekt gazdájának döntései
 
-1. Vegyes vagy teljes Cloudflare-változat (3.)? Javaslat: vegyes.
-2. Ágak (4.): `develop` → GitHub Pages + Firebase, `main` → Cloudflare, mindkettő védett. Javaslat: igen, mindkét backend tesztjeivel minden pushon.
-3. Külön Cloudflare-fiók és Workers Paid az élesítéstől (5.)? Javaslat: igen.
+1. Vegyes vagy teljes Cloudflare-változat (3.)? **Döntés: teljes.**
+2. Ágak (4.): `develop` → GitHub Pages + Firebase, `main` → Cloudflare, mindkettő védett. **Döntés: igen.**
+   - Az ágak és a védelem elkészült.
+   - Workflow-k: `ci.yml` (mindkét backend tesztje), `deploy-pages.yml` (`develop`), `deploy-cloudflare.yml` (`main`).
+3. Külön Cloudflare-fiók és Workers Paid az élesítéstől (5.)? **Döntés: egyelőre a mostani fiók**, új `turning-green` Workerrel.
 4. Saját domain a Cloudflare-változatnak? A `workers.dev` cím is működik, a domain csak a WAF-hoz és a szebb címhez kell.

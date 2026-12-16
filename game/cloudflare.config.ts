@@ -1,0 +1,38 @@
+import { bindings, defineConfig, exports } from 'cf/config';
+
+// The Cloudflare build of the game (plans/dual-deploy-plan.md): `npm run build:cf` / `npm run deploy:cf`.
+// The Vite build (vite.config.js in "cloudflare" mode) gives the static files; server/worker.js answers /api/* and
+// /db, and the World Durable Object (server/world.js) keeps the data tree. The main branch deploys it
+// (.github/workflows/deploy.yml); the develop branch deploys the Firebase build to GitHub Pages.
+export default defineConfig({
+  worker: {
+    name: process.env.CF_WORKER_NAME ?? 'turning-green',
+    compatibilityDate: '2026-12-08',
+    compatibilityFlags: ['enable_ctx_exports'],
+    entrypoint: './server/worker.js',
+    exports: {
+      World: exports.durableObject({ storage: 'sqlite' }),
+    },
+    assets: {
+      notFoundHandling: 'single-page-application',
+      runWorkerFirst: ['/api/*', '/db'],
+    },
+    env: {
+      // Browser origins allowed besides the Worker's own (`*` = host labels or a port): the CrazyGames game frame
+      // (plan 6.3/B) and local development.
+      ALLOWED_ORIGINS: bindings.text(
+        process.env.ALLOWED_ORIGINS ?? 'https://*.game-files.crazygames.com,http://localhost:*,http://127.0.0.1:*',
+      ),
+      // The CrazyGames game id: a CrazyGames user token must be for this game (docs/crazy-games/sdk/05-user.md).
+      CG_GAME_ID: bindings.text(process.env.CG_GAME_ID ?? ''),
+      // Signs the guest tokens. A secret: `cf workers secrets update AUTH_SECRET`; locally in .dev.vars.
+      AUTH_SECRET: bindings.secret(),
+      // New connections per address and minute (approximate; plans/cloudflare-vs-firebase-test-results.md, 7.).
+      CONNECT_LIMITER: bindings.rateLimit({
+        namespace: '2001',
+        simple: { limit: Number(process.env.CONNECT_LIMIT ?? 60), period: 60 },
+      }),
+    },
+    observability: { enabled: true },
+  },
+});
