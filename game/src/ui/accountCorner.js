@@ -8,6 +8,7 @@ import { PLAYER_COLORS } from '../config/players.js';
 import { fullName } from '../net/profile.js';
 import { drawAvatar } from './avatar.js';
 import { cloudflareBackend } from '../net/config.js';
+import { crazyGamesBuild } from '../platform/crazyGames.js';
 
 /** The sign-in button's text: Google, or CrazyGames in the Cloudflare build. */
 export const signInLabel = () => (cloudflareBackend ? S.account.signInCg : S.account.signIn);
@@ -50,21 +51,22 @@ export function drawAccountCorner(ui, right, y, { account, busy, error = '', onS
     if (error) ui.text(right, y + 50, error, { size: 13, color: T.c.bad, wrap: 420, align: 'right', origin: [1, 0] });
     return;
   }
-  // A guest signs in (keeping the name on Google); an account signs out.
-  const bw = account.guest ? 280 : 130;
+  // A guest signs in (keeping the name on Google); an account signs out, except in the CrazyGames package: CrazyGames
+  // does not allow signing out in the game (docs/crazy-games/requirements/05-account-integration.md#logout--account-linking).
+  const bw = account.guest ? 280 : crazyGamesBuild ? 0 : 130;
   if (account.guest) ui.button(right - bw, y, bw, 42, busy ? A.signingIn : signInLabel(), onSignIn, { style: 'outline', size: 14, enabled: !busy });
-  else ui.button(right - bw, y, bw, 42, A.signOut, onSignOut, { style: 'outline', size: 14 });
+  else if (bw) ui.button(right - bw, y, bw, 42, A.signOut, onSignOut, { style: 'outline', size: 14 });
   if (error) ui.text(right, y + 50, error, { size: 13, color: T.c.bad, wrap: 420, align: 'right', origin: [1, 0] });
   const p = account.profile;
   if (!p) {
-    if (account.profileKnown) ui.button(right - bw - 12 - 200, y, 200, 42, A.profileTitle, onProfile, { style: 'filled', size: 14 });
+    if (account.profileKnown) ui.button(right - bw - (bw ? 12 : 0) - 200, y, 200, 42, A.profileTitle, onProfile, { style: 'filled', size: 14 });
     return;
   }
   // FRIENDS, with the number of requests waiting (spec/multiplayer.md#közösség).
   let x = right - bw;
   if (onFriends) {
     const fw = requests ? 170 : 130;
-    x -= 12 + fw;
+    x -= (bw ? 12 : 0) + fw;
     ui.button(x, y, fw, 42, S.friends.button(requests), onFriends, { style: requests ? 'filled' : 'outline', size: 14 });
   }
   const color = PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0];

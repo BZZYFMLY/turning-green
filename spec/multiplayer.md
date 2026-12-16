@@ -15,6 +15,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
   - Aki még nem lépett be, automatikusan **vendég** lesz: választ nevet (név#címke), és beléphet szobákba, játszhat.
   - **A vendég nem használhatja a barátlistát, a meghívókat és a felhőmentést** (döntés 2026-12-16). Ezek gombjai a vendégnek nem jelennek meg, és a jogosultsági szabályok is elutasítják (`saves`, `saveStates`, `friends`, `friendRequests`, `sentRequests`, `requestAt`, `invites`: `sign_in_provider !== 'anonymous'`). A mentés a vendégnek csak helyi (a CrazyGames-csomagban a CG Data modulban).
   - Aki belép (Google, illetve CrazyGames-fiók), azonnal megkapja ezeket; a Firebase-változatban a vendég neve megmarad.
+  - **CrazyGames-csomag** (docs/crazy-games/requirements/05-account-integration.md): a játékban nincs kilépés (a CG nem engedi), és nincs „kilépett” állapot: a CG-fiókkal belépett játékos mindig az, a többiek vendégek. Ha a vendég játék közben belép a CG-be, a játék azonnal átvált a CG-fiókjára (auth listener); a vendégnév nem öröklődik. Fióktörlés után azonnal újra belép (CG-fiók friss adatokkal, vagy új vendég).
     - A Firebase-változatban ez a Firebase névtelen (Anonymous) belépése.
     - A Cloudflare- és CrazyGames-változatban a játék szerverének vendégazonosítója.
     - A vendég azonosítója és neve csak abban a böngészőben marad meg.

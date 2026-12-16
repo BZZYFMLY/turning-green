@@ -6,7 +6,7 @@
 // "Signing in" on CrazyGames opens its own sign-in prompt; elsewhere it makes (or brings back) the guest identity.
 // The player chooses a name#tag in the profile screen in both cases, as on Firebase.
 import { getDatabase } from './database.js';
-import { loadCrazyGames } from '../../platform/crazyGames.js';
+import { loadCrazyGames, crazyGamesBuild } from '../../platform/crazyGames.js';
 
 /** The page's database connection signs in with the player's token. @param {string | null} t */
 const setToken = (t) => getDatabase().setToken(t);
@@ -31,6 +31,7 @@ let ready;
 let markReady = null;
 /** @type {ReturnType<typeof setInterval> | null} */
 let refresher = null;
+let listening = false;
 
 const storage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -101,9 +102,26 @@ async function guest() {
   return g;
 }
 
+/**
+ * Follows the player signing in on CrazyGames while playing (the auth listener,
+ * docs/crazy-games/requirements/05-account-integration.md#players-changing-crazygames-accounts-while-playing): a guest
+ * becomes the CrazyGames account at once. Signing out there reloads the page, so nothing is done then. @param {any} sdk
+ */
+function followCrazyGamesAccount(sdk) {
+  if (listening || !sdk?.user?.addAuthListener) return;
+  listening = true;
+  sdk.user.addAuthListener((/** @type {any} */ user) => {
+    if (!user || auth.currentUser?.provider === 'crazygames') return;
+    storage()?.removeItem(SIGNED_OUT_KEY);
+    signInNow().catch((e) => console.warn('[auth] CrazyGames sign-in failed:', e?.code || e));
+  });
+}
+
 /** Signs in the best way available: the CrazyGames account, else the guest identity. @param {boolean} [guestOnly] */
 async function signInNow(guestOnly = false) {
-  const sdk = guestOnly ? null : await crazyGames();
+  const onCrazyGames = await crazyGames();
+  followCrazyGamesAccount(onCrazyGames);
+  const sdk = guestOnly ? null : onCrazyGames;
   const cg = await crazyGamesToken(sdk);
   if (cg) {
     become(userOf(cg.uid, 'crazygames'), cg.token);
@@ -127,7 +145,8 @@ export function initializeAuth() {
   if (!started) {
     started = true;
     ready = new Promise((resolve) => { markReady = resolve; });
-    const start = storage()?.getItem(SIGNED_OUT_KEY) ? Promise.resolve() : signInNow();
+    // On CrazyGames nobody signs out in the game (accountCorner.js), so the player is always signed in there.
+    const start = storage()?.getItem(SIGNED_OUT_KEY) && !crazyGamesBuild ? Promise.resolve() : signInNow();
     start.catch((e) => console.warn('[auth] sign-in failed:', e?.code || e)).finally(() => {
       markReady?.();
       if (!auth.currentUser) for (const fn of watchers) fn(null);
@@ -178,8 +197,15 @@ export async function signOut() {
 /** Deleting the account asks no second confirmation here (no Google popup). */
 export const reauthenticateWithPopup = async () => {};
 
-/** Forgets the identity: the guest token is deleted; a CrazyGames account stays CrazyGames'. */
+/**
+ * Forgets the identity: the guest token is deleted; a CrazyGames account stays CrazyGames'. In the CrazyGames package
+ * the player is signed in again at once (no signing out there): a CrazyGames account with fresh data, or a new guest.
+ */
 export async function deleteUser() {
   storage()?.removeItem(GUEST_KEY);
   await signOut();
+  if (crazyGamesBuild) {
+    storage()?.removeItem(SIGNED_OUT_KEY);
+    await signInNow().catch((e) => console.warn('[auth] sign-in failed:', e?.code || e));
+  }
 }
