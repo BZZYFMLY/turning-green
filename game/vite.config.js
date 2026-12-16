@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { compressGlbPlugin } from './scripts/compressGlb.js';
@@ -16,8 +16,10 @@ export default defineConfig(({ mode, command }) => {
   const crazyGames = mode === 'crazygames';
   // The deployed Cloudflare Worker is a backend only; the local dev server serves the game too (cloudflare.config.ts).
   if (mode === 'cloudflare' && command === 'serve') process.env.CF_SERVE_GAME = '1';
-  // https, or a local server for testing the package against `npm run dev:cf`.
-  if (crazyGames && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(process.env.VITE_CF_SERVER ?? '')) {
+  // https, or a local server for testing the package against `npm run dev:cf`. The deployed Worker's URL is in
+  // .env.crazygames, so a local `npm run build:cg` needs nothing else; an environment variable overrides it (CI).
+  const cfServer = process.env.VITE_CF_SERVER ?? loadEnv(mode, process.cwd(), 'VITE_').VITE_CF_SERVER;
+  if (crazyGames && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(cfServer ?? '')) {
     throw new Error('The CrazyGames build needs VITE_CF_SERVER: the https URL of the deployed Cloudflare Worker.');
   }
   return {
