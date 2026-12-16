@@ -26,6 +26,8 @@
 >   - A jelenlét (`status/`, `rooms/*/online`) csak memóriában él, sor írása nélkül.
 >   - Ezért a WebSocketek nem hibernálnak. Ennek ára legfeljebb napi ~10 800 GB-s, ami az ingyenes 13 000-en belül van.
 > - Azonosítás (`game/server/auth.js`): CrazyGames-en a CG-fiók (RS256-token, JWKS, `gameId`-ellenőrzés), máshol a szerver által aláírt vendégtoken.
+>   - **Vendégmód mindkét változatban (döntés 2026-12-16):** Firebase-en névtelen belépés, a szabályok „csak Google” feltétele kikerült ([többjátékos spec](../spec/multiplayer.md#áttekintés)).
+> - **Élesben a Cloudflare csak backend (döntés 2026-12-16):** a Worker csak az `/api/*` és `/db` útvonalakat szolgálja ki, minden más 404. A játék a CrazyGames-csomagban él. Helyben (`npm run dev:cf`) a játék is fut, a teszteléshez.
 > - Build: `vite --mode cloudflare` (`npm run dev:cf`, `npm run build:cf`, `npx cf deploy --mode cloudflare`). Mindkét build csak a saját backendjének kódját tartalmazza (ellenőrizve).
 > - **Harmadik build, CrazyGames-csomag** (`npm run build:cg`, `--mode crazygames`).
 >   - Ugyanaz a Cloudflare-kliens statikus fájlokként (`dist-crazygames/` és egy zip), a telepített Workert használja (`VITE_CF_SERVER`).

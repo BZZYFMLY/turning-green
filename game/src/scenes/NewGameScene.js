@@ -27,7 +27,7 @@ import { starProfanity, starHandle } from '../net/profanity.js';
 import { watchAccount, accountState } from '../net/connection.js';
 import { nameProblem, NAME_MAX } from '../net/profile.js';
 import { PLAYER_COLORS } from '../config/players.js';
-import { drawAccountCorner, signInMessage, signOutQuietly } from '../ui/accountCorner.js';
+import { drawAccountCorner, signInMessage, signOutQuietly, signInLabel } from '../ui/accountCorner.js';
 import { openFriends } from '../ui/friendsDialog.js';
 import { followFriends } from '../net/friends.js';
 
@@ -182,12 +182,13 @@ export class NewGameScene extends Phaser.Scene {
     this.joinRoom(code);
   }
 
-  async signIn() {
+  /** @param {boolean} [guest] PLAY AS GUEST */
+  async signIn(guest = false) {
     if (this.authBusy) return;
     this.authBusy = true;
     this.netError = '';
     this.needsBuild = true;
-    const error = await signInMessage();
+    const error = await signInMessage(guest);
     if (this.sys.isActive()) this.netError = error;
     this.authBusy = false;
     this.needsBuild = true;
@@ -387,7 +388,7 @@ export class NewGameScene extends Phaser.Scene {
       account: this.account, busy: this.authBusy,
       // A failed sign-in is told here on the SINGLE PLAYER tab (MULTIPLAYER shows it in the middle).
       error: this.tab !== 'multi' ? this.netError : '',
-      onSignIn: () => this.signIn(), onSignOut: () => this.signOut(), onProfile: () => this.openProfile(),
+      onSignIn: () => this.signIn(), onGuest: () => this.signIn(true), onSignOut: () => this.signOut(), onProfile: () => this.openProfile(),
       requests: this.requests,
       onFriends: () => { if (!this.friendsDlg) { this.friendsDlg = openFriends(this, { onClose: () => { this.friendsDlg = null; this.needsBuild = true; } }); this.needsBuild = true; } },
       onHover: (over) => (over ? this.hint?.setText(S.account.edit).setColor(T.c.dim) : this.refreshSeed()),
@@ -407,7 +408,8 @@ export class NewGameScene extends Phaser.Scene {
       y += 44;
       ui.text(left, y, A.neededHint, { size: 14, color: T.c.dim, wrap: Math.min(640, contentW) });
       y += 56;
-      ui.button(left, y, 360, 56, this.authBusy ? A.signingIn : `${A.signIn}  >`, () => this.signIn(), { style: 'filled', size: 18, enabled: !this.authBusy });
+      ui.button(left, y, 360, 56, this.authBusy ? A.signingIn : `${signInLabel()}  >`, () => this.signIn(), { style: 'filled', size: 18, enabled: !this.authBusy });
+      ui.button(left + 380, y, 260, 56, A.guest, () => this.signIn(true), { style: 'outline', size: 18, enabled: !this.authBusy });
       y += 76;
     } else {
       ui.text(left, y, S.newGameScreen.errors.noProfile, { size: 18, bold: true, wrap: contentW });

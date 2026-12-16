@@ -12,8 +12,10 @@ import { compressGlbPlugin } from './scripts/compressGlb.js';
 // client's transport. Mode "crazygames" (`npm run build:cg`) is the same client for upload to CrazyGames: static
 // files only (dist-crazygames/ and a zip), talking to the deployed Cloudflare server at VITE_CF_SERVER.
 // Every other mode is the Firebase build for GitHub Pages.
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const crazyGames = mode === 'crazygames';
+  // The deployed Cloudflare Worker is a backend only; the local dev server serves the game too (cloudflare.config.ts).
+  if (mode === 'cloudflare' && command === 'serve') process.env.CF_SERVE_GAME = '1';
   if (crazyGames && !/^https:\/\//.test(process.env.VITE_CF_SERVER ?? '')) {
     throw new Error('The CrazyGames build needs VITE_CF_SERVER: the https URL of the deployed Cloudflare Worker.');
   }

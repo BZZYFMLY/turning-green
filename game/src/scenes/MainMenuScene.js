@@ -93,7 +93,7 @@ export class MainMenuScene extends Phaser.Scene {
     if (firebaseConfigured()) {
       drawAccountCorner(ui, W - left, Math.max(24, Math.round(H * 0.05)), {
         account: this.account, busy: this.authBusy, error: this.authError,
-        onSignIn: () => this.signIn(), onSignOut: () => signOutQuietly(),
+        onSignIn: () => this.signIn(), onGuest: () => this.signIn(true), onSignOut: () => signOutQuietly(),
         // The name window is on the new game screen; it opens there by itself while the name is missing.
         onProfile: () => this.scene.start('NewGame', { tab: 'multi', editProfile: true }),
         requests: this.requests, onFriends: () => this.openFriends(),
@@ -108,12 +108,13 @@ export class MainMenuScene extends Phaser.Scene {
     this.friendsDlg = openFriends(this, { onClose: () => { this.friendsDlg = null; } });
   }
 
-  async signIn() {
+  /** @param {boolean} [guest] PLAY AS GUEST */
+  async signIn(guest = false) {
     if (this.authBusy) return;
     this.authBusy = true;
     this.authError = '';
     this.needsBuild = true;
-    const error = await signInMessage();
+    const error = await signInMessage(guest);
     if (this.sys.isActive()) this.authError = error;
     this.authBusy = false;
     this.needsBuild = true;

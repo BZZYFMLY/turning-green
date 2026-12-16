@@ -3,9 +3,9 @@
 //   - on CrazyGames: the CrazyGames user token (docs/crazy-games/sdk/05-user.md), an RS256 JWT checked against the
 //     CrazyGames JWKS and the game's id; uid = "cg-" + userId
 //   - elsewhere: a guest token this server signed (HMAC-SHA256 with AUTH_SECRET), kept by the browser; uid = "g-" + random
-// The result is the `auth` object the rules see. The rules were written for Google accounts on Firebase and require
-// auth.token.firebase.sign_in_provider === 'google.com' for "a verified account": both kinds above are verified
-// accounts, so they carry that claim; `picture` is not set (the rules accept only Google pictures).
+// The result is the `auth` object the rules see (database.rules.json): uid, and the sign-in provider as Firebase
+// names it (auth.token.firebase.sign_in_provider): 'anonymous' for a guest, as Firebase's anonymous sign-in, and
+// 'crazygames' for a CrazyGames account. No `picture`: the rules accept only Google pictures.
 
 const CG_JWKS_URL = 'https://userportal.crazygames.com/.well-known/jwks.json';
 const GUEST_TTL_S = 365 * 24 * 3600;
@@ -28,7 +28,11 @@ function bytesToB64url(bytes) {
 }
 
 /** @param {string} uid */
-const authFor = (uid, extra = {}) => ({ uid, provider: extra.provider, token: { firebase: { sign_in_provider: 'google.com' }, ...extra } });
+const authFor = (uid, extra = {}) => ({
+  uid,
+  provider: extra.provider,
+  token: { firebase: { sign_in_provider: extra.provider === 'guest' ? 'anonymous' : extra.provider }, ...extra },
+});
 
 // ---------- guests ----------
 

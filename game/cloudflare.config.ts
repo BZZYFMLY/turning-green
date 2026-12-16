@@ -1,9 +1,12 @@
 import { bindings, defineConfig, exports } from 'cf/config';
 
 // The Cloudflare build of the game (plans/dual-deploy-plan.md): `npm run build:cf` / `npm run deploy:cf`.
-// The Vite build (vite.config.js in "cloudflare" mode) gives the static files; server/worker.js answers /api/* and
-// /db, and the World Durable Object (server/world.js) keeps the data tree. The main branch deploys it
-// (.github/workflows/deploy.yml); the develop branch deploys the Firebase build to GitHub Pages.
+// server/worker.js answers /api/* and /db, and the World Durable Object (server/world.js) keeps the data tree. The
+// main branch deploys it (.github/workflows/deploy-cloudflare.yml); the develop branch deploys the Firebase build to
+// GitHub Pages.
+// Deployed, it is a backend only (plans/dual-deploy-plan.md): the game itself is played from the CrazyGames package
+// (npm run build:cg), so every request goes to the Worker and anything but /api/* and /db is 404. Only the local dev
+// server (npm run dev:cf: vite.config.js sets CF_SERVE_GAME) serves the game as well, to play and test it locally.
 export default defineConfig({
   worker: {
     name: process.env.CF_WORKER_NAME ?? 'turning-green',
@@ -13,10 +16,9 @@ export default defineConfig({
     exports: {
       World: exports.durableObject({ storage: 'sqlite' }),
     },
-    assets: {
-      notFoundHandling: 'single-page-application',
-      runWorkerFirst: ['/api/*', '/db'],
-    },
+    assets: process.env.CF_SERVE_GAME === '1'
+      ? { notFoundHandling: 'single-page-application', runWorkerFirst: ['/api/*', '/db'] }
+      : { runWorkerFirst: true },
     env: {
       // Browser origins allowed besides the Worker's own (`*` = host labels or a port): the CrazyGames game frame
       // (plan 6.3/B) and local development.

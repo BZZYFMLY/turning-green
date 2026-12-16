@@ -82,7 +82,7 @@ const refusedRead = async (fn) => { try { await fn(); return false; } catch { re
 }
 
 /**
- * A signed-in client. Google on the emulator: it takes an unsigned test token. google false: an anonymous account,
+ * A signed-in client. Google on the emulator: it takes an unsigned test token. google false: an anonymous account (a guest),
  * which the rules must refuse everywhere.
  */
 async function client(name, { google = true } = {}) {
@@ -185,8 +185,10 @@ try { await D.set(D.ref(c.conn.db, `profiles/${c.conn.uid}`), { name: 'Zed', tag
 check(!unhandled, 'a profile needs its own name#tag entry');
 const renamed = await saveProfile(c.conn, { name: 'Cecília', color: 2 });
 check(renamed.name === 'Cecília' && (await D.get(D.ref(a.conn.db, `handles/${handleKey('Cili', renamed.tag)}`))).val() === null, 'renaming frees the old name#tag');
+// Guests (decision 2026-12-16): Firebase's anonymous accounts and the Cloudflare server's guests play as Google
+// accounts do (the Cloudflare clients of this test are all guests); a client that is not signed in cannot.
 if (cloudflare) {
-  // No anonymous accounts on the Cloudflare server: a connection needs a valid token (server/auth.js).
+  // A connection needs a valid token (server/auth.js).
   const forged = await new Promise((resolve) => {
     const ws = new WebSocket(`${CF_SERVER.replace(/^http/, 'ws')}/db?token=guest.g-forged0000000.9999999999.AAAA`);
     ws.onopen = () => { ws.close(); resolve(false); };
@@ -195,13 +197,15 @@ if (cloudflare) {
   check(forged, 'a forged token cannot connect');
 } else {
   const anon = await client('anon', { google: false });
-  let anonProfile = true;
-  try { await D.update(D.ref(anon.conn.db), { [`handles/anon_0001`]: anon.conn.uid, [`profiles/${anon.conn.uid}`]: { name: 'anon', tag: '0001', color: 1 } }); } catch { anonProfile = false; }
-  check(!anonProfile, 'an anonymous account cannot write (Google only)');
-  let anonRead = true;
-  try { await D.get(D.ref(anon.conn.db, 'slots')); } catch { anonRead = false; }
-  check(!anonRead, 'an anonymous account cannot read the rooms');
+  const guest = await saveProfile(anon.conn, { name: 'Vendeg', color: 1 }).catch(() => null);
+  check(guest?.name === 'Vendeg', 'a guest (anonymous account) chooses a player name');
+  check(!(await refusedRead(() => D.get(D.ref(anon.conn.db, 'slots/0')))), 'a guest reads the rooms');
   await deleteApp(anon.app);
+  const nobody = initializeApp(config, 'nobody');
+  const nobodyDb = D.getDatabase(nobody);
+  D.connectDatabaseEmulator(nobodyDb, '127.0.0.1', 9000);
+  check(await refusedRead(() => D.get(D.ref(nobodyDb, 'slots/0'))), 'a client that is not signed in cannot read the rooms');
+  await deleteApp(nobody);
 }
 
 // Friends (phase 8): request by name#tag, accept, decline, remove, block; the state only for friends.

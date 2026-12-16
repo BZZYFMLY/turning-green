@@ -15,7 +15,7 @@ const SIGNED_OUT_KEY = 'tg-signed-out';
 const CG_SDK = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 const CG_REFRESH_MS = 30 * 60_000; // the CrazyGames token lives about an hour
 
-/** @typedef {{ uid: string, providerData: { providerId: string }[], provider: 'guest' | 'crazygames', getIdTokenResult: () => Promise<{ claims: Record<string, any> }> }} User */
+/** @typedef {{ uid: string, isAnonymous: boolean, providerData: { providerId: string }[], provider: 'guest' | 'crazygames', getIdToken: () => Promise<string>, getIdTokenResult: () => Promise<{ claims: Record<string, any> }> }} User */
 
 const env = /** @type {Record<string, string | undefined>} */ (import.meta.env ?? {});
 const server = () => (env.VITE_CF_SERVER ?? '').replace(/\/$/, '');
@@ -45,8 +45,9 @@ function authError(code) {
 const userOf = (uid, provider) => ({
   uid,
   provider,
-  // The game treats every verified account as "a Google account" (connection.js, the rules); see server/auth.js.
-  providerData: [{ providerId: 'google.com' }],
+  isAnonymous: provider === 'guest',
+  providerData: provider === 'guest' ? [] : [{ providerId: 'crazygames' }],
+  getIdToken: async () => '',
   getIdTokenResult: async () => ({ claims: {} }),
 });
 
@@ -119,9 +120,9 @@ async function guest() {
   return g;
 }
 
-/** Signs in the best way available: the CrazyGames account, else the guest identity. */
-async function signInNow() {
-  const sdk = await crazyGames();
+/** Signs in the best way available: the CrazyGames account, else the guest identity. @param {boolean} [guestOnly] */
+async function signInNow(guestOnly = false) {
+  const sdk = guestOnly ? null : await crazyGames();
   const cg = await crazyGamesToken(sdk);
   if (cg) {
     become(userOf(cg.uid, 'crazygames'), cg.token);
@@ -175,6 +176,16 @@ export async function signInWithPopup() {
   }
   await signInNow();
 }
+
+/** PLAY AS GUEST: the guest identity of this browser, even on CrazyGames with an account. */
+export async function signInAnonymously() {
+  storage()?.removeItem(SIGNED_OUT_KEY);
+  await signInNow(true);
+}
+
+/** Not used in this build (no Google accounts to link): connection.js signs in with CrazyGames instead. */
+export const linkWithPopup = async () => { throw authError('auth/operation-not-allowed'); };
+export const signInWithCredential = linkWithPopup;
 
 export async function signOut() {
   storage()?.setItem(SIGNED_OUT_KEY, '1');

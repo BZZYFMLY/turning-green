@@ -1,6 +1,7 @@
 // The database rules, node by node (plan C, phase 10): `npm run emulators`, then `npm run rulestest`.
 // For every top-level node and every room child it checks who may read and write it, and that a stranger, a player
-// of another room or an anonymous account may not (database.rules.json). Then the account deletion (net/account.js):
+// of another room or a client that is not signed in may not (database.rules.json). A guest (anonymous account) may
+// do what a Google account may (decision 2026-12-16). Then the account deletion (net/account.js):
 // everything of the player goes, the friends' side too, and the Auth account.
 // netTest.mjs checks the flows (rooms, log, votes, friends …); this one is the systematic refusal matrix.
 import { initializeApp, deleteApp } from 'firebase/app';
@@ -24,7 +25,7 @@ let failed = 0;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}`); if (!ok) failed++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** A signed-in client: Google on the emulator (an unsigned test token), or anonymous (refused everywhere). */
+/** A signed-in client: Google on the emulator (an unsigned test token), or anonymous (a guest). */
 async function client(name, { google = true } = {}) {
   const app = initializeApp(config, `${name}-${Date.now()}`);
   const auth = initializeAuth(app, { persistence: inMemoryPersistence });
@@ -64,12 +65,22 @@ await saveProfile(s.conn, { name: 'Rules S', color: 2 });
 await waitFor(() => a.conn.profile && b.conn.profile && s.conn.profile);
 const A = a.conn.uid, B = b.conn.uid, X = s.conn.uid;
 
-// ── The root and anonymous accounts ─────────────────────────────────────────────────────────────────────────────
+// ── The root, guests and clients that are not signed in ─────────────────────────────────────────────────────────
 check(!(await can(() => read(a, '/'))) && !(await can(() => set(a, 'other', 1))), 'root: nobody reads or writes the whole database, nor an unknown node');
-for (const p of ['publicRooms', 'slots', `profiles/${A}`, `handles/${handleKey('Rules A', pa.tag)}`]) {
-  check(!(await can(() => read(anon, p))), `anonymous: cannot read ${p.split('/')[0]}`);
+for (const p of ['publicRooms', `profiles/${A}`, `handles/${handleKey('Rules A', pa.tag)}`]) {
+  check(await can(() => read(anon, p)), `guest: reads ${p.split('/')[0]}`);
 }
-check(!(await can(() => set(anon, `status/${anon.conn.uid}/${CONN}`, { state: 'online', at: now }))), 'anonymous: cannot write its own status');
+check(await can(() => set(anon, `status/${anon.conn.uid}/${CONN}`, { state: 'online', at: now })), 'guest: writes its own status');
+{
+  const nobody = initializeApp(config, `nobody-${Date.now()}`);
+  const nobodyDb = D.getDatabase(nobody);
+  D.connectDatabaseEmulator(nobodyDb, '127.0.0.1', 9000);
+  for (const p of ['publicRooms', 'slots/0', `profiles/${A}`]) {
+    check(!(await can(() => D.get(D.ref(nobodyDb, p)))), `not signed in: cannot read ${p.split('/')[0]}`);
+  }
+  check(!(await can(() => D.set(D.ref(nobodyDb, `status/x/${CONN}`), { state: 'online', at: now }))), 'not signed in: cannot write a status');
+  await deleteApp(nobody);
+}
 
 // ── profiles, handles ───────────────────────────────────────────────────────────────────────────────────────────
 check(await can(() => read(s, `profiles/${A}`)), 'profiles: a signed-in player reads any profile (names in rooms and lists)');

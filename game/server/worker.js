@@ -58,7 +58,7 @@ export default {
       return stub.fetch(new Request(request, { headers }));
     }
 
-    // Static files never reach the Worker (cloudflare.config.ts runWorkerFirst lists only /api/* and /db).
+    // Deployed, the Worker is a backend only (cloudflare.config.ts): the game is played from the CrazyGames package.
     return new Response('Not found', { status: 404 });
   },
 };
