@@ -153,6 +153,7 @@ A próba a [`study/cf-room-spike/cg-probe/`](../study/cf-room-spike/cg-probe/) o
 | Chrome 158, Windows, bejelentkezve (2026-12-16) | `crazygames`, `web`, token: van | 200, 1115 ms | megnyílt 700 ms alatt; oda-vissza p50 31 / max 33 ms; DO: FRA; auto-pong: igen | nincs | `https://tg-connection-probe.game-files.crazygames.com` |
 | Edge 159, Windows, kijelentkezve (2026-12-16) | `crazygames`, `web` | 200, 87 ms | megnyílt 700 ms alatt; oda-vissza p50 27 / max 34 ms; DO: BUD; auto-pong: igen | nincs | `https://tg-connection-probe.game-files.crazygames.com` |
 | Android 10, Chrome 158 mobil böngésző, kijelentkezve (2026-12-16) | `crazygames`, `web`, `mobile` (kijelentkezve: token nem kért) | 200, 517 ms | megnyílt 399 ms alatt; oda-vissza p50 34 / max 43 ms; DO: FRA; auto-pong: igen | nincs | `https://tg-connection-probe.game-files.crazygames.com` |
+| Chrome 158, Windows, bejelentkezve, második futás (2026-12-16 17:45, `D2P88QCGLL`) | `crazygames`, `web`, `desktop`, SDK init 902 ms, token: van (1004 karakter) | 200, 108 ms (Worker: VIE) | megnyílt 368 ms alatt; oda-vissza p50 32 / max 32 ms; DO: FRA; auto-pong: igen | nincs | `https://tg-connection-probe.game-files.crazygames.com` |
 | Android CG-alkalmazás | – | – | – | – | **nem mérhető** (lásd alább) |
 | iOS CG-alkalmazás | – | – | – | – | **nem mérhető** (lásd alább) |
 
