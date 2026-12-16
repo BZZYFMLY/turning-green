@@ -20,3 +20,5 @@ database-debug.log
 # CrazyGames build of the game (npm run build:cg)
 dist-crazygames/
 turning-green-crazygames.zip
+# the CrazyGames package downloaded from CI (npm run download:cg)
+build-crazy-games/
