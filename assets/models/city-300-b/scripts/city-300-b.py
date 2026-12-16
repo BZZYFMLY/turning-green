@@ -85,7 +85,7 @@ PRESETS = {
                        roads=[(-150, -13.5, 150, -1.5, "asphalt"), (-150, -82, 150, -73, "asphalt"),
                               (-150, 98, 150, 107, "asphalt")]
                        + [(c - 4.5, -150, c + 4.5, 150, "asphalt") for c in (-112.5, -52.5, 7.5, 67.5, 122.5)],
-                       ponds=[(-150, 40, 150, 62)], squares=[(-44.5, -45, -0.5, -17.5)],
+                       river=(-150, 40, 150, 62), squares=[(-44.5, -45, -0.5, -17.5)],
                        downtown=[(-22.5, -40, 60), (95, 100, 45)],
                        landmarks=[("church", -35, -29, 0), ("fountain", -14, -31, 0)]),
 }
@@ -124,6 +124,8 @@ for _n, _c in {
     "grass": (0.26, 0.43, 0.15), "grass_lush": (0.21, 0.40, 0.13), "soil": (0.28, 0.20, 0.13),
     "dirt_road": (0.47, 0.38, 0.26), "asphalt": (0.16, 0.16, 0.17), "sidewalk": (0.55, 0.54, 0.51),
     "paving": (0.62, 0.56, 0.47), "water": (0.16, 0.34, 0.46), "garden_bed": (0.24, 0.16, 0.09),
+    # the river: the water colour of the terrain study's rivers (sRGB #3f7fae, here linear), and its stone quays
+    "river": (0.0497, 0.2122, 0.4233), "quay": (0.42, 0.40, 0.37), "river_bed": (0.17, 0.15, 0.12),
     "crop": (0.36, 0.52, 0.16),
     "wall_white": (0.86, 0.84, 0.78), "wall_cream": (0.86, 0.79, 0.62), "wall_yellow": (0.88, 0.72, 0.38),
     "wall_ochre": (0.74, 0.52, 0.30), "wall_pink": (0.80, 0.60, 0.56), "wall_blue": (0.56, 0.66, 0.74),
@@ -297,16 +299,23 @@ if WALK:
 SQUARES = [tuple(r) for r in P.get("squares", [])]
 PARKS = [tuple(r) for r in P.get("parks", [])]
 PONDS = [tuple(r) for r in P.get("ponds", [])]
+# the river through the tile (city-300-b): a sunken channel W-E between stone quays; the avenues cross it on bridges.
+# Its two ends are RiverPort empties, where the terrain's river arm joins it (plans/map-generation-plan.md 4.2).
+RIVER = tuple(P["river"]) if "river" in P else None
+RIVERS = [RIVER] if RIVER else []
+RIVER_WATER = -0.95   # water surface under the ground (z 0 before the lift: 0.95 m under the city ground)
+RIVER_BED = -1.5
+QUAY = 0.4            # quay wall thickness (inside the channel)
 
 # hard obstacles for buildings / plots
-OBST = ROADS + WALKS + SQUARES + PARKS + PONDS
+OBST = ROADS + WALKS + SQUARES + PARKS + PONDS + RIVERS
 PLACED = []      # building footprints (for tree spacing)
 PLOTS = []       # village plot rects
 LANDMARK_RECTS = []
 
 # ----------------------------------------------------------------------------- ground (non-uniform grid, one material per cell)
-xs = sorted({-H, H, *[min(max(c, -H), H) for r in ROADS + WALKS + SQUARES + PARKS + PONDS for c in (r[0], r[2])]})
-ys = sorted({-H, H, *[min(max(c, -H), H) for r in ROADS + WALKS + SQUARES + PARKS + PONDS for c in (r[1], r[3])]})
+xs = sorted({-H, H, *[min(max(c, -H), H) for r in ROADS + WALKS + SQUARES + PARKS + PONDS + RIVERS for c in (r[0], r[2])]})
+ys = sorted({-H, H, *[min(max(c, -H), H) for r in ROADS + WALKS + SQUARES + PARKS + PONDS + RIVERS for c in (r[1], r[3])]})
 
 
 def densify(vals, step):
@@ -322,6 +331,8 @@ xs, ys = densify(xs, 10.0), densify(ys, 10.0)
 
 def cell_mat(x, y):
     p = (x, y, x, y)
+    if any(inter(r, p, 1e-6) for r in RIVERS):
+        return None   # the river channel (and the bridges over it) are built below
     for r, k in zip(ROADS, ROAD_KIND):
         if inter(r, p, 1e-6):
             return "asphalt" if k == "asphalt" else "dirt_road"
@@ -340,20 +351,65 @@ gv = [[GROUND.bm.verts.new((x, y, 0.0)) for y in ys] for x in xs]
 nx, ny = len(xs) - 1, len(ys) - 1
 for i in range(nx):
     for j in range(ny):
+        m = cell_mat((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2)
+        if m is None:
+            continue
         f = GROUND.bm.faces.new([gv[i][j], gv[i + 1][j], gv[i + 1][j + 1], gv[i][j + 1]])
-        f.material_index = GROUND.mi(cell_mat((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2))
+        f.material_index = GROUND.mi(m)
 rim = [gv[i][0] for i in range(nx + 1)] + [gv[nx][j] for j in range(1, ny + 1)] + \
       [gv[i][ny] for i in reversed(range(nx))] + [gv[0][j] for j in reversed(range(1, ny))]
-low = [GROUND.bm.verts.new((v.co.x, v.co.y, -SKIRT)) for v in rim]
+if RIVERS:   # the bottom is cut where the river channel goes down through it
+    bv = [[GROUND.bm.verts.new((x, y, -SKIRT)) for y in ys] for x in xs]
+    low = [bv[i][0] for i in range(nx + 1)] + [bv[nx][j] for j in range(1, ny + 1)] + \
+          [bv[i][ny] for i in reversed(range(nx))] + [bv[0][j] for j in reversed(range(1, ny))]
+else:
+    low = [GROUND.bm.verts.new((v.co.x, v.co.y, -SKIRT)) for v in rim]
 soil = GROUND.mi("soil")
+def in_river_mouth(a, b):
+    """A skirt piece across one of the river's open ends (the water runs on into the terrain there)."""
+    return any(abs(a.co.x) > H - 1e-6 and abs(b.co.x) > H - 1e-6 and r[1] - 1e-6 <= min(a.co.y, b.co.y)
+               and max(a.co.y, b.co.y) <= r[3] + 1e-6 for r in RIVERS)
+
+
 for k in range(len(rim)):
     a, b = rim[k], rim[(k + 1) % len(rim)]
+    if in_river_mouth(a, b):
+        continue
     GROUND.bm.faces.new([a, low[k], low[(k + 1) % len(rim)], b]).material_index = soil
-GROUND.bm.faces.new(list(reversed(low))).material_index = soil
+if RIVERS:
+    for i in range(nx):
+        for j in range(ny):
+            if cell_mat((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2) is not None:
+                GROUND.bm.faces.new([bv[i][j + 1], bv[i + 1][j + 1], bv[i + 1][j], bv[i][j]]).material_index = soil
+else:
+    GROUND.bm.faces.new(list(reversed(low))).material_index = soil
+# the grid points inside the river channel carry no face: removed
+bmesh.ops.delete(GROUND.bm, geom=[v for v in GROUND.bm.verts if not v.link_faces], context="VERTS")
 bmesh.ops.recalc_face_normals(GROUND.bm, faces=list(GROUND.bm.faces))
 for f in GROUND.bm.faces:  # ground top must face up
     if f.calc_center_median().z > -1e-4 and f.normal.z < 0:
         bmesh.ops.reverse_faces(GROUND.bm, faces=[f])
+
+# ----------------------------------------------------------------------------- the river channel and its bridges
+if RIVER:
+    rx0, ry0, rx1, ry1 = RIVER
+    # bridges: every street (with its sidewalks) running N-S across the channel
+    spans = sorted((r[0] - WALK, r[2] + WALK) for r in ROADS if r[3] - r[1] > r[2] - r[0] and r[1] <= ry0 and r[3] >= ry1)
+    # (the decks end inside the quay walls and the parapets start inside the decks: no touching faces)
+    for (bx0, bx1) in spans:
+        box(GROUND, bx0, ry0 + 0.1, RIVER_WATER + 0.5, bx1, ry1 - 0.1, 0.05, "quay", top="asphalt")
+        for (px0, px1) in ((bx0, bx0 + 0.35), (bx1 - 0.35, bx1)):
+            box(GROUND, px0, ry0 + 0.1, 0.0, px1, ry1 - 0.1, 1.0, "quay")       # parapets
+    # quay walls along both banks (under the bridges too), the bed and the water surface
+    box(GROUND, rx0, ry0, RIVER_BED, rx1, ry0 + QUAY, 0.15, "quay")
+    box(GROUND, rx0, ry1 - QUAY, RIVER_BED, rx1, ry1, 0.15, "quay")
+    def plane(z, mat, up=True):
+        vs = [GROUND.bm.verts.new(v) for v in ((rx0, ry0 + QUAY, z), (rx1, ry0 + QUAY, z), (rx1, ry1 - QUAY, z), (rx0, ry1 - QUAY, z))]
+        f = GROUND.bm.faces.new(vs if up else list(reversed(vs)))
+        f.normal_update()   # the UV projection in finish() reads the normal
+        f.material_index = GROUND.mi(mat)
+    plane(RIVER_BED, "river_bed")
+    plane(RIVER_WATER, "river")
 
 # ----------------------------------------------------------------------------- building pieces
 SINK = 0.15
@@ -988,7 +1044,7 @@ for (x0, y0, x1, y1) in PONDS:
 # ----------------------------------------------------------------------------- tree scatter on free grass (Poisson)
 def grass_at(x, y):
     p = (x, y, x, y)
-    return not any(inter(r, p, 0.0) for r in ROADS + WALKS + SQUARES + PONDS)
+    return not any(inter(r, p, 0.0) for r in ROADS + WALKS + SQUARES + PONDS + RIVERS)
 
 
 density = {"village": 1 / 90.0, "town": 1 / 260.0, "city": 1 / 900.0}[KIND]
@@ -1002,7 +1058,7 @@ for _t in range(target * 60):
     if not grass_at(x, y):
         continue
     rr = (x - 1.7, y - 1.7, x + 1.7, y + 1.7)
-    if any(inter(rr, b) for b in PLACED + LANDMARK_RECTS) or any(inter((x - 1.0, y - 1.0, x + 1.0, y + 1.0), r) for r in ROADS + WALKS + SQUARES + PONDS):
+    if any(inter(rr, b) for b in PLACED + LANDMARK_RECTS) or any(inter((x - 1.0, y - 1.0, x + 1.0, y + 1.0), r) for r in ROADS + WALKS + SQUARES + PONDS + RIVERS):
         continue
     if KIND == "village" and any(inter((x - 1.6, y - 1.6, x + 1.6, y + 1.6), p) for p in PLOTS):
         continue  # plots have their own fruit trees; keep fences clear
@@ -1098,7 +1154,7 @@ def lamp(x, y, ax, ay):
     if not inside((x - 0.3, y - 0.3, x + 0.3, y + 0.3), 0.3):
         return
     rr = (x - 0.4, y - 0.4, x + 0.4, y + 0.4)
-    if any(inter(rr, b, 0.1) for b in PLACED + LANDMARK_RECTS + PLOTS + PONDS + JUNCTIONS):
+    if any(inter(rr, b, 0.1) for b in PLACED + LANDMARK_RECTS + PLOTS + PONDS + RIVERS + JUNCTIONS):
         return
     box(DETAIL, x - 0.07, y - 0.07, -0.1, x + 0.07, y + 0.07, 4.6, "lamp_post")
     ex, ey = x + ax * 1.1, y + ay * 1.1
@@ -1145,7 +1201,7 @@ for (x0, y0, x1, y1) in PARKS + SQUARES:
         y = (y0 + 1.2 if rng.random() < 0.5 else y1 - 1.2) if horiz else rng.uniform(y0 + 2, y1 - 2)
         hx, hy = (0.9, 0.25) if horiz else (0.25, 0.9)
         rr = (x - hx - 0.2, y - hy - 0.2, x + hx + 0.2, y + hy + 0.2)
-        if any(inter(rr, b, 0.2) for b in PLACED + LANDMARK_RECTS + PONDS):
+        if any(inter(rr, b, 0.2) for b in PLACED + LANDMARK_RECTS + PONDS + RIVERS):
             continue
         box(DETAIL, x - hx, y - hy, 0.38, x + hx, y + hy, 0.48, "wood")
         for e in (-0.75, 0.75):
@@ -1196,6 +1252,14 @@ for k, (d, x, y, w) in enumerate(ports):
     off = (x + H) if d in "SN" else (y + H)
     assert abs((off - 2.5) / 5 - round((off - 2.5) / 5)) < 1e-6, f"port {d} at {x},{y} is not on a 5 m cell centre"
     EMPTIES.append(empty(f"RoadPort_{k + 1}", (x, y, 0.0), dict(road_port=1, dir=d, width=round(w, 2)), size=2.0))
+# River ports: the two open ends of the channel, at the middle of the water surface. dir = the side it opens to;
+# flow = "in" upstream (W), "out" downstream (E) (the model can be turned so the river flows the right way);
+# width = the water between the quays (m), depth = the water surface under the city ground (m).
+for k, r in enumerate(RIVERS):
+    yc, ww = (r[1] + r[3]) / 2, r[3] - r[1] - 2 * QUAY
+    for d, x, flow in (("W", r[0], "in"), ("E", r[2], "out")):
+        EMPTIES.append(empty(f"RiverPort_{d}", (x, yc, RIVER_WATER),
+                             dict(river_port=1, dir=d, flow=flow, width=round(ww, 2), depth=round(-RIVER_WATER, 2)), size=4.0))
 # Street centrelines for the game's traffic (one Empty "Streets", prop streets = "x0,y0,x1,y1;..." in model metres,
 # Blender x/y). A street ending on the side of another one is extended to that one's centreline, so they meet.
 streets = []
@@ -1225,8 +1289,9 @@ for ob in objs:
         mx = Vector(map(max, mx, c))
 print("DIMS", tuple(round(v, 3) for v in (mx - mn)), "TRIS", tris, "HOUSES", N_HOUSES[0], "PLOTS", len(PLOTS))
 
-# Put the model ON the grid: lift everything so the lowest point (the soil skirt) lies exactly on z = 0.
-_low = min((o.matrix_world @ Vector(c)).z for o in objs for c in o.bound_box)
+# Put the model ON the grid: lift everything so the soil skirt lies exactly on z = 0 (the city ground at SKIRT); a
+# river channel reaches below it (the terrain's river runs under the ground level of the pad).
+_low = -SKIRT
 for _o in objs + EMPTIES:
     _o.location.z -= _low
 bpy.context.view_layer.update()

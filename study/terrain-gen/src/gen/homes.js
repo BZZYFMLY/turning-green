@@ -1,0 +1,17 @@
+// @ts-check
+// The players' homes, exactly as game/src/sim/simulation.js homesFor() places them, with the spacing and jitter of the
+// world size (game/src/config/worldSizes.js; medium = today's BALANCE 1000 / 100 cells). Keep the two in step.
+import { rng } from './noise.js';
+
+export const MAX_PLAYERS = 8;
+
+/**
+ * @param {number} seed @param {number} n @param {number} S spacing (cells) @param {number} J jitter (cells)
+ * @returns {{ i: number, j: number }[]} cells
+ */
+export function homesFor(seed, n, S = 1000, J = 100) {
+  const r = rng(seed ^ 0x40e5);
+  const at = (c) => { const x = Math.floor(r() * (J + 1)); return c ? c * S + (c - 1) * J + x : -x; };
+  const cells = [[0, 0], [1, 0], [0, 1], [2, 2], [2, 0], [2, 1], [0, 2], [1, 2]];
+  return cells.slice(0, n).map(([ci, cj], k) => (k === 0 ? { i: 0, j: 0 } : { i: at(ci), j: at(cj) }));
+}

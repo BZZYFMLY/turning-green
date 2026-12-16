@@ -1,0 +1,163 @@
+# Terv: a terepgenerátor beépítése a játékba
+
+> **Állapot:** javaslat, 2026-12-16, nincs jóváhagyva. Ág: `feature/terrain-generation`. A [pályagenerálási terv](./map-generation-plan.md) 7–9. fejezetének (megjelenítés, szimuláció, mentések, többjátékos mód) részletes végrehajtási terve a mai kód felmérése alapján. Két új elem a projekt gazdájának kérésére (2026-12-16): a **látóhatár köde** a tanulmányból (11.) és a **minitérkép** a bal felső sarokban (12.).
+>
+> **Előfeltétel:** a tanulmány elfogadása ([`map-generation-plan.md` 3.4](./map-generation-plan.md#34-a-tanulmány-elfogadási-feltételei-a-projekt-gazdája-dönti-el)). A köd és a minitérkép ettől függetlenül, előre is bekerülhet (13.).
+>
+> A **(döntés kell)** jelölésű pontokról a projekt gazdája dönt. Munkaigény: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
+
+## 1. Röviden: mi kell hozzá
+
+| Kérdés | Válasz |
+|---|---|
+| Kell-e **szimulációs** változás? | **Igen, ez a munka nagy része.** A pálya ma a szimuláció része (`sim/settlements.js`, `sim/decor.js`, `sim/industry.js`, `homesFor`, `canPlace`), és mind a terepre épül át (3.). |
+| Kell-e **backend** változás? | **Csak szabályváltozás**, szerveroldali logika nem. A szoba-, a nyilvános szoba- és a mentéslista-csomópontban `$other: false` áll, így az új `worldSize` és `mapVersion` mezőt a `database.rules.json` engedélyezi. Ezt a fájlt a Firebase és a Cloudflare-szerver (`game/server/rules.js`) is kiértékeli, ezért egy változtatás mindkettőre érvényes (5.). |
+| Kell-e a **szerveren** pályát generálni? | **Nem.** A pálya a seedből, a méretből és a pályaváltozatból minden kliensen bitre azonosan jön létre (a tanulmány generátora determinisztikus, a JS és a Rust ugyanazt adja). A szerver ma is csak parancsokat, hash-eket és ellenőrzőpontokat tárol. |
+| Mi lassú? | Az úthálózat előre számolása a játéktérre: közepes méretnél 4–8 s (Rust / JS, 4 workerrel), Chromebookon ennek többszöröse. Ezért a pálya **betöltéskor, workerekben** készül, és a gépen gyorsítótárba kerül (4.). |
+
+## 2. Kiindulópont (a felmérés)
+
+**Tanulmány** (`study/terrain-gen/`, `study/terrain-wasm/`):
+- `src/gen/` (~3 700 sor): tiszta, determinisztikus generátor a játék szabályai szerint (`detmath`): terep (`terrain.js`), folyók, tavak, települések és úthálózat terep-A*-gal, hidak, alagutak, ipari utak, szántóföldek, növényzet-osztályok (`vegAt`), építési próba (`buildProbe.js`), világméret.
+- Rust/WASM motor (`terrain.wasm`, 337 KB), ugyanazokkal a bitekkel, ~1,5–2× gyorsabb; az `npm run check` minden futáskor összeveti a kettőt.
+- Megjelenítés: quadtree-terepháló workerben (`meshBuild.js`, `view3d.js`), útelemek a terephez hajlítva, hidak, alagútszájak, növényzet 56 változattal és LOD-dal (`vegLayer.js`), forgalom (`trafficLayer.js`), füst, 2D-térkép csempékből (`map2d.js`, `mapTile.js`).
+- A játék konfigurációi már közösek: `game/src/config/mapgen.js` (a tanulmány MENTÉS gombja írja) és `game/src/config/worldSizes.js`.
+
+**Játék** (`game/src/`):
+- `sim/simulation.js` (641 sor): `homesFor(seed, n)` a `BALANCE.homeSpacing` szerint; `SettlementMap` régiónként, lustán; `DecorMap` a díszítő foltokkal; `IndustryRoads` az ipari utakhoz; `cleared`: a beépített díszítések azonosítói a mentésben.
+- `world/World.js`: vízszintes talajsík a kamera alatt; `SettlementLayer`, `DecorLayer`, `TrafficLayer`, `AirTrafficLayer` a `renderDistance`-en belül.
+- **Köd** (`world/Atmosphere.js`): `FogExp2`, alapsűrűség `0,3 / R`. A látótávolság szélén ez csak kb. 9%-os takarás, ezért a világ ott **élesen elvágva** ér véget.
+- **Többjátékos mód:** lockstep, a szerver csak tárol. A szoba `meta` csomópontja: `seed`, `state`, `startAt` (legfeljebb 15 mp-cel előre), `maxPlayers` stb.; ellenőrzőpont-állapot legfeljebb 250 000 karakter.
+
+## 3. Szimuláció (`game/src/sim/`) (L)
+
+1. **A generátor átköltözik** a `study/terrain-gen/src/gen/` mappából a `game/src/sim/terrain/v2/` alá, változtatás nélkül. A tanulmány ezután innen importál, hogy ne legyen két példány.
+   - A `homes.js` másolata megszűnik: a `homesFor(seed, n, worldSize)` a játékban marad, a generátor azt hívja.
+   - A Rust/WASM motor a `game/src/sim/terrain/v2/wasm/` alá kerül, a `study/terrain-wasm/` a forrása marad.
+2. **`Terrain` réteg:** egy osztály a szimuláció és a világ számára: `levelAt`, `heightAt`, `cellSlope`, `waterAt`, `cliffAt`, `biomeAt`, `vegAt`, `roadAt` (fajtával és saját szinttel), `settlementAt`, `fieldAt`, `inPlayArea`.
+3. **A régi pályarétegek cseréje:**
+   - `SettlementMap` → a generátor települései és úthálózata (a játéktérre egyszer, előre, 4.);
+   - `DecorMap` → `vegAt` (a szimuláció csak a cella osztályát ismeri, a fák helye megjelenítés);
+   - `IndustryRoads` → a tanulmány `industry.js`-e (terep-A*, a régi utak sosem mozdulnak).
+4. **Építés** (`company.js`): a `canPlace` tiltja a vizet, a sziklát, a szántóföldet, a játéktéren kívüli helyet és a tiltási határ fölötti szintkülönbséget; a földmunka ára és CO₂-ja a `buildProbe.js` szerint (4 $ és 0,05 pont egységenként). Ezek az építési parancs következményei, így a napló visszajátszása ugyanazt adja.
+5. **Állapot és mentés:**
+   - új mezők: `mapVersion: 2`, `worldSize`;
+   - a `cleared` (díszítés-azonosítók) helyett a beépített **növényzeti cellák** halmaza, mert a díszítő foltok megszűnnek;
+   - a szintbe hozott területek nem kerülnek a mentésbe: az épületekből újraszámolhatók;
+   - a `SAVE_VERSION` nő; a `mapVersion` nélküli (sík pályás) mentés érthető üzenettel elutasítva, a listában „régi pálya” jelöléssel.
+6. **Pályaváltozatok:** a `gen/v2/` a kiadás után nem változhat. Ami más pályát ad, az `gen/v3/` lesz, `mapVersion: 3`-mal ([map-generation-plan 8.](./map-generation-plan.md#8-3-lépés-szimuláció-mentések-többjátékos-mód-a-tanulmány-jóváhagyása-után)).
+7. **Tesztek:**
+   - `determinism`: a `sim/terrain/` szabályellenőrzése, és rögzített seedek pálya-hash-e (szintek, víz, utak) mindkét motorral;
+   - `simulate`: a tanulmány `check.mjs` szabályai (kezdőhelyek, utak emelkedője, semmi vízen); a gyorsaság miatt `tiny` mérettel;
+   - **új:** az úthálózat ugyanaz 1, 2 és 4 workerrel, és közös várólistával meg nélküle is. A szimuláció ettől függ, ezért ezt ellenőrizni kell, nem elég feltételezni.
+
+## 4. A pálya előkészítése és a betöltés (M)
+
+- A szintek, a települések és az úthálózat a játéktérre **a játék indulása előtt** készülnek, workerekben (a tanulmány `routeWorker.js`-e és `workerPool.js`-e), folyamatjelzővel a betöltőképernyőn.
+- **Motor:** Rust/WASM, ha betölthető; különben JS. A kettő ugyanazt adja.
+- **Gyorsítótár:** a kész pálya (szintblokkok, utak, települések) az IndexedDB-be kerül, kulcsa `seed + worldSize + mapVersion`, így egy mentés újratöltése vagy egy újracsatlakozás azonnali. A gyorsítótár csak gyorsít; ha hiányzik vagy sérült, a pálya újra elkészül.
+- **Közös várólista (`SharedArrayBuffer`)** csak akkor, ha az oldal elszigetelt (COOP/COEP). A CrazyGames iframe-jében és a GitHub Pages-en ez nem biztos, ezért ott a workerek régiónként osztoznak (a tanulmányban ez a `?noshare`-rel azonos út, kb. 1,5× lassabb).
+- **Többjátékos mód:** a pálya már **a lobbyban** elkészül, amint a seed és a méret ismert (ha a létrehozó változtat rajtuk, újrakezdődik). A játékos „kész” jelzése addig nem kapcsolható be, így az indításkor (`startAt`, legfeljebb 15 mp) mindenkinél kész a pálya.
+- **(döntés kell)** Elfogadható-e Chromebookon a `large` méret betöltési ideje (becslés: 30–60 s)? Ha nem: a `large` csak asztali gépen választható, vagy a régiók a kezdőhelyektől kifelé, menet közben készülnek.
+
+## 5. Backend: szabályok, mindkét szerverre (S)
+
+A szerveroldali kód nem változik: a Cloudflare-szerver ugyanazt a `database.rules.json`-t tölti be. A `develop` telepítése a szabályokat a játék előtt viszi ki a Firebase-be, a `main` a Worker új változatával a Cloudflare-re.
+
+| Csomópont | Változás |
+|---|---|
+| `rooms/$room/meta` | új mezők: `worldSize` (`tiny` / `small` / `medium` / `large`, a lobbyban változtatható, mint a seed), `mapVersion` (egész szám, létrehozáskor kötelező, utána nem változik) |
+| `publicRooms/$room` | `worldSize` (a szobalistában látszik), `mapVersion` |
+| `rooms/$room/players/$uid` | belépéskor `mapVersion`, amely egyezik a szobáéval; így **régi kliens nem léphet be új szobába**, és fordítva sem |
+| `saves/$uid/$id` (a mentéslista) | `mapVersion`, `worldSize` (opcionális: a régi bejegyzéseknél hiányzik, ebből látszik a „régi pálya” jelölés a mentés letöltése nélkül) |
+| ellenőrzőpontok | a 250 000 karakteres határ elég: a mentés a terep miatt alig nő (3.5) |
+
+- Tesztek: `npm run nettest` mindkét backenddel (Firebase-emulátor, `dev:cf`), plusz egy próba: egy régi kliens (mező nélkül) nem lép be új szobába.
+- **Sorrend:** a szabályok előbb mennek ki, mint az új kliens. Az új mezők opcionálisak, amíg az új kliens ki nem megy; utána kötelezők (második szabályváltozás).
+
+## 6. Megjelenítés (`game/src/world/`) (L)
+
+- **Terepháló:** a vízszintes sík helyett a tanulmány quadtree-je (`meshBuild.js` workerben, `view3d.js` csomópontjai), a havazás (`snow.js`) és a köd (11.) a shaderben.
+- **Víz:** tenger, tavak, folyószalag, part.
+- **Utak:** a `road-*` elemek a terephez hajlítva; hidak (gerenda, rácsos, függő), alagútszájak; a forgalom (`TrafficLayer`) követi az út szintjét, alagútban rejtve.
+- **Települések** a szintbe hozott alapjukon, **árnyékfolt épületenként** (`buildingBlobs`, [map-generation-plan 7.](./map-generation-plan.md#7-2-lépés-megjelenítés-az-éles-játékban-a-tanulmány-jóváhagyása-után)).
+- **Növényzet:** `vegLayer.js` (56 változat, LOD, virágos rétek); a mai `DecorLayer` és a díszítő foltmodellek kikerülnek.
+- **Kamera és kijelölés:** a `CameraRig` a terep fölött marad és a játéktéren belül; a kijelölés és az építési előnézet a terepet metszi; az előnézet mutatja az alapszintet, a földmunkát és az árát.
+- **Épületek, járművek, repülők** a terep magasságán; a talaj a talp alatt szintbe hozva (`flattenPads`).
+- **Csomagméret:** a növényzet GLB-i és a WASM növelik a CG-csomagot (ma 21,6 MB, a határ 50 MB). A növényzet a betöltés után, lustán töltődhet.
+
+## 7. Felület (S–M)
+
+- **Új játék képernyő és lobby:** világméret-választó (`TINY` / `SMALL` / `MEDIUM` / `LARGE`) a seed mellett; a szobalistában a méret is látszik.
+- **Betöltőképernyő** folyamatjelzővel (4.).
+- **Építés:** a hibaüzenetek új okai (víz, szikla, szántóföld, túl meredek, a játéktéren kívül), a földmunka ára az építési panelen.
+- **Mentéslista:** „régi pálya, nem tölthető be” jelölés, törölhető.
+- **Minitérkép** (12.).
+- Minden szöveg az `src/i18n/` alatt, angolul és magyarul.
+
+## 8. Spec (S)
+
+Átírandó: [`buildings-and-tech-tree.md#pálya`](../spec/buildings-and-tech-tree.md#pálya) (a terep, a víz, az utak, a növényzet, a világméret, az építés lejtőn), [`new-game.md`](../spec/new-game.md) (méretválasztó), [`multiplayer.md`](../spec/multiplayer.md) (méret a szobában, pályaváltozat, betöltés a lobbyban), [`lighting-shadows-particles.md`](../spec/lighting-shadows-particles.md) (a látóhatár köde), [`main-menu.md`](../spec/main-menu.md) (régi mentések), és új szakasz a minitérképnek a HUD specjében.
+
+## 9. Kockázatok
+
+| Kockázat | Kezelés |
+|---|---|
+| Az úthálózat függ a workerek számától vagy sorrendjétől → többjátékos szétcsúszás | új teszt (3.7); a napi hash-ek a pálya-hash-t is tartalmazzák |
+| Lassú betöltés gyenge gépen | gyorsítótár, előkészítés a lobbyban, a `large` korlátozása (4.) |
+| A Rust és a JS eltér egy ritka seeden | a betöltés a pálya-hash-t összeveti a szoba első ellenőrzőpontjával; eltéréskor a JS a mérvadó |
+| Régi kliens új szobában | szabály: belépéskor egyező `mapVersion` (5.) |
+| Csomagméret és memória (Chromebook, 4 GB) | lusta növényzet, LOD, a látótávolság alapértéke mobilon és gyenge gépen kisebb |
+
+## 10. Végrehajtás
+
+| Lépés | Tartalom | Igény |
+|---|---|---|
+| 0 | köd és minitérkép a mai pályán (11–12.), a terep nélkül is hasznosak | M |
+| 1 | a generátor átköltözik (`sim/terrain/v2/`), a tanulmány innen importál; `determinism` és `check` zöld | M |
+| 2 | `Terrain` réteg, előkészítés workerekben, gyorsítótár, betöltőképernyő (3.2, 4.) | M |
+| 3 | szimuláció: települések, utak, növényzet-osztályok, építés lejtőn, `mapVersion`, mentések (3.3–3.6) | L |
+| 4 | megjelenítés: terep, víz, utak, hidak, növényzet, kamera, kijelölés (6.) | L |
+| 5 | szabályok és többjátékos mód: méret a lobbyban, előkészítés a lobbyban, `nettest` (5., 4.) | M |
+| 6 | felület, spec, teljesítménymérés Chromebook-szinten, `uishots` (7–8.) | M |
+
+Minden lépés után `typecheck`, `simulate`, `determinism`, `build`; az 5. lépéstől `nettest` is.
+
+## 11. A látóhatár köde (a tanulmányból) (S)
+
+**Most:** a `FogExp2` alapsűrűsége (`0,3 / R`) a látótávolság szélén csak kb. 9%-ot takar, így ott a terep, a települések és a fák **élesen** érnek véget.
+
+**A tanulmányban:** lineáris köd a látótávolság 55%-ától a 100%-áig (`THREE.Fog(SKY, 0,55·R, R)`): a világ a szél felé fokozatosan beleolvad az égbe, és a széle nem látszik.
+
+**Javaslat:**
+- **Két köd együtt:** a látóhatár lineáris köde (0,55·R → R, mindig) és a mai kibocsátási köd (`FogExp2`, a szennyezéstől függő sűrűséggel). A pixel takarása a kettő közül a nagyobb; a szín a kibocsátási köd színe (tiszta időben az ég). A Three.js jelenetenként egy ködöt ismer, ezért ez egy kis shader-kiegészítés (`fog_fragment` csere az anyagokon, a `snow.js` mintájára).
+- A háttér és az ég színe a köd színével egyezik, így a horizonton nincs vonal.
+- A tárgyak (települések, fák, forgalom) a látótávolság szélén már teljesen a ködben vannak, így a megjelenésük sem villan.
+- A kibocsátási köd szabályai ([`lighting-shadows-particles.md`](../spec/lighting-shadows-particles.md)) nem változnak: teljes ködnél a kamera célpontja legalább 70%-ban látható marad.
+- **(döntés kell)** A köd kezdete a látótávolság 55%-a (mint a tanulmányban), vagy hosszabb tiszta sáv (pl. 65%)?
+
+## 12. Minitérkép a bal felső sarokban (M)
+
+**A tanulmányban:** HTML `<canvas>` a lap fölött, DOM-gombokkal (kicsinyítés, nagyítás, nagy térkép, összecsukás). **A játékban** ehelyett **Phaser-vásznon** rajzolódik, mint a felület többi része (`Ui`, `HudScene`); DOM-elem nem lesz.
+
+**Elrendezés:**
+- A HUD felső sávja alatt, a bal szélen; összecsukható, mint a többjátékos játékoslista (fejléc `▾` / `▸` gombbal, `session.minimapOpen`, a beállításokban megjegyezve).
+- Mérete a felületi skálához igazodik: 180–240 logikai px, kis ablakban (800×400) is elfér a HUD és az építési panel mellett; az `uishots` ellenőrzi.
+- Többjátékos módban a játékoslista a jobb oldalon marad, a kettő nem fedi egymást.
+
+**Tartalom:**
+- a mai pályán: rét, erdők és tavak (a `DecorMap`-ből), települések, utak, a kezdőhelyek a játékosok színeivel, a saját épületek; a terep után: tájegység-színek, domborzati árnyékolás, víz, folyók (a tanulmány `mapTile.js`-éből);
+- a kamera látómezeje (trapéz) és iránya;
+- kattintásra a kamera odaugrik; húzással mozgatható a kamera; a görgő nagyít.
+
+**Megvalósítás:**
+- A térkép csempéi workerben készülnek (a tanulmány `mapTile.js`-e), a Phaser egy `CanvasTexture`-be rajzolja őket. A keret, a gombok és a jelölők a `Ui`-val készülnek, egy saját maszk mögött.
+- A csempék gyorsítótárban maradnak, a mozgatáskor csak a hiányzók készülnek el; a képkockaidőt a térkép nem rontja (néhány csempe képkockánként).
+- A térkép megjelenítés; a szimulációt nem érinti.
+- **(döntés kell)** Legyen-e a minitérképen nagyítás és a tanulmány „nagy térkép” nézete (a dashboardon egy TÉRKÉP lap), vagy elég egy rögzített lépték (a játéktér egésze)?
+
+## 13. Sorrend és függés
+
+- A **köd** (11.) és a **minitérkép** (12.) a mai, sík pályán is bevezethető, a terep elfogadása előtt. A minitérkép csempéi ekkor a mai pályából készülnek, a terep után a tanulmány csempéiből; a felület és a vezérlés ugyanaz marad.
+- A terep beépítése (1–6. lépés) a tanulmány elfogadása után kezdődik.
+- **(döntés kell)** Induljon-e a 0. lépés (köd és minitérkép) most, a tanulmány elfogadása előtt?

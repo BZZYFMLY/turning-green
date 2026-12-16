@@ -1,0 +1,9 @@
+{
+  "name": "turning-green-workspace",
+  "private": true,
+  "scripts": {
+    "game": "npm --prefix game install && npm --prefix game run dev",
+    "all-assets": "npm --prefix study/all-assets install && npm --prefix study/all-assets run dev",
+    "terrain-gen": "npm --prefix study/terrain-gen install && npm --prefix study/terrain-gen run dev"
+  }
+}

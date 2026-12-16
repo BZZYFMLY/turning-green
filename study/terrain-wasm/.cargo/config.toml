@@ -1,0 +1,5 @@
+# WebAssembly SIMD (every current browser and Node have it): noise.rs corners4 hashes four lattice corners at once,
+# and LLVM may vectorize other loops. Integer SIMD and plain f64x2 add / mul / div give the same bits as the scalar
+# code (no fused multiply-add: that is only in relaxed-simd, which stays off).
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

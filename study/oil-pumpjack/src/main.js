@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import modelUrl from '../../../assets/models/oil-pumpjack/oil-pumpjack.glb?url';
 
 // Phaser owns the scene lifecycle and the update loop (headless: no Phaser canvas);
@@ -67,7 +68,7 @@ class ViewerScene extends Phaser.Scene {
     $('reset').addEventListener('click', this.onReset);
     $('speed').addEventListener('input', this.onSpeed);
 
-    new GLTFLoader().load(modelUrl, (gltf) => {
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(modelUrl, (gltf) => {
       this.model = gltf.scene;
       this.scene3.add(this.model);
       let skinned = null;

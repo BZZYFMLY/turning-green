@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import classes from '../classes.json';   // class name -> model slugs; one column per class
+import hiddenList from '../hidden.json';   // models left out of the sheet (the old landscape decorations)
 
 // Every GLB in assets/models/ is picked up automatically.
 const found = import.meta.glob('../../../assets/models/*/*.glb', { query: '?url', import: 'default', eager: true });
 const GAP = 2;
 const entries = Object.entries(found)
   .map(([path, url]) => ({ name: path.split('/').pop().replace(/\.glb$/, ''), url }))
+  .filter((e) => !hiddenList.hidden.includes(e.name))
   .sort((a, b) => a.name.localeCompare(b.name));
 // Group by class: one column per class (stacked towards -Z), columns side by side along X.
 // Models not listed in classes.json go to the last column "Other".
@@ -116,7 +119,7 @@ const smoke = (() => {
 })();
 scene.add(smoke.points);
 
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const assets = [];   // { name, obj, lbl, row } for click selection
 const mixers = [];   // models that ship a glTF animation clip are played with an AnimationMixer
 let playing = true;
