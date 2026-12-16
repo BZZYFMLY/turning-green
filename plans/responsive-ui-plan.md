@@ -10,7 +10,8 @@
 > - **Ellenőrzés:** `game/dev/frame.html?w=900&h=450` (csak fejlesztéshez). Pontos méretű iframe-ben tölti be a játékot, mint a CrazyGames.
 > - **Haladás (2026-12-16):**
 >   - Kész: globális skála, 11 CSS px-es olvasható minimum (`readableSize`), `…`-es levágás (`clipText`), kompakt beállítássorok, dashboard-navigáció, PIAC lap, lobby és játék vége; 900×450-en és 1366×768-on böngészőben ellenőrizve.
->   - Hátra van: többjátékos képernyők élő szerverrel (meghívó, barátok, mérkőzés vége), 821×462 (a 900×450-es határ alatt van, a CG-keret Full HD-n 919×474), a 7.4 (betűméret-tokenek) és az `uishots` automatizálás.
+>   - **Mérethatár 800×400, legkisebb skála 0,72 (2026-12-16):** a CG QA eszköze 821×418-as keretet ad. Ezen, 821×462-n, 1366×768-on és 1920×1080-on böngészőben ellenőrizve; szűk HUD (nincs KAMERA mező), még keskenyebb PIAC lap.
+>   - Hátra van: többjátékos képernyők élő szerverrel (meghívó, barátok, mérkőzés vége), a 7.4 (betűméret-tokenek) és az `uishots` automatizálás.
 >
 > **Sorrend: ezt a tervet KELL ELŐSZÖR végrehajtani, a [CrazyGames-terv](./crazygames-multiplayer-plan.md) előtt.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen. Amíg a felület nem reszponzív, a CG-terv egyik fázisa sem adható be. A CG-terv csak akkor kezdődhet, ha ennek a tervnek az elfogadási feltételei (7.) teljesülnek.
 >

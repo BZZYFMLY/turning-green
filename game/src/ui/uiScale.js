@@ -1,7 +1,7 @@
 // The UI scale (plans/responsive-ui-plan.md): the whole Phaser interface is laid out in logical pixels and drawn at
 // s CSS pixels per logical pixel. The scenes see the logical size (this.scale.width / height) and need no changes of
-// their own for the scale; on a small window (CrazyGames' 900 × 450 frame) everything shrinks together, on a large one
-// it grows. Below S_MIN the layouts themselves must fit (the logical size is then at least 1125 × 562).
+// their own for the scale; on a small window (CrazyGames' QA frame, 821 × 418) everything shrinks together, on a large one
+// it grows. Below S_MIN the layouts themselves must fit (800 × 400, the size gate, is then 1111 × 556).
 //
 //   s = clamp(min(width / BASE_W, height / BASE_H), S_MIN, S_MAX)      width, height: the window in CSS pixels
 //
@@ -10,8 +10,8 @@
 
 /** The logical size at which s = 1: about the size the interface was designed for. */
 export const BASE_W = 1400, BASE_H = 720;
-/** Text stays readable down to this (a 14 px label is 11.2 CSS px); smaller windows need compact layouts instead. */
-export const S_MIN = 0.8;
+/** The smallest scale; below it the layouts themselves must fit. Text keeps 11 CSS px via readableSize (16 logical px here). */
+export const S_MIN = 0.72;
 /** Full HD: the interface grows, but not so much that it crowds the world. */
 export const S_MAX = 1.2;
 

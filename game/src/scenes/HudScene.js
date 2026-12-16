@@ -93,10 +93,12 @@ export class HudScene extends Phaser.Scene {
     ui.rect(0, 0, W, BAR_H, T.navy, 0.88);
     ui.blocker(0, 0, W, BAR_H);
     const H = S.hud;
+    // A narrow window (plans/responsive-ui-plan.md): narrower buttons, no [Tab] on DASHBOARD, no CAMERA field.
+    const narrow = W < 1200;
     const cells = [[H.money, 'money'], [H.energy, 'energy'], [H.co2(BALANCE.co2Lethal), 'co2'], [H.day, 'day'], [H.weather, 'weather'],
-      [H.storage, 'storage'], [H.camera, 'camera']];
-    const speeds = BALANCE.speeds, sw = 42;
-    const speedX = W - 244 - speeds.length * (sw + 4);
+      [H.storage, 'storage'], ...(narrow ? [] : [[H.camera, 'camera']])];
+    const speeds = BALANCE.speeds, sw = narrow ? 36 : 42, dashW = narrow ? 128 : 172;
+    const speedX = W - dashW - 72 - speeds.length * (sw + 4);
     // The weather field gets more room: its label carries the forecast ("WEATHER · rain in 2 d"); energy and CO2
     // values grow long in a long game ("+123.4 /min · 12345", "12.34% · 999+ days"), money and day stay short.
     const WEIGHTS = { money: 0.85, energy: 1.3, co2: 1.6, day: 0.6, weather: 1.8, storage: 1, camera: 0.85 };
@@ -127,8 +129,8 @@ export class HudScene extends Phaser.Scene {
       { style: 'outline', size: 14, selected: this.sim.speed === v, fit: false }));
     this.shownSpeed = this.sim.speed;
     // Pause / play emblem instead of a text label.
-    this.pauseBtn = ui.iconButton(W - 236, 9, 34, this.sim.paused ? 'play' : 'pause', () => this.session.togglePause());
-    ui.button(W - 188, 9, 172, 34, `${S.dashboard} [Tab]`, () => this.session.toggleDashboard(), { style: 'filled', size: 14 });
+    this.pauseBtn = ui.iconButton(W - dashW - 64, 9, 34, this.sim.paused ? 'play' : 'pause', () => this.session.togglePause());
+    ui.button(W - dashW - 16, 9, dashW, 34, narrow ? S.dashboard : `${S.dashboard} [Tab]`, () => this.session.toggleDashboard(), { style: 'filled', size: 14 });
     this.pausedLabel = ui.text(W / 2, BAR_H + 12, '', { size: 16, bold: true, color: T.c.warn, origin: [0.5, 0] });
     this.debugText = this.debug ? ui.text(12, this.scale.height - 28, '', { size: 13, color: T.c.dim }) : null;
     this.last = {};
@@ -197,6 +199,7 @@ export class HudScene extends Phaser.Scene {
 
   set(key, value, color) {
     const f = this.fields[key];
+    if (!f) return;   // a field left out on a narrow window (CAMERA)
     if (this.last[key] !== value) { f.setText(value); this.last[key] = value; this.fit(f); }
     if (color && this.last[`${key}-c`] !== color) { f.setColor(color); this.last[`${key}-c`] = color; }
   }

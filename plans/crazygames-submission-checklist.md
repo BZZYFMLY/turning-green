@@ -53,3 +53,30 @@ A CG minden beküldött játékot kézzel néz át. Ezek a leggyakoribb elutasí
 - [ ] A midgame-reklám csak a játék végén jelenik meg (game over, meccs vége). Közben a hang néma, és a képernyő nem fogad bevitelt. Reklám után a játék folytatható.
 - [ ] A CG némítás-beállítása (`muteAudio`) elnémítja a játékot.
 - [ ] A `gameplayStart` / `gameplayStop`, illetve a `loadingStart` / `loadingStop` események a megfelelő pillanatban érkeznek (szünetmenü, betöltés).
+
+## 4. A CG QA eszköz megállapításai (2026-12-16)
+
+A QA eszköz: a CG-portál előnézete `qaTool=true` paraméterrel. Jobb oldalt a követelmények és az SDK-hívások listája látható, zöld pont jelzi, ami teljesül. A vizsgált build (`gameBuildId=16fc868c…`) még a régi, 900 × 450-es mérethatárral készült.
+
+**Méret és betöltés**
+- [x] **A QA-keret 821 × 418 CSS px.** A régi build ezen csak a „túl kicsi az ablak” tájékoztatót mutatta, a játék el sem indult. Javítva: a mérethatár 800 × 400, a legkisebb UI-skála 0,72 ([reszponzív terv](./responsive-ui-plan.md)). Új buildet kell feltölteni.
+- [ ] A `Loading Stop` esemény nem érkezett meg (csak a `Loading Start` és a `Mute audio support` volt zöld). Az új builddel újra kell nézni; ha továbbra is hiányzik, a betöltés végét jelezni kell.
+- [ ] `Gameplay Start` / `Gameplay Stop`: a játék el sem indult, ezért nem látszott. Új builddel ellenőrizni.
+- [ ] `Load size` / `Load time`: a QA a betöltés végét várta („waiting…”), ezért nem mért. A teljes csomag 21,6 MB, ez az 50 MB-os határ alatt van. Az új builddel meg kell nézni a betöltési méretet és időt.
+- [ ] `Happytime`: nincs hívva. Nem kötelező; jó pillanat lehet egy technológia feloldása vagy egy mérföldkő.
+- [ ] `Game completion reported`: nincs hívva. Kiderítendő, kell-e (a játéknak nincs győzelmi képernyője).
+
+**Multiplayer-követelmények** ([06-multiplayer](../docs/crazy-games/requirements/06-multiplayer.md); a QA „Multiplayer requirements” pontja). Egyik sincs még bekötve, a [CG multiplayer-terv](./crazygames-multiplayer-plan.md) része:
+- [ ] **Update multiplayer room** (`updateRoom`): a játékos szobája és az, hogy csatlakozható-e (`isJoinable`), meghívási paraméterekkel. Enélkül a CG barátlistájából nem lehet csatlakozni vagy meghívni.
+- [ ] **Invite Link** (`inviteLink`): a játékon belüli LINK MÁSOLÁSA gomb a CG meghívólinkjét adja.
+- [ ] **Instant Multiplayer** (`isInstantMultiplayer`): ha a CG így indítja a játékot (pl. a multiplayer-nyitóoldalról), a játékos rögtön egy új privát szobába kerül, alapbeállításokkal. A QA-ban a „Reload with Instant Multiplayer” és az „Instant Multiplayer” kapcsoló tesztel.
+- [ ] **Room join listener**: ha a játékos már bent van a játékban, és a CG-n egy barátja szobájához csatlakozik, a játék oldal-újratöltés nélkül lépjen be oda. A QA-ban: „Invite parameters simulation” és „Call join listener”.
+- [ ] Indításkor a meghívási paraméter (invite param) alapján azonnal a szobába lépjen, belépő képernyők nélkül.
+- [ ] Körökre osztott játék: a meccs végén ugyanaz a csapat folytathassa (új meccs ugyanabban a szobában vagy közös új szoba).
+- [ ] Futó meccsbe csatlakozáskor nézőmód vagy „a szoba nem elérhető” ablak.
+- [ ] A CG-felhasználónév jelenjen meg a játékban.
+
+**Egyéb a QA listájából**
+- [ ] `Show Account Link Prompt`, `Get User`, `Submit leaderboard score`, `Track Order`, bannerek, `Request Rewarded Ad`: nem használjuk. Basic launchban a reklám nem is megengedett. Ellenőrizni, hogy a midgame-reklám hívása basic launchban ne fusson le, vagy a CG ott ne tekintse hibának.
+- [ ] A QA „No external login options” pontja: a CG-buildben ne legyen Google- vagy e-mailes belépés (csak CG-fiók és vendég).
+- [ ] A „Continue” gombbal kell beküldeni a buildet QA-ra („This build has not been sent to QA”).

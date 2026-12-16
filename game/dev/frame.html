@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Dev only (not in the build): the game in an iframe of an exact size, as CrazyGames embeds it
-  (plans/responsive-ui-plan.md). http://localhost:5173/dev/frame.html?w=900&h=450
+  (plans/responsive-ui-plan.md). http://localhost:5173/dev/frame.html?w=821&h=462 (add &fit to shrink a large frame)
 -->
 <html lang="en">
 <head>
@@ -23,7 +23,10 @@
     frame.width = w;
     frame.height = h;
     frame.src = q.get('src') || '/?nodebug';
-    document.getElementById('size').textContent = `${w} × ${h} CSS px`;
+    // ?fit: shrink a frame larger than this window (e.g. 1920×1080) with a CSS transform; the game still sees w × h.
+    const k = q.has('fit') ? Math.min(1, (innerWidth - 20) / w, (innerHeight - 50) / h) : 1;
+    if (k < 1) { frame.style.transform = `scale(${k})`; frame.style.transformOrigin = 'top center'; frame.style.marginBottom = `${h * (k - 1)}px`; }
+    document.getElementById('size').textContent = `${w} × ${h} CSS px${k < 1 ? ` (shown at ${Math.round(k * 100)}%)` : ''}`;
   </script>
 </body>
 </html>

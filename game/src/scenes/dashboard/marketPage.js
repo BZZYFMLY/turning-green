@@ -17,8 +17,9 @@ export function buildMarket(ui, R, ctx) {
   const { sim, memory, session } = ctx;
   const L = S.stats;
   // Compact on a narrow page (small window, plans/responsive-ui-plan.md): narrower pie column and row parts.
-  const compact = R.w < 950;
-  const pieW = compact ? Math.max(170, Math.round(R.w * 0.24)) : Math.min(280, Math.round(R.w * 0.3));
+  // Very narrow (821 px wide window): an even narrower pie column and no product icons (the colour dot stays).
+  const compact = R.w < 950, tiny = R.w < 900;
+  const pieW = tiny ? 150 : compact ? Math.max(170, Math.round(R.w * 0.24)) : Math.min(280, Math.round(R.w * 0.3));
   const x0 = R.x + pieW + 24, rowW = R.w - pieW - 24;
   const refreshers = [];
   // Dragging a bar: the setter of the bar being dragged, fed by scene-level pointer moves.
@@ -57,6 +58,7 @@ export function buildMarket(ui, R, ctx) {
     capText.setText(L.storage(Math.floor(sim.used()), sim.capacity()));
     budgetText.setText(L.budget(Math.floor(sim.co2Left), CO2_BUDGET));
     feeText.setText(L.fee(money(sim.carbonFee), money(sim.rates.carbonFee)));
+    feeText.y = budgetText.y + budgetText.height + 8;   // under the budget, however many lines it wraps to
   });
 
   // ---- SELL ALL: its top edge is level with the top of the pie (approved 2026-12-06) ----
@@ -74,7 +76,7 @@ export function buildMarket(ui, R, ctx) {
   // ---- product rows ----
   // Row: name | [-] gap bar gap [+] | SELL / REMOVE | reserve (or the removal fee). The gaps keep the knob clear of the buttons.
   const rowH = Math.max(46, Math.min(52, Math.floor((R.y + R.h - rowsTop - 8) / MARKET_ROWS.length)));
-  const nameW = compact ? 136 : 170, btn = 28, gapBtn = compact ? 12 : 20, sellW = compact ? 100 : 112, gapSell = compact ? 10 : 18;
+  const nameW = tiny ? 150 : compact ? 136 : 170, btn = 28, gapBtn = compact ? 12 : 20, sellW = tiny ? 96 : compact ? 100 : 112, gapSell = compact ? 10 : 18;
   const resW = compact ? 124 : 150;
   const minusX = x0 + nameW;
   const barX = minusX + btn + gapBtn;
@@ -90,9 +92,10 @@ export function buildMarket(ui, R, ctx) {
     const limit = () => (disposal ? sim.disposable(p.key) : sim.sellable(p.key));
     const amount = () => Math.min(Math.round(frac() * sim.stock(p.key)), limit());
     const dot = ui.graphics(); dot.fillStyle(p.color, 1); dot.fillCircle(x0 + 7, y + 22, 7);
-    if (p.icon) ui.image(x0 + 26, y + 22, `icon-${p.icon}`, 20);
+    const icon = p.icon && !tiny;
+    if (icon) ui.image(x0 + 26, y + 22, `icon-${p.icon}`, 20);
     // Long names (REAKTORFŰTŐANYAG) get a smaller font, then two lines, instead of running into the [-] button.
-    const nameX = x0 + (p.icon ? 40 : 22), room = minusX - 10 - nameX;
+    const nameX = x0 + (icon ? 40 : 22), room = minusX - 10 - nameX;
     const name = ui.text(nameX, y + 22, productName(p.key).toUpperCase(), { size: 14, bold: true, origin: [0, 0.5] });
     for (let fs = 13; name.width > room && fs >= readableSize(10); fs--) name.setFontSize(fs);
     if (name.width > room) name.setWordWrapWidth(room);
