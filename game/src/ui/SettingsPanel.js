@@ -7,22 +7,28 @@ import { T } from './Ui.js';
 import { MUSIC_TRACKS, MUSIC_IDS } from '../config/music.js';
 
 export const SETTINGS_ROW = 38;
+/** The row height on a low window (plans/responsive-ui-plan.md: the pause menu fits 563 logical px). */
+export const SETTINGS_ROW_COMPACT = 32;
+/** The row height for a screen of the given logical height. @param {number} screenH */
+export const settingsRowFor = (screenH) => (screenH < 700 ? SETTINGS_ROW_COMPACT : SETTINGS_ROW);
 /** The track choice shows only when there is more than one track. */
 const trackChoice = () => MUSIC_TRACKS.length > 1;
-export const settingsHeight = () => SETTINGS_ROW * (10 + (trackChoice() ? 1 : 0)) + (settings.weak ? 22 : 0);
+export const settingsHeight = (rowH = SETTINGS_ROW) => rowH * (10 + (trackChoice() ? 1 : 0)) + (settings.weak ? 22 : 0);
 
-/** @param {import('./Ui.js').Ui} ui @returns {number} height used */
-export function buildSettings(ui, x, y, w) {
+/** @param {import('./Ui.js').Ui} ui @param {{ rowH?: number }} [o] @returns {number} height used */
+export function buildSettings(ui, x, y, w, { rowH = SETTINGS_ROW } = {}) {
+  const SETTINGS_ROW = rowH;
   const L = S.settingLabels;
   const labelW = 190, cw = w - labelW, valW = 54;
+  const ctlH = Math.min(28, rowH - 4);
   let row = 0;
-  const label = (k) => ui.text(x, y + row * SETTINGS_ROW + 6, L[k], { size: 14, bold: true, color: T.c.dim });
+  const label = (k) => ui.text(x, y + row * SETTINGS_ROW + Math.round((rowH - 26) / 2), L[k], { size: 14, bold: true, color: T.c.dim });
 
   const slider = (k, min, max, fmt) => {
     label(k);
     const ry = y + row * SETTINGS_ROW;
-    const val = ui.text(x + w, ry + 6, fmt(settings.get(k)), { size: 14, origin: [1, 0] });
-    ui.slider(x + labelW, ry + 11, cw - valW - 12, (settings.get(k) - min) / (max - min), (t) => {
+    const val = ui.text(x + w, ry + Math.round((rowH - 26) / 2), fmt(settings.get(k)), { size: 14, origin: [1, 0] });
+    ui.slider(x + labelW, ry + Math.round(rowH * 0.29), cw - valW - 12, (settings.get(k) - min) / (max - min), (t) => {
       const v = min + t * (max - min);
       const stored = k === 'fov' ? Math.round(v) : Math.round(v * 100) / 100;
       settings.set(k, stored);
@@ -34,7 +40,7 @@ export function buildSettings(ui, x, y, w) {
   const choice = (k, codes, labelOf = (c) => S.levels[c] ?? c) => {
     label(k);
     const labels = codes.map(labelOf);
-    ui.choice(x + labelW, y + row * SETTINGS_ROW, cw, labels, labels[codes.indexOf(settings.get(k))], (o) => settings.set(k, codes[labels.indexOf(o)]), { h: 28, size: 12 });
+    ui.choice(x + labelW, y + row * SETTINGS_ROW, cw, labels, labels[codes.indexOf(settings.get(k))], (o) => settings.set(k, codes[labels.indexOf(o)]), { h: ctlH, size: 12 });
     row++;
   };
   const pct = (v) => `${Math.round(v * 100)}%`;

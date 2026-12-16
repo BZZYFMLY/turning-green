@@ -3,7 +3,7 @@
 // only RESUME and QUIT TO MAIN MENU, and quitting only asks whether the player really wants to leave.
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
-import { buildSettings, settingsHeight } from '../ui/SettingsPanel.js';
+import { buildSettings, settingsHeight, settingsRowFor, SETTINGS_ROW } from '../ui/SettingsPanel.js';
 import { saveDialog } from '../ui/dialogs.js';
 import { seedLine } from '../ui/seedLine.js';
 import { S } from '../strings.js';
@@ -35,21 +35,24 @@ export class PauseScene extends Phaser.Scene {
   build() {
     const ui = this.ui;
     ui.clear();
-    const m = ui.modal(640, settingsHeight() + 254, { title: S.pause.title, dim: 0.45 });
+    // A low window (plans/responsive-ui-plan.md): denser settings rows, no SETTINGS heading, smaller gaps.
+    const rowH = settingsRowFor(this.scale.height), compact = rowH !== SETTINGS_ROW;
+    const top = compact ? 76 : 100, gap = compact ? 14 : 22, btnH = compact ? 40 : 46, seedGap = compact ? 52 : 66;
+    const m = ui.modal(640, settingsHeight(rowH) + top + gap + seedGap + 30 + (compact ? 12 : 36), { title: S.pause.title, dim: 0.45 });
     ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => this.session.closePause(), { style: 'plain', size: 18 });
     ui.text(m.x + 28, m.y + 50, this.session.net ? S.pause.noteMulti : S.pause.note, { size: 13, color: T.c.dim });
-    ui.text(m.x + 28, m.y + 78, S.settings, { size: 13, bold: true, color: T.c.accent });
-    const h = buildSettings(ui, m.x + 28, m.y + 100, m.w - 56);
-    const by = m.y + 100 + h + 22;
+    if (!compact) ui.text(m.x + 28, m.y + 78, S.settings, { size: 13, bold: true, color: T.c.accent });
+    const h = buildSettings(ui, m.x + 28, m.y + top, m.w - 56, { rowH });
+    const by = m.y + top + h + gap;
     const multi = !!this.session.net;
     const n = multi ? 2 : 3;
     const bw = (m.w - 56 - 12 * (n - 1)) / n;
     const x = (k) => m.x + 28 + k * (bw + 12);
-    ui.button(x(0), by, bw, 46, S.resume, () => this.session.closePause(), { style: 'outline', size: 15 });
-    if (!multi) ui.button(x(1), by, bw, 46, S.createSave, () => saveDialog(this, () => this.session.snapshot(), { getInfo: () => this.session.saveInfo() }), { style: 'filled', size: 15 });
-    ui.button(x(n - 1), by, bw, 46, S.quitToMenu, () => (multi ? this.askLeave() : this.askQuit()), { style: 'outline', size: 14 });
+    ui.button(x(0), by, bw, btnH, S.resume, () => this.session.closePause(), { style: 'outline', size: 15 });
+    if (!multi) ui.button(x(1), by, bw, btnH, S.createSave, () => saveDialog(this, () => this.session.snapshot(), { getInfo: () => this.session.saveInfo() }), { style: 'filled', size: 15 });
+    ui.button(x(n - 1), by, bw, btnH, S.quitToMenu, () => (multi ? this.askLeave() : this.askQuit()), { style: 'outline', size: 14 });
     // The running game's seed with a copy button (spec/pause-menu.md#elrendezés).
-    seedLine(ui, m.x + 28, by + 66, this.session.sim.state.seed);
+    seedLine(ui, m.x + 28, by + seedGap, this.session.sim.state.seed);
   }
 
   /** Multiplayer: DO YOU REALLY WANT TO LEAVE? CANCEL (left) / LEAVE (right). Leaving is final. */

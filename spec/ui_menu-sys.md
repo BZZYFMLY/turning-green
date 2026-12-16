@@ -52,3 +52,18 @@ Game 3D (HUD mindig látszik)
 
 - **Jóváhagyva:** a pause menü és az irányítópult két külön képernyő; a pause menü megállítja a játékot, az irányítópult mögött a játék fut.
 - **(javaslat)** A `Tab` billentyű és a HUD-gomb az irányítópult megnyitására.
+
+## Felületskála
+
+**Jóváhagyva (2026-12-16, [terv](../plans/responsive-ui-plan.md)):** a felület az ablakmérettel együtt nő és zsugorodik.
+
+- A skála `s = min(szélesség / 1400, magasság / 720)`, 0,8 és 1,2 közé szorítva (`game/src/ui/uiScale.js`). A Phaser logikai mérete `ablak / s`: 900 × 450-en s = 0,8 (logikai 1125 × 563), 1366 × 768-on kb. 1, Full HD-n 1,2 (logikai 1600 × 900).
+- Minden képernyőnek el kell férnie 1125 × 563 logikai pixelen ([minimális ablakméret](./main-menu.md#minimális-ablakméret)).
+- **Olvasható minimum:** egy szöveg sem lehet kisebb 11 CSS-pixelnél. A kisebb logikai betűméretek felnőnek erre (0,8-as skálán 14 logikai px).
+- Ha egy felirat ezen a méreten sem fér el a helyén, `…`-re végződve levágódik (HUD-mezők, termékek neve a PIAC lapon, játékosnevek a lobbyban).
+- **Kompakt elrendezés alacsony vagy keskeny ablakban:**
+  - **Beállítások** (főmenü, szünetmenü): 700 logikai px magasság alatt sűrűbb sorok. A szünetmenüben ilyenkor nincs `SETTINGS` alcím.
+  - **Dashboard:** 1200 logikai px szélesség alatt keskenyebb navigáció. A PIAC lap 950 px alatti tartalomszélességnél keskenyebb kördiagram-oszlopot és tömörebb termék-sorokat kap.
+  - **Lobby:** 700 px magasság alatt kisebb cím és szobakód; a seed és a láthatóság egy sorban; 4 játékos felett két oszlop; a `LEAVE` és a `START`/`READY` egy alsó sorban.
+  - **Játék vége:** a felhőmentések listája annyi sort mutat, amennyi elfér (legalább 1, legfeljebb 4).
+- **Ellenőrzés fejlesztéshez:** `game/dev/frame.html?w=900&h=450` pontos méretű iframe-ben tölti be a játékot, ahogy a CrazyGames. A `?nodebug` elrejti a debug panelt.

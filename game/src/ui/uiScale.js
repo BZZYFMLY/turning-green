@@ -15,6 +15,9 @@ export const S_MIN = 0.8;
 /** Full HD: the interface grows, but not so much that it crowds the world. */
 export const S_MAX = 1.2;
 
+/** No text is smaller than this many CSS pixels on the page (plans/responsive-ui-plan.md, 7.2). */
+export const MIN_TEXT_CSS = 11;
+
 let current = 1;
 
 /** The scale for a window of the given CSS size. @param {number} w @param {number} h */
@@ -29,3 +32,6 @@ export const uiScale = () => current;
 
 /** @param {number} s */
 export function setUiScale(s) { current = s; }
+
+/** A logical font size raised to the readable minimum at the current scale (14 at s = 0.8). @param {number} size */
+export const readableSize = (size) => Math.max(size, Math.ceil(MIN_TEXT_CSS / current - 1e-9));

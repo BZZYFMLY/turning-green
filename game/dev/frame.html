@@ -9,7 +9,7 @@
   <title>Turnin' Green in a frame</title>
   <style>
     html, body { margin: 0; height: 100%; background: #202020; color: #ccc; font: 13px sans-serif; }
-    body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; padding-top: 12px; box-sizing: border-box; }
     iframe { border: 0; background: #000; }
   </style>
 </head>
@@ -22,7 +22,7 @@
     const frame = document.getElementById('game');
     frame.width = w;
     frame.height = h;
-    frame.src = q.get('src') || '/';
+    frame.src = q.get('src') || '/?nodebug';
     document.getElementById('size').textContent = `${w} × ${h} CSS px`;
   </script>
 </body>

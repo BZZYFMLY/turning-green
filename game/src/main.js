@@ -116,5 +116,6 @@ if (import.meta.env.DEV) {
   /** The running play session, or null outside a game. */
   const session = () => game.scene.getScene('Game')?.session ?? null;
   window.__tg = { game, services, settings, get session() { return session(); } };
-  import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel(session, game));
+  // ?nodebug hides the panel (dev/frame.html: screenshots of the UI at the CrazyGames sizes).
+  if (!/[?&]nodebug\b/.test(location.search)) import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel(session, game));
 }
