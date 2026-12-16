@@ -1,0 +1,13 @@
+{
+  "label": "cycle-before",
+  "server": "wss://tg-cf-room-spike.bozzay-viktor.workers.dev",
+  "startedAt": "2026-12-16T14:04:22.644Z",
+  "cycle": {
+    "connections": 20,
+    "sent": 300,
+    "accepted": 200,
+    "refusedConnects": 0,
+    "seconds": 22.9
+  },
+  "endedAt": "2026-12-16T14:04:45.500Z"
+}

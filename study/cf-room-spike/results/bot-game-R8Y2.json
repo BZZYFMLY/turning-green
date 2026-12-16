@@ -1,0 +1,212 @@
+{
+  "room": "R8Y2",
+  "server": "wss://tg-cf-room-spike.bozzay-viktor.workers.dev",
+  "players": 8,
+  "speed": 1,
+  "seed": 4244,
+  "doColo": "VIE",
+  "workerColo": "VIE",
+  "delayTicks": 10,
+  "realMinutes": 60.19,
+  "gameDays": 30.03,
+  "finalTick": 36039,
+  "commands": {
+    "sent": 333,
+    "logEntries": 341,
+    "applied": 265,
+    "refusedBySim": 76
+  },
+  "messages": {
+    "incomingTotal": 6086,
+    "perMinute": [
+      137,
+      125,
+      120,
+      116,
+      111,
+      108,
+      110,
+      105,
+      101,
+      99,
+      101,
+      100,
+      100,
+      102,
+      99,
+      98,
+      103,
+      102,
+      102,
+      101,
+      99,
+      98,
+      99,
+      99,
+      91,
+      99,
+      98,
+      101,
+      98,
+      98,
+      102,
+      103,
+      99,
+      99,
+      100,
+      98,
+      99,
+      98,
+      96,
+      97,
+      99,
+      96,
+      98,
+      96,
+      99,
+      97,
+      99,
+      99,
+      96,
+      98,
+      91,
+      104,
+      100,
+      99,
+      100,
+      103,
+      98,
+      99,
+      100
+    ],
+    "perMinuteAvg": 101.1
+  },
+  "sqlRows": {
+    "written": 341,
+    "perRealHour": 340,
+    "perGameDay": 11.4
+  },
+  "serverStats": {
+    "t": "stats",
+    "logRows": 341,
+    "dbBytes": 49152,
+    "members": 1
+  },
+  "latency": {
+    "rttP50": 20,
+    "rttP95": 24,
+    "marginP5": 917,
+    "marginP50": 948,
+    "late": 0,
+    "stale": 0
+  },
+  "errors": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+  ],
+  "network": {
+    "reconnects": 0,
+    "downSeconds": 0,
+    "droppedCommands": 0,
+    "resyncs": 0,
+    "closes": [
+      {
+        "1000": 1
+      },
+      {
+        "1000": 1
+      },
+      {
+        "1006": 1
+      },
+      {
+        "1006": 1
+      },
+      {
+        "1000": 1
+      },
+      {
+        "1006": 1
+      },
+      {
+        "1006": 1
+      },
+      {
+        "1006": 1
+      }
+    ]
+  },
+  "determinism": {
+    "days": 30,
+    "daysAllAgree": 30,
+    "finalHashes": [
+      "171f063ea224d8",
+      "171f063ea224d8",
+      "171f063ea224d8",
+      "171f063ea224d8",
+      "171f063ea224d8",
+      "171f063ea224d8",
+      "171f063ea224d8",
+      "171f063ea224d8"
+    ],
+    "observerHash": "171f063ea224d8",
+    "offlineHash": "171f063ea224d8",
+    "allEqual": true
+  },
+  "companies": [
+    {
+      "id": "p1",
+      "money": 115,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "p2",
+      "money": 30,
+      "units": 6,
+      "out": false
+    },
+    {
+      "id": "p3",
+      "money": 168,
+      "units": 6,
+      "out": false
+    },
+    {
+      "id": "p4",
+      "money": 5,
+      "units": 7,
+      "out": false
+    },
+    {
+      "id": "p5",
+      "money": 20,
+      "units": 6,
+      "out": false
+    },
+    {
+      "id": "p6",
+      "money": 147,
+      "units": 3,
+      "out": false
+    },
+    {
+      "id": "p7",
+      "money": 95,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "p8",
+      "money": 129,
+      "units": 5,
+      "out": false
+    }
+  ]
+}
