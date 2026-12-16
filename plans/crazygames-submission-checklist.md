@@ -1,6 +1,6 @@
 # Ellenőrzőlista: CrazyGames-beküldés
 
-> **Állapot:** nyitott lista, 2026-12-16. A CG-csomag a `main` deployjából készül (`npm run build:cg`, artifact: `turning-green-crazygames`), lásd [`dual-deploy-plan.md`](./dual-deploy-plan.md).
+> **Állapot:** nyitott lista, 2026-12-16. A CG-csomag a `main` deployjából készül (`npm run build:cg`, artifact: `turning-green-crazygames`), lásd [`dual-deploy-plan.md`](./done/dual-deploy-plan.md).
 >
 > Kapcsolódó dokumentumok:
 > - előírások: [`docs/crazy-games/requirements/`](../docs/crazy-games/requirements/);
@@ -19,7 +19,7 @@ A CG minden beküldött játékot kézzel néz át. Ezek a leggyakoribb elutasí
   - A csomag 13,0 MB tömörítve, 22 MB kicsomagolva; a betöltési időt még nem mértük a CG Preview-ban.
   - Helyben (localhost) betölt, és nincs konzolhiba.
 - [ ] **Mobilon kipróbálva és működik, vagy „desktop only”-nak jelölve.**
-  - Android Chrome-on a kompatibilitási próba átment ([`cloudflare-vs-firebase-test-results.md`](./cloudflare-vs-firebase-test-results.md)), de végig mobilon még nem játszottunk.
+  - Android Chrome-on a kompatibilitási próba átment ([`cloudflare-vs-firebase-test-results.md`](./done/cloudflare-vs-firebase-test-results.md)), de végig mobilon még nem játszottunk.
   - A 821×462-es iframe-méretről a [`responsive-ui-plan.md`](./responsive-ui-plan.md) szól.
   - Döntés kell: mobil támogatás, vagy „desktop only”.
 - [ ] **Az alapértelmezett nyelv angol.**

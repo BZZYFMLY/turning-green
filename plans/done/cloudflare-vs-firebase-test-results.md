@@ -171,7 +171,7 @@ A Chrome-os mérés megállapításai:
 
 Amit a dokumentáció alapján tudunk az alkalmazásokról:
 - **A beágyazó oldal címe:** Androidon `https://app.crazygames.com`, iOS-en `capacitor://app.crazygames.com`.
-- **A játék keretének saját címe az alkalmazásban is `*.crazygames.com` alatt van.** A [sitelock-leírás](../docs/crazy-games/sdk/11-html5-sitelock.md) szerint a játék saját címét vizsgáló ellenőrzés az alkalmazásokban is működik.
+- **A játék keretének saját címe az alkalmazásban is `*.crazygames.com` alatt van.** A [sitelock-leírás](../../docs/crazy-games/sdk/11-html5-sitelock.md) szerint a játék saját címét vizsgáló ellenőrzés az alkalmazásokban is működik.
 - **Az alkalmazás felismerhető:** az SDK `applicationType` mezője Androidon `google_play_store`, iOS-en `apple_store`.
 
 **Következtetés (nem mérés):** a három böngészős mérésben a WebSocket `Origin` fejléce mindig a játék keretének címe volt, sosem a beágyazóé. Ezért az alkalmazásokban is `https://<játéknév>.game-files.crazygames.com` várható, nem `capacitor://`.

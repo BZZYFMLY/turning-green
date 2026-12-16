@@ -1,7 +1,7 @@
 # Turnin' Green – az éles játék
 
 Böngészős játék Phaser 4-gyel (felület, játékhurok), Three.js-szel (3D világ, építési kártyák, wiki) és Vite-tal. Sima JavaScript.
-A [`../spec/`](../spec/) mappában lévő specifikáció a mérvadó; a megvalósítási terv: [`../plans/implementation-plan.md`](../plans/implementation-plan.md).
+A [`../spec/`](../spec/) mappában lévő specifikáció a mérvadó; a megvalósítási terv: [`../plans/implementation-plan.md`](../plans/done/implementation-plan.md).
 
 ## Parancsok
 

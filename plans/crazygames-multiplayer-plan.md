@@ -9,7 +9,7 @@
 >
 > **Sorrend: ELŐBB a [reszponzív felület terve](./responsive-ui-plan.md) hajtandó végre, csak utána ez.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen, a mai felület viszont 1300×620 alatt megáll. Ennek a tervnek egyik fázisa sem kezdődhet el, amíg a reszponzív felület tervének elfogadási feltételei nem teljesülnek.
 >
-> **Alternatíva:** a 3. fejezet (belépés, szabályok, adatbázis) helyett megvizsgálandó egy Firebase nélküli backend a Cloudflare-en: Workers + Durable Objects, lásd [`crazygames-cloudflare-alternative.md`](./crazygames-cloudflare-alternative.md). **Ennek még utána kell járni**; addig ez a Firebase-es változat az alapterv.
+> **Alternatíva:** a 3. fejezet (belépés, szabályok, adatbázis) helyett megvizsgálandó egy Firebase nélküli backend a Cloudflare-en: Workers + Durable Objects, lásd [`crazygames-cloudflare-alternative.md`](./done/crazygames-cloudflare-alternative.md). **Ennek még utána kell járni**; addig ez a Firebase-es változat az alapterv.
 >
 > Munkaigény-jelölés: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
 >
@@ -277,7 +277,7 @@ A CG-előírás szerint a meccs végén a csapat ugyanabban a társaságban ját
 
 ## 10. A projekt gazdájának döntései
 
-0. **Backend:** Firebase (ez a terv) vagy Cloudflare Durable Objects ([alternatív terv](./crazygames-cloudflare-alternative.md), előbb utánajárás).
+0. **Backend:** Firebase (ez a terv) vagy Cloudflare Durable Objects ([alternatív terv](./done/crazygames-cloudflare-alternative.md), előbb utánajárás).
 1. **Token-cserélő helye:** Cloudflare Worker (ingyenes, Spark marad; javasolt) vagy Cloud Functions (Blaze, számlázás kell).
 2. **Adatbázis:** külön RTDB-példány vagy projekt a CG-nek (javasolt), vagy közös a Pages-változattal (vegyes szobák).
 3. **Vendégek többjátékos módban:** csak csatlakozhatnak (javasolt), vagy szobát is nyithatnak.
