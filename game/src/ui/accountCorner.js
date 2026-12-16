@@ -46,20 +46,20 @@ export function drawAccountCorner(ui, right, y, { account, busy, error = '', onS
   if (!account.ready) return;
   const A = S.account;
   if (!account.uid) {
-    ui.button(right - 280, y, 280, 42, busy ? A.signingIn : signInLabel(), onSignIn, { style: 'outline', size: 14, enabled: !busy });
-    ui.button(right - 280 - 12 - 200, y, 200, 42, A.guest, onGuest, { style: 'outline', size: 14, enabled: !busy });
-    if (error) ui.text(right, y + 50, error, { size: 13, color: T.c.bad, wrap: 420, align: 'right', origin: [1, 0] });
+    ui.button(right - 280, y, 280, 42, busy ? A.signingIn : signInLabel(), onSignIn, { style: 'outline', size: T.f.m, enabled: !busy });
+    ui.button(right - 280 - 12 - 200, y, 200, 42, A.guest, onGuest, { style: 'outline', size: T.f.m, enabled: !busy });
+    if (error) ui.text(right, y + 50, error, { size: T.f.sm, color: T.c.bad, wrap: 420, align: 'right', origin: [1, 0] });
     return;
   }
   // A guest signs in (keeping the name on Google); an account signs out, except in the CrazyGames package: CrazyGames
   // does not allow signing out in the game (docs/crazy-games/requirements/05-account-integration.md#logout--account-linking).
   const bw = account.guest ? 280 : crazyGamesBuild ? 0 : 130;
-  if (account.guest) ui.button(right - bw, y, bw, 42, busy ? A.signingIn : signInLabel(), onSignIn, { style: 'outline', size: 14, enabled: !busy });
-  else if (bw) ui.button(right - bw, y, bw, 42, A.signOut, onSignOut, { style: 'outline', size: 14 });
-  if (error) ui.text(right, y + 50, error, { size: 13, color: T.c.bad, wrap: 420, align: 'right', origin: [1, 0] });
+  if (account.guest) ui.button(right - bw, y, bw, 42, busy ? A.signingIn : signInLabel(), onSignIn, { style: 'outline', size: T.f.m, enabled: !busy });
+  else if (bw) ui.button(right - bw, y, bw, 42, A.signOut, onSignOut, { style: 'outline', size: T.f.m });
+  if (error) ui.text(right, y + 50, error, { size: T.f.sm, color: T.c.bad, wrap: 420, align: 'right', origin: [1, 0] });
   const p = account.profile;
   if (!p) {
-    if (account.profileKnown) ui.button(right - bw - (bw ? 12 : 0) - 200, y, 200, 42, A.profileTitle, onProfile, { style: 'filled', size: 14 });
+    if (account.profileKnown) ui.button(right - bw - (bw ? 12 : 0) - 200, y, 200, 42, A.profileTitle, onProfile, { style: 'filled', size: T.f.m });
     return;
   }
   // FRIENDS, with the number of requests waiting (spec/multiplayer.md#közösség).
@@ -67,10 +67,10 @@ export function drawAccountCorner(ui, right, y, { account, busy, error = '', onS
   if (onFriends) {
     const fw = requests ? 170 : 130;
     x -= (bw ? 12 : 0) + fw;
-    ui.button(x, y, fw, 42, S.friends.button(requests), onFriends, { style: requests ? 'filled' : 'outline', size: 14 });
+    ui.button(x, y, fw, 42, S.friends.button(requests), onFriends, { style: requests ? 'filled' : 'outline', size: T.f.m });
   }
   const color = PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0];
-  const t = ui.text(x - 18, y + 21, fullName(p), { size: 17, bold: true, color: css(color), origin: [1, 0.5] });
+  const t = ui.text(x - 18, y + 21, fullName(p), { size: T.f.l, bold: true, color: css(color), origin: [1, 0.5] });
   drawAvatar(ui, Math.round(t.x - t.width - 22), y + 21, 15, color, account.photo);
   const z = ui.zone(Math.round(t.x - t.width - 40), y, Math.round(t.width + 44), 42);
   z.on('pointerdown', onProfile);

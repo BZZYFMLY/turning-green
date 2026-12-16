@@ -116,6 +116,8 @@ if (import.meta.env.DEV) {
   /** The running play session, or null outside a game. */
   const session = () => game.scene.getScene('Game')?.session ?? null;
   window.__tg = { game, services, settings, get session() { return session(); } };
+  // The UI audit of scripts/uishots.mjs (text size, texts outside the canvas or over each other).
+  import('./debug/uiAudit.js').then((m) => { window.__tg.uiAudit = () => m.uiAudit(game); });
   // ?nodebug hides the panel (dev/frame.html: screenshots of the UI at the CrazyGames sizes).
   if (!/[?&]nodebug\b/.test(location.search)) import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel(session, game));
 }

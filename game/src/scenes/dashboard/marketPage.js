@@ -34,10 +34,10 @@ export function buildMarket(ui, R, ctx) {
   const pieTop = R.y + 16;
   const pcx = R.x + pieW / 2, pcy = pieTop + radius;
   const pie = ui.graphics();
-  const pieLabel = ui.text(pcx, pcy, '', { size: 12, bold: true, align: 'center', origin: [0.5, 0.5] });
-  const capText = ui.text(R.x, pcy + radius + 22, '', { size: 14 });
-  const budgetText = ui.text(R.x, pcy + radius + 48, '', { size: 13, wrap: pieW + 10 });
-  const feeText = ui.text(R.x, pcy + radius + 90, '', { size: 13, color: T.c.dim, wrap: pieW + 10 });
+  const pieLabel = ui.text(pcx, pcy, '', { size: T.f.s, bold: true, align: 'center', origin: [0.5, 0.5] });
+  const capText = ui.text(R.x, pcy + radius + 22, '', { size: T.f.m });
+  const budgetText = ui.text(R.x, pcy + radius + 48, '', { size: T.f.sm, wrap: pieW + 10 });
+  const feeText = ui.text(R.x, pcy + radius + 90, '', { size: T.f.sm, color: T.c.dim, wrap: pieW + 10 });
   refreshers.push(() => {
     pie.clear();
     const values = SELLABLE.map((p) => ({ p, v: sim.stock(p.key) * p.price }));
@@ -65,12 +65,12 @@ export function buildMarket(ui, R, ctx) {
   const sellAllW = 150, sellAllH = 26;
   const rowsTop = pieTop + sellAllH + 2;
   const bonus = sim.vehicleBonus();
-  ui.text(x0, pieTop + 6, L.sellHeader(Math.round(bonus * 100)), { size: 12, bold: true, color: T.c.dim });
+  ui.text(x0, pieTop + 6, L.sellHeader(Math.round(bonus * 100)), { size: T.f.s, bold: true, color: T.c.dim });
   const sellAllBtn = ui.button(x0 + rowW - sellAllW, pieTop, sellAllW, sellAllH, L.sellAll, () => {
     const r = session.command({ type: 'sellAll' });
     if (r.ok) for (const p of SELLABLE) memory.sell[p.key] = 0;
     refresh();
-  }, { style: 'filled', size: 13, fit: false });
+  }, { style: 'filled', size: T.f.sm, fit: false });
   refreshers.push(() => sellAllBtn.setEnabled(SELLABLE.some((p) => sim.sellable(p.key) > 0)));
 
   // ---- product rows ----
@@ -96,13 +96,13 @@ export function buildMarket(ui, R, ctx) {
     if (icon) ui.image(x0 + 26, y + 22, `icon-${p.icon}`, 20);
     // Long names (REAKTORFŰTŐANYAG) get a smaller font, then two lines, instead of running into the [-] button.
     const nameX = x0 + (icon ? 40 : 22), room = minusX - 10 - nameX;
-    const name = ui.text(nameX, y + 22, productName(p.key).toUpperCase(), { size: 14, bold: true, origin: [0, 0.5] });
-    for (let fs = 13; name.width > room && fs >= readableSize(10); fs--) name.setFontSize(fs);
+    const name = ui.text(nameX, y + 22, productName(p.key).toUpperCase(), { size: T.f.m, bold: true, origin: [0, 0.5] });
+    for (let fs = T.f.sm; name.width > room && fs >= readableSize(T.f.xs); fs--) name.setFontSize(fs);
     if (name.width > room) name.setWordWrapWidth(room);
     // One long word cannot wrap: cut it (a small window; the full name is on the WIKI page).
     if (name.width > room) clipText(name, room);
-    const amountText = ui.text(barX, y, '', { size: 13, bold: true });
-    const minus = ui.button(minusX, y + 16, btn, btn, '-', () => { if (has()) { memory.sell[p.key] = Math.max(0, +(frac() - STEP).toFixed(2)); refresh(); } }, { size: 18 });
+    const amountText = ui.text(barX, y, '', { size: T.f.sm, bold: true });
+    const minus = ui.button(minusX, y + 16, btn, btn, '-', () => { if (has()) { memory.sell[p.key] = Math.max(0, +(frac() - STEP).toFixed(2)); refresh(); } }, { size: T.f.lg });
     const bar = ui.graphics();
     const setFrac = (px) => {
       if (!has()) return;
@@ -110,23 +110,23 @@ export function buildMarket(ui, R, ctx) {
       refresh();
     };
     ui.zone(barX - 10, y + 14, barW + 20, 32).on('pointerdown', (ptr) => { if (has()) { dragging = setFrac; setFrac(ptr.x); } });
-    const plus = ui.button(plusX, y + 16, btn, btn, '+', () => { if (has()) { memory.sell[p.key] = Math.min(1, +(frac() + STEP).toFixed(2)); refresh(); } }, { size: 18 });
+    const plus = ui.button(plusX, y + 16, btn, btn, '+', () => { if (has()) { memory.sell[p.key] = Math.min(1, +(frac() + STEP).toFixed(2)); refresh(); } }, { size: T.f.lg });
     const actBtn = ui.button(sellX, y + 14, sellW, 32, disposal ? L.dispose : S.sell, () => {
       const r = session.command({ type: disposal ? 'dispose' : 'sell', product: p.key, amount: amount() });
       if (r.ok) memory.sell[p.key] = 0;
       refresh();
-    }, { style: disposal ? 'danger' : 'filled', size: 14, fit: false });
+    }, { style: disposal ? 'danger' : 'filled', size: T.f.m, fit: false });
     let resText = null, resAmt = null;
     if (disposal) {
       // No reserve for waste: the fee and the storage places it takes instead.
-      clipText(ui.text(rx, y + 6, L.feeEach(money(BALANCE.spentFuelRemovalFee)), { size: 12, color: T.c.dim }), R.x + R.w - rx);
-      clipText(ui.text(rx, y + 24, L.spaceEach(spaceOf(p.key)), { size: 12, color: T.c.dim }), R.x + R.w - rx);
+      clipText(ui.text(rx, y + 6, L.feeEach(money(BALANCE.spentFuelRemovalFee)), { size: T.f.s, color: T.c.dim }), R.x + R.w - rx);
+      clipText(ui.text(rx, y + 24, L.spaceEach(spaceOf(p.key)), { size: T.f.s, color: T.c.dim }), R.x + R.w - rx);
     } else {
       // The reserve label above the ‹ › arrows; the amount it keeps between them.
-      resText = ui.text(compact ? rx : rx + 22, y + 6, '', { size: 12, color: T.c.dim });
-      ui.button(rx, y + 22, 20, 20, '‹', () => { session.command({ type: 'setReserve', product: p.key, minutes: sim.reserve(p.key) - 1 }); refresh(); }, { style: 'plain', size: 14, fit: false });
-      ui.button(rx + resW - 24, y + 22, 20, 20, '›', () => { session.command({ type: 'setReserve', product: p.key, minutes: sim.reserve(p.key) + 1 }); refresh(); }, { style: 'plain', size: 14, fit: false });
-      resAmt = ui.text(rx + 22, y + 24, '', { size: 12 });
+      resText = ui.text(compact ? rx : rx + 22, y + 6, '', { size: T.f.s, color: T.c.dim });
+      ui.button(rx, y + 22, 20, 20, '‹', () => { session.command({ type: 'setReserve', product: p.key, minutes: sim.reserve(p.key) - 1 }); refresh(); }, { style: 'plain', size: T.f.m, fit: false });
+      ui.button(rx + resW - 24, y + 22, 20, 20, '›', () => { session.command({ type: 'setReserve', product: p.key, minutes: sim.reserve(p.key) + 1 }); refresh(); }, { style: 'plain', size: T.f.m, fit: false });
+      resAmt = ui.text(rx + 22, y + 24, '', { size: T.f.s });
     }
     refreshers.push(() => {
       const stock = Math.floor(sim.stock(p.key));

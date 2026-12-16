@@ -34,10 +34,10 @@ export class BootScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     this.ui.clear();
     gridBackground(this.ui, W, H);
-    this.ui.text(W / 2, H / 2 - 60, "TURNIN' GREEN", { size: 40, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
+    this.ui.text(W / 2, H / 2 - 60, "TURNIN' GREEN", { size: T.f.display, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
     this.ui.rect(W / 2 - 200, H / 2, 400, 12, T.line, 1, { radius: 6 });
     this.ui.rect(W / 2 - 200, H / 2, Math.max(12, 400 * v), 12, T.accent, 1, { radius: 6 });
-    this.ui.text(W / 2, H / 2 + 30, label, { size: 15, color: T.c.dim, origin: [0.5, 0] });
+    this.ui.text(W / 2, H / 2 + 30, label, { size: T.f.ml, color: T.c.dim, origin: [0.5, 0] });
   }
 
   async create() {

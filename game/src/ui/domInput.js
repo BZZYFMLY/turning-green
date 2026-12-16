@@ -11,7 +11,7 @@ const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
  * @param {number} x @param {number} y @param {number} w @param {number} h CSS pixels, like the Ui toolkit
  * @param {{ value?: string, size?: number, inputMode?: string, maxLength?: number, onInput?: (v: string) => void, onEnter?: () => void }} [opt]
  */
-export function textField(x, y, w, h, { value = '', size = 18, inputMode = 'text', maxLength = 64, onInput = () => {}, onEnter = () => {} } = {}) {
+export function textField(x, y, w, h, { value = '', size = T.f.lg, inputMode = 'text', maxLength = 64, onInput = () => {}, onEnter = () => {} } = {}) {
   const el = document.createElement('input');
   el.type = 'text';
   el.value = value;

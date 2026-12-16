@@ -109,12 +109,12 @@ export class InviteScene extends Phaser.Scene {
     const warn = hosting ? I.hosting : game?.session ? (game.session.net ? I.leaveMulti : I.leaveGame) : '';
     const m = ui.modal(560, warn ? 300 : 260, { title: I.title, dim: 0.5 });
     drawAvatar(ui, m.x + 46, m.y + 96, 20, color, p?.photo);
-    ui.text(m.x + 80, m.y + 80, I.from(handle), { size: 17, bold: true, wrap: m.w - 104 });
-    ui.text(m.x + 80, m.y + 108, I.room(inv.code), { size: 14, color: T.c.dim });
-    if (warn) ui.text(m.x + 24, m.y + 150, warn, { size: 13, color: T.c.warn, wrap: m.w - 48 });
+    ui.text(m.x + 80, m.y + 80, I.from(handle), { size: T.f.l, bold: true, wrap: m.w - 104 });
+    ui.text(m.x + 80, m.y + 108, I.room(inv.code), { size: T.f.m, color: T.c.dim });
+    if (warn) ui.text(m.x + 24, m.y + 150, warn, { size: T.f.sm, color: T.c.warn, wrap: m.w - 48 });
     const bw = (m.w - 64) / 2, by = m.y + m.h - 68;
-    ui.button(m.x + 24, by, bw, 46, I.decline, () => this.decline(inv), { style: 'outline', size: 16, enabled: !this.busy });
-    ui.button(m.x + 40 + bw, by, bw, 46, I.accept, () => this.accept(inv), { style: 'filled', size: 16, enabled: !this.busy && !hosting });
+    ui.button(m.x + 24, by, bw, 46, I.decline, () => this.decline(inv), { style: 'outline', size: T.f.l, enabled: !this.busy });
+    ui.button(m.x + 40 + bw, by, bw, 46, I.accept, () => this.accept(inv), { style: 'filled', size: T.f.l, enabled: !this.busy && !hosting });
   }
 
   /** The player created the lobby it is in (another room than the invite's): leaving it would close it. @param {string} code */

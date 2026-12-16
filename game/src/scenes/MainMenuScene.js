@@ -66,17 +66,17 @@ export class MainMenuScene extends Phaser.Scene {
     let by = Math.round(titleY + titleSize * 2.05) + 40;
     // Every button as wide as the widest label; labels left-aligned so the column reads as a list.
     const labels = [S.quickPlay, S.newGame, `⚙  ${S.settings}`, `?  ${S.tutorialNav}`, `☰  ${S.wiki}`];
-    const probe = this.add.text(0, 0, '', { fontFamily: T.font, fontSize: '18px', fontStyle: 'bold' });
+    const probe = this.add.text(0, 0, '', { fontFamily: T.font, fontSize: `${T.f.lg}px`, fontStyle: 'bold' });
     const bw = Math.max(240, ...labels.map((l) => { probe.setText(l); return Math.ceil(probe.width) + 80; }));   // room for the arrow
     probe.destroy();
     const leftLabel = (btn) => btn.label.setX(left + 24 + btn.label.width / 2);
 
     // QUICK PLAY (spec/main-menu.md#gombok): a single-player game on a random seed at once. Filled with the title
     // colour, small arrow that animates on hover.
-    const ng = ui.button(left, by, bw, btnH, labels[0], () => this.scene.start('Game', { state: null, slot: null, seed: randomSeed() }), { style: 'filled', size: 18 });
+    const ng = ui.button(left, by, bw, btnH, labels[0], () => this.scene.start('Game', { state: null, slot: null, seed: randomSeed() }), { style: 'filled', size: T.f.lg });
     leftLabel(ng);
     const arrowX = left + 24 + ng.label.width + 22;
-    const arrow = ui.text(arrowX, by + btnH / 2, '>', { size: 22, bold: true, color: T.c.dark, origin: [0.5, 0.5] });
+    const arrow = ui.text(arrowX, by + btnH / 2, '>', { size: T.f.xxl, bold: true, color: T.c.dark, origin: [0.5, 0.5] });
     // One looping tween at a time; a rebuild (resize, language) while hovering stops it with the old arrow.
     const stopArrow = () => { this.arrowTween?.stop(); this.arrowTween = null; };
     stopArrow();
@@ -85,7 +85,7 @@ export class MainMenuScene extends Phaser.Scene {
 
     // NEW GAME (seed, single / multiplayer, saves) under it, outlined.
     by += btnH + gap;
-    leftLabel(ui.button(left, by, bw, btnH, labels[1], () => this.scene.start('NewGame'), { style: 'outline', size: 18 }));
+    leftLabel(ui.button(left, by, bw, btnH, labels[1], () => this.scene.start('NewGame'), { style: 'outline', size: T.f.lg }));
 
     const actions = [
       () => { this.settingsOpen = true; this.needsBuild = true; },
@@ -94,7 +94,7 @@ export class MainMenuScene extends Phaser.Scene {
     ];
     actions.forEach((onClick, k) => {
       by += btnH + gap;
-      leftLabel(ui.button(left, by, bw, btnH, labels[k + 2], onClick, { style: 'plain', size: 18 }));
+      leftLabel(ui.button(left, by, bw, btnH, labels[k + 2], onClick, { style: 'plain', size: T.f.lg }));
     });
 
     if (firebaseConfigured()) {
@@ -132,7 +132,7 @@ export class MainMenuScene extends Phaser.Scene {
     const ui = this.modalUi;
     const rowH = settingsRowFor(this.scale.height);
     const m = ui.modal(620, settingsHeight(rowH) + 100, { title: S.settings });
-    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { this.settingsOpen = false; this.needsBuild = true; }, { style: 'plain', size: 18 });
+    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { this.settingsOpen = false; this.needsBuild = true; }, { style: 'plain', size: T.f.lg });
     buildSettings(ui, m.x + 28, m.y + 70, m.w - 56, { rowH });
   }
 }
