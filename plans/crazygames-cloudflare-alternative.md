@@ -56,7 +56,7 @@ böngésző ──WebSocket──► Worker  /ws?room=KÓD   (CG-token a kapcsol
                        - üzenetek: join/leave/ready/kick, command, vote, hash, checkpoint, chat
                        - kiosztja a parancsok tickjét és sorrendjét, továbbküldi mindenkinek
                        - a lobby-szabályok (helyek, kirúgás, indítás) és a chat-korlátok kódban
-                       - üres szoba: időzítővel (alarm) törli magát
+                       - üres szoba: az utolsó kilépő után 5 perccel időzítővel (alarm) törli magát, addig vissza lehet jönni (döntés: 2026-12-16)
                      Lobby Durable Object (egy darab)
                        - nyilvános szobák listája, szobakód-foglalás, a szobák száma
 ```
@@ -97,28 +97,30 @@ böngésző ──WebSocket──► Worker  /ws?room=KÓD   (CG-token a kapcsol
 | # | Téma | Amit tudunk | Forrás (hivatalos) | Megjegyzés |
 |---|---|---|---|---|
 | 1 | Ingyenes csomag | A Durable Objects elérhető a Workers ingyenes csomagjában, de csak SQLite-tárral (ez megfelel a tervnek). | [DO pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) | |
-| 1 | Ingyenes keretek | Naponta 100 000 kérés, 13 000 GB-s futásidő, 50 millió olvasott és 100 000 írt SQL-sor, 5 GB SQL-tár. Nullázás 00:00 UTC-kor. Túllépésnél a műveletek hibával elbukhatnak. | DO pricing | **Szűk keret: az írt sorok** (lásd alább). |
+| 1 | Ingyenes keretek | Naponta 100 000 kérés, 13 000 GB-s futásidő, 5 millió olvasott és 100 000 írt SQL-sor, 5 GB SQL-tár. Nullázás 00:00 UTC-kor. Túllépésnél a műveletek hibával elbukhatnak. | DO pricing | **Szűk keret: az írt sorok** (lásd alább). |
 | 1 | Fizetős csomag | Fix, legalább 5 USD/hó fiókonként (nem Workerenként). Felette: 0,15 USD/millió kérés; 12,50 USD/millió GB-s futásidő (havi 400 000 GB-s benne); 1 USD/millió írt sor; 0,20 USD/GB-hó tár. A „kb. 5 USD/hó” tehát stimmel. | DO pricing, [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) | Döntés előtt újra ellenőrizni. |
 | 2 | Hibernáció | Hibernáló WebSocket (`ctx.acceptWebSocket`) esetén a tétlen objektum nem számláz futásidőt; hibernáció nélkül a socket teljes nyitvatartása alatt számláz. A csendes, órákig futó szoba így gyakorlatilag ingyen van. | DO pricing, WebSocket-doc | **Kötelező a hibernációs API.** |
 | 2 | Üzenetek számlázása | A bejövő WebSocket-üzenetek 20:1 arányban számítanak kérésnek (100 üzenet = 5 kérés). A kimenő üzenet és a ping ingyenes; egy kapcsolat megnyitása egy kérés. | DO pricing | A parancsok szétküldése (kimenő) ingyenes. |
 | 4 | Tárméret | Az SQLite-alapú DO objektumonként legfeljebb 10 GB; egy sor/string/BLOB legfeljebb 8 MB (kulcs + érték együtt is). A napi 10–20 KB-os ellenőrzőpont több nagyságrenddel alatta marad. | [DO limits](https://developers.cloudflare.com/durable-objects/platform/limits/) | A dokumentáció az ingyenes csomag objektumonkénti korlátját egy helyen 1 GB-nak, máshol 10 GB-nak írja; a tervnél nem számít. A régi 2 MB / 128 KiB határok a kulcs-érték tárra valók. |
-| 6 | Sebességkorlát | A Workers Rate Limiting binding kulcs (pl. IP) szerint korlátoz, 10 vagy 60 mp-es ablakkal; helyszínenként számol és közelítő, a szigorú globális korláthoz DO kell. | [Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) | |
+| 6 | Sebességkorlát | A Workers Rate Limiting binding kulcs (pl. IP) szerint korlátoz, 10 vagy 60 mp-es ablakkal; helyszínenként számol és közelítő, a szigorú globális korláthoz DO kell. **Mérve:** löketben a korlát kb. kétszerese átjut, a szobák (DO-k) közötti korlátra nem alkalmas. | [Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) | |
 | 6 | WAF | A WAF rate limiting szabályok a Worker előtt futnak, így a támadó forgalom nem költ Worker-kérést. Az ingyenes csomagban 1 szabály, 10 mp-es timeouttal. | Cloudflare WAF-doc | A szám változhat. |
 | 6 | Üzenetszintű korlát | Parancs/mp kapcsolatonként a szobai DO-ban írandó meg; a CG-token és az `Origin` ellenőrzése a Workerben marad. | (tervezési döntés) | |
 
-**Írt sorok: a valódi szűk keret.** Ha minden parancs külön SQL-sor, és egy 8 fős szoba kb. 4800 sort ír óránként (becslés, lásd 6.2/2), akkor a napi 100 000 ingyenes írt sor kb. **20 szobaórára** elég naponta. A 100 000 kérés/nap ezzel szemben bőven elég (óránként kb. 240 számlázott kérés). Teendő: a naplóbejegyzéseket kötegelni (egy sor = több parancs, vagy memóriában gyűjteni és tickenként írni), vagy a fizetős csomagot betervezni.
+**Írt sorok: a valódi szűk keret.** A mérés szerint (lásd [a mérési eredményeket](./cloudflare-vs-firebase-test-results.md)) egy 8 fős szoba kb. 330 parancssort ír óránként, nem 4800-at. Hash-szavazással és ellenőrzőponttal együtt ez kb. 600 sor/óra. Így a napi 100 000 ingyenes írt sor kb. **165 szobaórára** elég naponta. Ez a keret fiókszintű, a fiók többi Workere is ebből fogyaszt. A 100 000 kérés/nap ezzel szemben bőven elég (óránként kb. 240 számlázott kérés). Teendő: a naplóbejegyzéseket kötegelni (egy sor = több parancs, vagy memóriában gyűjteni és tickenként írni), vagy a fizetős csomagot betervezni.
 
 ### 6.2 Ismeretlen / nem lezárt
 
 | # | Kérdés | Mit gyanítunk (nem forrás!) | Mi hiányzik |
 |---|---|---|---|
-| 2 | Üzenetmennyiség | 8 játékos együtt kb. 80 bejövő üzenet/perc (parancsok, napi hash-ek, chat), óránként 4800 üzenet. | **Mérés** a valódi naplóból: a `simulate` szkript és a `nettest` botos parancsnaplója. |
+| 2 | Üzenetmennyiség | **Mérve** (8 szoba × 8 bot × 60 perc): kb. 5 parancs/perc szobánként, óránként kb. 320 parancs és 330 írt sor. A korábbi becslés 4800 volt. | Chat és valódi játékosok hatása. Részletek: [mérési eredmények](./cloudflare-vs-firebase-test-results.md). |
 | 3 | Késleltetés | Egy EU–US út kb. 100–150 ms egyirányban, a szerveren át két szakasz; belefér az 1 mp-es (K) parancskésleltetésbe. A DO a first-use környékén jön létre, ezért a szoba létrehozójának régiója számít. | **Mérés** (6.3/A). Nincs forrásunk. |
-| 5 | CG-kompatibilitás | A WebSocket-felcsatlakozásra nem vonatkozik a CORS; az `Origin` fejlécet a Workernek kell ellenőriznie (`*.crazygames.com`, és `capacitor://*.crazygames.com` az iOS-alkalmazáshoz). | Hogy a CG iframe-jéből és az iOS-alkalmazásból valóban átmegy-e a kapcsolat, és milyen `Origin` érkezik. Nincs forrásunk a CG-re vonatkozóan. |
+| 5 | CG-kompatibilitás | **Böngészőben mérve** (Chrome, Edge, androidos Chrome): a kapcsolat átmegy, CSP-tiltás nincs, az `Origin` `https://<játéknév>.game-files.crazygames.com`, nem a beágyazó oldalé. A korábbi `capacitor://` feltevés az iframe-beágyazásra (`frame-ancestors`) vonatkozik, nem a WebSocket `Origin`-re. | Az Android- és iOS CG-alkalmazás: piszkozattal nem tesztelhető, a CG-vel megerősíttetni. Részletek: [mérési eredmények, 6. fejezet](./cloudflare-vs-firebase-test-results.md#6-crazygames-kompatibilitás-terv-63b). |
 | 7 | Munkaigény | A `net/` réteg újraírása plusz szerveroldal: 1–2 hét. | **Időkeretes próba** (6.3/C) után pontosítható. |
-| – | Hivatalos számok | A 6.1 számai blog-összefoglalókból is származnak. | A hivatalos oldalakon egyenként újraellenőrizni, a döntés napján. |
+| – | Hivatalos számok | **Ellenőrizve 2026-12-16-án** a hivatalos oldalakon: a 6.1 számai egyeznek (az 5 millió olvasott sor javítva). | A döntés napján újra. Pontosítások: [mérési eredmények, 4.3](./cloudflare-vs-firebase-test-results.md#43-fizetős-csomagok). |
 
 ### 6.3 Hogyan próbáljuk ki (egy kis próba, `study/cf-room-spike/`)
+
+**Állapot:** a próba elkészült és telepítve van. Az A) pont 1–2. lépése és a C) pont 1., 2. és 4. lépése mérve, az eredmények és a Firebase-összevetés: [cloudflare-vs-firebase-test-results.md](./cloudflare-vs-firebase-test-results.md). A futtatás `wrangler dev` helyett a `cf` CLI-vel és a Vite-pluginnel megy.
 
 A próba: egy Worker + egy Room Durable Object (hibernáló WebSocket), két kliens, a mai `LedgerDriver` parancsnaplójával. Futtatás helyben `wrangler dev` (Miniflare), éles méréshez egy ingyenes Cloudflare-fiók.
 
@@ -129,6 +131,8 @@ A próba: egy Worker + egy Room Durable Object (hibernáló WebSocket), két kli
 4. Elfogadás: a kliens → DO → másik kliens út p95-e a K = 1 mp töredéke. A kapott értéket beírjuk ide.
 
 **B) CG-kompatibilitás (5. pont)**
+
+**Állapot:** a próba-build elkészült (`study/cf-room-spike/cg-probe/`, a leírás a README-ben), helyben ellenőrizve. A Worker már gyűjti az eredményeket (`/api/probe`, `/api/probes`). **Chrome-ban, Edge-ben (Windows) és androidos Chrome-ban mérve, átment:** a kapcsolat felépült, CSP-tiltás nem volt, az `Origin` `https://<játéknév>.game-files.crazygames.com` volt. Részletek: [mérési eredmények, 6. fejezet](./cloudflare-vs-firebase-test-results.md#6-crazygames-kompatibilitás-terv-63b). **A CG-alkalmazások piszkozattal nem tesztelhetők** (Androidon kipróbálva). A böngészős mérések alapján ott is a `game-files` origin várható; ezt élesítés előtt a CG-vel meg kell erősíttetni, addig az ismeretlen `Origin`-t csak logoljuk. Az EU–US késleltetést (A/3) egyelőre nem vizsgáljuk.
 1. Próba-build feltöltése a CG fejlesztői portálra (preview/QA), amely a Workerhez csatlakozik; a Worker logolja az `Origin` értékét.
 2. Teszt: Chrome, Edge, Android, majd iOS-alkalmazás (`capacitor://`, valódi eszköz vagy a CG segítsége).
 3. A [`docs/crazy-games/sdk/12-html5-common-fixes.md`](../docs/crazy-games/sdk/12-html5-common-fixes.md) és a sitelock-doc átnézése külső hívásokról és CSP-ről.
@@ -142,6 +146,12 @@ A próba: egy Worker + egy Room Durable Object (hibernáló WebSocket), két kli
 5. A próbára fordított valós idő alapján az 1–2 hetes becslés pontosítása.
 
 **D) Visszaélés elleni védelem (6. pont)**
+
+**Állapot (2026-12-16):** az 1. pont kész és mérve:
+- `Origin`-lista, kapcsolatkorlát IP-címenként, parancs- és üzenetkorlát kapcsolatonként és szobánként, bontás áradatnál;
+- a mért hatás: egy üzenetáradat 240 helyett 10 írt sort ér el, utána a szerver bont.
+
+Nyitott rés: a szobák rotálásával egy IP-cím továbbra is a napi ingyenes sorkeret nagy részét elfogyaszthatja. A WAF-szabályhoz (2. pont) saját domain kell. Részletek és javaslat: [mérési eredmények, 7. fejezet](./cloudflare-vs-firebase-test-results.md#7-visszaélés-elleni-védelem-terv-63d).
 1. `Origin`-ellenőrzés a Workerben; kapcsolat- és üzenetkorlát a szobai DO-ban.
 2. Ellenőrzés: a korlát valóban lecsap túl sok üzenetre; egy WAF rate limiting szabály a Worker előtt.
 
