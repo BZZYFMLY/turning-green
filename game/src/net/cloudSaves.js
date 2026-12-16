@@ -108,6 +108,8 @@ export function followCloudSaves(fn) {
   import('./connection.js').then(({ watchAccount, connect }) => {
     if (stopped) return;
     offAccount = watchAccount((a) => {
+      // A guest has no cloud saves (spec/multiplayer.md#áttekintés): as signed out here.
+      if (a.guest) a = { ...a, uid: null };
       if (a.uid === view.uid && view.saves !== undefined) return;
       offSaves?.();
       offSaves = null;

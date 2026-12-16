@@ -12,7 +12,9 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - 2–8 játékos játszik **egy közös pályán**, valós időben (jóváhagyva 2026-12-08; korábban 2–4). Mindenki a saját **cégét** építi.
 - ~~Belépés **csak Google-fiókkal**. Vendég és e-mail/jelszó belépés nincs.~~ Korhatár-nyilatkozat nincs; a fiókszolgáltató saját szabályai érvényesek.
 - **Döntés (2026-12-16): vendégmód mindkét változatban.**
-  - Aki még nem lépett be, automatikusan **vendég** lesz, és ugyanúgy játszhat (név#címke, szobák, barátok, meghívók, felhőmentés).
+  - Aki még nem lépett be, automatikusan **vendég** lesz: választ nevet (név#címke), és beléphet szobákba, játszhat.
+  - **A vendég nem használhatja a barátlistát, a meghívókat és a felhőmentést** (döntés 2026-12-16). Ezek gombjai a vendégnek nem jelennek meg, és a jogosultsági szabályok is elutasítják (`saves`, `saveStates`, `friends`, `friendRequests`, `sentRequests`, `requestAt`, `invites`: `sign_in_provider !== 'anonymous'`). A mentés a vendégnek csak helyi (a CrazyGames-csomagban a CG Data modulban).
+  - Aki belép (Google, illetve CrazyGames-fiók), azonnal megkapja ezeket; a Firebase-változatban a vendég neve megmarad.
     - A Firebase-változatban ez a Firebase névtelen (Anonymous) belépése.
     - A Cloudflare- és CrazyGames-változatban a játék szerverének vendégazonosítója.
     - A vendég azonosítója és neve csak abban a böngészőben marad meg.

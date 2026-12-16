@@ -390,7 +390,7 @@ export class NewGameScene extends Phaser.Scene {
       error: this.tab !== 'multi' ? this.netError : '',
       onSignIn: () => this.signIn(), onGuest: () => this.signIn(true), onSignOut: () => this.signOut(), onProfile: () => this.openProfile(),
       requests: this.requests,
-      onFriends: () => { if (!this.friendsDlg) { this.friendsDlg = openFriends(this, { onClose: () => { this.friendsDlg = null; this.needsBuild = true; } }); this.needsBuild = true; } },
+      onFriends: this.account.guest ? null : () => { if (!this.friendsDlg) { this.friendsDlg = openFriends(this, { onClose: () => { this.friendsDlg = null; this.needsBuild = true; } }); this.needsBuild = true; } },
       onHover: (over) => (over ? this.hint?.setText(S.account.edit).setColor(T.c.dim) : this.refreshSeed()),
     });
   }

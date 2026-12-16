@@ -2,10 +2,11 @@
 // The Cloudflare build's server (plans/dual-deploy-plan.md): the game's static files, a guest sign-in, and the
 // database connection to the World Durable Object (server/world.js).
 //   POST /api/guest  → { uid, token }     a new guest identity (outside CrazyGames)
+//   POST /api/test-account → { uid, token }  a test account that is not a guest (local dev server only, the tests)
 //   GET  /api/whoami?token=…  → { uid, provider }  checks a token
 //   GET  /db?token=…  WebSocket           the database connection, as the player of the token
 // Everything else is a static file of the game (cloudflare.config.ts assets).
-import { verifyToken, newGuest } from './auth.js';
+import { verifyToken, newGuest, newTestAccount } from './auth.js';
 
 export { World } from './world.js';
 
@@ -40,6 +41,11 @@ export default {
     if (url.pathname === '/api/guest' && request.method === 'POST') {
       if (!env.AUTH_SECRET) return json({ error: 'guests are not enabled' }, { status: 503, headers: cors });
       return json(await newGuest(env.AUTH_SECRET), { headers: cors });
+    }
+
+    if (url.pathname === '/api/test-account' && request.method === 'POST') {
+      if (env.TEST_ACCOUNTS !== '1' || !env.AUTH_SECRET) return new Response('Not found', { status: 404 });
+      return json(await newTestAccount(env.AUTH_SECRET), { headers: cors });
     }
 
     if (url.pathname === '/api/whoami') {

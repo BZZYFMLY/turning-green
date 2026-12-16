@@ -60,6 +60,29 @@ async function verifyGuest(token, secret) {
   return ok ? authFor(uid, { provider: 'guest' }) : null;
 }
 
+// ---------- test accounts (local dev server only) ----------
+
+/**
+ * A test account that is not a guest (as a CrazyGames account), for the multiplayer tests (scripts/netTest.mjs),
+ * which cannot get real CrazyGames tokens. Only when TEST_ACCOUNTS is '1': the local dev server (cloudflare.config.ts),
+ * never the deployed Worker. @param {string} secret
+ */
+export async function newTestAccount(secret) {
+  const id = bytesToB64url(crypto.getRandomValues(new Uint8Array(15))).replace(/[^A-Za-z0-9]/g, 'x');
+  const uid = `t-${id}`;
+  const body = `test.${uid}`;
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(body)));
+  return { uid, token: `${body}.${bytesToB64url(sig)}` };
+}
+
+/** @param {string} token @param {string} secret */
+async function verifyTestAccount(token, secret) {
+  const [kind, uid, sig] = token.split('.');
+  if (kind !== 'test' || !uid || !sig || !/^t-[A-Za-z0-9]{10,40}$/.test(uid)) return null;
+  const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), b64urlToBytes(sig), enc.encode(`test.${uid}`));
+  return ok ? authFor(uid, { provider: 'test' }) : null;
+}
+
 // ---------- CrazyGames ----------
 
 /** @type {{ at: number, keys: any[] } | null} */
@@ -96,12 +119,13 @@ async function verifyCrazyGames(token, gameId) {
 
 /**
  * The auth object for a token, or null if it is not valid.
- * @param {string | null} token @param {{ AUTH_SECRET?: string, CG_GAME_ID?: string }} env
+ * @param {string | null} token @param {{ AUTH_SECRET?: string, CG_GAME_ID?: string, TEST_ACCOUNTS?: string }} env
  */
 export async function verifyToken(token, env) {
   if (!token) return null;
   try {
     if (token.startsWith('guest.')) return env.AUTH_SECRET ? await verifyGuest(token, env.AUTH_SECRET) : null;
+    if (token.startsWith('test.')) return env.AUTH_SECRET && env.TEST_ACCOUNTS === '1' ? await verifyTestAccount(token, env.AUTH_SECRET) : null;
     return await verifyCrazyGames(token, env.CG_GAME_ID ?? '');
   } catch {
     return null;

@@ -20,6 +20,7 @@ import { firebaseConfig, useEmulator, appCheckSiteKey, cloudflareBackend } from 
  *   serverNow: () => number,
  *   readonly profile: Profile | null,
  *   readonly game: string | null,
+ *   readonly guest: boolean,
  *   photo: string | null,
  * }} Connection
  *   D: the Realtime Database functions (ref, set, onValue, …); serverNow: the server's clock in ms;
@@ -326,6 +327,8 @@ export async function connect() {
     D, db, uid, serverNow, photo,
     get profile() { return state.uid === uid ? state.profile : null; },
     get game() { return state.uid === uid ? game : null; },
+    // A guest has no friends, invites or cloud saves (spec/multiplayer.md#áttekintés; the rules refuse them).
+    get guest() { return state.uid === uid ? state.guest : true; },
   };
 }
 

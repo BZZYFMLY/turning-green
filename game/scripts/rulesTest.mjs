@@ -71,6 +71,11 @@ for (const p of ['publicRooms', `profiles/${A}`, `handles/${handleKey('Rules A',
   check(await can(() => read(anon, p)), `guest: reads ${p.split('/')[0]}`);
 }
 check(await can(() => set(anon, `status/${anon.conn.uid}/${CONN}`, { state: 'online', at: now })), 'guest: writes its own status');
+for (const p of [`saves/${anon.conn.uid}`, `saveStates/${anon.conn.uid}`, `friends/${anon.conn.uid}`, `friendRequests/${anon.conn.uid}`, `sentRequests/${anon.conn.uid}`, `invites/${anon.conn.uid}`]) {
+  check(!(await can(() => read(anon, p))), `guest: no ${p.split('/')[0]} (cannot read)`);
+}
+check(!(await can(() => set(anon, `friendRequests/${A}/${anon.conn.uid}`, { at: now }))), 'guest: cannot send a friend request');
+check(!(await can(() => set(anon, `requestAt/${anon.conn.uid}`, now))), 'guest: no request timer');
 {
   const nobody = initializeApp(config, `nobody-${Date.now()}`);
   const nobodyDb = D.getDatabase(nobody);

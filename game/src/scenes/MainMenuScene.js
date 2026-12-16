@@ -96,7 +96,8 @@ export class MainMenuScene extends Phaser.Scene {
         onSignIn: () => this.signIn(), onGuest: () => this.signIn(true), onSignOut: () => signOutQuietly(),
         // The name window is on the new game screen; it opens there by itself while the name is missing.
         onProfile: () => this.scene.start('NewGame', { tab: 'multi', editProfile: true }),
-        requests: this.requests, onFriends: () => this.openFriends(),
+        // A guest has no friends (spec/multiplayer.md#áttekintés).
+        requests: this.requests, onFriends: this.account.guest ? null : () => this.openFriends(),
       });
     }
 

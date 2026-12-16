@@ -27,6 +27,9 @@ export default defineConfig({
       ),
       // The CrazyGames game id: a CrazyGames user token must be for this game (docs/crazy-games/sdk/05-user.md).
       CG_GAME_ID: bindings.text(process.env.CG_GAME_ID ?? ''),
+      // Test accounts (not guests) for the multiplayer tests: only on the local dev server (npm run dev:cf, CI), never
+      // deployed (server/auth.js newTestAccount).
+      TEST_ACCOUNTS: bindings.text(process.env.CF_SERVE_GAME === '1' ? '1' : ''),
       // Signs the guest tokens. A secret: `cf workers secrets update AUTH_SECRET`; locally in .dev.vars.
       AUTH_SECRET: bindings.secret(),
       // New connections per address and minute (approximate; plans/cloudflare-vs-firebase-test-results.md, 7.).

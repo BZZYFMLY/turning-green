@@ -262,6 +262,8 @@ export function followFriends(fn) {
   import('./connection.js').then(({ watchAccount, connect }) => {
     if (stopped) return;
     offAccount = watchAccount((a) => {
+      // A guest has no friends (spec/multiplayer.md#áttekintés): as signed out here.
+      if (a.guest) a = { ...a, uid: null };
       if (a.uid === view.uid) return;
       offData?.();
       offData = null;

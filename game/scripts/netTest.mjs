@@ -86,7 +86,7 @@ const refusedRead = async (fn) => { try { await fn(); return false; } catch { re
  * which the rules must refuse everywhere.
  */
 async function client(name, { google = true } = {}) {
-  if (cloudflare) return cfClient(name);
+  if (cloudflare) return cfClient(name, { guest: !google });
   const app = initializeApp(config, name);
   const auth = initializeAuth(app, { persistence: inMemoryPersistence });
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -104,17 +104,20 @@ async function client(name, { google = true } = {}) {
   /** @type {string | null} */
   let game = null;
   if (google) D.onValue(D.ref(db, `private/${user.uid}/game`), (s) => { game = s.val(); });
-  return { app, conn: { D, db, uid: user.uid, photo: safePhoto(user.photoURL), serverNow: () => Date.now() + offset, get profile() { return profile; }, get game() { return game; } } };
+  return { app, conn: { D, db, uid: user.uid, guest: !google, photo: safePhoto(user.photoURL), serverNow: () => Date.now() + offset, get profile() { return profile; }, get game() { return game; } } };
 }
 
-/** A guest of the Cloudflare server (server/auth.js), on a connection of its own. @param {string} name */
-async function cfClient(name) {
-  const res = await fetch(`${CF_SERVER}/api/guest`, { method: 'POST' });
-  if (!res.ok) throw new Error(`guest sign-in: ${res.status} (is the server running? npm run dev:cf)`);
+/**
+ * A player of the Cloudflare server (server/auth.js) on a connection of its own: a test account (as a CrazyGames
+ * account; only the local dev server makes them) or a guest. @param {string} name @param {{ guest?: boolean }} [o]
+ */
+async function cfClient(name, { guest = false } = {}) {
+  const res = await fetch(`${CF_SERVER}/api/${guest ? 'guest' : 'test-account'}`, { method: 'POST' });
+  if (!res.ok) throw new Error(`sign-in: ${res.status} (is the server running? npm run dev:cf)`);
   const { uid, token } = await res.json();
   const db = /** @type {any} */ (D).getDatabase(null, CF_SERVER, `${name}-${uid}`);
   db.setToken(token);
-  const conn = /** @type {any} */ ({ D, db, uid, photo: null, serverNow: () => db.serverNow() });
+  const conn = /** @type {any} */ ({ D, db, uid, guest, photo: null, serverNow: () => db.serverNow() });
   /** @type {any} */
   let profile = null;
   /** @type {string | null} */
@@ -185,8 +188,20 @@ try { await D.set(D.ref(c.conn.db, `profiles/${c.conn.uid}`), { name: 'Zed', tag
 check(!unhandled, 'a profile needs its own name#tag entry');
 const renamed = await saveProfile(c.conn, { name: 'Cecília', color: 2 });
 check(renamed.name === 'Cecília' && (await D.get(D.ref(a.conn.db, `handles/${handleKey('Cili', renamed.tag)}`))).val() === null, 'renaming frees the old name#tag');
-// Guests (decision 2026-12-16): Firebase's anonymous accounts and the Cloudflare server's guests play as Google
-// accounts do (the Cloudflare clients of this test are all guests); a client that is not signed in cannot.
+// Guests (decisions 2026-12-16): Firebase's anonymous accounts and the Cloudflare server's guests choose a name and
+// play in rooms, but have no friends, invites or cloud saves; a client that is not signed in cannot do anything.
+{
+  const anon = await client('anon', { google: false });
+  const guest = await saveProfile(anon.conn, { name: 'Vendeg', color: 1 }).catch(() => null);
+  check(guest?.name === 'Vendeg', 'a guest chooses a player name');
+  check(!(await refusedRead(() => D.get(D.ref(anon.conn.db, 'slots/0')))), 'a guest reads the rooms');
+  const G = anon.conn.uid;
+  check(await refusedRead(() => D.set(D.ref(anon.conn.db, `saves/${G}/s0`), { name: 'x', at: D.serverTimestamp() })), 'a guest has no cloud saves');
+  check(await refusedRead(() => D.set(D.ref(anon.conn.db, `friendRequests/${a.conn.uid}/${G}`), { at: D.serverTimestamp() })), 'a guest cannot send a friend request');
+  check(await refusedRead(() => D.get(D.ref(anon.conn.db, `invites/${G}`))), 'a guest has no invites');
+  check(await refusedRead(() => D.get(D.ref(anon.conn.db, `friends/${G}`))), 'a guest has no friends list');
+  await closeClient(anon);
+}
 if (cloudflare) {
   // A connection needs a valid token (server/auth.js).
   const forged = await new Promise((resolve) => {
@@ -196,11 +211,6 @@ if (cloudflare) {
   });
   check(forged, 'a forged token cannot connect');
 } else {
-  const anon = await client('anon', { google: false });
-  const guest = await saveProfile(anon.conn, { name: 'Vendeg', color: 1 }).catch(() => null);
-  check(guest?.name === 'Vendeg', 'a guest (anonymous account) chooses a player name');
-  check(!(await refusedRead(() => D.get(D.ref(anon.conn.db, 'slots/0')))), 'a guest reads the rooms');
-  await deleteApp(anon.app);
   const nobody = initializeApp(config, 'nobody');
   const nobodyDb = D.getDatabase(nobody);
   D.connectDatabaseEmulator(nobodyDb, '127.0.0.1', 9000);
