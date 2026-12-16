@@ -4,6 +4,7 @@
 const en = {
   languageName: 'ENGLISH',
   title: ["TURNIN'", 'GREEN'],
+  quickPlay: 'QUICK PLAY',
   newGame: 'NEW GAME',
   continue: 'CONTINUE',
   settings: 'SETTINGS',
@@ -441,6 +442,7 @@ const en = {
 const hu = {
   languageName: 'MAGYAR',
   title: ["TURNIN'", 'GREEN'],
+  quickPlay: 'GYORS JÁTÉK',
   newGame: 'ÚJ JÁTÉK',
   continue: 'FOLYTATÁS',
   settings: 'BEÁLLÍTÁSOK',
