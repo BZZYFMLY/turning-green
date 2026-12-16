@@ -69,7 +69,8 @@ export class DashboardScene extends Phaser.Scene {
   build() {
     const ui = this.ui;
     ui.clear();
-    const r = this.rect, navW = 200;
+    // A narrower navigation on a small window (plans/responsive-ui-plan.md).
+    const r = this.rect, navW = r.w < 1200 ? 172 : 200;
     ui.blocker(0, 52, this.scale.width, this.scale.height - 52);
     ui.rect(r.x, r.y, r.w, r.h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 10 });
     ui.rect(r.x, r.y, navW, r.h, T.navy, 0.9, { radius: 10 });

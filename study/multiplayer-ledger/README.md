@@ -1,6 +1,6 @@
 # Study: multiplayer command log determinism
 
-Az 1. fázis studyja a [C változatú multiplayer tervhez](../../plans/multiplayer-plan-firebase-only.md) (4.2, 4.3).
+Az 1. fázis studyja a [C változatú multiplayer tervhez](../../plans/done/multiplayer-plan-firebase-only.md) (4.2, 4.3).
 
 Egy determinisztikus bot (`game/scripts/detBot.js`) 90 játéknapot játszik a 4242-es seedből, és a lépéseit parancsnaplóként rögzíti. Az oldal:
 

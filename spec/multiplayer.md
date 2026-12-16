@@ -1,6 +1,6 @@
 # Többjátékos mód
 
-> **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/multiplayer-plan.md).
+> **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/done/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/alt-plans/multiplayer-plan.md).
 >
 > **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is (2026-12-11-ig névtelen belépéssel, azóta Google-fiókkal): szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba; **2026-12-11-től** Google-belépés, profil (név#címke és szín) és a választott nevek a lobbyban és a játékban. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. **2026-12-11-től** barátok és online állapot, meghívó barátnak, sebesség- és szünetszavazás, szobachat (a lobbyban indul, a játékban folytatódik), építés visszajelzése; szobanév és létszám, gyors játék, szobalink, `KÉSZ` jelzés, kirúgás, elküldött barátkérések; kiesés utáni szavazás, megfigyelő mód, eredménytábla „vitatott” jelzéssel; szabálytesztek csomópontonként, a fiók és adatai törlése, költség- és kapcsolatszám-becslés. Lásd [Helyi tesztelés](#helyi-tesztelés).
 
@@ -122,7 +122,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
   - **Döntetlennél** (4 játékosnál 2–2, 6-nál 3–3, 8-nál 4–4) a két állapot közül az érvényes, amelyikben a játékosok pénzének **mediánja kisebb**; ha a két medián pontosan egyenlő, a szoba létrehozójáé.
   - Mindkét vitás esetben az eredménytábla „vitatott” jelzést kap.
   - Ha a legnagyobb csoportok holtversenye nem két egyforma fél (pl. 1–1–1), ugyanígy dönt: a kisebb medián, aztán a létrehozó állapota, végül (csak hogy mindenhol ugyanaz legyen) a kisebb hash-szöveg.
-- A szimuláció **JavaScript**, és **egyetlen** szimulációs kód szolgálja ki az egyjátékos és a többjátékos módot. Tartalékok (részleges vagy teljes Rust/WebAssembly, a teljes szimuláció Web Workerben) a [terv 4.10 pontja](../plans/multiplayer-plan-firebase-only.md) szerint, csak mérhető ok esetén.
+- A szimuláció **JavaScript**, és **egyetlen** szimulációs kód szolgálja ki az egyjátékos és a többjátékos módot. Tartalékok (részleges vagy teljes Rust/WebAssembly, a teljes szimuláció Web Workerben) a [terv 4.10 pontja](../plans/done/multiplayer-plan-firebase-only.md) szerint, csak mérhető ok esetén.
 
 ## Közösség
 

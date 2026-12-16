@@ -49,5 +49,5 @@ Kapcsolódó specek: [Főmenü](./main-menu.md#gombok) · [Irányítópult](./da
 1. A főmenü `TUTORIAL` gombja megnyitja az útmutatót; `BACK` és `Esc` visszavisz.
 2. Az irányítópulton a `WIKI` felett van a `TUTORIAL` lap, ugyanazzal a tartalommal.
 3. Mind a 10 fejezet kiválasztható a listából és a lapozógombokkal; a hosszú fejezet görgethető.
-4. 1300 × 620 pixeles ablakban is (főmenüből és az irányítópultról is) minden fejezet teljes szélességében olvasható: a sorok vége nincs levágva, nagy pixelsűrűségű kijelzőn sem.
+4. 800 × 400 pixeles ablakban is (a [felületskálával](./ui_menu-sys.md#felületskála)) (főmenüből és az irányítópultról is) minden fejezet teljes szélességében olvasható: a sorok vége nincs levágva, nagy pixelsűrűségű kijelzőn sem.
 5. A szöveg a választott nyelven jelenik meg, nyelvváltáskor azonnal frissül.

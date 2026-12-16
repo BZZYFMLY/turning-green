@@ -54,7 +54,10 @@ export class GameOverScene extends Phaser.Scene {
     ui.clear();
     const sim = this.session.sim;
     const G = S.gameOver;
-    const cloudH = this.cloud.uid ? cloudListHeight(4) : 0;
+    // Up to 4 cloud rows, fewer on a low window (plans/responsive-ui-plan.md); the list scrolls.
+    let cloudRows = 4;
+    while (cloudRows > 1 && 450 + cloudListHeight(cloudRows) > this.scale.height - 20) cloudRows--;
+    const cloudH = this.cloud.uid ? cloudListHeight(cloudRows) : 0;
     const m = ui.modal(this.picking ? 760 : 580, this.picking ? 420 + cloudH + (cloudH ? 30 : 0) : 320, { dim: 0.65 });
     ui.text(m.x + m.w / 2, m.y + 52, G.title, { size: 40, bold: true, color: T.c.bad, origin: [0.5, 0.5] });
     const rebuild = () => { this.needsBuild = true; };

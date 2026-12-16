@@ -1,10 +1,12 @@
 # Alternatív terv: CrazyGames-backend Cloudflare Workers + Durable Objects alapon
 
-> **Állapot:** ALTERNATÍVA, 2026-12-12, nincs jóváhagyva. **A Cloudflare lehetőségeinek egy része dokumentáció alapján ismert, a 3., 5. és 7. pont próbát igényel** (lásd 6.); amíg ez nincs meg, a [CrazyGames-terv](./crazygames-multiplayer-plan.md) Firebase-es változata az alapterv.
+> **Állapot (2026-12-16): megvalósítva.** A próbák után a Cloudflare lett a CrazyGames-build backendje (Worker `turning-green`, a `main` deployja; [dual deploy](./dual-deploy-plan.md), [próbák eredménye](./cloudflare-vs-firebase-test-results.md)).
 >
-> **Sorrend:** ez a terv is a [reszponzív felület terve](./responsive-ui-plan.md) **után** következhet, mint a CrazyGames-terv minden része.
+> Eredeti állapot: ALTERNATÍVA, 2026-12-12, nincs jóváhagyva. **A Cloudflare lehetőségeinek egy része dokumentáció alapján ismert, a 3., 5. és 7. pont próbát igényel** (lásd 6.); amíg ez nincs meg, a [CrazyGames-terv](../crazygames-multiplayer-plan.md) Firebase-es változata az alapterv.
 >
-> Ez a dokumentum csak azt írja le, ami a [CrazyGames-terv](./crazygames-multiplayer-plan.md) 3. fejezetéhez (belépés, szabályok, adatbázis) képest másképp működik. A többi rész változatlan: SDK, szobamegosztás, meghívás, instant multiplayer, chat, mentések a Data modulban.
+> **Sorrend:** ez a terv is a [reszponzív felület terve](../responsive-ui-plan.md) **után** következhet, mint a CrazyGames-terv minden része.
+>
+> Ez a dokumentum csak azt írja le, ami a [CrazyGames-terv](../crazygames-multiplayer-plan.md) 3. fejezetéhez (belépés, szabályok, adatbázis) képest másképp működik. A többi rész változatlan: SDK, szobamegosztás, meghívás, instant multiplayer, chat, mentések a Data modulban.
 >
 > Munkaigény-jelölés: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
 
@@ -135,7 +137,7 @@ A próba: egy Worker + egy Room Durable Object (hibernáló WebSocket), két kli
 **Állapot:** a próba-build elkészült (`study/cf-room-spike/cg-probe/`, a leírás a README-ben), helyben ellenőrizve. A Worker már gyűjti az eredményeket (`/api/probe`, `/api/probes`). **Chrome-ban, Edge-ben (Windows) és androidos Chrome-ban mérve, átment:** a kapcsolat felépült, CSP-tiltás nem volt, az `Origin` `https://<játéknév>.game-files.crazygames.com` volt. Részletek: [mérési eredmények, 6. fejezet](./cloudflare-vs-firebase-test-results.md#6-crazygames-kompatibilitás-terv-63b). **A CG-alkalmazások piszkozattal nem tesztelhetők** (Androidon kipróbálva). A böngészős mérések alapján ott is a `game-files` origin várható; ezt élesítés előtt a CG-vel meg kell erősíttetni, addig az ismeretlen `Origin`-t csak logoljuk. Az EU–US késleltetést (A/3) egyelőre nem vizsgáljuk.
 1. Próba-build feltöltése a CG fejlesztői portálra (preview/QA), amely a Workerhez csatlakozik; a Worker logolja az `Origin` értékét.
 2. Teszt: Chrome, Edge, Android, majd iOS-alkalmazás (`capacitor://`, valódi eszköz vagy a CG segítsége).
-3. A [`docs/crazy-games/sdk/12-html5-common-fixes.md`](../docs/crazy-games/sdk/12-html5-common-fixes.md) és a sitelock-doc átnézése külső hívásokról és CSP-ről.
+3. A [`docs/crazy-games/sdk/12-html5-common-fixes.md`](../../docs/crazy-games/sdk/12-html5-common-fixes.md) és a sitelock-doc átnézése külső hívásokról és CSP-ről.
 4. Elfogadás: a WebSocket mindhárom környezetből felépül, az engedett `Origin`-ek listája kész, a hiányzó `Origin` kezelése eldöntve.
 
 **C) Működés és munkaigény (7. pont, és a 2. pont mérése)**

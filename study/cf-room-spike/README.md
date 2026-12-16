@@ -2,7 +2,7 @@
 
 > **2026-12-16: a telepített `tg-cf-room-spike` Worker törölve** (a Durable Object adataival együtt). A végleges backend a `turning-green` Worker (`game/server/`). A próba és a bot-játékok újra futtathatók egy friss `npm run deploy` után.
 
-A [Cloudflare-alternatíva terv](../../plans/crazygames-cloudflare-alternative.md) 6.3-as próbájának **első, primitív MVP-je**. Azt validálja, hogy a Firebase Realtime Database szobái helyett egy Worker és szobánként egy Durable Object (hibernáló WebSockettel, SQLite-tárral) elvégzi-e a feladatot.
+A [Cloudflare-alternatíva terv](../../plans/done/crazygames-cloudflare-alternative.md) 6.3-as próbájának **első, primitív MVP-je**. Azt validálja, hogy a Firebase Realtime Database szobái helyett egy Worker és szobánként egy Durable Object (hibernáló WebSockettel, SQLite-tárral) elvégzi-e a feladatot.
 
 A játék szimulációját még **nem** köti be (az a 6.3/C második lépése): a parancsok itt álparancsok (`build` egy véletlen mezőre), a „napló-hash” pedig a sorrendbe rakott napló FNV-hash-e.
 
@@ -110,7 +110,7 @@ Eredmény (2026-12-16):
 - Cloudflare: 240/240 napi hash egyezett, késő parancs nem volt, oda-vissza idő p50 27 ms, p95 33 ms.
 - Egy szobaóra a Cloudflare-en kb. 330 írt sort és 1 GB-s futásidőt jelent; a Firebase-en 4,4 MB letöltést.
 
-Részletek és költség-összevetés: [`plans/cloudflare-vs-firebase-test-results.md`](../../plans/cloudflare-vs-firebase-test-results.md).
+Részletek és költség-összevetés: [`plans/done/cloudflare-vs-firebase-test-results.md`](../../plans/done/cloudflare-vs-firebase-test-results.md).
 
 **Hosszú futásnál** a laptop legyen töltőn, és ne aludjon el. Egy korábbi futásnál a tápváltás újraindította a Wi-Fi-t. Azóta a botok újracsatlakoznak, és szükség esetén újraszinkronizálnak.
 
@@ -156,7 +156,7 @@ Esetek:
 - újracsatlakozó ciklus;
 - kapcsolatáradat.
 
-Az eredmény a `results/abuse-<label>.json` fájlba kerül. A védelem leírása és a mért hatás: [`plans/cloudflare-vs-firebase-test-results.md`, 7. fejezet](../../plans/cloudflare-vs-firebase-test-results.md#7-visszaélés-elleni-védelem-terv-63d).
+Az eredmény a `results/abuse-<label>.json` fájlba kerül. A védelem leírása és a mért hatás: [`plans/done/cloudflare-vs-firebase-test-results.md`, 7. fejezet](../../plans/done/cloudflare-vs-firebase-test-results.md#7-visszaélés-elleni-védelem-terv-63d).
 
 **Botfuttatás:** a Worker IP-címenként percenként 30 új kapcsolatot enged (`CONNECT_LIMIT`). A 8 × 8 botos méréshez ennél jóval több kell, ezért ilyenkor magasabb értékkel kell deployolni:
 

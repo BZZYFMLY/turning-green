@@ -8,9 +8,13 @@ import { T, money } from '../../ui/Ui.js';
 import { TECHS, DEF } from '../../config/buildings.js';
 import { describe, prereqText } from '../../ui/describe.js';
 import { S, nameOf, reasonText } from '../../strings.js';
+import { layoutTechTree } from './techTreeLayout.js';
+
+/** The layout depends only on the technology list: computed once. */
+let LAYOUT = null;
 
 const OX = 20000, OY = 20000;            // tree space, outside the main camera's view
-const NODE_W = 280, NODE_H = 50, COL_GAP = 120, ROW_GAP = 16, PAD = 40;
+const PAD = 40;
 const MIN_ZOOM = 0.45, MAX_ZOOM = 1.8;
 const DRAG_THRESHOLD = 6;
 const PREREQ_COLOR = 0xc79bff;      // what the selected technology needs
@@ -25,19 +29,16 @@ export function buildTechTree(ui, R, ctx) {
   ui.text(R.x, R.y, L.help, { size: 12, color: T.c.dim });
   ui.rect(view.x, view.y, view.w, view.h, T.navy, 0.6, { radius: 8 });
 
-  // ---- layout in tree space ----
-  const tiers = [0, 1, 2, 3, 4].map((t) => TECHS.filter((b) => b.tier === t));
-  const maxRows = Math.max(...tiers.map((c) => c.length));
-  const contentH = 40 + maxRows * (NODE_H + ROW_GAP);
-  const contentW = tiers.length * NODE_W + (tiers.length - 1) * COL_GAP;
+  // ---- layout in tree space (techTreeLayout.js: columns by prerequisites, lines routed between the cards) ----
+  LAYOUT ??= layoutTechTree(TECHS);
+  const contentH = LAYOUT.height, contentW = LAYOUT.width;
   const pos = {};
-  tiers.forEach((col, t) => {
-    const x = OX + t * (NODE_W + COL_GAP);
-    ui.text(x, OY, L.tier(t), { size: 14, bold: true, color: T.c.dim });
-    const colH = col.length * (NODE_H + ROW_GAP) - ROW_GAP;
-    const y0 = OY + 40 + (contentH - 40 - colH) / 2;
-    col.forEach((b, k) => { pos[b.slug] = { x, y: y0 + k * (NODE_H + ROW_GAP), w: NODE_W, h: NODE_H }; });
-  });
+  for (const [slug, n] of Object.entries(LAYOUT.nodes)) pos[slug] = { x: OX + n.x, y: OY + n.y, w: n.w, h: n.h };
+  // Column label: its tier, or the range of tiers in it ("2–4. SZINT").
+  for (const c of LAYOUT.columns) {
+    const t = c.tiers, label = t.length === 1 ? L.tier(t[0]) : L.tier(`${t[0]}–${t[t.length - 1]}`);
+    ui.text(OX + c.x, OY, label, { size: 14, bold: true, color: T.c.dim });
+  }
 
   // Relations of the selected technology (named prerequisites only; "any ..." conditions are in the details).
   const selected = memory.techSelected;
@@ -55,27 +56,22 @@ export function buildTechTree(ui, R, ctx) {
   // Prerequisite lines; the selected technology's own lines are drawn last, on top, in their colours.
   const lines = ui.graphics();
   const edges = [];
-  for (const b of TECHS) for (const p of b.prereq) if (pos[p]) edges.push({ p, b });
+  for (const e of LAYOUT.edges) edges.push({ p: e.p, b: DEF[e.b], points: e.points });
   const colorOf = ({ p, b }) => (b.slug === selected ? PREREQ_COLOR : p === selected ? DEPENDENT_COLOR : null);
   edges.sort((x, y) => Number(!!colorOf(x)) - Number(!!colorOf(y)));
   for (const edge of edges) {
-    const { p, b } = edge;
-    {
-      const a = pos[p], c = pos[b.slug];
-      const done = sim.isUnlocked(p);
-      const hi = colorOf(edge);
-      const color = hi ?? (done ? T.accent : T.line);
-      const alpha = hi ? 1 : (done ? 0.75 : 1) * (selected ? DIM : 1);
-      lines.lineStyle(hi ? 3 : 2, color, alpha);
-      const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = c.x, y2 = c.y + c.h / 2;
-      if (x2 > x1) {
-        const mx = x2 - COL_GAP / 2;
-        lines.beginPath(); lines.moveTo(x1, y1); lines.lineTo(mx, y1); lines.lineTo(mx, y2); lines.lineTo(x2, y2); lines.strokePath();
-        lines.fillStyle(color, alpha); lines.fillTriangle(x2, y2, x2 - 8, y2 - 5, x2 - 8, y2 + 5);
-      } else {
-        lines.lineBetween(a.x + a.w / 2, a.y + a.h, c.x + c.w / 2, c.y);
-      }
+    const done = sim.isUnlocked(edge.p);
+    const hi = colorOf(edge);
+    const color = hi ?? (done ? T.accent : T.line);
+    const alpha = hi ? 1 : (done ? 0.75 : 1) * (selected ? DIM : 1);
+    lines.lineStyle(hi ? 3 : 2, color, alpha);
+    // Piece by piece: a long stroked path with right angles loses pieces in Phaser 4.
+    for (let k = 1; k < edge.points.length; k++) {
+      const [ax, ay] = edge.points[k - 1], [bx, by] = edge.points[k];
+      lines.lineBetween(OX + ax, OY + ay, OX + bx, OY + by);
     }
+    const [x2, y2] = edge.points[edge.points.length - 1];
+    lines.fillStyle(color, alpha); lines.fillTriangle(OX + x2, OY + y2, OX + x2 - 8, OY + y2 - 5, OX + x2 - 8, OY + y2 + 5);
   }
 
   // ---- camera: pan and zoom ----
@@ -83,8 +79,9 @@ export function buildTechTree(ui, R, ctx) {
   cam.setName('techtree');
   const st = memory.tree ?? (memory.tree = {
     zoom: 1,
-    cx: OX - PAD + view.w / 2,                                   // left edge of the tree at the left of the view
-    cy: OY + Math.min(contentH / 2, view.h / 2 - PAD + 20),
+    // Opens on the middle of the left side: the left edge of the tree at the left of the view, vertically centred.
+    cx: OX - PAD + view.w / 2,
+    cy: OY + contentH / 2,
   });
   const clamp = () => {
     const halfW = view.w / 2 / st.zoom, halfH = view.h / 2 / st.zoom;

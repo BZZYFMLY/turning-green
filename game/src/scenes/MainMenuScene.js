@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
-import { buildSettings, settingsHeight } from '../ui/SettingsPanel.js';
+import { buildSettings, settingsHeight, settingsRowFor } from '../ui/SettingsPanel.js';
 import { S } from '../strings.js';
 import { randomSeed } from '../state/seed.js';
 import { settings } from '../state/settingsStore.js';
@@ -130,8 +130,9 @@ export class MainMenuScene extends Phaser.Scene {
 
   buildSettingsModal() {
     const ui = this.modalUi;
-    const m = ui.modal(620, settingsHeight() + 100, { title: S.settings });
+    const rowH = settingsRowFor(this.scale.height);
+    const m = ui.modal(620, settingsHeight(rowH) + 100, { title: S.settings });
     ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { this.settingsOpen = false; this.needsBuild = true; }, { style: 'plain', size: 18 });
-    buildSettings(ui, m.x + 28, m.y + 70, m.w - 56);
+    buildSettings(ui, m.x + 28, m.y + 70, m.w - 56, { rowH });
   }
 }

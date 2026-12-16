@@ -69,7 +69,7 @@ A játék **csak asztali számítógépen** működik, mobilra nincs optimalizá
 
 ## Minimális ablakméret
 
-- **Jóváhagyva:** a játékhoz legalább **1300 × 620 CSS-pixeles** böngészőablak kell. Ennél keskenyebb vagy alacsonyabb ablakban a mobil képernyőhöz hasonló tájékoztató takarja a játékot: `TURNIN' GREEN` cím, alatta `THIS GAME NEEDS A WINDOW AT LEAST 1300 PX WIDE AND 620 PX HIGH.` (magyarul `A JÁTÉKHOZ LEGALÁBB 1300 PX SZÉLES ÉS 620 PX MAGAS ABLAK KELL.`), és a jelenlegi méret.
+- **Jóváhagyva (2026-12-16, korábban 1300 × 620):** a játékhoz legalább **800 × 400 CSS-pixeles** böngészőablak kell. Így a CrazyGames legkisebb keretében is játszható (a QA eszközben 821 × 418), nem csak teljes képernyőn ([reszponzív felület](./ui_menu-sys.md#felületskála)). Ennél keskenyebb vagy alacsonyabb ablakban a mobil képernyőhöz hasonló tájékoztató takarja a játékot: `TURNIN' GREEN` cím, alatta `THIS GAME NEEDS A WINDOW AT LEAST 800 PX WIDE AND 400 PX HIGH.` (magyarul `A JÁTÉKHOZ LEGALÁBB 800 PX SZÉLES ÉS 400 PX MAGAS ABLAK KELL.`), és a jelenlegi méret.
 - **Jóváhagyva:** a tájékoztató a teljes képernyős nézetet javasolja (F11), és `FULL SCREEN` (`TELJES KÉPERNYŐ`) gombbal teljes képernyőre vált. Ha a böngésző nem tud teljes képernyőre váltani, vagy már az, a gomb nem látszik, és a szöveg az ablak kinagyítását vagy a böngésző kicsinyítését (Ctrl −) javasolja.
 - **Jóváhagyva:** a feltétel folyamatosan érvényes: ha játék közben lesz túl kicsi az ablak, a tájékoztató megjelenik, és a játék megáll; ha újra elég nagy, eltűnik, és a játék onnan folytatódik.
 - A mobil képernyő elsőbbséget élvez: mobil eszközön csak az jelenik meg.
@@ -80,6 +80,6 @@ A játék **csak asztali számítógépen** működik, mobilra nincs optimalizá
 1. A főmenü a fenti elrendezést és színeket mutatja; mentési kártyák és `CONTINUE` gomb nincs rajta.
 2. A `NEW GAME` (`PLAY`) melletti nyíl egérráhúzásra animál; a gomb az [új játék képernyőt](./new-game.md) nyitja.
 3. Mobil eszközön csak a tájékoztató képernyő jelenik meg angol szöveggel; a Phaser, a Three.js, a modellek és a hangok nem töltődnek le.
-4. Asztali gépen legalább 1300 × 620 pixeles ablakban a főmenü jelenik meg; kisebb ablakban a [minimális ablakméret](#minimális-ablakméret) tájékoztatója, teljes képernyő gombbal, és a játék áll, amíg az ablak kicsi.
+4. Asztali gépen legalább 800 × 400 pixeles ablakban a főmenü jelenik meg; kisebb ablakban a [minimális ablakméret](#minimális-ablakméret) tájékoztatója, teljes képernyő gombbal, és a játék áll, amíg az ablak kicsi.
 5. A `WIKI` gomb megnyitja az asset-wikit, onnan vissza lehet térni a főmenübe.
 6. A `TUTORIAL` gomb megnyitja az [útmutatót](./tutorial.md), onnan vissza lehet térni a főmenübe.

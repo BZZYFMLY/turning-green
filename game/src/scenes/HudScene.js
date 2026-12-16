@@ -6,7 +6,8 @@
 // screen edge for every building whose eye is on (BUILDINGS page) while it is off the screen.
 import Phaser from 'phaser';
 import * as THREE from 'three';
-import { Ui, T, money, num } from '../ui/Ui.js';
+import { Ui, T, money, num, clipText } from '../ui/Ui.js';
+import { readableSize } from '../ui/uiScale.js';
 import { S, nameOf, effectOf, categoryName, reasonText } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 import { listRates, perMin, fmtAmount } from '../ui/describe.js';
@@ -92,10 +93,12 @@ export class HudScene extends Phaser.Scene {
     ui.rect(0, 0, W, BAR_H, T.navy, 0.88);
     ui.blocker(0, 0, W, BAR_H);
     const H = S.hud;
+    // A narrow window (plans/responsive-ui-plan.md): narrower buttons, no [Tab] on DASHBOARD, no CAMERA field.
+    const narrow = W < 1200;
     const cells = [[H.money, 'money'], [H.energy, 'energy'], [H.co2(BALANCE.co2Lethal), 'co2'], [H.day, 'day'], [H.weather, 'weather'],
-      [H.storage, 'storage'], [H.camera, 'camera']];
-    const speeds = BALANCE.speeds, sw = 42;
-    const speedX = W - 244 - speeds.length * (sw + 4);
+      [H.storage, 'storage'], ...(narrow ? [] : [[H.camera, 'camera']])];
+    const speeds = BALANCE.speeds, sw = narrow ? 36 : 42, dashW = narrow ? 128 : 172;
+    const speedX = W - dashW - 72 - speeds.length * (sw + 4);
     // The weather field gets more room: its label carries the forecast ("WEATHER · rain in 2 d"); energy and CO2
     // values grow long in a long game ("+123.4 /min · 12345", "12.34% · 999+ days"), money and day stay short.
     const WEIGHTS = { money: 0.85, energy: 1.3, co2: 1.6, day: 0.6, weather: 1.8, storage: 1, camera: 0.85 };
@@ -104,6 +107,7 @@ export class HudScene extends Phaser.Scene {
     const cw = Math.min(180, (speedX - 24) / units);
     this.fields = {};
     this.labels = {};
+    this.weatherLabel = null;
     let x = 16;
     cells.forEach(([label, key]) => {
       const cellW = cw * weight(key);
@@ -111,7 +115,8 @@ export class HudScene extends Phaser.Scene {
       x += cellW;
       // Red flash behind the CO2 value from the warning level (spec/game-dilemma.md).
       if (key === 'co2') { this.co2Flash = ui.rect(cx - 8, 4, cellW - 10, BAR_H - 8, 0xff3030, 1, { radius: 6 }); this.co2Flash.setAlpha(0); }
-      this.labels[key] = ui.text(cx, 6, label, { size: 11, bold: true, color: T.c.dim });
+      this.labels[key] = clipText(ui.text(cx, 6, label, { size: 11, bold: true, color: T.c.dim }), cellW - 12);
+      this.labels[key].maxW = cellW - 12;
       // Seven fields: the font follows the field width so the values never run into each other.
       const fs = cw >= 150 ? 18 : cw >= 125 ? 15 : 13;
       const size = key === 'weather' ? Math.min(15, fs) : fs;
@@ -124,8 +129,8 @@ export class HudScene extends Phaser.Scene {
       { style: 'outline', size: 14, selected: this.sim.speed === v, fit: false }));
     this.shownSpeed = this.sim.speed;
     // Pause / play emblem instead of a text label.
-    this.pauseBtn = ui.iconButton(W - 236, 9, 34, this.sim.paused ? 'play' : 'pause', () => this.session.togglePause());
-    ui.button(W - 188, 9, 172, 34, `${S.dashboard} [Tab]`, () => this.session.toggleDashboard(), { style: 'filled', size: 14 });
+    this.pauseBtn = ui.iconButton(W - dashW - 64, 9, 34, this.sim.paused ? 'play' : 'pause', () => this.session.togglePause());
+    ui.button(W - dashW - 16, 9, dashW, 34, narrow ? S.dashboard : `${S.dashboard} [Tab]`, () => this.session.toggleDashboard(), { style: 'filled', size: 14 });
     this.pausedLabel = ui.text(W / 2, BAR_H + 12, '', { size: 16, bold: true, color: T.c.warn, origin: [0.5, 0] });
     this.debugText = this.debug ? ui.text(12, this.scale.height - 28, '', { size: 13, color: T.c.dim }) : null;
     this.last = {};
@@ -194,6 +199,7 @@ export class HudScene extends Phaser.Scene {
 
   set(key, value, color) {
     const f = this.fields[key];
+    if (!f) return;   // a field left out on a narrow window (CAMERA)
     if (this.last[key] !== value) { f.setText(value); this.last[key] = value; this.fit(f); }
     if (color && this.last[`${key}-c`] !== color) { f.setColor(color); this.last[`${key}-c`] = color; }
   }
@@ -204,8 +210,11 @@ export class HudScene extends Phaser.Scene {
     // Back to the full size when the value got short again.
     let size = cur < f.baseSize && f.width * (f.baseSize / cur) <= f.maxW ? f.baseSize : cur;
     if (size !== cur) f.setFontSize(size);
-    while (f.width > f.maxW && size > 9) f.setFontSize(--size);
+    const min = readableSize(9);
+    while (f.width > f.maxW && size > min) f.setFontSize(--size);
     f.fitSize = size;
+    // Still too wide at the readable minimum (a small window): cut with an ellipsis.
+    if (f.width > f.maxW) clipText(f, f.maxW);
   }
 
   update(time, delta) {
@@ -320,7 +329,7 @@ export class HudScene extends Phaser.Scene {
     const f = sim.forecast();
     const next = Number.isFinite(f.inDays) ? H.next(f.kind === 'rain' ? H.rainWord : f.kind === 'snow' ? H.snowWord : H.clearWord, f.inDays) : '';
     const label = `${H.weather}${next ? ` · ${next}` : ''}`;
-    if (this.labels.weather.text !== label) this.labels.weather.setText(label);
+    if (this.weatherLabel !== label) { this.weatherLabel = label; clipText(this.labels.weather, this.labels.weather.maxW, label); }
   }
 
   /** A tip when CO2 grows and no scrubber stands yet (spec/buildings-and-tech-tree.md#légszűrők). */
