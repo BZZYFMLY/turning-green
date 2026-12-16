@@ -240,7 +240,7 @@ const en = {
     carbonFee: 'Carbon fee', switchOff: 'SWITCH PRODUCTION OFF', switchOn: 'SWITCH PRODUCTION ON',
     switchOnNeed: (deficit, stored) => `NOT ENOUGH ENERGY: ${deficit}/min short, needs ${stored} stored`,
   },
-  dash: { keepsRunning: 'The game keeps running.\nTab or Esc closes.' },
+  dash: { keepsRunning: 'The game keeps running.\nTab or Esc closes.', exit: 'EXIT' },
   stats: {
     stockValue: 'STOCK VALUE', storage: (u, c) => `Storage: ${u} / ${c} units`,
     sellHeader: (b) => `SELL${b ? `  (vehicle bonus +${b}%)` : ''}`, preview: (n, m) => `sell ${n} → ${m}`,
@@ -677,7 +677,7 @@ const hu = {
     carbonFee: 'Szén-díj', switchOff: 'TERMELÉS KIKAPCSOLÁSA', switchOn: 'TERMELÉS BEKAPCSOLÁSA',
     switchOnNeed: (deficit, stored) => `KEVÉS ENERGIA: ${deficit}/perc hiányzik, ${stored} tárolt kell`,
   },
-  dash: { keepsRunning: 'A játék közben fut.\nTab vagy Esc: bezárás.' },
+  dash: { keepsRunning: 'A játék közben fut.\nTab vagy Esc: bezárás.', exit: 'KILÉPÉS' },
   stats: {
     stockValue: 'KÉSZLET ÉRTÉKE', storage: (u, c) => `Raktár: ${u} / ${c} egység`,
     sellHeader: (b) => `ELADÁS${b ? `  (járműbónusz +${b}%)` : ''}`, preview: (n, m) => `eladás: ${n} → ${m}`,
