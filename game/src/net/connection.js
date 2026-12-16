@@ -245,7 +245,7 @@ export async function signIn() {
     }
   } catch (e) {
     const code = String(e?.code ?? '');
-    console.warn('[auth] Google sign-in failed:', code || e);
+    console.warn('[auth] sign-in failed:', code || e);
     if (code === 'auth/unauthorized-domain') throw new AuthError('domain', code);
     throw new AuthError(code.includes('popup') || code.includes('cancelled') ? 'popup' : 'failed', code);
   }
