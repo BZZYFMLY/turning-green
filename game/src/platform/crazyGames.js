@@ -126,3 +126,65 @@ export function midgameAd(game) {
     } catch { finish(); }
   });
 }
+
+// ---- multiplayer (docs/crazy-games/sdk/04-game.md "Room data", "Invite link", "Instant multiplayer", "Room join
+// listener"; docs/crazy-games/requirements/06-multiplayer.md). The invite parameter is the room code: `room`. ----
+
+/** The invite parameter that carries the room code (the same name as the web build's ?room= link). */
+const ROOM_PARAM = 'room';
+/** The room last reported, so a repeated report with the same values is not sent again. */
+let reported = '';
+
+/**
+ * Tells CrazyGames which room the player is in and whether friends may join it (the lobby, while it has a free
+ * seat). CrazyGames then shows its Join / Invite buttons and notifications.
+ * @param {string} code the room code (unique in the game) @param {boolean} joinable
+ */
+export function reportRoom(code, joinable) {
+  const key = `${code}:${joinable}`;
+  if (!sdk?.game?.updateRoom || key === reported) return;
+  reported = key;
+  try {
+    sdk.game.updateRoom(joinable
+      ? { roomId: code, isJoinable: true, inviteParams: { [ROOM_PARAM]: code } }
+      : { roomId: code, isJoinable: false });
+  } catch { /* the SDK's own problem */ }
+}
+
+/** The player left the room (back to the menus). */
+export function reportLeftRoom() {
+  if (!sdk?.game || !reported) return;
+  reported = '';
+  try { sdk.game.leftRoom?.(); } catch { /* the SDK's own problem */ }
+}
+
+/** The CrazyGames invite link of a room (it opens the game on CrazyGames and joins the room), or null outside it. @param {string} code */
+export function crazyInviteLink(code) {
+  try { return sdk?.game?.inviteLink?.({ [ROOM_PARAM]: code }) ?? null; } catch { return null; }
+}
+
+/** The room code the game was started with from a CrazyGames invite (link, notification, friends list), or null. */
+export function invitedRoom() {
+  try { return sdk?.game?.getInviteParam?.(ROOM_PARAM) ?? sdk?.game?.inviteParams?.[ROOM_PARAM] ?? null; } catch { return null; }
+}
+
+/** CrazyGames started the game for multiplayer (e.g. its multiplayer page): straight into a new private room. */
+export function instantMultiplayer() {
+  return !!sdk?.game?.isInstantMultiplayer;
+}
+
+/**
+ * Calls back with the room code when the player, already in the game, joins a friend's room from the CrazyGames UI.
+ * @param {(code: string) => void} onJoin @returns {() => void} removes the listener
+ */
+export function onCrazyJoinRoom(onJoin) {
+  if (!sdk?.game?.addJoinRoomListener) return () => {};
+  const listener = (/** @type {any} */ params) => { const code = params?.[ROOM_PARAM]; if (typeof code === 'string') onJoin(code); };
+  try { sdk.game.addJoinRoomListener(listener); } catch { return () => {}; }
+  return () => { try { sdk.game.removeJoinRoomListener(listener); } catch { /* gone */ } };
+}
+
+/** CrazyGames' game settings turned the chat off (docs/crazy-games/requirements/06-multiplayer.md#chat). */
+export function chatDisabled() {
+  return !!sdk?.game?.settings?.disableChat;
+}

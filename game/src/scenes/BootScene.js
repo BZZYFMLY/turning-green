@@ -10,17 +10,18 @@ import { MUSIC_TRACKS } from '../config/music.js';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
 import { S } from '../strings.js';
-import { takeLinkedRoom } from '../net/roomLink.js';
+import { takeLinkedRoom, parseCode } from '../net/roomLink.js';
 import { firebaseConfigured } from '../net/config.js';
 
 const ICONS = import.meta.glob('../../../assets/icons/*.png', { query: '?url', import: 'default', eager: true });
 
-import { setLoading } from '../platform/crazyGames.js';
+import { setLoading, invitedRoom, instantMultiplayer } from '../platform/crazyGames.js';
 export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
 
   preload() {
-    this.linkedRoom = takeLinkedRoom();
+    // A room link (?room=), or on CrazyGames its invite (link, notification, friends list).
+    this.linkedRoom = takeLinkedRoom() ?? parseCode(invitedRoom() ?? '');
     for (const [key, url] of Object.entries(AUDIO_FILES)) this.load.audio(key, url);
     // Without Web Audio the music cannot be decoded later, so the boot loader takes it too.
     if (typeof this.sound.decodeAudio !== 'function') for (const t of MUSIC_TRACKS) this.load.audio(musicKey(t.id), t.url);
@@ -54,7 +55,12 @@ export class BootScene extends Phaser.Scene {
     services.audio = new AudioController(this.sound);
     services.audio.startMusic();   // fetched in the background; plays in the main menu and in the game (spec/sfx.md)
     setLoading(false);
+    // Straight to the multiplayer tab: the invite window (friends' invites, CrazyGames joins) runs from here on, as it
+    // does from the main menu.
+    if ((this.linkedRoom || instantMultiplayer()) && firebaseConfigured() && !this.scene.isActive('Invite')) this.scene.launch('Invite');
     if (this.linkedRoom && firebaseConfigured()) this.scene.start('NewGame', { tab: 'multi', joinCode: this.linkedRoom });
+    // CrazyGames started it for multiplayer: straight into a new private room (docs/crazy-games/requirements/06-multiplayer.md).
+    else if (instantMultiplayer() && firebaseConfigured()) this.scene.start('NewGame', { tab: 'multi', instant: true });
     else this.scene.start('MainMenu');
   }
 }

@@ -161,6 +161,16 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
   - Saját szerver nincs, ezért a törlést egy böngésző végzi: aki utolsóként lép ki a gombbal, vagy ha az utolsó csak bezárta a lapját, a következő, aki megnyitja a `TÖBBJÁTÉKOS` fület vagy szobát hoz létre. Üres szobát a szabályok szerint bárki törölhet, nem üreset senki (a lobbyt a létrehozója igen).
   - Egy törölt játékba nem lehet visszatérni (a törlés a félbehagyott játékot is viszi). Amíg a szoba megvan, a játékosa visszatérhet ([visszatérés](#visszatérés-egy-futó-játékba)); a takarítás azt a szobát nem törli, amelyre a böngészőlap visszatérhet.
 
+### CrazyGames: szoba, meghívás, azonnali játék (jóváhagyva, 2026-12-16)
+
+Csak a CrazyGames-csomagban (docs/crazy-games/requirements/06-multiplayer.md); a Firebase- és a Cloudflare-változat webes buildjében ezek nem futnak, ott a `?room=KÓD` link marad.
+- **Szobaállapot:** a lobbyban a játék jelenti a CG-nek a szobát (`roomId` = szobakód) és azt, hogy csatlakozható-e (amíg van szabad hely); a meghívási paraméter a szobakód (`room`). A futó játék nem csatlakozható. Kilépéskor a játék jelzi, hogy a játékos elhagyta a szobát.
+- **Meghívólink:** a lobby `LINK MÁSOLÁSA` gombja és az e-mailes meghívó a CG meghívólinkjét adja.
+- **Indítás meghívóból:** ha a CG meghívóval indítja a játékot, a játék a többjátékos fülre ugrik, és a belépés után a szobába lép.
+- **Azonnali többjátékos mód:** ha a CG így indítja (`isInstantMultiplayer`), a játék a belépés után egy új, privát szobát nyit alapbeállításokkal; a játékos azonnal meghívható.
+- **Csatlakozás a CG felületéről játék közben:** a menükből a játék azonnal átlép a barát szobájába. Futó játékból vagy a saját lobbyjából előbb rákérdez (a meghívóablak, ugyanazokkal a figyelmeztetésekkel, mint egy barát meghívójánál).
+- **Chat:** ha a CG beállításai kikapcsolják (`disableChat`), a szobachat nem tölt be üzenetet, nem küld, csak kiírja, hogy ki van kapcsolva.
+
 ### Visszatérés egy futó játékba
 
 - **Megvalósítva (2026-12-11):** a játékos fiókja megjegyzi a futó játéka szobakódját (`private/{uid}/game`; 2026-12-11-től nem a nyilvános profilban, mert abból bárki megtudhatta volna, melyik játékban van valaki: csak a játékos maga olvashatja), így bármelyik böngészőből és gépről vissza lehet térni ugyanazzal a Google-fiókkal. Az oldal újratöltése, a kapcsolat megszakadása vagy egy másik gépen való belépés után az `ÚJ JÁTÉK` → `TÖBBJÁTÉKOS` fülön a nyilvános szobák felett sáv jelenik meg: `A(Z) KÓD JÁTÉKOD MÉG FUT` és `VISSZATÉRÉS A JÁTÉKBA`. Ugyanez a szobakóddal is működik.

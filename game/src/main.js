@@ -23,7 +23,7 @@ import { PauseScene } from './scenes/PauseScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
 import { MatchEndScene } from './scenes/MatchEndScene.js';
 import { InviteScene } from './scenes/InviteScene.js';
-import { loadCrazyGames, followMuteSetting, setLoading } from './platform/crazyGames.js';
+import { loadCrazyGames, followMuteSetting, setLoading, onCrazyJoinRoom } from './platform/crazyGames.js';
 
 // The CrazyGames package: the SDK first, its data module keeps the settings and saves (platform/crazyGames.js).
 await loadCrazyGames();
@@ -46,6 +46,14 @@ const game = new Phaser.Game({
 });
 
 followMuteSetting(game);
+// CrazyGames: the player, already in the game, chose a friend's room in the CrazyGames UI (no page reload). While the
+// game still loads, the boot scene takes it as its linked room; later the invite window handles it (it runs from the
+// main menu or the boot's jump to the multiplayer tab on; without multiplayer the join is ignored).
+onCrazyJoinRoom((code) => {
+  const mgr = game.scene;
+  if (mgr.isActive('Boot')) /** @type {any} */ (mgr.getScene('Boot')).linkedRoom = code.toUpperCase();
+  else if (mgr.isActive('Invite')) /** @type {any} */ (mgr.getScene('Invite')).crazyJoin(code);
+});
 
 // The UI scale (ui/uiScale.js): Phaser's RESIZE mode sizes the game to its parent, so the parent is reported in
 // logical pixels (CSS size / s). Same checks as Phaser's own getParentBounds: a change in size or scale, or a moved
