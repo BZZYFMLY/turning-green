@@ -6,13 +6,13 @@
 // "Signing in" on CrazyGames opens its own sign-in prompt; elsewhere it makes (or brings back) the guest identity.
 // The player chooses a name#tag in the profile screen in both cases, as on Firebase.
 import { getDatabase } from './database.js';
+import { loadCrazyGames } from '../../platform/crazyGames.js';
 
 /** The page's database connection signs in with the player's token. @param {string | null} t */
 const setToken = (t) => getDatabase().setToken(t);
 
 const GUEST_KEY = 'tg-guest-token';
 const SIGNED_OUT_KEY = 'tg-signed-out';
-const CG_SDK = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 const CG_REFRESH_MS = 30 * 60_000; // the CrazyGames token lives about an hour
 
 /** @typedef {{ uid: string, isAnonymous: boolean, providerData: { providerId: string }[], provider: 'guest' | 'crazygames', getIdToken: () => Promise<string>, getIdTokenResult: () => Promise<{ claims: Record<string, any> }> }} User */
@@ -60,29 +60,10 @@ function become(user, token) {
 
 // ---------- CrazyGames ----------
 
-/** @type {Promise<any> | null} */
-let cgLoading = null;
-
-/** The CrazyGames SDK when the game runs on CrazyGames (its environment 'crazygames'), else null. */
-function crazyGames() {
-  if (typeof window === 'undefined' || window.self === window.top) return Promise.resolve(null);
-  cgLoading ??= new Promise((resolve) => {
-    const done = async () => {
-      const sdk = /** @type {any} */ (window).CrazyGames?.SDK;
-      if (!sdk) return resolve(null);
-      try {
-        await sdk.init();
-        resolve(sdk.environment === 'crazygames' ? sdk : null);
-      } catch { resolve(null); }
-    };
-    if (/** @type {any} */ (window).CrazyGames?.SDK) { done(); return; }
-    const s = document.createElement('script');
-    s.src = CG_SDK;
-    s.onload = done;
-    s.onerror = () => resolve(null);
-    document.head.appendChild(s);
-  });
-  return cgLoading;
+/** The CrazyGames SDK when the game runs on CrazyGames (the CrazyGames package, environment 'crazygames'), else null. */
+async function crazyGames() {
+  const sdk = await loadCrazyGames();
+  return sdk?.environment === 'crazygames' ? sdk : null;
 }
 
 /** The CrazyGames account's token and uid, or null if the player is not signed in there. @param {any} sdk */

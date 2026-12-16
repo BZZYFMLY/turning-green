@@ -16,12 +16,17 @@ export default defineConfig(({ mode, command }) => {
   const crazyGames = mode === 'crazygames';
   // The deployed Cloudflare Worker is a backend only; the local dev server serves the game too (cloudflare.config.ts).
   if (mode === 'cloudflare' && command === 'serve') process.env.CF_SERVE_GAME = '1';
-  if (crazyGames && !/^https:\/\//.test(process.env.VITE_CF_SERVER ?? '')) {
+  // https, or a local server for testing the package against `npm run dev:cf`.
+  if (crazyGames && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(process.env.VITE_CF_SERVER ?? '')) {
     throw new Error('The CrazyGames build needs VITE_CF_SERVER: the https URL of the deployed Cloudflare Worker.');
   }
   return {
   base: './',
-  define: { 'import.meta.env.VITE_NET_BACKEND': JSON.stringify(mode === 'cloudflare' || crazyGames ? 'cloudflare' : 'firebase') },
+  define: {
+    'import.meta.env.VITE_NET_BACKEND': JSON.stringify(mode === 'cloudflare' || crazyGames ? 'cloudflare' : 'firebase'),
+    // The CrazyGames SDK (src/platform/crazyGames.js) is used only in the CrazyGames package.
+    'import.meta.env.VITE_PLATFORM': JSON.stringify(crazyGames ? 'crazygames' : 'web'),
+  },
   server: { fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] } },
   // The GLBs in dist/ are meshopt-compressed copies; the sources in assets/models/ stay as authored.
   plugins: [compressGlbPlugin(), watchSharedAssets(), ...(mode === 'cloudflare' ? [cloudflare()] : [])],

@@ -38,8 +38,15 @@
 >   - `npm run nettest:cf` a helyi Cloudflare-szerveren;
 >   - `npm run nettest` és `npm run rulestest` a Firebase-emulátoron;
 >   - `typecheck`.
+> - **CrazyGames SDK a CG-csomagban** (`game/src/platform/crazyGames.js`, csak `--mode crazygames`):
+>   - a mentések és a beállítások a **CG Data modulban** vannak (1 MB összesen; tele vagy kikapcsolva a mentés „nem sikerült”-ként jelenik meg);
+>   - `gameplayStart`/`gameplayStop` a játékképernyőn (a szünetmenü alatt áll), `loadingStart`/`loadingStop` a betöltés körül;
+>   - a CG `muteAudio` beállítása felülírja a játék hangerejét;
+>   - **midgame-reklám csak a játék végén** (game over, meccs vége); a képernyő addig nem fogad bevitelt, a hang a reklám alatt néma. Rewarded reklám nincs.
+>   - Helyben kipróbálva (Chrome, SDK `local` környezet): vendég automatikus belépés, Data modul írás-olvasás.
+>   - Beküldéskor a CG portálon a **Progress Save** kapcsolót a Data modulra kell állítani, különben a Data modul hibát dob.
 > - Hátravan:
->   - CG Data mentés és CG-reklámok;
+>   - a CG-csomag kipróbálása a CG Preview-ban (reklám, CG-fiók belépés valódi tokennel);
 >   - a felhőmentés, a barátok és a meghívók viselkedése CG-n (ma a vendégeknek is működnek, ugyanazokkal a szabályokkal);
 >   - a `cloudflare` és `firebase` GitHub Environment titkai;
 >   - kötelező ellenőrzések az ágvédelemben.
