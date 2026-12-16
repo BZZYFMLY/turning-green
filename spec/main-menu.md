@@ -36,7 +36,8 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 
 | Gomb | Stílus | Működés |
 |---|---|---|
-| `NEW GAME`, **(javaslat)** új felirata `PLAY` (`JÁTÉK`) | Kitöltött, a cím színével; mellette kis nyíl, amely egérráhúzásra animál | **Jóváhagyva (2026-12-08):** az [új játék képernyőt](./new-game.md) nyitja: seed, egyjátékos / többjátékos mód, Google-belépés, mentések és `FOLYTATÁS`. Mentési helyet csak az első mentéskor kell választani |
+| `QUICK PLAY` (`GYORS JÁTÉK`), **jóváhagyva (2026-12-16)** | Kitöltött, a cím színével; mellette kis nyíl, amely egérráhúzásra animál. A gombok közül a legfelső | Azonnal egyjátékos játékot indít véletlen seeddel, az új játék képernyő nélkül. Mentési helyet az első mentéskor kell választani |
+| `NEW GAME`, **(javaslat)** új felirata `PLAY` (`JÁTÉK`) | **2026-12-16-tól** keretes (outline), a `QUICK PLAY` alatt | **Jóváhagyva (2026-12-08):** az [új játék képernyőt](./new-game.md) nyitja: seed, egyjátékos / többjátékos mód, Google-belépés, mentések és `FOLYTATÁS`. Mentési helyet csak az első mentéskor kell választani |
 | `SETTINGS` | Nincs kerete és kitöltése; a szöveg bal oldalán ikon | Megnyitja a beállításokat |
 | `TUTORIAL` | Mint a `SETTINGS`: keret és kitöltés nélkül, `?` ikonnal, a `SETTINGS` és a `WIKI` között (jóváhagyva, 2026-12-06) | Megnyitja a [szöveges útmutatót](./tutorial.md) |
 | `WIKI` | Mint a `SETTINGS`: keret és kitöltés nélkül, ikonnal; **(javaslat)** a `TUTORIAL` jobb oldalán | Megnyitja az [asset-wikit](./Wiki_page.md) (jóváhagyva) |
