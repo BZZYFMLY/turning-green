@@ -1,6 +1,13 @@
 # Terv: reszponzív felület (HUD, dashboard, menük)
 
-> **Állapot:** javaslat, 2026-12-12, nincs jóváhagyva.
+> **Állapot:** jóváhagyva és folyamatban, 2026-12-16. **Döntések (2026-12-16):**
+> - **Első lépés:** a felület refaktora. A cél, hogy a játék a Full HD képernyőn adódó CrazyGames-keretben (919×474), sőt **900×450 CSS px-en** is élvezhető legyen, ne csak teljes képernyőn. A mobilos játék a **második lépés**, külön tervvel.
+> - **Megközelítés: globális UI-skála** (`game/src/ui/uiScale.js`) a 3.1 elemenkénti tokenjei helyett. A Phaser logikai mérete `ablak / s`, és a vászon a valódi méretre nyúlik (`hidpi.js`), így a jelenetek kódja változatlan marad.
+>   - A skála: `s = clamp(min(w / 1400, h / 720), 0,8, 1,2)`. 900×450-en s = 0,8 (logikai 1125×563), 1366×768-on kb. 1, Full HD-n 1,2.
+>   - Minden képernyőnek **1125×563 logikai px**-en kell elférnie. Ez a 3.3 kompakt elrendezéseinek a célmérete.
+>   - A 14 px-es logikai szöveg 0,8-as skálán 11,2 CSS px. A 14 px alatti logikai betűméretek ezért fokozatosan 14-re nőnek.
+> - **Mérethatár:** 900×450 (3.4; korábban 1300×620).
+> - **Ellenőrzés:** `game/dev/frame.html?w=900&h=450` (csak fejlesztéshez). Pontos méretű iframe-ben tölti be a játékot, mint a CrazyGames.
 >
 > **Sorrend: ezt a tervet KELL ELŐSZÖR végrehajtani, a [CrazyGames-terv](./crazygames-multiplayer-plan.md) előtt.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen. Amíg a felület nem reszponzív, a CG-terv egyik fázisa sem adható be. A CG-terv csak akkor kezdődhet, ha ennek a tervnek az elfogadási feltételei (7.) teljesülnek.
 >

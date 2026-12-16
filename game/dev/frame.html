@@ -1,0 +1,29 @@
+<!doctype html>
+<!--
+  Dev only (not in the build): the game in an iframe of an exact size, as CrazyGames embeds it
+  (plans/responsive-ui-plan.md). http://localhost:5173/dev/frame.html?w=900&h=450
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Turnin' Green in a frame</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #202020; color: #ccc; font: 13px sans-serif; }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+    iframe { border: 0; background: #000; }
+  </style>
+</head>
+<body>
+  <div id="size"></div>
+  <iframe id="game" allow="autoplay; fullscreen"></iframe>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const w = Number(q.get('w')) || 900, h = Number(q.get('h')) || 450;
+    const frame = document.getElementById('game');
+    frame.width = w;
+    frame.height = h;
+    frame.src = q.get('src') || '/';
+    document.getElementById('size').textContent = `${w} × ${h} CSS px`;
+  </script>
+</body>
+</html>
