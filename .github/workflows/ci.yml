@@ -1,0 +1,123 @@
+name: Tests (both backends)
+
+# Every change is tested against both multiplayer backends (plans/dual-deploy-plan.md, 4.):
+#   check               rules, determinism, types, and the three builds (Firebase for Pages, Cloudflare, CrazyGames)
+#   nettest-firebase    the multiplayer and rules tests against the Firebase emulators
+#   nettest-cloudflare  the same multiplayer tests against the Cloudflare server (workerd, locally)
+# Pull requests into develop and main must pass all three (branch protection). The deploy workflows of develop and
+# main run this file first (workflow_call), so a push there is not tested twice.
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+      - develop
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - name: Install game dependencies
+        working-directory: game
+        run: npm ci
+      - name: Check game rules
+        working-directory: game
+        run: npm run simulate
+      # Multiplayer command log: the simulation must replay bit for bit (plans/multiplayer-plan-firebase-only.md).
+      - name: Check determinism
+        working-directory: game
+        run: npm run determinism
+      - name: Type check
+        working-directory: game
+        run: npm run typecheck
+      - name: Build (Firebase, GitHub Pages)
+        working-directory: game
+        run: npm run build
+      - name: Build (Cloudflare)
+        working-directory: game
+        run: npx cf build --mode cloudflare
+      - name: Build (CrazyGames package)
+        working-directory: game
+        env:
+          VITE_CF_SERVER: https://turning-green.example.workers.dev
+        run: npm run build:cg
+
+  nettest-firebase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      # The Realtime Database emulator needs Java 11+.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install game dependencies
+        working-directory: game
+        run: npm ci
+      - name: Start the Firebase emulators
+        working-directory: game
+        run: |
+          npm run emulators > emulators.log 2>&1 &
+          for i in $(seq 1 90); do
+            if grep -q "All emulators ready" emulators.log; then exit 0; fi
+            sleep 2
+          done
+          cat emulators.log
+          exit 1
+      - name: Multiplayer test (Firebase)
+        working-directory: game
+        run: npm run nettest
+      - name: Database rules test
+        working-directory: game
+        run: npm run rulestest
+
+  nettest-cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - name: Install game dependencies
+        working-directory: game
+        run: npm ci
+      # The Worker and the World Durable Object run in workerd next to Vite, as in `npm run dev:cf`.
+      # The guest-token key here is a throwaway one for this run only.
+      - name: Start the Cloudflare server
+        working-directory: game
+        run: |
+          echo "AUTH_SECRET=ci-$(openssl rand -hex 16)" > .dev.vars
+          npx vite --mode cloudflare --port 5173 --strictPort > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf -X POST http://localhost:5173/api/guest > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat server.log
+          exit 1
+      - name: Multiplayer test (Cloudflare)
+        working-directory: game
+        env:
+          CF_SERVER: http://localhost:5173
+        run: npm run nettest:cf

@@ -2,6 +2,7 @@
 // so a screen can be rebuilt on resize (clear() + build again) without leaking objects.
 import Phaser from 'phaser';
 import { uiResolution } from './hidpi.js';
+import { readableSize } from './uiScale.js';
 
 export const T = {
   navy: 0x0b1d33,
@@ -14,9 +15,26 @@ export const T = {
   good: 0x7cf29c,
   bad: 0xff6b6b,
   warn: 0xffc857,
+  /**
+   * Font size steps (plans/responsive-ui-plan.md 3.1, 7.4): every text in the scenes uses one of these, in logical
+   * pixels. On a small window readableSize() raises the small ones so that none is under 11 CSS px.
+   */
+  f: { xs: 11, s: 12, sm: 13, m: 14, ml: 15, l: 16, lg: 18, xl: 20, xxl: 22, h2: 28, h1: 36, display: 40, hero: 44 },
   c: { text: '#e8f1fb', dim: '#8fa9c7', accent: '#8fd3ff', good: '#7cf29c', bad: '#ff6b6b', warn: '#ffc857', dark: '#0b1d33' },
   font: '"Segoe UI", Roboto, Arial, sans-serif',
 };
+
+/**
+ * Cuts a text object's text to maxW with an ellipsis, for labels that cannot shrink any more (the readable minimum,
+ * ui/uiScale.js). @param {Phaser.GameObjects.Text} t @param {number} maxW @param {string} [full] the uncut text
+ */
+export function clipText(t, maxW, full = t.text) {
+  if (t.text !== full) t.setText(full);
+  if (t.width <= maxW) return t;
+  let n = full.length;
+  while (n > 1 && t.width > maxW) t.setText(`${full.slice(0, --n).trimEnd()}…`);
+  return t;
+}
 
 export const money = (v) => `$${Math.floor(v).toLocaleString('en-US')}`;
 export const num = (v, digits = 0) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : v.toFixed(digits));
@@ -36,7 +54,8 @@ export class Ui {
     this.objects = [];
   }
 
-  text(x, y, str, { size = 16, color = T.c.text, bold = false, align = 'left', wrap = 0, origin = [0, 0], lineSpacing = 0 } = {}) {
+  text(x, y, str, { size = T.f.l, color = T.c.text, bold = false, align = 'left', wrap = 0, origin = [0, 0], lineSpacing = 0 } = {}) {
+    size = readableSize(size);   // never below 11 CSS px on the page (ui/uiScale.js)
     const t = this.scene.add.text(Math.round(x), Math.round(y), str, {
       fontFamily: T.font, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', align, lineSpacing,
       wordWrap: wrap ? { width: wrap } : undefined,
@@ -83,7 +102,7 @@ export class Ui {
    * @param {'filled'|'outline'|'plain'|'danger'} style
    * @returns {{ setLabel: (s: string) => void, setEnabled: (b: boolean) => void, zone: Phaser.GameObjects.Zone, label: Phaser.GameObjects.Text }}
    */
-  button(x, y, w, h, label, onClick, { style = 'outline', size = 16, enabled = true, selected = false, icon = null, fit = true } = {}) {
+  button(x, y, w, h, label, onClick, { style = 'outline', size = T.f.l, enabled = true, selected = false, icon = null, fit = true } = {}) {
     const g = this.graphics();
     const tx = Math.round(x + w / 2 + (icon ? 12 : 0));
     const ty = Math.round(y + h / 2);
@@ -197,13 +216,14 @@ export class Ui {
   }
 
   /** A row of fixed choices (e.g. OFF / LOW / MEDIUM). */
-  choice(x, y, w, options, value, onChange, { h = 30, size = 13 } = {}) {
+  choice(x, y, w, options, value, onChange, { h = 30, size = T.f.sm } = {}) {
     const gap = 4;
     const bw = (w - gap * (options.length - 1)) / options.length;
     // Equal widths; the font shrinks (down to 9 px) until the longest label fits, instead of buttons overlapping.
     const probe = this.scene.add.text(0, 0, options.reduce((a, b) => (b.length > a.length ? b : a), ''), { fontFamily: T.font, fontSize: `${size}px`, fontStyle: 'bold' });
     let fs = size;
-    while (fs > 9 && probe.width * (fs / size) > bw - 10) fs--;
+    const min = readableSize(T.f.xs);
+    while (fs > min && probe.width * (fs / size) > bw - 10) fs--;
     probe.destroy();
     const buttons = options.map((opt, i) => this.button(Math.round(x + i * (bw + gap)), y, bw, h, opt, () => {
       buttons.forEach((b, k) => b.setSelected(k === i));
@@ -223,7 +243,7 @@ export class Ui {
     this.blocker(0, 0, W, H);
     const x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
     this.rect(x, y, w, h, T.panel, 0.98, { stroke: 2, strokeColor: T.line, radius: 10 });
-    if (title) this.text(x + 24, y + 18, title, { size: 22, bold: true, color: T.c.accent });
+    if (title) this.text(x + 24, y + 18, title, { size: T.f.xxl, bold: true, color: T.c.accent });
     return { x, y, w, h };
   }
 }

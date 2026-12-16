@@ -69,7 +69,8 @@ export class DashboardScene extends Phaser.Scene {
   build() {
     const ui = this.ui;
     ui.clear();
-    const r = this.rect, navW = 200;
+    // A narrower navigation on a small window (plans/responsive-ui-plan.md).
+    const r = this.rect, navW = r.w < 1200 ? 172 : 200;
     ui.blocker(0, 52, this.scale.width, this.scale.height - 52);
     ui.rect(r.x, r.y, r.w, r.h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 10 });
     ui.rect(r.x, r.y, navW, r.h, T.navy, 0.9, { radius: 10 });
@@ -78,12 +79,15 @@ export class DashboardScene extends Phaser.Scene {
     const step = Math.max(40, Math.min(56, Math.floor((r.h - 120) / pages.length)));
     pages.forEach((p, k) => {
       ui.button(r.x + 14, r.y + 18 + k * step, navW - 28, Math.min(44, step - 6), p.label(), () => { this.memory.page = p.key; this.needsBuild = true; },
-        { style: 'outline', size: 15, selected: this.memory.page === p.key });
+        { style: 'outline', size: T.f.ml, selected: this.memory.page === p.key });
     });
-    ui.text(r.x + 16, r.y + r.h - 84, S.dash.keepsRunning, { size: 12, color: T.c.dim });
+    ui.text(r.x + 16, r.y + r.h - 84, S.dash.keepsRunning, { size: T.f.s, color: T.c.dim });
     const session = this.session;
     this.pauseBtn = ui.iconButton(r.x + 14, r.y + r.h - 44, 34, session.sim.paused ? 'play' : 'pause', () => session.togglePause());
-    ui.button(r.x + r.w - 48, r.y + 10, 36, 36, 'X', () => session.toggleDashboard(false), { style: 'plain', size: 20 });
+    // EXIT opens the pause menu (save, quit to the main menu), as Esc does: in a full-screen iframe (CrazyGames) Esc
+    // leaves full screen instead of reaching the game (spec/dashboard.md).
+    ui.button(r.x + 14 + 34 + 10, r.y + r.h - 44, navW - 28 - 44, 34, S.dash.exit, () => session.openPause(), { style: 'outline', size: T.f.m });
+    ui.button(r.x + r.w - 48, r.y + 10, 36, 36, 'X', () => session.toggleDashboard(false), { style: 'plain', size: T.f.xl });
     this.pageRect = { x: r.x + navW + 20, y: r.y + 16, w: r.w - navW - 76, h: r.h - 32 };
     this.buildPage();
   }

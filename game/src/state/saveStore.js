@@ -1,8 +1,10 @@
 // @ts-check
-// Three save slots in localStorage (spec/main-menu.md#mentés-tárolása-és-fiók).
+// Three save slots in localStorage (spec/main-menu.md#mentés-tárolása-és-fiók); in the CrazyGames package in its data
+// module (platform/crazyGames.js storage(): synced to the player's CrazyGames account, at most 1 MB in all).
 // Keys carry a project prefix because localStorage is shared by every *.github.io project.
 import { migrateState } from '../sim/simulation.js';
 import { BALANCE } from '../config/balance.js';
+import { storage } from '../platform/crazyGames.js';
 
 export const SLOTS = [1, 2, 3];
 const key = (slot) => `turning-green:save:${slot}`;
@@ -15,7 +17,7 @@ export function slotInfo(slot) {
 
 function readRaw(slot) {
   try {
-    const raw = localStorage.getItem(key(slot));
+    const raw = storage().getItem(key(slot));
     return raw ? JSON.parse(raw) : null;
   } catch { return null; }
 }
@@ -27,9 +29,9 @@ export function loadSlot(slot) {
 
 /** @returns {boolean} false if the browser refused to store it */
 export function saveSlot(slot, state) {
-  try { localStorage.setItem(key(slot), JSON.stringify(state)); return true; } catch { return false; }
+  try { storage().setItem(key(slot), JSON.stringify(state)); return true; } catch { return false; }
 }
 
 export function removeSlot(slot) {
-  try { localStorage.removeItem(key(slot)); } catch { /* ignore */ }
+  try { storage().removeItem(key(slot)); } catch { /* ignore */ }
 }

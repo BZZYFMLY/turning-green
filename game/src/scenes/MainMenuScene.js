@@ -3,8 +3,9 @@
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
-import { buildSettings, settingsHeight } from '../ui/SettingsPanel.js';
+import { buildSettings, settingsHeight, settingsRowFor } from '../ui/SettingsPanel.js';
 import { S } from '../strings.js';
+import { randomSeed } from '../state/seed.js';
 import { settings } from '../state/settingsStore.js';
 import { firebaseConfigured } from '../net/config.js';
 import { watchAccount, accountState } from '../net/connection.js';
@@ -54,8 +55,9 @@ export class MainMenuScene extends Phaser.Scene {
     gridBackground(ui, W, H);
     const left = Math.max(32, Math.round(W * 0.08));
     const titleSize = Math.max(56, Math.min(120, Math.round(H * 0.12)));
-    // Title, then the buttons under each other (NEW GAME, SETTINGS, TUTORIAL, WIKI), the whole block centred vertically.
-    const btnH = 52, gap = 12, items = 4;
+    // Title, then the buttons under each other (QUICK PLAY, NEW GAME, SETTINGS, TUTORIAL, WIKI), the whole block centred
+    // vertically.
+    const btnH = 52, gap = 12, items = 5;
     const blockH = Math.round(titleSize * 2.05) + 40 + items * btnH + (items - 1) * gap;
     const titleY = Math.max(24, Math.round((H - blockH) / 2));
     ui.text(left, titleY, S.title[0], { size: titleSize, bold: true, color: T.c.accent });
@@ -63,22 +65,27 @@ export class MainMenuScene extends Phaser.Scene {
 
     let by = Math.round(titleY + titleSize * 2.05) + 40;
     // Every button as wide as the widest label; labels left-aligned so the column reads as a list.
-    const labels = [S.newGame, `⚙  ${S.settings}`, `?  ${S.tutorialNav}`, `☰  ${S.wiki}`];
-    const probe = this.add.text(0, 0, '', { fontFamily: T.font, fontSize: '18px', fontStyle: 'bold' });
+    const labels = [S.quickPlay, S.newGame, `⚙  ${S.settings}`, `?  ${S.tutorialNav}`, `☰  ${S.wiki}`];
+    const probe = this.add.text(0, 0, '', { fontFamily: T.font, fontSize: `${T.f.lg}px`, fontStyle: 'bold' });
     const bw = Math.max(240, ...labels.map((l) => { probe.setText(l); return Math.ceil(probe.width) + 80; }));   // room for the arrow
     probe.destroy();
     const leftLabel = (btn) => btn.label.setX(left + 24 + btn.label.width / 2);
 
-    // NEW GAME: filled with the title colour, small arrow that animates on hover.
-    const ng = ui.button(left, by, bw, btnH, labels[0], () => this.scene.start('NewGame'), { style: 'filled', size: 18 });
+    // QUICK PLAY (spec/main-menu.md#gombok): a single-player game on a random seed at once. Filled with the title
+    // colour, small arrow that animates on hover.
+    const ng = ui.button(left, by, bw, btnH, labels[0], () => this.scene.start('Game', { state: null, slot: null, seed: randomSeed() }), { style: 'filled', size: T.f.lg });
     leftLabel(ng);
     const arrowX = left + 24 + ng.label.width + 22;
-    const arrow = ui.text(arrowX, by + btnH / 2, '>', { size: 22, bold: true, color: T.c.dark, origin: [0.5, 0.5] });
+    const arrow = ui.text(arrowX, by + btnH / 2, '>', { size: T.f.xxl, bold: true, color: T.c.dark, origin: [0.5, 0.5] });
     // One looping tween at a time; a rebuild (resize, language) while hovering stops it with the old arrow.
     const stopArrow = () => { this.arrowTween?.stop(); this.arrowTween = null; };
     stopArrow();
     ng.zone.on('pointerover', () => { stopArrow(); this.arrowTween = this.tweens.add({ targets: arrow, x: arrowX + 12, duration: 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); });
     ng.zone.on('pointerout', () => { stopArrow(); arrow.setX(arrowX); });
+
+    // NEW GAME (seed, single / multiplayer, saves) under it, outlined.
+    by += btnH + gap;
+    leftLabel(ui.button(left, by, bw, btnH, labels[1], () => this.scene.start('NewGame'), { style: 'outline', size: T.f.lg }));
 
     const actions = [
       () => { this.settingsOpen = true; this.needsBuild = true; },
@@ -87,16 +94,17 @@ export class MainMenuScene extends Phaser.Scene {
     ];
     actions.forEach((onClick, k) => {
       by += btnH + gap;
-      leftLabel(ui.button(left, by, bw, btnH, labels[k + 1], onClick, { style: 'plain', size: 18 }));
+      leftLabel(ui.button(left, by, bw, btnH, labels[k + 2], onClick, { style: 'plain', size: T.f.lg }));
     });
 
     if (firebaseConfigured()) {
       drawAccountCorner(ui, W - left, Math.max(24, Math.round(H * 0.05)), {
         account: this.account, busy: this.authBusy, error: this.authError,
-        onSignIn: () => this.signIn(), onSignOut: () => signOutQuietly(),
+        onSignIn: () => this.signIn(), onGuest: () => this.signIn(true), onSignOut: () => signOutQuietly(),
         // The name window is on the new game screen; it opens there by itself while the name is missing.
         onProfile: () => this.scene.start('NewGame', { tab: 'multi', editProfile: true }),
-        requests: this.requests, onFriends: () => this.openFriends(),
+        // A guest has no friends (spec/multiplayer.md#áttekintés).
+        requests: this.requests, onFriends: this.account.guest ? null : () => this.openFriends(),
       });
     }
 
@@ -108,12 +116,13 @@ export class MainMenuScene extends Phaser.Scene {
     this.friendsDlg = openFriends(this, { onClose: () => { this.friendsDlg = null; } });
   }
 
-  async signIn() {
+  /** @param {boolean} [guest] PLAY AS GUEST */
+  async signIn(guest = false) {
     if (this.authBusy) return;
     this.authBusy = true;
     this.authError = '';
     this.needsBuild = true;
-    const error = await signInMessage();
+    const error = await signInMessage(guest);
     if (this.sys.isActive()) this.authError = error;
     this.authBusy = false;
     this.needsBuild = true;
@@ -121,8 +130,9 @@ export class MainMenuScene extends Phaser.Scene {
 
   buildSettingsModal() {
     const ui = this.modalUi;
-    const m = ui.modal(620, settingsHeight() + 100, { title: S.settings });
-    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { this.settingsOpen = false; this.needsBuild = true; }, { style: 'plain', size: 18 });
-    buildSettings(ui, m.x + 28, m.y + 70, m.w - 56);
+    const rowH = settingsRowFor(this.scale.height);
+    const m = ui.modal(620, settingsHeight(rowH) + 100, { title: S.settings });
+    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { this.settingsOpen = false; this.needsBuild = true; }, { style: 'plain', size: T.f.lg });
+    buildSettings(ui, m.x + 28, m.y + 70, m.w - 56, { rowH });
   }
 }

@@ -4,6 +4,7 @@
 const en = {
   languageName: 'ENGLISH',
   title: ["TURNIN'", 'GREEN'],
+  quickPlay: 'QUICK PLAY',
   newGame: 'NEW GAME',
   continue: 'CONTINUE',
   settings: 'SETTINGS',
@@ -80,9 +81,9 @@ const en = {
     accept: 'ACCEPT', decline: 'DECLINE',
   },
   account: {
-    signIn: 'SIGN IN WITH GOOGLE', signOut: 'SIGN OUT', signingIn: 'Signing in…',
-    needed: 'MULTIPLAYER NEEDS A GOOGLE ACCOUNT.',
-    neededHint: 'Others see the player name and colour you choose and your Google profile picture, never your Google name or e-mail.',
+    signIn: 'SIGN IN WITH GOOGLE', signInCg: 'SIGN IN WITH CRAZYGAMES', guest: 'PLAY AS GUEST', signOut: 'SIGN OUT', signingIn: 'Signing in…',
+    needed: 'SIGN IN, OR PLAY AS A GUEST.',
+    neededHint: 'Others see the player name and colour you choose (and your Google profile picture), never your account name or e-mail. As a guest, your name is kept in this browser only.',
     profileTitle: 'YOUR PLAYER NAME', color: 'COLOUR', save: 'SAVE', edit: 'Click to change your name or colour',
     deleteAccount: 'DELETE ACCOUNT', deleteTitle: 'DELETE YOUR ACCOUNT?',
     deleteNote: 'Your player name, friends, friend requests, invites, blocks, cloud saves and online state are deleted, then your sign-in. You leave a running multiplayer game. This cannot be undone.\n\nGoogle asks you to confirm your account first.',
@@ -240,7 +241,7 @@ const en = {
     carbonFee: 'Carbon fee', switchOff: 'SWITCH PRODUCTION OFF', switchOn: 'SWITCH PRODUCTION ON',
     switchOnNeed: (deficit, stored) => `NOT ENOUGH ENERGY: ${deficit}/min short, needs ${stored} stored`,
   },
-  dash: { keepsRunning: 'The game keeps running.\nTab or Esc closes.' },
+  dash: { keepsRunning: 'The game keeps running.\nTab or Esc closes.', exit: 'EXIT' },
   stats: {
     stockValue: 'STOCK VALUE', storage: (u, c) => `Storage: ${u} / ${c} units`,
     sellHeader: (b) => `SELL${b ? `  (vehicle bonus +${b}%)` : ''}`, preview: (n, m) => `sell ${n} → ${m}`,
@@ -441,6 +442,7 @@ const en = {
 const hu = {
   languageName: 'MAGYAR',
   title: ["TURNIN'", 'GREEN'],
+  quickPlay: 'GYORS JÁTÉK',
   newGame: 'ÚJ JÁTÉK',
   continue: 'FOLYTATÁS',
   settings: 'BEÁLLÍTÁSOK',
@@ -517,9 +519,9 @@ const hu = {
     accept: 'ELFOGAD', decline: 'ELUTASÍT',
   },
   account: {
-    signIn: 'BELÉPÉS GOOGLE-LEL', signOut: 'KILÉPÉS', signingIn: 'Belépés…',
-    needed: 'A TÖBBJÁTÉKOS JÁTÉKHOZ GOOGLE-FIÓKKAL KELL BELÉPNI.',
-    neededHint: 'A többiek a választott játékosnevedet és színedet, valamint a Google-profilképedet látják, a Google-neved és e-mail-címed soha.',
+    signIn: 'BELÉPÉS GOOGLE-LEL', signInCg: 'BELÉPÉS CRAZYGAMES-SZEL', guest: 'JÁTÉK VENDÉGKÉNT', signOut: 'KILÉPÉS', signingIn: 'Belépés…',
+    needed: 'LÉPJ BE, VAGY JÁTSSZ VENDÉGKÉNT.',
+    neededHint: 'A többiek a választott játékosnevedet és színedet (és a Google-profilképedet) látják, a fiókod nevét és e-mail-címét soha. Vendégként a neved csak ebben a böngészőben marad meg.',
     profileTitle: 'JÁTÉKOSNEVED', color: 'SZÍN', save: 'MENTÉS', edit: 'Kattints a név vagy a szín módosításához',
     deleteAccount: 'FIÓK TÖRLÉSE', deleteTitle: 'TÖRLÖD A FIÓKODAT?',
     deleteNote: 'Törlődik a játékosneved, a barátaid, a barátkérések, a meghívók, a tiltások, a felhős mentéseid és az online állapotod, végül a belépésed. Egy futó többjátékos játékból kilépsz. Ez nem vonható vissza.\n\nElőbb a Google megerősítteti veled a fiókodat.',
@@ -677,7 +679,7 @@ const hu = {
     carbonFee: 'Szén-díj', switchOff: 'TERMELÉS KIKAPCSOLÁSA', switchOn: 'TERMELÉS BEKAPCSOLÁSA',
     switchOnNeed: (deficit, stored) => `KEVÉS ENERGIA: ${deficit}/perc hiányzik, ${stored} tárolt kell`,
   },
-  dash: { keepsRunning: 'A játék közben fut.\nTab vagy Esc: bezárás.' },
+  dash: { keepsRunning: 'A játék közben fut.\nTab vagy Esc: bezárás.', exit: 'KILÉPÉS' },
   stats: {
     stockValue: 'KÉSZLET ÉRTÉKE', storage: (u, c) => `Raktár: ${u} / ${c} egység`,
     sellHeader: (b) => `ELADÁS${b ? `  (járműbónusz +${b}%)` : ''}`, preview: (n, m) => `eladás: ${n} → ${m}`,

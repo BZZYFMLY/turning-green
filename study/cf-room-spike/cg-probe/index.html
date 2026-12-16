@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Turnin' Green – CG kapcsolat-próba</title>
+    <!-- Load the SDK before the probe code, as the CrazyGames docs ask (docs/crazy-games/sdk/01-intro.md). -->
+    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+    <style>
+      body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; background: #12201a; color: #e6efe9; user-select: none; }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      .muted { color: #9db3a6; font-size: 13px; }
+      table { border-collapse: collapse; margin: 12px 0; width: 100%; max-width: 720px; }
+      td { padding: 4px 8px; border-bottom: 1px solid #2a3d33; vertical-align: top; }
+      td:first-child { width: 40%; color: #9db3a6; }
+      .ok { color: #7be39b; } .bad { color: #ff8a80; } .wait { color: #ffd479; }
+      button { font: inherit; padding: 6px 14px; margin-right: 8px; border-radius: 6px; border: 0; background: #2f7d4f; color: #fff; cursor: pointer; }
+      pre { white-space: pre-wrap; word-break: break-all; font-size: 11px; background: #0b1510; padding: 8px; max-height: 40vh; overflow: auto; user-select: text; }
+    </style>
+  </head>
+  <body>
+    <h1>Turnin' Green – CrazyGames kapcsolat-próba</h1>
+    <div class="muted">Kipróbálja, hogy a CrazyGames keretéből elérhető-e a Cloudflare-szerver (HTTP és WebSocket), és elküldi az eredményt. Személyes adatot nem küld.</div>
+    <table id="rows"></table>
+    <button id="again">Újra</button><button id="copy">JSON másolása</button>
+    <pre id="json"></pre>
+    <script type="module" src="./probe.js"></script>
+  </body>
+</html>

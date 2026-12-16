@@ -2,6 +2,7 @@
 // Phaser has no text input, so a real <input> gives typing, selection, caret and paste for free. It lives in
 // #ui-layer (same CSS-pixel coordinates as the Phaser game) and is restyled to match the Ui toolkit.
 import { T } from './Ui.js';
+import { uiScale } from './uiScale.js';
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -10,7 +11,7 @@ const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
  * @param {number} x @param {number} y @param {number} w @param {number} h CSS pixels, like the Ui toolkit
  * @param {{ value?: string, size?: number, inputMode?: string, maxLength?: number, onInput?: (v: string) => void, onEnter?: () => void }} [opt]
  */
-export function textField(x, y, w, h, { value = '', size = 18, inputMode = 'text', maxLength = 64, onInput = () => {}, onEnter = () => {} } = {}) {
+export function textField(x, y, w, h, { value = '', size = T.f.lg, inputMode = 'text', maxLength = 64, onInput = () => {}, onEnter = () => {} } = {}) {
   const el = document.createElement('input');
   el.type = 'text';
   el.value = value;
@@ -18,9 +19,11 @@ export function textField(x, y, w, h, { value = '', size = 18, inputMode = 'text
   el.inputMode = inputMode;
   el.autocomplete = 'off';
   el.spellcheck = false;
+  // x, y, w, h and size are logical UI pixels (ui/uiScale.js); the field sits in CSS pixels over the canvas.
+  const s = uiScale();
   Object.assign(el.style, {
-    position: 'absolute', left: `${Math.round(x)}px`, top: `${Math.round(y)}px`, width: `${Math.round(w)}px`, height: `${Math.round(h)}px`,
-    boxSizing: 'border-box', padding: '0 12px', font: `bold ${size}px ${T.font}`, color: T.c.text, background: hex(T.panel2),
+    position: 'absolute', left: `${Math.round(x * s)}px`, top: `${Math.round(y * s)}px`, width: `${Math.round(w * s)}px`, height: `${Math.round(h * s)}px`,
+    boxSizing: 'border-box', padding: `0 ${Math.round(12 * s)}px`, font: `bold ${Math.round(size * s)}px ${T.font}`, color: T.c.text, background: hex(T.panel2),
     border: `2px solid ${hex(T.line)}`, borderRadius: '6px', outline: 'none', zIndex: '5',
   });
   el.addEventListener('focus', () => { if (!el.dataset.bad) el.style.borderColor = hex(T.accent); });

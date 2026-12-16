@@ -2,11 +2,14 @@
 // The Firebase connection and the player's account, loaded lazily: the SDK is a separate chunk that only the new game
 // screen downloads (and only when Firebase is set), so a single player game started elsewhere never loads it
 // (plans/multiplayer-plan-firebase-only.md, 3.).
-// Sign-in: Google only (spec/multiplayer.md#áttekintés, plan 5.1). In the real project the account stays signed in in
+// Sign-in (spec/multiplayer.md#áttekintés): a guest at first (decision 2026-12-16: Firebase's anonymous sign-in; in
+// the Cloudflare build a guest identity of the game's server), who can sign in with Google (Firebase: the guest
+// account is linked to it, keeping its name and data) or, in the Cloudflare build, with the CrazyGames account.
+// A player who signed out stays signed out in this browser until signing in or choosing PLAY AS GUEST. In the real project the account stays signed in in
 // this browser (local persistence); on the emulator it lasts as long as the browser tab (session persistence), so two
 // tabs can be two test accounts. The account's profile (net/profile.js) is followed live: name#tag, colour and the
 // running game it can return to (private/{uid}/game, readable by the player only).
-import { firebaseConfig, useEmulator, appCheckSiteKey } from './config.js';
+import { firebaseConfig, useEmulator, appCheckSiteKey, cloudflareBackend } from './config.js';
 
 /**
  * @typedef {{ name: string, tag: string, color: number, photo?: string }} Profile
@@ -17,13 +20,15 @@ import { firebaseConfig, useEmulator, appCheckSiteKey } from './config.js';
  *   serverNow: () => number,
  *   readonly profile: Profile | null,
  *   readonly game: string | null,
+ *   readonly guest: boolean,
  *   photo: string | null,
  * }} Connection
  *   D: the Realtime Database functions (ref, set, onValue, …); serverNow: the server's clock in ms;
  *   profile: the signed-in player's profile as it is now (null: not chosen yet); game: the room code of the running
  *   game the player can return to (net/rooms.js rememberGame), or null
- * @typedef {{ ready: boolean, uid: string | null, photo: string | null, profile: Profile | null, profileKnown: boolean }} AccountState
- *   ready: the sign-in state is known; profileKnown: the profile of the signed-in account has been read
+ * @typedef {{ ready: boolean, uid: string | null, guest: boolean, photo: string | null, profile: Profile | null, profileKnown: boolean }} AccountState
+ *   ready: the sign-in state is known; guest: a guest account (not Google / CrazyGames); profileKnown: the profile of
+ *   the signed-in account has been read
  */
 
 /** Thrown with a code the screens translate (S.account.errors). */
@@ -55,7 +60,12 @@ export function withTimeout(promise, ms = 6000) {
 }
 
 /** @type {AccountState} */
-const state = { ready: false, uid: null, photo: null, profile: null, profileKnown: false };
+const state = { ready: false, uid: null, guest: false, photo: null, profile: null, profileKnown: false };
+
+/** Set when the player signs out: no guest account is made for them automatically in this browser. */
+const SIGNED_OUT_KEY = 'tg-signed-out';
+const storage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+const signedOutHere = () => !!storage()?.getItem(SIGNED_OUT_KEY);
 /** The running game the signed-in player can return to (private/{uid}/game). @type {string | null} */
 let game = null;
 /** The game above has been read for the signed-in account. */
@@ -84,10 +94,25 @@ function emulatorHost() {
   return h.includes(':') && !h.startsWith('[') ? `[${h}]` : h;
 }
 
-async function open() {
+/**
+ * The backend's modules: Firebase, or in the Cloudflare build (vite --mode cloudflare, plans/dual-deploy-plan.md) the
+ * same API over the game's own server (net/cf/), with the CrazyGames account or a guest identity instead of Google.
+ * Only the chosen one is in the bundle.
+ */
+async function backend() {
+  // Written out (not cloudflareBackend): Vite puts the build's value here, so the other backend's chunk is not built.
+  if (import.meta.env.VITE_NET_BACKEND === 'cloudflare') {
+    const [A, D] = await Promise.all([import('./cf/auth.js'), import('./cf/database.js')]);
+    return { initializeApp: /** @type {(c: any) => any} */ (() => null), A: /** @type {any} */ (A), D: /** @type {any} */ (D) };
+  }
   const [{ initializeApp }, A, D] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/database')]);
+  return { initializeApp, A, D };
+}
+
+async function open() {
+  const { initializeApp, A, D } = await backend();
   const app = initializeApp(firebaseConfig);
-  if (appCheckSiteKey && !useEmulator) {
+  if (appCheckSiteKey && !useEmulator && !cloudflareBackend) {
     // Before Auth and the database: their requests carry the App Check token from the first one on.
     const { initializeAppCheck, ReCaptchaV3Provider } = await import('firebase/app-check');
     initializeAppCheck(app, { provider: new ReCaptchaV3Provider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
@@ -97,7 +122,7 @@ async function open() {
     popupRedirectResolver: A.browserPopupRedirectResolver,
   });
   const db = D.getDatabase(app);
-  if (useEmulator) {
+  if (useEmulator && !cloudflareBackend) {
     // The emulators run on the machine that serves the page (npm run dev --host): from another computer of the
     // network that is the page's own host, not 127.0.0.1.
     const host = emulatorHost();
@@ -113,6 +138,7 @@ async function open() {
   let offGame = null;
   /** @type {(() => void) | null} */
   let offPresence = null;
+  let guestTried = false;
   A.onAuthStateChanged(auth, (user) => {
     offProfile?.();
     offProfile = null;
@@ -122,10 +148,19 @@ async function open() {
     gameKnown = false;
     offPresence?.();
     offPresence = null;
-    // Only Google accounts play (an anonymous session of an older version is signed out).
-    if (user && !user.providerData.some((p) => p.providerId === 'google.com')) { A.signOut(auth).catch(() => {}); return; }
+    // Nobody signed in (and the player did not sign out here): a guest account, then this runs again with it.
+    if (!user && !signedOutHere() && !guestTried) {
+      guestTried = true;
+      A.signInAnonymously(auth).catch((e) => {
+        console.warn('[auth] guest sign-in failed:', e?.code || e);
+        state.ready = true;
+        notify();
+      });
+      return;
+    }
     state.ready = true;
     state.uid = user?.uid ?? null;
+    state.guest = !!user?.isAnonymous;
     state.photo = null;
     state.profile = null;
     state.profileKnown = !user;
@@ -182,21 +217,55 @@ export function watchAccount(fn) {
 /** The account state now (without opening Firebase). */
 export const accountState = () => ({ ...state });
 
-/** Google sign-in in a popup. AuthError 'popup': the player closed it or the browser blocked it. */
+/**
+ * Signs in with Google in a popup (the Cloudflare build: CrazyGames' sign-in). A guest's account is linked to the
+ * Google account, so its name and data stay; if that Google account is already a player, it signs in to that one.
+ * AuthError 'popup': the player closed it or the browser blocked it.
+ */
 export async function signIn() {
   const { A, auth } = await firebase();
+  storage()?.removeItem(SIGNED_OUT_KEY);
+  const user = auth.currentUser;
   try {
-    await A.signInWithPopup(auth, new A.GoogleAuthProvider());
+    if (user?.isAnonymous && !cloudflareBackend) {
+      try {
+        await A.linkWithPopup(user, new A.GoogleAuthProvider());
+        // The same account (no sign-in event): it is not a guest any more, and its token has the picture now.
+        await user.getIdToken(true);
+        state.guest = false;
+        state.photo = await tokenPhoto(user);
+        notify();
+      } catch (e) {
+        const credential = e?.code === 'auth/credential-already-in-use' ? A.GoogleAuthProvider.credentialFromError(e) : null;
+        if (!credential) throw e;
+        await A.signInWithCredential(auth, credential);
+      }
+    } else {
+      await A.signInWithPopup(auth, new A.GoogleAuthProvider());
+    }
   } catch (e) {
     const code = String(e?.code ?? '');
-    console.warn('[auth] Google sign-in failed:', code || e);
+    console.warn('[auth] sign-in failed:', code || e);
     if (code === 'auth/unauthorized-domain') throw new AuthError('domain', code);
     throw new AuthError(code.includes('popup') || code.includes('cancelled') ? 'popup' : 'failed', code);
   }
 }
 
+/** PLAY AS GUEST (after signing out): a new guest account. */
+export async function playAsGuest() {
+  const { A, auth } = await firebase();
+  storage()?.removeItem(SIGNED_OUT_KEY);
+  try {
+    await A.signInAnonymously(auth);
+  } catch (e) {
+    console.warn('[auth] guest sign-in failed:', e?.code || e);
+    throw new AuthError('failed', String(e?.code ?? ''));
+  }
+}
+
 export async function signOut() {
   const { A, D, auth, db } = await firebase();
+  storage()?.setItem(SIGNED_OUT_KEY, '1');
   // This page's connection goes offline for the friends at once (the player's other devices keep theirs).
   const ref = presenceRef;
   writePresence = null;
@@ -214,7 +283,8 @@ export async function deleteAccount() {
   const user = auth.currentUser;
   if (!user) throw new AuthError('signedOut');
   try {
-    await A.reauthenticateWithPopup(user, new A.GoogleAuthProvider());
+    // A guest has nothing to confirm with (and the Cloudflare build's accounts need no confirmation).
+    if (!user.isAnonymous && !cloudflareBackend) await A.reauthenticateWithPopup(user, new A.GoogleAuthProvider());
   } catch (e) {
     const code = String(e?.code ?? '');
     console.warn('[auth] confirming the account failed:', code || e);
@@ -233,14 +303,14 @@ export async function deleteAccount() {
 }
 
 /**
- * The database connection of the signed-in player. AuthError 'signedOut' without a Google account.
+ * The database connection of the signed-in player (a guest too). AuthError 'signedOut' when nobody is signed in.
  * @returns {Promise<Connection>}
  */
 export async function connect() {
   const { D, db, auth, serverNow } = await firebase();
   await withTimeout(auth.authStateReady());
   const user = auth.currentUser;
-  if (!user || !user.providerData.some((p) => p.providerId === 'google.com')) throw new AuthError('signedOut');
+  if (!user) throw new AuthError('signedOut');
   const uid = user.uid;
   if (state.uid === uid && !state.profileKnown) {
     // The profile listener has not answered yet: read it once, so a room can be joined with the name at once.
@@ -257,6 +327,8 @@ export async function connect() {
     D, db, uid, serverNow, photo,
     get profile() { return state.uid === uid ? state.profile : null; },
     get game() { return state.uid === uid ? game : null; },
+    // A guest has no friends, invites or cloud saves (spec/multiplayer.md#áttekintés; the rules refuse them).
+    get guest() { return state.uid === uid ? state.guest : true; },
   };
 }
 

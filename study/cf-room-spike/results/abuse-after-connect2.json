@@ -1,0 +1,12 @@
+{
+  "label": "after-connect2",
+  "server": "wss://tg-cf-room-spike.bozzay-viktor.workers.dev",
+  "startedAt": "2026-12-16T14:03:32.447Z",
+  "connect": {
+    "attempted": 100,
+    "connected": 17,
+    "refused": 83,
+    "seconds": 2.4
+  },
+  "endedAt": "2026-12-16T14:03:34.841Z"
+}

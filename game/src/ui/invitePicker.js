@@ -41,12 +41,12 @@ export function openInvitePicker(scene, conn, code, { inRoom, onClose = () => {}
     ui.clear();
     const H = scene.scale.height;
     const m = ui.modal(620, Math.min(560, H - 40), { title: I.pickTitle });
-    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', close, { style: 'plain', size: 18 });
+    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', close, { style: 'plain', size: T.f.lg });
     const lx = m.x + 24, lw = m.w - 48, ly = m.y + 64, lh = m.h - 64 - (message ? 48 : 24);
     ui.rect(lx, ly, lw, lh, T.panel, 0.55, { radius: 8 });
-    if (message) ui.text(lx, m.y + m.h - 38, message, { size: 13, color: T.c.bad });
-    if (!data) { ui.text(lx + 16, ly + 14, S.friends.loading, { size: 14, color: T.c.dim }); return; }
-    if (!data.friends.length) { ui.text(lx + 16, ly + 14, I.noFriends, { size: 14, color: T.c.dim, wrap: lw - 32 }); return; }
+    if (message) ui.text(lx, m.y + m.h - 38, message, { size: T.f.sm, color: T.c.bad });
+    if (!data) { ui.text(lx + 16, ly + 14, S.friends.loading, { size: T.f.m, color: T.c.dim }); return; }
+    if (!data.friends.length) { ui.text(lx + 16, ly + 14, I.noFriends, { size: T.f.m, color: T.c.dim, wrap: lw - 32 }); return; }
     const here = inRoom();
     for (const id of here) invited.delete(id);   // joined: if they leave again, they can be invited again
     const visible = Math.max(1, Math.floor((lh - 16) / ROW));
@@ -58,15 +58,15 @@ export function openInvitePicker(scene, conn, code, { inRoom, onClose = () => {}
       const p = f.profile;
       const color = p ? PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0] : 0x556677;
       drawAvatar(ui, lx + 30, ry + (ROW - 6) / 2, 15, color, p?.photo);
-      ui.text(lx + 54, ry + 5, p ? starHandle(`${p.name}#${p.tag}`) : S.friends.unknown, { size: 15, bold: true, color: `#${color.toString(16).padStart(6, '0')}` });
-      ui.text(lx + 54, ry + 25, S.friends.states[f.state], { size: 12, bold: true, color: STATE_COLOR[f.state] });
+      ui.text(lx + 54, ry + 5, p ? starHandle(`${p.name}#${p.tag}`) : S.friends.unknown, { size: T.f.ml, bold: true, color: `#${color.toString(16).padStart(6, '0')}` });
+      ui.text(lx + 54, ry + 25, S.friends.states[f.state], { size: T.f.s, bold: true, color: STATE_COLOR[f.state] });
       const inside = here.has(f.uid);
       const label = inside ? I.inRoom : invited.has(f.uid) ? I.invited : I.invite;
-      ui.button(lx + lw - 12 - 130, ry + 7, 130, 32, label, () => invite(f.uid), { style: inside || invited.has(f.uid) ? 'outline' : 'filled', size: 13, enabled: !inside && !invited.has(f.uid) });
+      ui.button(lx + lw - 12 - 130, ry + 7, 130, 32, label, () => invite(f.uid), { style: inside || invited.has(f.uid) ? 'outline' : 'filled', size: T.f.sm, enabled: !inside && !invited.has(f.uid) });
     });
     if (maxTop > 0) {
-      ui.button(m.x + m.w - 130, m.y + 16, 34, 28, '▲', () => { top = Math.max(0, top - 1); rebuild(); }, { style: 'outline', size: 12, enabled: top > 0 });
-      ui.button(m.x + m.w - 92, m.y + 16, 34, 28, '▼', () => { top += 1; rebuild(); }, { style: 'outline', size: 12, enabled: top < maxTop });
+      ui.button(m.x + m.w - 130, m.y + 16, 34, 28, '▲', () => { top = Math.max(0, top - 1); rebuild(); }, { style: 'outline', size: T.f.s, enabled: top > 0 });
+      ui.button(m.x + m.w - 92, m.y + 16, 34, 28, '▼', () => { top += 1; rebuild(); }, { style: 'outline', size: T.f.s, enabled: top < maxTop });
     }
   }
   build();

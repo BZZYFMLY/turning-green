@@ -1,0 +1,199 @@
+{
+  "backend": "firebase-emulator",
+  "room": "ZAPEWU",
+  "players": 8,
+  "speed": 1,
+  "seed": 4245,
+  "realMinutes": 60.14,
+  "gameDays": 30.31,
+  "finalTick": 36370,
+  "commands": {
+    "sent": 312,
+    "logEntries": 312,
+    "lateSkipped": 0
+  },
+  "writes": {
+    "total": 617,
+    "perMinute": [
+      82,
+      35,
+      23,
+      24,
+      8,
+      13,
+      5,
+      14,
+      6,
+      11,
+      2,
+      11,
+      0,
+      13,
+      1,
+      14,
+      2,
+      10,
+      4,
+      9,
+      4,
+      11,
+      2,
+      10,
+      2,
+      13,
+      3,
+      9,
+      2,
+      11,
+      2,
+      13,
+      0,
+      11,
+      5,
+      12,
+      1,
+      12,
+      5,
+      15,
+      4,
+      13,
+      4,
+      14,
+      5,
+      15,
+      6,
+      12,
+      5,
+      15,
+      4,
+      12,
+      3,
+      16,
+      5,
+      15,
+      5,
+      13,
+      7
+    ],
+    "perRealHour": 616
+  },
+  "bytes": {
+    "downloadedTotal": 4209073,
+    "uploadedTotal": 529831,
+    "downloadedPerRealHourMB": 4.2,
+    "downloadedPerClientPerHourMB": 0.52,
+    "storedByPart": {
+      "log": 41967,
+      "hashes": 18370,
+      "checkpoints": 479324,
+      "meta": 445,
+      "players": 884,
+      "online": 289,
+      "votes": 0,
+      "ballots": 0
+    },
+    "storedTotal": 541279
+  },
+  "connections": 8,
+  "determinism": {
+    "voteDays": 30,
+    "voteDaysAllAgree": 30,
+    "finalHashes": [
+      "1a343e5baf8283",
+      "1a343e5baf8283",
+      "1a343e5baf8283",
+      "1a343e5baf8283",
+      "1a343e5baf8283",
+      "1a343e5baf8283",
+      "1a343e5baf8283",
+      "1a343e5baf8283"
+    ],
+    "offlineHash": "1a343e5baf8283",
+    "allEqual": true,
+    "stale": 2,
+    "restarts": 2,
+    "desync": []
+  },
+  "rejected": [
+    {
+      "noEnergySurplus": 13
+    },
+    {
+      "noMoney": 1,
+      "noEnergySurplus": 13
+    },
+    {
+      "noEnergySurplus": 7
+    },
+    {
+      "noEnergySurplus": 3
+    },
+    {
+      "noMoney": 2,
+      "noEnergySurplus": 9
+    },
+    {
+      "noMoney": 1,
+      "noEnergySurplus": 5
+    },
+    {
+      "invalidCommand": 2,
+      "noEnergySurplus": 11
+    },
+    {
+      "invalidCommand": 1,
+      "noMoney": 1,
+      "noEnergySurplus": 5
+    }
+  ],
+  "companies": [
+    {
+      "id": "kfhjns",
+      "money": 78,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "ir4Xiv",
+      "money": 160,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "7X57Fk",
+      "money": 8,
+      "units": 4,
+      "out": false
+    },
+    {
+      "id": "CNjOxr",
+      "money": 157,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "f1h5eQ",
+      "money": 186,
+      "units": 4,
+      "out": false
+    },
+    {
+      "id": "uhuJVO",
+      "money": 98,
+      "units": 11,
+      "out": false
+    },
+    {
+      "id": "dm68eE",
+      "money": 41,
+      "units": 5,
+      "out": false
+    },
+    {
+      "id": "MBQhNz",
+      "money": 20,
+      "units": 5,
+      "out": false
+    }
+  ]
+}

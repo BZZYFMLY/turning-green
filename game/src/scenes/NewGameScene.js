@@ -27,7 +27,7 @@ import { starProfanity, starHandle } from '../net/profanity.js';
 import { watchAccount, accountState } from '../net/connection.js';
 import { nameProblem, NAME_MAX } from '../net/profile.js';
 import { PLAYER_COLORS } from '../config/players.js';
-import { drawAccountCorner, signInMessage, signOutQuietly } from '../ui/accountCorner.js';
+import { drawAccountCorner, signInMessage, signOutQuietly, signInLabel } from '../ui/accountCorner.js';
 import { openFriends } from '../ui/friendsDialog.js';
 import { followFriends } from '../net/friends.js';
 
@@ -182,12 +182,13 @@ export class NewGameScene extends Phaser.Scene {
     this.joinRoom(code);
   }
 
-  async signIn() {
+  /** @param {boolean} [guest] PLAY AS GUEST */
+  async signIn(guest = false) {
     if (this.authBusy) return;
     this.authBusy = true;
     this.netError = '';
     this.needsBuild = true;
-    const error = await signInMessage();
+    const error = await signInMessage(guest);
     if (this.sys.isActive()) this.netError = error;
     this.authBusy = false;
     this.needsBuild = true;
@@ -294,7 +295,7 @@ export class NewGameScene extends Phaser.Scene {
     const right = left + contentW;
 
     let y = Math.max(40, Math.round(H * 0.08));
-    ui.text(left, y, N.title, { size: 44, bold: true, color: T.c.accent });
+    ui.text(left, y, N.title, { size: T.f.hero, bold: true, color: T.c.accent });
     this.buildAccount(right, y + 6);
     y += 90;
 
@@ -303,7 +304,7 @@ export class NewGameScene extends Phaser.Scene {
       const tabW = 220;
       [['single', N.single], ['multi', N.multi]].forEach(([key, label], k) => {
         ui.button(left + k * (tabW + 10), y - 30, tabW, 42, label, () => { if (this.tab !== key && !this.busy) { this.tab = /** @type {any} */ (key); this.needsBuild = true; } },
-          { style: this.tab === key ? 'filled' : 'outline', size: 15 });
+          { style: this.tab === key ? 'filled' : 'outline', size: T.f.ml });
       });
       y += 40;
     }
@@ -315,25 +316,25 @@ export class NewGameScene extends Phaser.Scene {
     }
 
     // Seed: whole number, random by default, the dice draws a new one (spec/new-game.md#seed).
-    ui.text(left, y, this.tab === 'multi' ? N.roomSeed : N.seed, { size: 15, bold: true, color: T.c.accent });
+    ui.text(left, y, this.tab === 'multi' ? N.roomSeed : N.seed, { size: T.f.ml, bold: true, color: T.c.accent });
     y += 28;
     const fieldW = 280, rowH = 50;
     this.field = textField(left, y, fieldW, rowH, {
-      value: this.seedText, size: 20, inputMode: 'numeric', maxLength: 16,
+      value: this.seedText, size: T.f.xl, inputMode: 'numeric', maxLength: 16,
       onInput: (v) => { this.seedText = v; this.refreshSeed(); },
       onEnter: () => (this.tab === 'multi' ? this.createRoom() : this.start()),
     });
     if (hadFocus) this.field.el.focus();
-    const dice = ui.button(left + fieldW + 12, y, rowH, rowH, '🎲', () => { this.seedText = String(randomSeed()); this.field.value = this.seedText; this.refreshSeed(); }, { style: 'outline', size: 22 });
+    const dice = ui.button(left + fieldW + 12, y, rowH, rowH, '🎲', () => { this.seedText = String(randomSeed()); this.field.value = this.seedText; this.refreshSeed(); }, { style: 'outline', size: T.f.xxl });
     dice.zone.on('pointerover', () => this.hint?.setText(N.reroll).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
     if (this.tab === 'multi') {
-      this.hint = ui.text(left, y + rowH + 10, '', { size: 13 });
+      this.hint = ui.text(left, y + rowH + 10, '', { size: T.f.sm });
       this.buildMulti(left, y, contentW, H, codeFocus, nameFocus);
       this.refreshSeed();
       return;
     }
-    this.startBtn = ui.button(right - 200, y, 200, rowH, `${N.start}  >`, () => this.start(), { style: 'filled', size: 18 });
-    this.hint = ui.text(left, y + rowH + 10, '', { size: 13 });
+    this.startBtn = ui.button(right - 200, y, 200, rowH, `${N.start}  >`, () => this.start(), { style: 'filled', size: T.f.lg });
+    this.hint = ui.text(left, y + rowH + 10, '', { size: T.f.sm });
     this.refreshSeed();
 
     // Cloud saves (signed in), the saves of this computer and CONTINUE (spec/new-game.md#mentések).
@@ -357,14 +358,14 @@ export class NewGameScene extends Phaser.Scene {
       });
       y += listH + 8;
     }
-    ui.text(left, y, N.saves, { size: 15, bold: true, color: T.c.accent });
+    ui.text(left, y, N.saves, { size: T.f.ml, bold: true, color: T.c.accent });
     y += 32;
     drawSaveCards(ui, left, y, contentW, cardH, this.selected, (slot) => { this.selected = slot; this.cloudSel = null; this.error = ''; this.needsBuild = true; });
-    if (this.error) ui.text(left, bottom - 30, this.error, { size: 14, color: T.c.bad, wrap: contentW - 240 });
+    if (this.error) ui.text(left, bottom - 30, this.error, { size: T.f.m, color: T.c.bad, wrap: contentW - 240 });
     const canContinue = !this.loadingSave && ((this.selected !== null && !!slotInfo(this.selected)) || this.cloudSel !== null);
-    ui.button(right - 200, bottom, 200, 50, this.loadingSave ? S.cloud.loading : S.continue, () => this.continueGame(), { style: 'outline', size: 18, enabled: canContinue });
+    ui.button(right - 200, bottom, 200, 50, this.loadingSave ? S.cloud.loading : S.continue, () => this.continueGame(), { style: 'outline', size: T.f.lg, enabled: canContinue });
 
-    ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
+    ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: T.f.lg });
   }
 
   /** Removes a cloud save after asking. @param {import('../net/cloudSaves.js').CloudSave} c */
@@ -387,9 +388,9 @@ export class NewGameScene extends Phaser.Scene {
       account: this.account, busy: this.authBusy,
       // A failed sign-in is told here on the SINGLE PLAYER tab (MULTIPLAYER shows it in the middle).
       error: this.tab !== 'multi' ? this.netError : '',
-      onSignIn: () => this.signIn(), onSignOut: () => this.signOut(), onProfile: () => this.openProfile(),
+      onSignIn: () => this.signIn(), onGuest: () => this.signIn(true), onSignOut: () => this.signOut(), onProfile: () => this.openProfile(),
       requests: this.requests,
-      onFriends: () => { if (!this.friendsDlg) { this.friendsDlg = openFriends(this, { onClose: () => { this.friendsDlg = null; this.needsBuild = true; } }); this.needsBuild = true; } },
+      onFriends: this.account.guest ? null : () => { if (!this.friendsDlg) { this.friendsDlg = openFriends(this, { onClose: () => { this.friendsDlg = null; this.needsBuild = true; } }); this.needsBuild = true; } },
       onHover: (over) => (over ? this.hint?.setText(S.account.edit).setColor(T.c.dim) : this.refreshSeed()),
     });
   }
@@ -401,23 +402,24 @@ export class NewGameScene extends Phaser.Scene {
     const bottom = H - Math.max(32, Math.round(H * 0.06)) - 50;
     y += 20;
     if (!this.account.ready) {
-      ui.text(left, y, A.signingIn, { size: 16, color: T.c.dim });
+      ui.text(left, y, A.signingIn, { size: T.f.l, color: T.c.dim });
     } else if (!this.account.uid) {
-      ui.text(left, y, A.needed, { size: 22, bold: true, wrap: contentW });
+      ui.text(left, y, A.needed, { size: T.f.xxl, bold: true, wrap: contentW });
       y += 44;
-      ui.text(left, y, A.neededHint, { size: 14, color: T.c.dim, wrap: Math.min(640, contentW) });
+      ui.text(left, y, A.neededHint, { size: T.f.m, color: T.c.dim, wrap: Math.min(640, contentW) });
       y += 56;
-      ui.button(left, y, 360, 56, this.authBusy ? A.signingIn : `${A.signIn}  >`, () => this.signIn(), { style: 'filled', size: 18, enabled: !this.authBusy });
+      ui.button(left, y, 360, 56, this.authBusy ? A.signingIn : `${signInLabel()}  >`, () => this.signIn(), { style: 'filled', size: T.f.lg, enabled: !this.authBusy });
+      ui.button(left + 380, y, 260, 56, A.guest, () => this.signIn(true), { style: 'outline', size: T.f.lg, enabled: !this.authBusy });
       y += 76;
     } else {
-      ui.text(left, y, S.newGameScreen.errors.noProfile, { size: 18, bold: true, wrap: contentW });
+      ui.text(left, y, S.newGameScreen.errors.noProfile, { size: T.f.lg, bold: true, wrap: contentW });
       y += 44;
-      ui.button(left, y, 360, 50, `${A.profileTitle}  >`, () => this.openProfile(), { style: 'filled', size: 16 });
+      ui.button(left, y, 360, 50, `${A.profileTitle}  >`, () => this.openProfile(), { style: 'filled', size: T.f.l });
       y += 70;
     }
-    if (this.netError) ui.text(left, y, this.netError, { size: 14, color: this.netError === this.linkNote || this.netError === S.account.deleted ? T.c.accent : T.c.bad, wrap: contentW });
-    if (useEmulator) ui.text(left, bottom - 34, S.newGameScreen.emulator, { size: 12, color: T.c.dim, wrap: contentW });
-    ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
+    if (this.netError) ui.text(left, y, this.netError, { size: T.f.m, color: this.netError === this.linkNote || this.netError === S.account.deleted ? T.c.accent : T.c.bad, wrap: contentW });
+    if (useEmulator) ui.text(left, bottom - 34, S.newGameScreen.emulator, { size: T.f.s, color: T.c.dim, wrap: contentW });
+    ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: T.f.lg });
   }
 
   /** The name window: name field, colour swatches, SAVE (and CANCEL once a name exists). */
@@ -431,14 +433,14 @@ export class NewGameScene extends Phaser.Scene {
     if (this.deleteAsk) { this.buildDeleteAsk(); return; }
     const m = ui.modal(560, this.account.profile ? 430 : 380, { title: A.profileTitle });
     this.nameField = textField(m.x + 24, m.y + 64, m.w - 48, 50, {
-      value: this.profileName, size: 22, maxLength: NAME_MAX,
+      value: this.profileName, size: T.f.xxl, maxLength: NAME_MAX,
       onInput: (v) => { this.profileName = v; this.nameField?.setInvalid(false); },
       onEnter: () => this.saveProfile(),
     });
     if (this.profileError) this.nameField.setInvalid(true);
     this.nameField.el.focus();
-    ui.text(m.x + 24, m.y + 126, A.profileHint, { size: 12, color: T.c.dim, wrap: m.w - 48 });
-    ui.text(m.x + 24, m.y + 180, A.color, { size: 14, bold: true, color: T.c.accent });
+    ui.text(m.x + 24, m.y + 126, A.profileHint, { size: T.f.s, color: T.c.dim, wrap: m.w - 48 });
+    ui.text(m.x + 24, m.y + 180, A.color, { size: T.f.m, bold: true, color: T.c.accent });
     const g = ui.graphics();
     PLAYER_COLORS.forEach((c, k) => {
       const cx = m.x + 44 + k * 60, cy = m.y + 228;
@@ -447,9 +449,9 @@ export class NewGameScene extends Phaser.Scene {
       if (k === this.profileColor) { g.lineStyle(3, 0xffffff, 1); g.strokeCircle(cx, cy, 23); }
       ui.zone(cx - 24, cy - 24, 48, 48).on('pointerdown', () => { this.profileColor = k; this.needsBuild = true; });
     });
-    if (this.profileError) ui.text(m.x + 24, m.y + 268, this.profileError, { size: 14, color: T.c.bad, wrap: m.w - 48 });
+    if (this.profileError) ui.text(m.x + 24, m.y + 268, this.profileError, { size: T.f.m, color: T.c.bad, wrap: m.w - 48 });
     // The account and all of its data can be deleted (spec/multiplayer.md#adatvédelem-fiók-törlése).
-    if (this.account.profile) ui.button(m.x + 24, m.y + 300, 220, 36, A.deleteAccount, () => { this.deleteAsk = true; this.profileError = ''; this.needsBuild = true; }, { style: 'danger', size: 13, enabled: !this.profileBusy });
+    if (this.account.profile) ui.button(m.x + 24, m.y + 300, 220, 36, A.deleteAccount, () => { this.deleteAsk = true; this.profileError = ''; this.needsBuild = true; }, { style: 'danger', size: T.f.sm, enabled: !this.profileBusy });
     const bw = (m.w - 64) / 2, by = m.y + m.h - 66;
     if (this.account.profile) ui.button(m.x + 24, by, bw, 44, S.cancel, () => this.closeProfile(), { style: 'outline', enabled: !this.profileBusy });
     ui.button(m.x + 40 + bw, by, bw, 44, this.profileBusy ? '…' : A.save, () => this.saveProfile(), { style: 'filled', enabled: !this.profileBusy });
@@ -460,8 +462,8 @@ export class NewGameScene extends Phaser.Scene {
     const ui = this.profileUi;
     const A = S.account;
     const m = ui.modal(560, 300, { title: A.deleteTitle });
-    ui.text(m.x + 24, m.y + 64, A.deleteNote, { size: 14, wrap: m.w - 48 });
-    if (this.profileError) ui.text(m.x + 24, m.y + 186, this.profileError, { size: 14, color: T.c.bad, wrap: m.w - 48 });
+    ui.text(m.x + 24, m.y + 64, A.deleteNote, { size: T.f.m, wrap: m.w - 48 });
+    if (this.profileError) ui.text(m.x + 24, m.y + 186, this.profileError, { size: T.f.m, color: T.c.bad, wrap: m.w - 48 });
     const bw = (m.w - 64) / 2, by = m.y + m.h - 66;
     ui.button(m.x + 24, by, bw, 44, S.cancel, () => this.closeProfile(), { style: 'outline', enabled: !this.deleting });
     ui.button(m.x + 40 + bw, by, bw, 44, this.deleting ? A.deleting : A.deleteConfirm, () => this.deleteAccount(), { style: 'danger', enabled: !this.deleting });
@@ -479,10 +481,10 @@ export class NewGameScene extends Phaser.Scene {
     let y = seedY + 50 + 40;
 
     // Name of the new room (the player's name by default).
-    ui.text(left, y, N.roomName, { size: 15, bold: true, color: T.c.accent });
+    ui.text(left, y, N.roomName, { size: T.f.ml, bold: true, color: T.c.accent });
     y += 26;
     this.nameRoomField = textField(left, y, colW, 44, {
-      value: this.roomName || this.defaultRoomName(), size: 17, maxLength: ROOM_NAME_MAX,
+      value: this.roomName || this.defaultRoomName(), size: T.f.l, maxLength: ROOM_NAME_MAX,
       onInput: (v) => { this.roomName = v; this.nameRoomField?.setInvalid(false); },
       onEnter: () => this.createRoom(),
     });
@@ -491,30 +493,30 @@ export class NewGameScene extends Phaser.Scene {
 
     // Place count (2–8) and visibility of the new room, side by side.
     const sizeW = 150, visX = left + sizeW + 24, vw = Math.round((colW - sizeW - 24 - 8) / 2);
-    ui.text(left, y, N.roomSize, { size: 15, bold: true, color: T.c.accent });
-    ui.text(visX, y, N.visibility, { size: 15, bold: true, color: T.c.accent });
+    ui.text(left, y, N.roomSize, { size: T.f.ml, bold: true, color: T.c.accent });
+    ui.text(visX, y, N.visibility, { size: T.f.ml, bold: true, color: T.c.accent });
     y += 26;
-    ui.button(left, y, 40, 40, '−', () => { this.roomSize = Math.max(MIN_PLAYERS, this.roomSize - 1); this.needsBuild = true; }, { style: 'outline', size: 18, enabled: this.roomSize > MIN_PLAYERS });
-    ui.text(left + 75, y + 20, String(this.roomSize), { size: 22, bold: true }).setOrigin(0.5);
-    ui.button(left + 110, y, 40, 40, '+', () => { this.roomSize = Math.min(MAX_PLAYERS, this.roomSize + 1); this.needsBuild = true; }, { style: 'outline', size: 18, enabled: this.roomSize < MAX_PLAYERS });
+    ui.button(left, y, 40, 40, '−', () => { this.roomSize = Math.max(MIN_PLAYERS, this.roomSize - 1); this.needsBuild = true; }, { style: 'outline', size: T.f.lg, enabled: this.roomSize > MIN_PLAYERS });
+    ui.text(left + 75, y + 20, String(this.roomSize), { size: T.f.xxl, bold: true }).setOrigin(0.5);
+    ui.button(left + 110, y, 40, 40, '+', () => { this.roomSize = Math.min(MAX_PLAYERS, this.roomSize + 1); this.needsBuild = true; }, { style: 'outline', size: T.f.lg, enabled: this.roomSize < MAX_PLAYERS });
     [['public', N.public], ['private', N.private]].forEach(([key, label], k) => {
       ui.button(visX + k * (vw + 8), y, vw, 40, label, () => { this.visibility = /** @type {any} */ (key); this.needsBuild = true; },
-        { style: this.visibility === key ? 'filled' : 'outline', size: 13 });
+        { style: this.visibility === key ? 'filled' : 'outline', size: T.f.sm });
     });
     y += 46;
-    ui.text(left, y, this.visibility === 'public' ? N.publicHint : N.privateHint, { size: 12, color: T.c.dim, wrap: colW });
+    ui.text(left, y, this.visibility === 'public' ? N.publicHint : N.privateHint, { size: T.f.s, color: T.c.dim, wrap: colW });
     y += 32;
 
     // QUICK GAME, then CREATE ROOM beside it.
     const quickW = Math.round(colW * 0.4);
-    const quick = ui.button(left, y, quickW, 50, N.quick, () => this.quickGame(), { style: 'outline', size: 15, enabled: !this.busy });
-    this.startBtn = ui.button(left + quickW + 10, y, colW - quickW - 10, 50, `${N.createRoom}  >`, () => this.createRoom(), { style: 'filled', size: 16 });
+    const quick = ui.button(left, y, quickW, 50, N.quick, () => this.quickGame(), { style: 'outline', size: T.f.ml, enabled: !this.busy });
+    this.startBtn = ui.button(left + quickW + 10, y, colW - quickW - 10, 50, `${N.createRoom}  >`, () => this.createRoom(), { style: 'filled', size: T.f.l });
     quick.zone.on('pointerover', () => this.hint?.setText(N.quickHint).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
     y += 70;
 
     // Errors of creating or joining.
-    if (this.busy) ui.text(left, y, N.connecting, { size: 14, color: T.c.dim });
-    else if (this.netError) ui.text(left, y, this.netError, { size: 14, color: T.c.bad, wrap: colW });
+    if (this.busy) ui.text(left, y, N.connecting, { size: T.f.m, color: T.c.dim });
+    else if (this.netError) ui.text(left, y, this.netError, { size: T.f.m, color: T.c.bad, wrap: colW });
 
     // On the right: the running game of this tab (if any), joining any room by its code, then the public rooms.
     const listX = left + colW + 40, listW = left + contentW - listX;
@@ -522,28 +524,28 @@ export class NewGameScene extends Phaser.Scene {
     if (this.myGame) {
       const bw = Math.min(260, Math.round(listW * 0.5));
       ui.rect(listX, listY - 10, listW, 62, T.panel2, 1, { radius: 8 });
-      ui.text(listX + 16, listY + 10, N.myGame(this.myGame.code), { size: 14, bold: true, color: T.c.accent, wrap: listW - bw - 40 });
-      ui.button(listX + listW - bw - 10, listY, bw, 42, `${N.rejoin}  >`, () => this.returnToGame(), { style: 'filled', size: 14, enabled: !this.busy });
+      ui.text(listX + 16, listY + 10, N.myGame(this.myGame.code), { size: T.f.m, bold: true, color: T.c.accent, wrap: listW - bw - 40 });
+      ui.button(listX + listW - bw - 10, listY, bw, 42, `${N.rejoin}  >`, () => this.returnToGame(), { style: 'filled', size: T.f.m, enabled: !this.busy });
       listY += 80;
     }
-    ui.text(listX, listY, N.joinTitle, { size: 15, bold: true, color: T.c.accent });
+    ui.text(listX, listY, N.joinTitle, { size: T.f.ml, bold: true, color: T.c.accent });
     listY += 26;
     const codeW = Math.min(220, listW - 190);
     this.codeField = textField(listX, listY, codeW, 46, {
-      value: this.codeText, size: 21, maxLength: 8,
+      value: this.codeText, size: T.f.xl, maxLength: 8,
       onInput: (v) => { this.codeText = v; this.codeField?.setInvalid(false); },
       onEnter: () => this.joinRoom(),
     });
     this.codeField.el.style.textTransform = 'uppercase';
     if (codeFocus) this.codeField.el.focus();
-    ui.button(listX + codeW + 12, listY, Math.min(200, listW - codeW - 12), 46, N.join, () => this.joinRoom(), { style: 'outline', size: 16, enabled: !this.busy });
+    ui.button(listX + codeW + 12, listY, Math.min(200, listW - codeW - 12), 46, N.join, () => this.joinRoom(), { style: 'outline', size: T.f.l, enabled: !this.busy });
     listY += 74;
     this.listRect = { x: listX, y: listY, w: left + contentW - listX, h: bottom - 24 - listY };
     this.buildRoomList();
     this.watchRooms();
 
-    if (useEmulator) ui.text(left, bottom - 34, N.emulator, { size: 11, color: T.c.dim, wrap: colW });
-    ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: 18 });
+    if (useEmulator) ui.text(left, bottom - 34, N.emulator, { size: T.f.xs, color: T.c.dim, wrap: colW });
+    ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: T.f.lg });
   }
 
   /** The public rooms: header, rows with code, players, seed, age and JOIN, scrolled by the wheel or ▲ ▼. */
@@ -558,14 +560,14 @@ export class NewGameScene extends Phaser.Scene {
     const visible = Math.max(1, Math.floor((r.h - 40 + gap) / (rowH + gap)));
     const maxScroll = Math.max(0, rows.length - visible);
     this.roomScroll = Math.max(0, Math.min(this.roomScroll, maxScroll));
-    ui.text(r.x, r.y, N.rooms(rows.length), { size: 15, bold: true, color: T.c.accent });
+    ui.text(r.x, r.y, N.rooms(rows.length), { size: T.f.ml, bold: true, color: T.c.accent });
     if (maxScroll > 0) {
-      ui.button(r.x + r.w - 76, r.y - 6, 34, 30, '▲', () => this.scrollRooms(-1), { style: 'outline', size: 12, enabled: this.roomScroll > 0 });
-      ui.button(r.x + r.w - 36, r.y - 6, 34, 30, '▼', () => this.scrollRooms(1), { style: 'outline', size: 12, enabled: this.roomScroll < maxScroll });
+      ui.button(r.x + r.w - 76, r.y - 6, 34, 30, '▲', () => this.scrollRooms(-1), { style: 'outline', size: T.f.s, enabled: this.roomScroll > 0 });
+      ui.button(r.x + r.w - 36, r.y - 6, 34, 30, '▼', () => this.scrollRooms(1), { style: 'outline', size: T.f.s, enabled: this.roomScroll < maxScroll });
     }
     ui.rect(r.x, top - 8, r.w, r.h - 32, T.panel, 0.55, { radius: 8 });
-    if (this.rooms === null) ui.text(r.x + 16, top + 8, N.connecting, { size: 14, color: T.c.dim });
-    else if (!rows.length) ui.text(r.x + 16, top + 8, N.noRooms, { size: 14, color: T.c.dim, wrap: r.w - 32 });
+    if (this.rooms === null) ui.text(r.x + 16, top + 8, N.connecting, { size: T.f.m, color: T.c.dim });
+    else if (!rows.length) ui.text(r.x + 16, top + 8, N.noRooms, { size: T.f.m, color: T.c.dim, wrap: r.w - 32 });
     const now = this.conn ? this.conn.serverNow() : Date.now();
     rows.slice(this.roomScroll, this.roomScroll + visible).forEach((room, k) => {
       const y = top + k * (rowH + gap);
@@ -577,11 +579,11 @@ export class NewGameScene extends Phaser.Scene {
         for (let n = full.length - 1; t.width > textW && n > 3; n--) t.setText(`${full.slice(0, n)}…`);
         return t;
       };
-      fit(ui.text(r.x + 22, y + 7, room.name ? starProfanity(room.name) : room.code, { size: 17, bold: true }));
+      fit(ui.text(r.x + 22, y + 7, room.name ? starProfanity(room.name) : room.code, { size: T.f.l, bold: true }));
       const by = room.creatorName ? `${starHandle(room.creatorName)} · ` : '';
-      fit(ui.text(r.x + 22, y + 31, `${by}${room.code} · ${S.seedInfo(room.seed)} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: 12, color: T.c.dim }));
-      ui.text(r.x + r.w - 160, y + 27, N.roomPlayers(room.players, room.maxPlayers), { size: 14, bold: true, color: T.c.accent }).setOrigin(1, 0.5);
-      ui.button(r.x + r.w - 150, y + 9, 134, 36, N.join, () => this.joinRoom(room.code), { style: 'outline', size: 14, enabled: !this.busy });
+      fit(ui.text(r.x + 22, y + 31, `${by}${room.code} · ${S.seedInfo(room.seed)} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: T.f.s, color: T.c.dim }));
+      ui.text(r.x + r.w - 160, y + 27, N.roomPlayers(room.players, room.maxPlayers), { size: T.f.m, bold: true, color: T.c.accent }).setOrigin(1, 0.5);
+      ui.button(r.x + r.w - 150, y + 9, 134, 36, N.join, () => this.joinRoom(room.code), { style: 'outline', size: T.f.m, enabled: !this.busy });
     });
   }
 

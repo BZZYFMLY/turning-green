@@ -26,6 +26,7 @@ import { WorldEffects } from '../fx/WorldEffects.js';
 import { addSnow, snowUniform } from './snow.js';
 import { isAttachment } from '../config/attachments.js';
 import { PendingBuilds } from './PendingBuilds.js';
+import { uiScale } from '../ui/uiScale.js';
 import { settings, PARTICLE_CAP, RENDER_METRES } from '../state/settingsStore.js';
 
 /** Settings the world follows; the others (volumes, language) do not touch it. */
@@ -114,7 +115,7 @@ export class World {
 
     this.applySettings();
     this.offSettings = settings.on((k) => { if (WORLD_SETTINGS.has(k)) this.applySettings(); });
-    this.resize(innerWidth, innerHeight);
+    this.resize(innerWidth / uiScale(), innerHeight / uiScale());
     this.settlements.sync(this.rig.target, this.renderDistance, true);
     this.decor.sync(this.rig.target, this.renderDistance, true);
     this.smoke.prewarm(6, {});
@@ -163,7 +164,10 @@ export class World {
     this.settlements?.sync(this.rig.target, R);
   }
 
-  /** The camera follows the window; the renderer itself is resized by main.js, like every canvas. */
+  /**
+   * The camera follows the window; the renderer itself is resized by main.js, like every canvas. w, h: logical UI
+   * pixels (ui/uiScale.js), so toScreen / viewOf give positions the HUD can use directly.
+   */
   resize(w, h) {
     this.width = w; this.height = h;
     this.camera.aspect = w / h;
@@ -320,9 +324,9 @@ export class World {
     this.pending.update();
     this.units.update(dt, { running, frustum: this.frustum, camPos: this.camera.position, renderDistance: this.renderDistance, frame: this.frame });
     if (running) {
-      this.smoke.setScale(this.height, this.camera.fov);
+      this.smoke.setScale(this.height * uiScale(), this.camera.fov);
       this.smoke.update(Math.min(dt, 0.1), view);
-      this.fx.setScale(this.height, this.camera.fov);
+      this.fx.setScale(this.height * uiScale(), this.camera.fov);
     }
     this.fx.update(Math.min(dt, 0.1), view, running);
     snowUniform.value = this.fx.snowCover;

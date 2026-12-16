@@ -52,3 +52,19 @@ Game 3D (HUD mindig látszik)
 
 - **Jóváhagyva:** a pause menü és az irányítópult két külön képernyő; a pause menü megállítja a játékot, az irányítópult mögött a játék fut.
 - **(javaslat)** A `Tab` billentyű és a HUD-gomb az irányítópult megnyitására.
+
+## Felületskála
+
+**Jóváhagyva (2026-12-16, [terv](../plans/responsive-ui-plan.md)):** a felület az ablakmérettel együtt nő és zsugorodik.
+
+- A skála `s = min(szélesség / 1400, magasság / 720)`, 0,72 és 1,2 közé szorítva (`game/src/ui/uiScale.js`). A Phaser logikai mérete `ablak / s`: a CrazyGames QA-keretében (821 × 418) s = 0,72 (logikai 1140 × 580), 1366 × 768-on kb. 1, Full HD-n 1,2 (logikai 1600 × 900).
+- Minden képernyőnek el kell férnie a legkisebb ablak (800 × 400) logikai méretén, 1111 × 556 pixelen ([minimális ablakméret](./main-menu.md#minimális-ablakméret)).
+- **Olvasható minimum:** egy szöveg sem lehet kisebb 11 CSS-pixelnél. A kisebb logikai betűméretek felnőnek erre (0,72-es skálán 16 logikai px).
+- Ha egy felirat ezen a méreten sem fér el a helyén, `…`-re végződve levágódik (HUD-mezők, termékek neve a PIAC lapon, játékosnevek a lobbyban).
+- **Kompakt elrendezés alacsony vagy keskeny ablakban:**
+  - **Beállítások** (főmenü, szünetmenü): 700 logikai px magasság alatt sűrűbb sorok. A szünetmenüben ilyenkor nincs `SETTINGS` alcím.
+  - **Felső sáv (HUD):** 1200 logikai px szélesség alatt keskenyebb gyorsítógombok, `DASHBOARD` felirat `[Tab]` nélkül, és nincs `CAMERA` mező.
+  - **Dashboard:** 1200 logikai px szélesség alatt keskenyebb navigáció. A PIAC lap 950 px alatti tartalomszélességnél keskenyebb kördiagram-oszlopot és tömörebb termék-sorokat kap; 900 px alatt a termékikonok elmaradnak (a színes pötty marad). A BEÁLLÍTÁSOK lap alacsony ablakban sűrűbb sorokat kap.
+  - **Lobby:** 700 px magasság alatt kisebb cím és szobakód; a seed és a láthatóság egy sorban; 4 játékos felett két oszlop; a `LEAVE` és a `START`/`READY` egy alsó sorban.
+  - **Játék vége:** a felhőmentések listája annyi sort mutat, amennyi elfér (legalább 1, legfeljebb 4).
+- **Ellenőrzés fejlesztéshez:** `game/dev/frame.html?w=821&h=418` pontos méretű iframe-ben tölti be a játékot, ahogy a CrazyGames. A `&fit` a böngészőnél nagyobb keretet (pl. 1920 × 1080) kicsinyítve mutatja.

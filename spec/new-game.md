@@ -45,6 +45,10 @@ Kapcsolódó specek: [Főmenü](./main-menu.md) · [Menürendszer](./ui_menu-sys
 - **Megvalósítva (2026-12-11):**
   - Kilépve a jobb felső sarokban `BELÉPÉS GOOGLE-LEL`; a Google felugró ablakban kér fiókot. Ha az ablakot bezárják vagy a böngésző letiltja, piros üzenet jelzi.
   - Belépve: a Google-profilkép a választott szín gyűrűjében (kép nélkül színes pötty), `Név#1234` a választott színnel (rákattintva a névválasztó ablak nyílik) és `KILÉPÉS`.
+  - **Vendégmód (döntés 2026-12-16, [többjátékos spec](./multiplayer.md#áttekintés)):**
+    - Belépés nélkül a játékos automatikusan vendég.
+    - A sarokban a neve mellett `KILÉPÉS` helyett `BELÉPÉS GOOGLE-LEL` áll; a Cloudflare- és CrazyGames-változatban `BELÉPÉS CRAZYGAMES-SZEL`.
+    - Kilépés után: `BELÉPÉS …` és `JÁTÉK VENDÉGKÉNT`, a többjátékos fülön is.
   - **Névválasztó ablak:** `JÁTÉKOSNEVED`, névmező, rövid szabály, a 8 szín, `MENTÉS` (és `MÉGSE`, ha már van név). Az első belépéskor magától nyílik, és nem zárható be, amíg nincs név. Hibák: túl rövid, túl hosszú, nem engedett karakter, trágár név, nincs szabad címke, mentési hiba.
 
 ## Egyjátékos fül
@@ -115,7 +119,7 @@ Belépve (két külön rész, jóváhagyva):
 - **(javaslat)** A sor végén kuka ikon törli a mentést, megerősítés után.
 - **(javaslat)** A lista a fiókból töltődik be; amíg tölt, `LOADING…` (`BETÖLTÉS…`) áll a helyén. Kapcsolat nélkül: `CLOUD SAVES ARE NOT AVAILABLE` (`A FELHŐS MENTÉSEK NEM ÉRHETŐK EL`); a helyi mentések ilyenkor is használhatók.
 - **(javaslat)** A felhős mentést más gépen is be lehet tölteni ugyanazzal a fiókkal; a játék ugyanúgy folytatódik, mert a mentés a teljes játékállapotot tartalmazza.
-- Tárolás: a Firebase Realtime Database-ben, a játékos saját ágában (`saves/{uid}/{mentésId}`): a név, a lista adatai és a teljes mentés (`GameState`). Csak a játékos maga olvashatja és írhatja ([C terv, 5.2](../plans/multiplayer-plan-firebase-only.md)).
+- Tárolás: a Firebase Realtime Database-ben, a játékos saját ágában (`saves/{uid}/{mentésId}`): a név, a lista adatai és a teljes mentés (`GameState`). Csak a játékos maga olvashatja és írhatja ([C terv, 5.2](../plans/done/multiplayer-plan-firebase-only.md)).
 - **Megvalósítva (2026-12-11):**
   - Két ág: `saves/{uid}/{id} = { name, day, money, co2, seed, savedAt }` a listához, és `saveStates/{uid}/{id}` = a játékállapot JSON-szövegként, amely csak betöltéskor töltődik le. A helyek azonosítója `s0`–`s9`, így a 10-es korlátot a jogosultsági szabályok is tartják; a listasor csak a hozzá tartozó mentéssel együtt írható.
   - A név legfeljebb 40 karakter, nem üres és nem trágár (a trágárságszűrő csak a kliensen fut). A pénz lefelé kerekítve, ahogy a HUD mutatja.

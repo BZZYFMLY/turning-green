@@ -36,7 +36,8 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 
 | Gomb | Stílus | Működés |
 |---|---|---|
-| `NEW GAME`, **(javaslat)** új felirata `PLAY` (`JÁTÉK`) | Kitöltött, a cím színével; mellette kis nyíl, amely egérráhúzásra animál | **Jóváhagyva (2026-12-08):** az [új játék képernyőt](./new-game.md) nyitja: seed, egyjátékos / többjátékos mód, Google-belépés, mentések és `FOLYTATÁS`. Mentési helyet csak az első mentéskor kell választani |
+| `QUICK PLAY` (`GYORS JÁTÉK`), **jóváhagyva (2026-12-16)** | Kitöltött, a cím színével; mellette kis nyíl, amely egérráhúzásra animál. A gombok közül a legfelső | Azonnal egyjátékos játékot indít véletlen seeddel, az új játék képernyő nélkül. Mentési helyet az első mentéskor kell választani |
+| `NEW GAME`, **(javaslat)** új felirata `PLAY` (`JÁTÉK`) | **2026-12-16-tól** keretes (outline), a `QUICK PLAY` alatt | **Jóváhagyva (2026-12-08):** az [új játék képernyőt](./new-game.md) nyitja: seed, egyjátékos / többjátékos mód, Google-belépés, mentések és `FOLYTATÁS`. Mentési helyet csak az első mentéskor kell választani |
 | `SETTINGS` | Nincs kerete és kitöltése; a szöveg bal oldalán ikon | Megnyitja a beállításokat |
 | `TUTORIAL` | Mint a `SETTINGS`: keret és kitöltés nélkül, `?` ikonnal, a `SETTINGS` és a `WIKI` között (jóváhagyva, 2026-12-06) | Megnyitja a [szöveges útmutatót](./tutorial.md) |
 | `WIKI` | Mint a `SETTINGS`: keret és kitöltés nélkül, ikonnal; **(javaslat)** a `TUTORIAL` jobb oldalán | Megnyitja az [asset-wikit](./Wiki_page.md) (jóváhagyva) |
@@ -58,7 +59,9 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 
 ## Mobil eszközök
 
-A játék **csak asztali számítógépen** működik, mobilra nincs optimalizálva. Mobil eszközön egyetlen képernyő jelenik meg, amely ezt közli; a játék nem töltődik be, a főmenü sem érhető el.
+**Jóváhagyva (2026-12-16): a játék mobilon is játszható lesz, érintéses vezérléssel** (telefon és táblagép; kamera, kijelölés, építés, görgetés érintéssel). A megvalósítás terve: [`plans/mobile-plan.md`](../plans/mobile-plan.md); a részletek (tájolás, HUD-mezők, egy vagy két koppintásos építés, 20 MB-os mobil kezdőlap) ott dőlnek el, és utána kerülnek ide. A CrazyGames-buildben a mobil módot a CG eszközfelismerése (`systemInfo`) kapcsolja, nem az érintés észlelése.
+
+**Amíg a mobil mód nem készül el**, a lenti tájékoztató képernyő marad érvényben: a játék **csak asztali számítógépen** működik. Mobil eszközön egyetlen képernyő jelenik meg, amely ezt közli; a játék nem töltődik be, a főmenü sem érhető el.
 
 - **(javaslat)** A képernyő szövege: `THIS GAME ONLY WORKS ON A DESKTOP COMPUTER.`
 - **(javaslat)** Megjelenése a főmenüt követi: sötétkék háttér fehér négyzethálóval, felül a `TURNIN' GREEN` cím, alatta középen a szöveg. Álló és fekvő tájolásban is olvasható, gombok nélkül.
@@ -68,7 +71,7 @@ A játék **csak asztali számítógépen** működik, mobilra nincs optimalizá
 
 ## Minimális ablakméret
 
-- **Jóváhagyva:** a játékhoz legalább **1300 × 620 CSS-pixeles** böngészőablak kell. Ennél keskenyebb vagy alacsonyabb ablakban a mobil képernyőhöz hasonló tájékoztató takarja a játékot: `TURNIN' GREEN` cím, alatta `THIS GAME NEEDS A WINDOW AT LEAST 1300 PX WIDE AND 620 PX HIGH.` (magyarul `A JÁTÉKHOZ LEGALÁBB 1300 PX SZÉLES ÉS 620 PX MAGAS ABLAK KELL.`), és a jelenlegi méret.
+- **Jóváhagyva (2026-12-16, korábban 1300 × 620):** a játékhoz legalább **800 × 400 CSS-pixeles** böngészőablak kell. Így a CrazyGames legkisebb keretében is játszható (a QA eszközben 821 × 418), nem csak teljes képernyőn ([reszponzív felület](./ui_menu-sys.md#felületskála)). Ennél keskenyebb vagy alacsonyabb ablakban a mobil képernyőhöz hasonló tájékoztató takarja a játékot: `TURNIN' GREEN` cím, alatta `THIS GAME NEEDS A WINDOW AT LEAST 800 PX WIDE AND 400 PX HIGH.` (magyarul `A JÁTÉKHOZ LEGALÁBB 800 PX SZÉLES ÉS 400 PX MAGAS ABLAK KELL.`), és a jelenlegi méret.
 - **Jóváhagyva:** a tájékoztató a teljes képernyős nézetet javasolja (F11), és `FULL SCREEN` (`TELJES KÉPERNYŐ`) gombbal teljes képernyőre vált. Ha a böngésző nem tud teljes képernyőre váltani, vagy már az, a gomb nem látszik, és a szöveg az ablak kinagyítását vagy a böngésző kicsinyítését (Ctrl −) javasolja.
 - **Jóváhagyva:** a feltétel folyamatosan érvényes: ha játék közben lesz túl kicsi az ablak, a tájékoztató megjelenik, és a játék megáll; ha újra elég nagy, eltűnik, és a játék onnan folytatódik.
 - A mobil képernyő elsőbbséget élvez: mobil eszközön csak az jelenik meg.
@@ -79,6 +82,6 @@ A játék **csak asztali számítógépen** működik, mobilra nincs optimalizá
 1. A főmenü a fenti elrendezést és színeket mutatja; mentési kártyák és `CONTINUE` gomb nincs rajta.
 2. A `NEW GAME` (`PLAY`) melletti nyíl egérráhúzásra animál; a gomb az [új játék képernyőt](./new-game.md) nyitja.
 3. Mobil eszközön csak a tájékoztató képernyő jelenik meg angol szöveggel; a Phaser, a Three.js, a modellek és a hangok nem töltődnek le.
-4. Asztali gépen legalább 1300 × 620 pixeles ablakban a főmenü jelenik meg; kisebb ablakban a [minimális ablakméret](#minimális-ablakméret) tájékoztatója, teljes képernyő gombbal, és a játék áll, amíg az ablak kicsi.
+4. Asztali gépen legalább 800 × 400 pixeles ablakban a főmenü jelenik meg; kisebb ablakban a [minimális ablakméret](#minimális-ablakméret) tájékoztatója, teljes képernyő gombbal, és a játék áll, amíg az ablak kicsi.
 5. A `WIKI` gomb megnyitja az asset-wikit, onnan vissza lehet térni a főmenübe.
 6. A `TUTORIAL` gomb megnyitja az [útmutatót](./tutorial.md), onnan vissza lehet térni a főmenübe.

@@ -12,8 +12,14 @@ export const firebaseConfig = {
   appId: env.VITE_FIREBASE_APP_ID,
 };
 
-/** The multiplayer can be offered: the Firebase project is set. */
-export const firebaseConfigured = () => !!(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId);
+/**
+ * The Cloudflare build (vite --mode cloudflare, plans/dual-deploy-plan.md): no Firebase, the game's own server
+ * (server/worker.js) keeps the data. vite.config.js sets VITE_NET_BACKEND.
+ */
+export const cloudflareBackend = env.VITE_NET_BACKEND === 'cloudflare';
+
+/** The multiplayer can be offered: the Firebase project is set, or this is the Cloudflare build. */
+export const firebaseConfigured = () => cloudflareBackend || !!(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId);
 
 /**
  * App Check (reCAPTCHA v3 site key, registered for the Pages domain; free, no billing needed): with it the browser proves to Firebase that it runs this game, so a script

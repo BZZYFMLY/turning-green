@@ -1,6 +1,6 @@
 # Többjátékos mód
 
-> **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/multiplayer-plan.md).
+> **Állapot:** a játékszabályok 2026-12-08-án jóváhagyva. A **(javaslat)** jelölésű pontok kiegészítések, amelyeket a projekt gazdája még nem hagyott jóvá. A megvalósítás terve: [C változat – csak Firebase, közös parancsnapló](../plans/done/multiplayer-plan-firebase-only.md) (a projekt gazdája 2026-12-08-án ezt választotta); a háttérben a [teljes terv](../plans/alt-plans/multiplayer-plan.md).
 >
 > **Megvalósítva (2026-12-08):** a közös parancsnapló első része játszható, helyben a Firebase-emulátoron, és a projekt gazdájának döntése szerint (2026-12-08) élesben, a GitHub Pages változatban is (2026-12-11-ig névtelen belépéssel, azóta Google-fiókkal): szoba nyilvánosan vagy privátan, csatlakozás kóddal vagy a nyilvános listából, lobby, közös indítás, egy pályán legfeljebb 8 cég, legfeljebb 10 szoba egyszerre, az üres szobák törlése, napi hash-összevetés; **2026-12-11-től** napi ellenőrzőpontok, visszaállás a többség állapotára és visszatérés egy futó játékba; **2026-12-11-től** Google-belépés, profil (név#címke és szín) és a választott nevek a lobbyban és a játékban. A megvalósított részt ez a spec **„Most:”** jelöléssel írja le, ahol eltér a végleges szabálytól. **2026-12-11-től** barátok és online állapot, meghívó barátnak, sebesség- és szünetszavazás, szobachat (a lobbyban indul, a játékban folytatódik), építés visszajelzése; szobanév és létszám, gyors játék, szobalink, `KÉSZ` jelzés, kirúgás, elküldött barátkérések; kiesés utáni szavazás, megfigyelő mód, eredménytábla „vitatott” jelzéssel; szabálytesztek csomópontonként, a fiók és adatai törlése, költség- és kapcsolatszám-becslés. Lásd [Helyi tesztelés](#helyi-tesztelés).
 
@@ -10,8 +10,23 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 
 - A többjátékos mód **kiegészíti** az egyjátékos módot, nem váltja ki. Az egyjátékos mód továbbra is szerver nélkül, a GitHub Pagesről működik.
 - 2–8 játékos játszik **egy közös pályán**, valós időben (jóváhagyva 2026-12-08; korábban 2–4). Mindenki a saját **cégét** építi.
-- Belépés **csak Google-fiókkal**. Vendég és e-mail/jelszó belépés nincs. Korhatár-nyilatkozat nincs; a Google-fiók saját szabályai érvényesek.
-  - **Megvalósítva (2026-12-11):** a névtelen belépés megszűnt; a jogosultsági szabályok csak Google-fiókkal belépett játékost engednek olvasni és írni (`auth.token.firebase.sign_in_provider === 'google.com'`). Élesben a böngésző a belépést megjegyzi; az emulátoron csak a böngészőlap idejére, így két lap két teszt-fiók lehet (a belépési ablakban `Add new account`).
+- ~~Belépés **csak Google-fiókkal**. Vendég és e-mail/jelszó belépés nincs.~~ Korhatár-nyilatkozat nincs; a fiókszolgáltató saját szabályai érvényesek.
+- **Döntés (2026-12-16): vendégmód mindkét változatban.**
+  - Aki még nem lépett be, automatikusan **vendég** lesz: választ nevet (név#címke), és beléphet szobákba, játszhat.
+  - **A vendég nem használhatja a barátlistát, a meghívókat és a felhőmentést** (döntés 2026-12-16). Ezek gombjai a vendégnek nem jelennek meg, és a jogosultsági szabályok is elutasítják (`saves`, `saveStates`, `friends`, `friendRequests`, `sentRequests`, `requestAt`, `invites`: `sign_in_provider !== 'anonymous'`). A mentés a vendégnek csak helyi (a CrazyGames-csomagban a CG Data modulban).
+  - Aki belép (Google, illetve CrazyGames-fiók), azonnal megkapja ezeket; a Firebase-változatban a vendég neve megmarad.
+  - **CrazyGames-csomag** (docs/crazy-games/requirements/05-account-integration.md): a játékban nincs kilépés (a CG nem engedi), és nincs „kilépett” állapot: a CG-fiókkal belépett játékos mindig az, a többiek vendégek. Ha a vendég játék közben belép a CG-be, a játék azonnal átvált a CG-fiókjára (auth listener); a vendégnév nem öröklődik. Fióktörlés után azonnal újra belép (CG-fiók friss adatokkal, vagy új vendég).
+    - A Firebase-változatban ez a Firebase névtelen (Anonymous) belépése.
+    - A Cloudflare- és CrazyGames-változatban a játék szerverének vendégazonosítója.
+    - A vendég azonosítója és neve csak abban a böngészőben marad meg.
+  - **Belépés:**
+    - A Firebase-változatban Google-lel. Ilyenkor a vendégfiók a Google-fiókhoz kapcsolódik, így a neve és az adatai megmaradnak. Ha az a Google-fiók már játékos, abba lép be.
+    - A Cloudflare- és CrazyGames-változatban CrazyGames-fiókkal, külön azonosítóval.
+  - A jogosultsági szabályok ezért nem kérnek Google-fiókot, csak belépést (`auth != null`); belépés nélküli kliens továbbra sem olvas és nem ír.
+  - Kilépés után ebben a böngészőben nem lesz automatikusan vendég: `BELÉPÉS` vagy `JÁTÉK VENDÉGKÉNT`.
+  - **Ár:** a Google-feltétel eddig visszaélés elleni védelem volt. Névtelen fiók korlátlanul nyitható, így a Firebase-változatban innentől az App Check a fő védelem.
+  - **Élesítéshez:** a Firebase-konzolban (Authentication → Sign-in method) be kell kapcsolni az **Anonymous** szolgáltatót.
+  - **Megvalósítva (2026-12-11), 2026-12-16-tól felülírva a vendégmóddal:** a névtelen belépés megszűnt; a jogosultsági szabályok csak Google-fiókkal belépett játékost engednek olvasni és írni (`auth.token.firebase.sign_in_provider === 'google.com'`). Élesben a böngésző a belépést megjegyzi; az emulátoron csak a böngészőlap idejére, így két lap két teszt-fiók lehet (a belépési ablakban `Add new account`).
 - A háttérszolgáltatás a **Firebase** (Authentication + Realtime Database); saját játékszerver nincs.
 
 ## Mi saját és mi közös
@@ -107,7 +122,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
   - **Döntetlennél** (4 játékosnál 2–2, 6-nál 3–3, 8-nál 4–4) a két állapot közül az érvényes, amelyikben a játékosok pénzének **mediánja kisebb**; ha a két medián pontosan egyenlő, a szoba létrehozójáé.
   - Mindkét vitás esetben az eredménytábla „vitatott” jelzést kap.
   - Ha a legnagyobb csoportok holtversenye nem két egyforma fél (pl. 1–1–1), ugyanígy dönt: a kisebb medián, aztán a létrehozó állapota, végül (csak hogy mindenhol ugyanaz legyen) a kisebb hash-szöveg.
-- A szimuláció **JavaScript**, és **egyetlen** szimulációs kód szolgálja ki az egyjátékos és a többjátékos módot. Tartalékok (részleges vagy teljes Rust/WebAssembly, a teljes szimuláció Web Workerben) a [terv 4.10 pontja](../plans/multiplayer-plan-firebase-only.md) szerint, csak mérhető ok esetén.
+- A szimuláció **JavaScript**, és **egyetlen** szimulációs kód szolgálja ki az egyjátékos és a többjátékos módot. Tartalékok (részleges vagy teljes Rust/WebAssembly, a teljes szimuláció Web Workerben) a [terv 4.10 pontja](../plans/done/multiplayer-plan-firebase-only.md) szerint, csak mérhető ok esetén.
 
 ## Közösség
 

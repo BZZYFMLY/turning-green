@@ -5,7 +5,7 @@
 > Munkaigény: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több (egy fejlesztő, becslés mérés nélkül).
 > A külső szolgáltatások neve, ára és API-ja a megvalósítás előtt ellenőrizendő; a terv nem tartalmaz lekérdezett verziószámokat.
 
-Kapcsolódó: [Technológiai stack](../spec/tech-stack.md) · [Játékmeneti dilemma](../spec/game-dilemma.md) · [Főmenü – mentés és fiók](../spec/main-menu.md#mentés-tárolása-és-fiók) · [Pause menü](../spec/pause-menu.md) · [Implementációs terv](./implementation-plan.md)
+Kapcsolódó: [Technológiai stack](../../spec/tech-stack.md) · [Játékmeneti dilemma](../../spec/game-dilemma.md) · [Főmenü – mentés és fiók](../../spec/main-menu.md#mentés-tárolása-és-fiók) · [Pause menü](../../spec/pause-menu.md) · [Implementációs terv](../done/implementation-plan.md)
 
 ## 1. Cél és hatókör
 
@@ -31,7 +31,7 @@ Az egyjátékos mód **változatlanul offline működik** a GitHub Pagesről, sz
 
 **Nehezíti:**
 
-- A [tech-stack spec](../spec/tech-stack.md) szerint a játék **statikus GitHub Pages oldal, szerveroldali funkciók nélkül**. A multiplayerhez, chathez és barátlistához **mindenképp kell egy külső, folyamatosan futó szolgáltatás** (a főmenü spec ezt a fiókos mentésnél már előre jelezte). **(döntés kell)** – ez a terv legfontosabb döntése.
+- A [tech-stack spec](../../spec/tech-stack.md) szerint a játék **statikus GitHub Pages oldal, szerveroldali funkciók nélkül**. A multiplayerhez, chathez és barátlistához **mindenképp kell egy külső, folyamatosan futó szolgáltatás** (a főmenü spec ezt a fiókos mentésnél már előre jelezte). **(döntés kell)** – ez a terv legfontosabb döntése.
 - A jelenlegi szabályok egy játékosra szólnak: egy pénz, egy központi készlet, egy tech tree, a játékos szüneteltethet és gyorsíthat. Ezeket többjátékos szabályokra kell bontani (4. fejezet).
 - Lebegőpontos számítás böngészők között: az alapműveletek egyformák, de a `Math.sin/exp/pow` eredménye motoronként eltérhet, ezért **tisztán determinisztikus lockstepre nem építünk** (lásd 5.3).
 
@@ -65,7 +65,7 @@ Az egyjátékos mód **változatlanul offline működik** a GitHub Pagesről, sz
 
 - **Colyseus + Firebase** (Auth, Firestore, Realtime Database): kidolgozott alternatív terv: [`multiplayer-plan-firebase.md`](./multiplayer-plan-firebase.md) (B változat).
 
-- **Csak Firebase, saját szerver nélkül** (Auth + Realtime Database, mindenki a saját cégét szimulálja): [`multiplayer-plan-firebase-only.md`](./multiplayer-plan-firebase-only.md) (C változat).
+- **Csak Firebase, saját szerver nélkül** (Auth + Realtime Database, mindenki a saját cégét szimulálja): [`multiplayer-plan-firebase-only.md`](../done/multiplayer-plan-firebase-only.md) (C változat).
 
 **(döntés kell):** Colyseus + Supabase (javasolt), Colyseus + Firebase (B változat), csak Firebase (C változat) vagy Nakama. Mindkét esetben egy rövid `study/multiplayer-sync/` kísérlettel kezdünk (7. fejezet, 1. fázis).
 
@@ -77,14 +77,14 @@ Az egyjátékos mód **változatlanul offline működik** a GitHub Pagesről, sz
 
 ## 4. Játékszabályok többjátékos módban (döntés kell)
 
-Ez a fejezet a spechez tartozó tartalmi kérdéseket gyűjti. Minden pont **javaslat**; jóváhagyás után a `spec/multiplayer.md` (új fájl) és a [game-dilemma](../spec/game-dilemma.md) kapja meg.
+Ez a fejezet a spechez tartozó tartalmi kérdéseket gyűjti. Minden pont **javaslat**; jóváhagyás után a `spec/multiplayer.md` (új fájl) és a [game-dilemma](../../spec/game-dilemma.md) kapja meg.
 
 ### 4.1 Játékmód: verseny egy pályán, mindenkinek saját CO₂-val
 
 **Jóváhagyva (2026-12-08):** a CO₂ **nem közös**. Minden játékos ugyanazokkal a szabályokkal játszik, mint egyjátékos módban, a saját cégével és a saját CO₂-számával.
 
 - **Egy közös pálya**, minden játékos a saját **cégét** építi rajta.
-- **Saját:** pénz, központi készlet és raktárkapacitás, tech tree, épületek, eladási tartalékok, szén-díj, **CO₂-szám** (100% = 6 240 pont, 15%-tól figyelmeztetés, 20%-nál kiesés – a [game-dilemma](../spec/game-dilemma.md#co₂-szám-a-hud-on) szabályai játékosonként), és a hozzá tartozó **köd** (mindenki a saját kibocsátásából számolt ködöt látja – javaslat).
+- **Saját:** pénz, központi készlet és raktárkapacitás, tech tree, épületek, eladási tartalékok, szén-díj, **CO₂-szám** (100% = 6 240 pont, 15%-tól figyelmeztetés, 20%-nál kiesés – a [game-dilemma](../../spec/game-dilemma.md#co₂-szám-a-hud-on) szabályai játékosonként), és a hozzá tartozó **köd** (mindenki a saját kibocsátásából számolt ködöt látja – javaslat).
 - **Közös:** a pálya, az idő és a díszítő elemek. **Jóváhagyva (2026-12-08):** a **piaci telítődés** is közös: aki sokat ad el egy termékből, mindenkinek lenyomja az árát – ez a verseny egyetlen közvetlen kapcsolata.
 - **Közös időjárás (jóváhagyva, 2026-12-08):** mindenkinél ugyanakkor esik az eső és a hó, és ugyanúgy hat a játékra (esőben a szélturbinák, hó alatt a napelemek állnak – `Simulation.weatherNow`). Ehhez nem kell külön szinkron: a `sim/weather.js` a pálya `seed`-jéből és a játékidőből számol, ezért a szoba közös `seed`-je és közös ideje elég. A debug panel időjárás-kényszerítése (`forceWeather`) többjátékos módban nem érhető el.
 - A HUD a saját CO₂-szám mellett egy kis játékoslistát mutat: név, szín, CO₂ % és pénz (javaslat).
@@ -112,7 +112,7 @@ Ez a fejezet a spechez tartozó tartalmi kérdéseket gyűjti. Minden pont **jav
 
 ### 4.4 Idő, szünet, sebesség
 
-- Többjátékos módban **egyéni szünet nincs**: a pause menü megnyitása nem állítja meg a játékot (ez eltér a [pause menü spec](../spec/pause-menu.md)-től; a menü alatt a játék fut, mint az irányítópult mögött).
+- Többjátékos módban **egyéni szünet nincs**: a pause menü megnyitása nem állítja meg a játékot (ez eltér a [pause menü spec](../../spec/pause-menu.md)-től; a menü alatt a játék fut, mint az irányítópult mögött).
 - **Sebesség és szünet szavazással (jóváhagyva, 2026-12-08):** bármelyik bent lévő játékos javasolhat sebességváltást (1×/2×/5×), közös szünetet vagy a szünet feloldását. A javaslatról a bent lévő játékosok szavaznak; **többség** kell hozzá (javaslat: 20 mp a szavazásra; **aki nem szavaz, igennel szavaz** – jóváhagyva; egyenlőségnél marad a régi állapot). Egyszerre egy szavazás futhat; a kiesés utáni szavazás (4.2) elsőbbséget kap.
 - Ha egy játékos kapcsolata megszakad, a játék legfeljebb 60 mp-re automatikusan megáll (javaslat).
 
@@ -209,7 +209,7 @@ reports(id, reporter, target, message_id?, reason, created_at)
 
 ### 6.5 Felület (új képernyők)
 
-A [menürendszer](../spec/ui_menu-sys.md) szabálya szerint minden képernyő külön Phaser scene:
+A [menürendszer](../../spec/ui_menu-sys.md) szabálya szerint minden képernyő külön Phaser scene:
 
 | Scene | Tartalom |
 |---|---|

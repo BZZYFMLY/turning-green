@@ -6,7 +6,8 @@
 // screen edge for every building whose eye is on (BUILDINGS page) while it is off the screen.
 import Phaser from 'phaser';
 import * as THREE from 'three';
-import { Ui, T, money, num } from '../ui/Ui.js';
+import { Ui, T, money, num, clipText } from '../ui/Ui.js';
+import { readableSize } from '../ui/uiScale.js';
 import { S, nameOf, effectOf, categoryName, reasonText } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 import { listRates, perMin, fmtAmount } from '../ui/describe.js';
@@ -92,10 +93,12 @@ export class HudScene extends Phaser.Scene {
     ui.rect(0, 0, W, BAR_H, T.navy, 0.88);
     ui.blocker(0, 0, W, BAR_H);
     const H = S.hud;
+    // A narrow window (plans/responsive-ui-plan.md): narrower buttons, no [Tab] on DASHBOARD, no CAMERA field.
+    const narrow = W < 1200;
     const cells = [[H.money, 'money'], [H.energy, 'energy'], [H.co2(BALANCE.co2Lethal), 'co2'], [H.day, 'day'], [H.weather, 'weather'],
-      [H.storage, 'storage'], [H.camera, 'camera']];
-    const speeds = BALANCE.speeds, sw = 42;
-    const speedX = W - 244 - speeds.length * (sw + 4);
+      [H.storage, 'storage'], ...(narrow ? [] : [[H.camera, 'camera']])];
+    const speeds = BALANCE.speeds, sw = narrow ? 36 : 42, dashW = narrow ? 128 : 172;
+    const speedX = W - dashW - 72 - speeds.length * (sw + 4);
     // The weather field gets more room: its label carries the forecast ("WEATHER · rain in 2 d"); energy and CO2
     // values grow long in a long game ("+123.4 /min · 12345", "12.34% · 999+ days"), money and day stay short.
     const WEIGHTS = { money: 0.85, energy: 1.3, co2: 1.6, day: 0.6, weather: 1.8, storage: 1, camera: 0.85 };
@@ -104,6 +107,7 @@ export class HudScene extends Phaser.Scene {
     const cw = Math.min(180, (speedX - 24) / units);
     this.fields = {};
     this.labels = {};
+    this.weatherLabel = null;
     let x = 16;
     cells.forEach(([label, key]) => {
       const cellW = cw * weight(key);
@@ -111,23 +115,24 @@ export class HudScene extends Phaser.Scene {
       x += cellW;
       // Red flash behind the CO2 value from the warning level (spec/game-dilemma.md).
       if (key === 'co2') { this.co2Flash = ui.rect(cx - 8, 4, cellW - 10, BAR_H - 8, 0xff3030, 1, { radius: 6 }); this.co2Flash.setAlpha(0); }
-      this.labels[key] = ui.text(cx, 6, label, { size: 11, bold: true, color: T.c.dim });
+      this.labels[key] = clipText(ui.text(cx, 6, label, { size: T.f.xs, bold: true, color: T.c.dim }), cellW - 12);
+      this.labels[key].maxW = cellW - 12;
       // Seven fields: the font follows the field width so the values never run into each other.
-      const fs = cw >= 150 ? 18 : cw >= 125 ? 15 : 13;
-      const size = key === 'weather' ? Math.min(15, fs) : fs;
+      const fs = cw >= 150 ? T.f.lg : cw >= 125 ? T.f.ml : T.f.sm;
+      const size = key === 'weather' ? Math.min(T.f.ml, fs) : fs;
       const f = ui.text(cx, 22, '', { size, bold: true });
       f.baseSize = size; f.maxW = cellW - 12;   // a value wider than its cell gets a smaller font (fit)
       this.fields[key] = f;
     });
     // Game speed: 1x / 2x / 5x (keys 1 / 2 / 3).
     speeds.forEach((v, k) => ui.button(speedX + k * (sw + 4), 9, sw, 34, `${v}×`, () => this.session.command({ type: 'setSpeed', speed: v }),
-      { style: 'outline', size: 14, selected: this.sim.speed === v, fit: false }));
+      { style: 'outline', size: T.f.m, selected: this.sim.speed === v, fit: false }));
     this.shownSpeed = this.sim.speed;
     // Pause / play emblem instead of a text label.
-    this.pauseBtn = ui.iconButton(W - 236, 9, 34, this.sim.paused ? 'play' : 'pause', () => this.session.togglePause());
-    ui.button(W - 188, 9, 172, 34, `${S.dashboard} [Tab]`, () => this.session.toggleDashboard(), { style: 'filled', size: 14 });
-    this.pausedLabel = ui.text(W / 2, BAR_H + 12, '', { size: 16, bold: true, color: T.c.warn, origin: [0.5, 0] });
-    this.debugText = this.debug ? ui.text(12, this.scale.height - 28, '', { size: 13, color: T.c.dim }) : null;
+    this.pauseBtn = ui.iconButton(W - dashW - 64, 9, 34, this.sim.paused ? 'play' : 'pause', () => this.session.togglePause());
+    ui.button(W - dashW - 16, 9, dashW, 34, narrow ? S.dashboard : `${S.dashboard} [Tab]`, () => this.session.toggleDashboard(), { style: 'filled', size: T.f.m });
+    this.pausedLabel = ui.text(W / 2, BAR_H + 12, '', { size: T.f.l, bold: true, color: T.c.warn, origin: [0.5, 0] });
+    this.debugText = this.debug ? ui.text(12, this.scale.height - 28, '', { size: T.f.sm, color: T.c.dim }) : null;
     this.last = {};
     this.buildPlayers();
   }
@@ -153,8 +158,8 @@ export class HudScene extends Phaser.Scene {
     ui.rect(x, y, w, h, T.navy, 0.85, { radius: 8 });
     ui.blocker(x, y, w, h);
     const unread = chat && !open ? this.chat.unread : 0;
-    ui.text(x + 12, y + 9, unread ? `${P.title} · ${S.chat.unread(unread)}` : P.title, { size: 12, bold: true, color: unread ? T.c.warn : T.c.dim });
-    ui.button(x + w - 34, y + 4, 28, 24, open ? '▾' : '▸', () => { s.playerListOpen = !open; this.buildPlayers(); }, { style: 'plain', size: 14, fit: false });
+    ui.text(x + 12, y + 9, unread ? `${P.title} · ${S.chat.unread(unread)}` : P.title, { size: T.f.s, bold: true, color: unread ? T.c.warn : T.c.dim });
+    ui.button(x + w - 34, y + 4, 28, 24, open ? '▾' : '▸', () => { s.playerListOpen = !open; this.buildPlayers(); }, { style: 'plain', size: T.f.m, fit: false });
     if (!open) return;
     if (chat) {
       const cy = y + 32 + sim.companies.length * rowH + 6;
@@ -165,8 +170,8 @@ export class HudScene extends Phaser.Scene {
       const ry = y + 32 + k * rowH;
       drawAvatar(ui, x + 18, ry + rowH / 2, Math.min(10, rowH / 2 - 2), playerColor(sim, c.id), playerPhoto(c.id));
       const me = c.id === sim.viewer;
-      ui.text(x + 32, ry + rowH / 2, me ? `${playerName(sim, c.id)} (${P.you})` : playerName(sim, c.id), { size: 13, bold: me, origin: [0, 0.5] });
-      const co2 = ui.text(x + w - 12, ry + rowH / 2, '', { size: 13, bold: true, origin: [1, 0.5] });
+      ui.text(x + 32, ry + rowH / 2, me ? `${playerName(sim, c.id)} (${P.you})` : playerName(sim, c.id), { size: T.f.sm, bold: me, origin: [0, 0.5] });
+      const co2 = ui.text(x + w - 12, ry + rowH / 2, '', { size: T.f.sm, bold: true, origin: [1, 0.5] });
       const z = ui.zone(x + 4, ry, w - 8, rowH);
       z.on('pointerup', () => s.jumpToHome(c.id));
       return { id: c.id, co2, last: '' };
@@ -194,6 +199,7 @@ export class HudScene extends Phaser.Scene {
 
   set(key, value, color) {
     const f = this.fields[key];
+    if (!f) return;   // a field left out on a narrow window (CAMERA)
     if (this.last[key] !== value) { f.setText(value); this.last[key] = value; this.fit(f); }
     if (color && this.last[`${key}-c`] !== color) { f.setColor(color); this.last[`${key}-c`] = color; }
   }
@@ -204,8 +210,11 @@ export class HudScene extends Phaser.Scene {
     // Back to the full size when the value got short again.
     let size = cur < f.baseSize && f.width * (f.baseSize / cur) <= f.maxW ? f.baseSize : cur;
     if (size !== cur) f.setFontSize(size);
-    while (f.width > f.maxW && size > 9) f.setFontSize(--size);
+    const min = readableSize(T.f.xs);
+    while (f.width > f.maxW && size > min) f.setFontSize(--size);
     f.fitSize = size;
+    // Still too wide at the readable minimum (a small window): cut with an ellipsis.
+    if (f.width > f.maxW) clipText(f, f.maxW);
   }
 
   update(time, delta) {
@@ -320,7 +329,7 @@ export class HudScene extends Phaser.Scene {
     const f = sim.forecast();
     const next = Number.isFinite(f.inDays) ? H.next(f.kind === 'rain' ? H.rainWord : f.kind === 'snow' ? H.snowWord : H.clearWord, f.inDays) : '';
     const label = `${H.weather}${next ? ` · ${next}` : ''}`;
-    if (this.labels.weather.text !== label) this.labels.weather.setText(label);
+    if (this.weatherLabel !== label) { this.weatherLabel = label; clipText(this.labels.weather, this.labels.weather.maxW, label); }
   }
 
   /** A tip when CO2 grows and no scrubber stands yet (spec/buildings-and-tech-tree.md#légszűrők). */
@@ -382,12 +391,12 @@ export class HudScene extends Phaser.Scene {
     const w = Math.min(W - (pl.canRotate ? 120 : 40), 860);   // room for the turn button
     const extra = co2Line ? 22 : 0;
     this.hintUi.rect((W - w) / 2, H - 86 - extra, w, 66 + extra, T.navy, 0.9, { radius: 8 });
-    const main = this.hintUi.text(W / 2, H - 72 - extra, text, { size: 16, bold: true, color, origin: [0.5, 0] });
-    const co2 = co2Line ? this.hintUi.text(W / 2, H - 70, co2Line, { size: 14, bold: true, color: co2Color, origin: [0.5, 0] }) : null;
-    this.hintUi.text(W / 2, H - 46, pl.canRotate ? `${S.hud.placeHelp} · ${S.hud.rotateHelp}` : S.hud.placeHelp, { size: 13, color: T.c.dim, origin: [0.5, 0] });
+    const main = this.hintUi.text(W / 2, H - 72 - extra, text, { size: T.f.l, bold: true, color, origin: [0.5, 0] });
+    const co2 = co2Line ? this.hintUi.text(W / 2, H - 70, co2Line, { size: T.f.m, bold: true, color: co2Color, origin: [0.5, 0] }) : null;
+    this.hintUi.text(W / 2, H - 46, pl.canRotate ? `${S.hud.placeHelp} · ${S.hud.rotateHelp}` : S.hud.placeHelp, { size: T.f.sm, color: T.c.dim, origin: [0.5, 0] });
     // Turn button for pointer users (buildings only), right of the hint.
     if (pl.canRotate) {
-      this.hintUi.button((W + w) / 2 + 10, H - 80, 54, 54, '⟳', () => pl.rotate(1), { style: 'outline', size: 26, fit: false });
+      this.hintUi.button((W + w) / 2 + 10, H - 80, 54, 54, '⟳', () => pl.rotate(1), { style: 'outline', size: T.f.h2, fit: false });
     }
     this.hint = { layout, text: main, co2 };
   }
@@ -458,7 +467,7 @@ export class HudScene extends Phaser.Scene {
     const ctl = mine && !u.sold;   // a sold unit (multiplayer, out or game over) cannot be switched or destroyed
     const sw = ctl && u.switchable;   // production switch above DESTROY (not for vehicles)
     // Values are made first, so a value wrapping onto several lines pushes the rows below it down.
-    const values = lines.map(([, v, c]) => ui.text(0, 0, v, { size: 14, color: c ?? T.c.text, wrap: w - 134, lineSpacing: 4 }));
+    const values = lines.map(([, v, c]) => ui.text(0, 0, v, { size: T.f.m, color: c ?? T.c.text, wrap: w - 134, lineSpacing: 4 }));
     const heights = values.map((t) => t.height);
     const rowH = heights.map((th) => Math.max(lineH, th + rowGap));
     const rowsH = rowH.reduce((a, b) => a + b, 0);
@@ -469,17 +478,17 @@ export class HudScene extends Phaser.Scene {
     const bg = ui.rect(x, y, w, h, T.panel, 0.96, { stroke: 2, strokeColor: T.line, radius: 8 });
     bg.setDepth(ui.depth - 0.5);
     ui.blocker(x, y, w, h);
-    ui.text(x + 16, y + 12, nameOf(d.slug).toUpperCase(), { size: 18, bold: true, color: T.c.accent });
-    ui.text(x + 16, y + 36, `${categoryName(d.category)}${u.p.starter ? ` · ${I.starting}` : ''}`, { size: 12, color: T.c.dim });
-    ui.button(x + w - 40, y + 10, 28, 28, 'X', () => this.time.delayedCall(0, () => this.session.deselect()), { style: 'plain', size: 15 });
+    ui.text(x + 16, y + 12, nameOf(d.slug).toUpperCase(), { size: T.f.lg, bold: true, color: T.c.accent });
+    ui.text(x + 16, y + 36, `${categoryName(d.category)}${u.p.starter ? ` · ${I.starting}` : ''}`, { size: T.f.s, color: T.c.dim });
+    ui.button(x + w - 40, y + 10, 28, 28, 'X', () => this.time.delayedCall(0, () => this.session.deselect()), { style: 'plain', size: T.f.ml });
     if (multi) {
       ui.rect(x + 2, y + 2, w - 4, 5, playerColor(sim, u.owner), 1, { radius: 3 });
       const P = S.players;
-      ui.text(x + 16, y + 56, mine ? P.yours : P.owner(playerName(sim, u.owner)), { size: 12, bold: true, color: playerCss(sim, u.owner) });
+      ui.text(x + 16, y + 56, mine ? P.yours : P.owner(playerName(sim, u.owner)), { size: T.f.s, bold: true, color: playerCss(sim, u.owner) });
     }
     let rowY = y + 59 + ownerH;
     lines.forEach(([k], n) => {
-      ui.text(x + 16, rowY + 3, k.toUpperCase(), { size: 11, bold: true, color: T.c.dim });
+      ui.text(x + 16, rowY + 3, k.toUpperCase(), { size: T.f.xs, bold: true, color: T.c.dim });
       values[n].setPosition(x + 118, rowY);
       rowY += rowH[n];
     });
@@ -493,17 +502,17 @@ export class HudScene extends Phaser.Scene {
           if (!r.ok && r.reason) this.toast(reasonText(r.reason), 'bad');
           this.infoLayout = null; this.refreshInfo();
         });
-      }, { style: u.off ? 'filled' : 'outline', size: u.off && !chk.ok ? 13 : 15, enabled: chk.ok, fit: false });
+      }, { style: u.off ? 'filled' : 'outline', size: u.off && !chk.ok ? T.f.sm : T.f.ml, enabled: chk.ok, fit: false });
     }
     if (!ctl) {
-      ui.text(x + w / 2, y + h - 26, mine ? S.status.sold : S.players.foreign, { size: 13, bold: true, color: T.c.dim, origin: [0.5, 0.5] });
+      ui.text(x + w / 2, y + h - 26, mine ? S.status.sold : S.players.foreign, { size: T.f.sm, bold: true, color: T.c.dim, origin: [0.5, 0.5] });
       this.infoLayout = { id: u.id, rows, values, heights };
       return;
     }
     const refund = Math.floor(u.p.paid * BALANCE.destroyRefund);
     ui.button(x + 16, y + h - 48, w - 32, 36, `${S.destroy}  (+${money(refund)})`, () => {
       this.time.delayedCall(0, () => { this.session.command({ type: 'destroy', id: u.id }); this.session.deselect(); });
-    }, { style: 'danger', size: 15 });
+    }, { style: 'danger', size: T.f.ml });
     this.infoLayout = { id: u.id, rows, values, heights };
   }
 
@@ -536,13 +545,13 @@ export class HudScene extends Phaser.Scene {
     const v = open.vote;
     const who = playerName(this.sim, v.by);
     const what = v.kind === 'speed' ? V.speed(who, v.value) : v.value ? V.pause(who) : V.resume(who);
-    ui.text(x + 16, y + 12, what, { size: 16, bold: true, wrap: w - 32 });
+    ui.text(x + 16, y + 12, what, { size: T.f.l, bold: true, wrap: w - 32 });
     const mine = open.mine === null ? '' : ` · ${open.mine ? V.youYes : V.youNo}`;
-    ui.text(x + 16, y + 42, `${V.tally(open.yes, open.no, v.n)} · ${V.left(left)}${mine}`, { size: 13, color: T.c.dim });
+    ui.text(x + 16, y + 42, `${V.tally(open.yes, open.no, v.n)} · ${V.left(left)}${mine}`, { size: T.f.sm, color: T.c.dim });
     if (canVote) {
       const bw = (w - 44) / 2;
-      ui.button(x + 16, y + 66, bw, 34, V.no, () => drv.vote(false), { style: 'outline', size: 14 });
-      ui.button(x + 28 + bw, y + 66, bw, 34, V.yes, () => drv.vote(true), { style: 'filled', size: 14 });
+      ui.button(x + 16, y + 66, bw, 34, V.no, () => drv.vote(false), { style: 'outline', size: T.f.m });
+      ui.button(x + 28 + bw, y + 66, bw, 34, V.yes, () => drv.vote(true), { style: 'filled', size: T.f.m });
     }
   }
 
@@ -562,15 +571,15 @@ export class HudScene extends Phaser.Scene {
     ui.rect(x, y, w, h, T.navy, 0.96, { stroke: 1, radius: 10 });
     ui.blocker(x, y, w, h);
     const who = out.players.map((id) => playerName(this.sim, id)).join(', ');
-    ui.text(x + 16, y + 12, O.question(who), { size: 16, bold: true, color: T.c.warn, wrap: w - 32 });
+    ui.text(x + 16, y + 12, O.question(who), { size: T.f.l, bold: true, color: T.c.warn, wrap: w - 32 });
     const mine = out.mine === null ? '' : ` · ${out.mine ? O.youYes : O.youNo}`;
-    ui.text(x + 16, y + 42, `${O.tally(out.yes, out.no, out.n)}${mine}`, { size: 13, color: T.c.text });
-    ui.text(x + 16, y + 64, O.waiting, { size: 12, color: T.c.dim, wrap: w - 32 });
-    ui.text(x + 16, y + 82, O.left(left), { size: 12, color: T.c.dim, wrap: w - 32 });
+    ui.text(x + 16, y + 42, `${O.tally(out.yes, out.no, out.n)}${mine}`, { size: T.f.sm, color: T.c.text });
+    ui.text(x + 16, y + 64, O.waiting, { size: T.f.s, color: T.c.dim, wrap: w - 32 });
+    ui.text(x + 16, y + 82, O.left(left), { size: T.f.s, color: T.c.dim, wrap: w - 32 });
     if (out.canVote) {
       const bw = (w - 44) / 2;
-      ui.button(x + 16, y + 104, bw, 34, O.end, () => drv.voteOut(false), { style: 'outline', size: 14 });
-      ui.button(x + 28 + bw, y + 104, bw, 34, O.go, () => drv.voteOut(true), { style: 'filled', size: 14 });
+      ui.button(x + 16, y + 104, bw, 34, O.end, () => drv.voteOut(false), { style: 'outline', size: T.f.m });
+      ui.button(x + 28 + bw, y + 104, bw, 34, O.go, () => drv.voteOut(true), { style: 'filled', size: T.f.m });
     }
   }
 
@@ -582,14 +591,14 @@ export class HudScene extends Phaser.Scene {
     const ui = this.voteUi;
     ui.clear();
     const W = this.scale.width;
-    const t = ui.text(W / 2, BAR_H + 84, S.outs.spectator, { size: 14, bold: true, color: T.c.warn, origin: [0.5, 0] });
+    const t = ui.text(W / 2, BAR_H + 84, S.outs.spectator, { size: T.f.m, bold: true, color: T.c.warn, origin: [0.5, 0] });
     ui.rect(W / 2 - t.width / 2 - 14, BAR_H + 76, t.width + 28, t.height + 16, T.navy, 0.9, { radius: 6 }).setDepth(54);   // under the text (layer 55)
   }
 
   toast(message, kind = 'info', ms = 1800) {
     this.toastUi.clear();
     const W = this.scale.width;
-    const t = this.toastUi.text(W / 2, BAR_H + 40, message, { size: 16, bold: true, color: kind === 'bad' ? T.c.bad : T.c.text, origin: [0.5, 0], align: 'center', wrap: Math.min(760, W - 80) });
+    const t = this.toastUi.text(W / 2, BAR_H + 40, message, { size: T.f.l, bold: true, color: kind === 'bad' ? T.c.bad : T.c.text, origin: [0.5, 0], align: 'center', wrap: Math.min(760, W - 80) });
     const bg = this.toastUi.rect(W / 2 - t.width / 2 - 14, BAR_H + 32, t.width + 28, t.height + 16, T.navy, 0.9, { radius: 6 });
     bg.setDepth(59);
     this.toastTimer?.remove();

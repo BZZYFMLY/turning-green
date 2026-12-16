@@ -1,0 +1,32 @@
+<!doctype html>
+<!--
+  Dev only (not in the build): the game in an iframe of an exact size, as CrazyGames embeds it
+  (plans/responsive-ui-plan.md). http://localhost:5173/dev/frame.html?w=821&h=462 (add &fit to shrink a large frame)
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Turnin' Green in a frame</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #202020; color: #ccc; font: 13px sans-serif; }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; padding-top: 12px; box-sizing: border-box; }
+    iframe { border: 0; background: #000; }
+  </style>
+</head>
+<body>
+  <div id="size"></div>
+  <iframe id="game" allow="autoplay; fullscreen"></iframe>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const w = Number(q.get('w')) || 900, h = Number(q.get('h')) || 450;
+    const frame = document.getElementById('game');
+    frame.width = w;
+    frame.height = h;
+    frame.src = q.get('src') || '/?nodebug';
+    // ?fit: shrink a frame larger than this window (e.g. 1920×1080) with a CSS transform; the game still sees w × h.
+    const k = q.has('fit') ? Math.min(1, (innerWidth - 20) / w, (innerHeight - 50) / h) : 1;
+    if (k < 1) { frame.style.transform = `scale(${k})`; frame.style.transformOrigin = 'top center'; frame.style.marginBottom = `${h * (k - 1)}px`; }
+    document.getElementById('size').textContent = `${w} × ${h} CSS px${k < 1 ? ` (shown at ${Math.round(k * 100)}%)` : ''}`;
+  </script>
+</body>
+</html>
