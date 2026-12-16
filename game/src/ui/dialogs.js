@@ -18,9 +18,9 @@ export function drawSaveCards(ui, x, y, w, h, selected, onSelect) {
     const sel = selected === slot;
     ui.rect(cx, y, cwRounded, h, sel ? T.panel3 : T.panel2, 0.95, { stroke: sel ? 3 : 1, strokeColor: sel ? T.accent : T.line, radius: 8 });
     const mid = Math.round(cx + cwRounded / 2), cy = Math.round(y + h / 2) - (info?.seed != null ? 10 : 0);
-    ui.text(mid, cy - 14, S.save(slot), { size: 20, bold: true, origin: [0.5, 0.5] });
-    ui.text(mid, cy + 16, info ? S.days(info.days) : S.empty, { size: 15, bold: !!info, color: info ? '#ffffff' : T.c.dim, origin: [0.5, 0.5] });
-    if (info?.seed != null) ui.text(mid, cy + 40, S.seedLine(info.seed), { size: 12, color: T.c.dim, origin: [0.5, 0.5] });
+    ui.text(mid, cy - 14, S.save(slot), { size: T.f.xl, bold: true, origin: [0.5, 0.5] });
+    ui.text(mid, cy + 16, info ? S.days(info.days) : S.empty, { size: T.f.ml, bold: !!info, color: info ? '#ffffff' : T.c.dim, origin: [0.5, 0.5] });
+    if (info?.seed != null) ui.text(mid, cy + 40, S.seedLine(info.seed), { size: T.f.s, color: T.c.dim, origin: [0.5, 0.5] });
     ui.zone(cx, y, cwRounded, h).on('pointerup', () => onSelect(slot));
   });
 }
@@ -30,7 +30,7 @@ export function confirmDialog(scene, message, onYes, { yes = null, no = null, on
   yes ??= S.confirm; no ??= S.cancel;
   const ui = new Ui(scene, 2000);
   const m = ui.modal(440, 190);
-  ui.text(m.x + m.w / 2, m.y + 56, message, { size: 17, bold: true, align: 'center', wrap: m.w - 48, origin: [0.5, 0.5] });
+  ui.text(m.x + m.w / 2, m.y + 56, message, { size: T.f.l, bold: true, align: 'center', wrap: m.w - 48, origin: [0.5, 0.5] });
   const close = () => scene.time.delayedCall(0, () => ui.clear());
   ui.button(m.x + 24, m.y + m.h - 64, (m.w - 64) / 2, 42, no, () => { close(); onNo(); });
   ui.button(m.x + 40 + (m.w - 64) / 2, m.y + m.h - 64, (m.w - 64) / 2, 42, yes, () => { close(); onYes(); }, { style: 'filled' });
@@ -104,16 +104,16 @@ export function saveDialog(scene, getState, { onSaved = () => {}, onClose = () =
     const signedIn = !!cloud.uid;
     const cloudH = signedIn ? 340 : 0;
     const m = ui.modal(signedIn ? 760 : 720, 330 + cloudH, { title: S.createSave });
-    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { close(); onClose(); }, { style: 'plain', size: 18 });
+    ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { close(); onClose(); }, { style: 'plain', size: T.f.lg });
     let y = m.y + 70;
     if (signedIn) {
       // Name field + NEW SAVE, then the list.
-      ui.text(m.x + 24, y, S.cloud.nameLabel, { size: 13, bold: true, color: T.c.accent });
+      ui.text(m.x + 24, y, S.cloud.nameLabel, { size: T.f.sm, bold: true, color: T.c.accent });
       y += 22;
       const fw = m.w - 48 - 190;
-      if (!field) field = textField(m.x + 24, y, fw, 44, { value: defaultName(), size: 17, maxLength: SAVE_NAME_MAX, onInput: () => field?.setInvalid(false), onEnter: () => writeCloud(null) });
+      if (!field) field = textField(m.x + 24, y, fw, 44, { value: defaultName(), size: T.f.l, maxLength: SAVE_NAME_MAX, onInput: () => field?.setInvalid(false), onEnter: () => writeCloud(null) });
       const full = (cloud.saves?.length ?? 0) >= MAX_CLOUD_SAVES;
-      ui.button(m.x + m.w - 24 - 176, y, 176, 44, S.cloud.newSave, () => writeCloud(null), { style: 'filled', size: 15, enabled: !busy && !!cloud.net && !full });
+      ui.button(m.x + m.w - 24 - 176, y, 176, 44, S.cloud.newSave, () => writeCloud(null), { style: 'filled', size: T.f.ml, enabled: !busy && !!cloud.net && !full });
       y += 64;
       drawCloudList(ui, m.x + 24, y, m.w - 48, cloudH - 102, cloud, {
         selected: cloudSel,
@@ -122,14 +122,14 @@ export function saveDialog(scene, getState, { onSaved = () => {}, onClose = () =
         scroll, rebuild, empty: S.cloud.emptyHere,
       });
       y += cloudH - 92;
-      ui.text(m.x + 24, y, S.cloud.local, { size: 13, bold: true, color: T.c.accent });
+      ui.text(m.x + 24, y, S.cloud.local, { size: T.f.sm, bold: true, color: T.c.accent });
       y += 24;
     } else if (field) {
       field.remove();
       field = null;
     }
     drawSaveCards(ui, m.x + 24, y, m.w - 48, signedIn ? 120 : 140, selected, (slot) => { selected = slot; cloudSel = null; message = ''; rebuild(); });
-    if (message) ui.text(m.x + 24, m.y + m.h - 54, message, { size: 15, color: bad ? T.c.bad : T.c.good, wrap: m.w - 400 });
+    if (message) ui.text(m.x + 24, m.y + m.h - 54, message, { size: T.f.ml, color: bad ? T.c.bad : T.c.good, wrap: m.w - 400 });
     const bx = m.x + m.w - 24, by = m.y + m.h - 64;
     if (cloudSel !== null) {
       const c = cloud.saves?.find((x) => x.id === cloudSel);

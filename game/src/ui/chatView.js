@@ -91,7 +91,7 @@ export class ChatView {
     if (!box) { this.ui.clear(); return; }
     this.markRead();
     this.field = textField(box.x, box.y + box.h - CHAT_FIELD_H, box.w, CHAT_FIELD_H, {
-      value: text, size: 13, maxLength: CHAT_MAX, onEnter: () => this.send(),
+      value: text, size: T.f.sm, maxLength: CHAT_MAX, onEnter: () => this.send(),
     });
     this.field.el.placeholder = S.chat.placeholder;
     if (focused) this.field.el.focus();
@@ -112,24 +112,24 @@ export class ChatView {
     // Wheel up shows older messages, down newer ones.
     ui.zone(area.x, area.y, area.w, area.h).on('wheel', (_p, _dx, dy) => this.scrollBy(dy < 0 ? 1 : -1));
     if (!this.messages.length) {
-      ui.text(area.x + area.w / 2, area.y + area.h / 2, S.chat.empty, { size: 13, color: T.c.dim, origin: [0.5, 0.5] });
+      ui.text(area.x + area.w / 2, area.y + area.h / 2, S.chat.empty, { size: T.f.sm, color: T.c.dim, origin: [0.5, 0.5] });
       return;
     }
     let bottom = area.y + area.h;
     for (let k = this.messages.length - this.scroll - 1; k >= 0; k--) {
       const m = this.messages[k];
-      const t = ui.text(area.x + 26, 0, m.body, { size: 13, wrap: area.w - 30 });
+      const t = ui.text(area.x + 26, 0, m.body, { size: T.f.sm, wrap: area.w - 30 });
       const h = Math.max(22, t.height + 16);
       if (bottom - h < area.y) { t.destroy(); break; }
       const top = bottom - h;
       t.setY(top + 14);
       const av = this.opt.avatar(m.uid);
       drawAvatar(ui, area.x + 10, top + 12, 9, av.color, av.photo);
-      ui.text(area.x + 26, top + 1, clock(m.at), { size: 10, color: T.c.dim });
+      ui.text(area.x + 26, top + 1, clock(m.at), { size: T.f.xs, color: T.c.dim });
       bottom = top - 4;
     }
     if (this.scroll) {
-      ui.button(area.x + area.w - 26, area.y + area.h - 22, 22, 20, '▾', () => { this.scroll = 0; this.draw(); }, { style: 'plain', size: 12, fit: false });
+      ui.button(area.x + area.w - 26, area.y + area.h - 22, 22, 20, '▾', () => { this.scroll = 0; this.draw(); }, { style: 'plain', size: T.f.s, fit: false });
     }
   }
 

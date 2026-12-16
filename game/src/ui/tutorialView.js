@@ -27,7 +27,7 @@ export function drawTutorial(ui, R, state, rebuild) {
     const y = R.y + 6 + k * rowH;
     const sel = k === state.chapter;
     if (sel) ui.rect(R.x + 4, y, listW - 8, rowH - 4, T.panel3, 1, { radius: 6 });
-    ui.text(R.x + 14, y + (rowH - 4) / 2, `${k + 1}. ${c.title}`, { size: 15, bold: sel, color: sel ? T.c.accent : T.c.text, origin: [0, 0.5], wrap: listW - 24 });
+    ui.text(R.x + 14, y + (rowH - 4) / 2, `${k + 1}. ${c.title}`, { size: T.f.ml, bold: sel, color: sel ? T.c.accent : T.c.text, origin: [0, 0.5], wrap: listW - 24 });
     ui.zone(R.x, y, listW, rowH - 2).on('pointerup', () => go(k));
   });
 
@@ -35,15 +35,15 @@ export function drawTutorial(ui, R, state, rebuild) {
   const dx = R.x + listW + 20, dw = R.x + R.w - dx;
   ui.rect(dx, R.y, dw, R.h, T.panel, 0.92, { radius: 8 });
   const ch = chapters[state.chapter];
-  ui.text(dx + 24, R.y + 18, `${state.chapter + 1}. ${ch.title}`.toUpperCase(), { size: 24, bold: true, color: T.c.accent, wrap: dw - 48 });
+  ui.text(dx + 24, R.y + 18, `${state.chapter + 1}. ${ch.title}`.toUpperCase(), { size: T.f.xxl, bold: true, color: T.c.accent, wrap: dw - 48 });
   const top = R.y + 62, navH = 56, viewH = R.h - (top - R.y) - navH;
   const maxScroll = drawBody(ui, ch.body, dx + 24, top, Math.min(dw - 48, 880), viewH, state);
 
   // PREVIOUS / NEXT, the scroll hint between them (below the text, never over it)
   const by = R.y + R.h - navH + 8;
-  if (maxScroll > 0) ui.text(dx + dw / 2, by + 20, L.scroll, { size: 12, color: T.c.dim, origin: [0.5, 0.5] });
-  if (state.chapter > 0) ui.button(dx + 24, by, 170, 40, `< ${L.prev}`, () => go(state.chapter - 1), { style: 'outline', size: 15 });
-  if (state.chapter < chapters.length - 1) ui.button(dx + dw - 24 - 170, by, 170, 40, `${L.next} >`, () => go(state.chapter + 1), { style: 'filled', size: 15 });
+  if (maxScroll > 0) ui.text(dx + dw / 2, by + 20, L.scroll, { size: T.f.s, color: T.c.dim, origin: [0.5, 0.5] });
+  if (state.chapter > 0) ui.button(dx + 24, by, 170, 40, `< ${L.prev}`, () => go(state.chapter - 1), { style: 'outline', size: T.f.ml });
+  if (state.chapter < chapters.length - 1) ui.button(dx + dw - 24 - 170, by, 170, 40, `${L.next} >`, () => go(state.chapter + 1), { style: 'filled', size: T.f.ml });
 
   return {
     wheel(dy, p) {

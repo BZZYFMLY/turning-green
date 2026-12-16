@@ -148,22 +148,22 @@ export class LobbyScene extends Phaser.Scene {
     const chatX = right + 40, chatTop = Math.max(40, Math.round(H * 0.08)) + 90;
     const chatBottom = H - Math.max(32, Math.round(H * 0.06));
     ui.rect(chatX - 12, chatTop - 40, chatW + 24, chatBottom - chatTop + 52, T.navy, 0.85, { radius: 10 });
-    ui.text(chatX, chatTop - 30, S.chat.title, { size: 15, bold: true, color: T.c.accent });
+    ui.text(chatX, chatTop - 30, S.chat.title, { size: T.f.ml, bold: true, color: T.c.accent });
 
     // A low window (plans/responsive-ui-plan.md): smaller title and code, seed and visibility on one line,
     // players in two columns, LEAVE and START/READY on one bottom row.
     const compact = H < 700;
     const bottomY = H - Math.max(32, Math.round(H * 0.06)) - 50;
     let y = Math.max(40, Math.round(H * 0.08));
-    const title = ui.text(left, y, this.meta?.name ? starProfanity(this.meta.name) : L.title, { size: compact ? 30 : 40, bold: true, color: T.c.accent });
+    const title = ui.text(left, y, this.meta?.name ? starProfanity(this.meta.name) : L.title, { size: compact ? T.f.h2 : T.f.display, bold: true, color: T.c.accent });
     if (title.width > contentW) title.setScale(contentW / title.width);
     y += compact ? 54 : 78;
     const lobby = this.meta?.state === 'lobby' && !this.left;
 
     // Room code, large, with COPY, COPY LINK and E-MAIL.
-    ui.text(left, y, L.code, { size: 15, bold: true, color: T.c.accent });
+    ui.text(left, y, L.code, { size: T.f.ml, bold: true, color: T.c.accent });
     y += compact ? 24 : 28;
-    const codeText = ui.text(left, y, this.code, { size: compact ? 32 : 40, bold: true, color: T.c.text });
+    const codeText = ui.text(left, y, this.code, { size: compact ? T.f.h2 : T.f.display, bold: true, color: T.c.text });
     let bx = Math.round(left + codeText.width + 20);
     const by = compact ? y : y + 4;
     const copyBtn = (w, label, text) => {
@@ -173,27 +173,27 @@ export class LobbyScene extends Phaser.Scene {
           b.setLabel(L.copied);
           this.time.delayedCall(1200, () => { if (b.label.scene) b.setLabel(label); });
         });
-      }, { style: 'outline', size: 13 });
+      }, { style: 'outline', size: T.f.sm });
       bx += w + 8;
     };
     copyBtn(110, L.copy, () => this.code);
     copyBtn(160, L.copyLink, () => roomLink(this.code));
-    ui.button(bx, by, 90, 40, L.email, () => this.email(), { style: 'outline', size: 13 });
+    ui.button(bx, by, 90, 40, L.email, () => this.email(), { style: 'outline', size: T.f.sm });
     y += compact ? 50 : 60;
 
     // The seed (set when the room was created).
-    const seed = this.meta ? ui.text(left, y, S.seedInfo(this.meta.seed), { size: 14, color: T.c.dim }) : null;
+    const seed = this.meta ? ui.text(left, y, S.seedInfo(this.meta.seed), { size: T.f.m, color: T.c.dim }) : null;
     if (!compact) y += 30;
     // Public (listed) or private (code only); the creator switches it.
     const isPublic = this.meta?.visibility === 'public';
     const visX = compact && seed ? Math.round(left + seed.width + 28) : left;
-    const vis = ui.text(visX, y, isPublic ? L.public : L.private, { size: 14, bold: true, color: isPublic ? T.c.accent : T.c.text });
+    const vis = ui.text(visX, y, isPublic ? L.public : L.private, { size: T.f.m, bold: true, color: isPublic ? T.c.accent : T.c.text });
     clipText(vis, (this.isCreator && lobby ? right - BTN_W - 12 : right) - visX);
     if (this.isCreator && lobby) {
-      ui.button(right - BTN_W, y - 8, BTN_W, 32, isPublic ? L.makePrivate : L.makePublic, () => this.toggleVisibility(), { style: 'outline', size: 12, enabled: !this.switching });
+      ui.button(right - BTN_W, y - 8, BTN_W, 32, isPublic ? L.makePrivate : L.makePublic, () => this.toggleVisibility(), { style: 'outline', size: T.f.s, enabled: !this.switching });
     }
     y += 32;
-    ui.text(left, y, L.hint, { size: 13, color: T.c.dim, wrap: contentW });
+    ui.text(left, y, L.hint, { size: T.f.sm, color: T.c.dim, wrap: contentW });
     y += compact ? 40 : 44;
 
     // Players in the game's order: colour, name, creator / you, READY or WAITING; the creator can remove the others.
@@ -204,15 +204,18 @@ export class LobbyScene extends Phaser.Scene {
     g.lineStyle(2, T.accent, 1);
     g.lineBetween(left, y, right, y);
     y += compact ? 18 : 24;
-    ui.text(left, y, L.players(order.length, size), { size: 15, bold: true, color: T.c.accent });
+    ui.text(left, y, L.players(order.length, size), { size: T.f.ml, bold: true, color: T.c.accent });
     // Any player of the room invites friends while it is in the lobby and has room (not a guest: no friends).
     if (lobby && order.length < size && !this.conn.guest) {
-      ui.button(right - BTN_W, y - 10, BTN_W, 40, S.invites.inviteFriend, () => this.openInvites(), { style: 'outline', size: 14 });
+      ui.button(right - BTN_W, y - 10, BTN_W, 40, S.invites.inviteFriend, () => this.openInvites(), { style: 'outline', size: T.f.m });
     }
     y += compact ? 30 : 36;
     // Over 4 players on a low window: two columns.
-    const cols = compact && order.length > 4 ? 2 : 1, perCol = Math.ceil(order.length / cols);
-    const rowH = compact ? 28 : 34, colW = cols === 2 ? (contentW - 20) / 2 : contentW;
+    // Two columns also when one would run into the bottom row (8 players on a medium window).
+    const rowH = compact ? 28 : 34;
+    const oneColFits = y + order.length * rowH + 20 + 50 <= bottomY;
+    const cols = order.length > 4 && (compact || !oneColFits) ? 2 : 1, perCol = Math.ceil(order.length / cols);
+    const colW = cols === 2 ? (contentW - 20) / 2 : contentW;
     order.forEach((id, k) => {
       const cx = left + Math.floor(k / perCol) * (colW + 20), rr = cx + colW;
       const ry = y + (k % perCol) * rowH;
@@ -221,34 +224,35 @@ export class LobbyScene extends Phaser.Scene {
       const tags = [id === this.meta?.creator ? L.creator : '', id === this.conn.uid ? S.players.you : ''].filter(Boolean);
       const name = typeof this.players?.[id]?.name === 'string' ? starHandle(this.players[id].name) : S.players.name(k + 1);
       const kick = this.isCreator && lobby && id !== this.meta?.creator;
-      const nameT = ui.text(cx + 34, ry, `${name}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: compact ? 16 : 18, bold: id === this.conn.uid, color: css(color) });
+      const nameT = ui.text(cx + 34, ry, `${name}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: compact ? T.f.l : T.f.lg, bold: id === this.conn.uid, color: css(color) });
       if (id !== this.meta?.creator) {
         const ready = isReady(this.meta, this.players?.[id]);
         const sx = kick ? rr - 110 : rr;
-        const st = ui.text(sx, ry + 11, ready ? L.isReady : L.isWaiting, { size: 14, bold: true, color: ready ? T.c.good : T.c.dim }).setOrigin(1, 0.5);
+        const st = ui.text(sx, ry + 11, ready ? L.isReady : L.isWaiting, { size: T.f.m, bold: true, color: ready ? T.c.good : T.c.dim }).setOrigin(1, 0.5);
         clipText(nameT, sx - st.width - 12 - nameT.x);
-        if (kick) ui.button(rr - 96, ry - (compact ? 2 : 4), 96, compact ? 25 : 30, L.kick, () => this.kick(id), { style: 'outline', size: 11 });
+        if (kick) ui.button(rr - 96, ry - (compact ? 2 : 4), 96, compact ? 25 : 30, L.kick, () => this.kick(id), { style: 'outline', size: T.f.xs });
       } else clipText(nameT, rr - nameT.x);
     });
     y += perCol * rowH + 20;
-    // Compact: the bottom row with LEAVE; the status text sits between LEAVE and the button.
-    const statusX = compact ? left + 200 : left, statusW = compact ? contentW - BTN_W - 220 : contentW - BTN_W - 20;
-    if (compact) y = Math.max(y, bottomY + 8);
+    // The bottom row with LEAVE when there is no room above it: the status text between LEAVE and the button.
+    const footer = compact || y + 50 > bottomY - 10;
+    const statusX = footer ? left + 200 : left, statusW = footer ? contentW - BTN_W - 220 : contentW - BTN_W - 20;
+    if (footer) y = Math.max(y, bottomY + 8);
 
     // START for the creator (2 players, everyone READY); READY for the others.
     const startable = canStart(this.meta, this.players);
-    const status = { size: compact ? 13 : 15, wrap: statusW };
+    const status = { size: footer ? T.f.sm : T.f.ml, wrap: statusW };
     if (this.error) ui.text(statusX, y, this.error, { ...status, color: T.c.bad });
     else if (this.isCreator && !startable) ui.text(statusX, y, order.length < MIN_PLAYERS ? L.needTwo : L.needReady, { ...status, color: T.c.dim });
     else if (this.meta && !this.isCreator) ui.text(statusX, y, L.waiting, { ...status, color: T.c.dim });
     if (this.isCreator) {
-      ui.button(right - BTN_W, y - 8, BTN_W, 50, `${L.start}  >`, () => this.start(), { style: 'filled', size: 18, enabled: !this.starting && startable });
+      ui.button(right - BTN_W, y - 8, BTN_W, 50, `${L.start}  >`, () => this.start(), { style: 'filled', size: T.f.lg, enabled: !this.starting && startable });
     } else if (lobby && this.meta) {
       const me = isReady(this.meta, this.players?.[this.conn.uid]);
-      ui.button(right - BTN_W, y - 8, BTN_W, 50, me ? L.notReady : L.ready, () => this.toggleReady(), { style: me ? 'outline' : 'filled', size: 17, enabled: !this.switching });
+      ui.button(right - BTN_W, y - 8, BTN_W, 50, me ? L.notReady : L.ready, () => this.toggleReady(), { style: me ? 'outline' : 'filled', size: T.f.l, enabled: !this.switching });
     }
 
-    ui.button(left, bottomY, 180, 50, L.leave, () => this.leave(), { style: 'outline', size: 18 });
+    ui.button(left, bottomY, 180, 50, L.leave, () => this.leave(), { style: 'outline', size: T.f.lg });
     this.chat.layout({ x: chatX, y: chatTop, w: chatW, h: chatBottom - chatTop });
   }
 

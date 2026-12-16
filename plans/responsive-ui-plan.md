@@ -11,7 +11,8 @@
 > - **Haladás (2026-12-16):**
 >   - Kész: globális skála, 11 CSS px-es olvasható minimum (`readableSize`), `…`-es levágás (`clipText`), kompakt beállítássorok, dashboard-navigáció, PIAC lap, lobby és játék vége; 900×450-en és 1366×768-on böngészőben ellenőrizve.
 >   - **Mérethatár 800×400, legkisebb skála 0,72 (2026-12-16):** a CG QA eszköze 821×418-as keretet ad. Ezen, 821×462-n, 1366×768-on és 1920×1080-on böngészőben ellenőrizve; szűk HUD (nincs KAMERA mező), még keskenyebb PIAC lap.
->   - Hátra van: többjátékos képernyők élő szerverrel (meghívó, barátok, mérkőzés vége), a 7.4 (betűméret-tokenek) és az `uishots` automatizálás.
+>   - Kész (2026-12-16): a 7.4 (betűméret-tokenek: `T.f`, minden `size` token), az `uishots` (`npm run uishots`, Chrome DevTools-protokollal, függőség nélkül; 9 méret × 22 képernyő, szövegellenőrzés: `src/debug/uiAudit.js`); az első futás hibái javítva (WIKI részletei kis ablakban, 8 fős lobby közepes ablakban; a főcím két sorát tévesen jelezte átfedésnek, a szabály pontosítva). Mind a 9 méreten zöld.
+>   - Hátra van: többjátékos képernyők élő szerverrel (meghívó, barátok, mérkőzés vége). A mobil külön tervben: [`mobile-plan.md`](./mobile-plan.md).
 >
 > **Sorrend: ezt a tervet KELL ELŐSZÖR végrehajtani, a [CrazyGames-terv](./crazygames-multiplayer-plan.md) előtt.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen. Amíg a felület nem reszponzív, a CG-terv egyik fázisa sem adható be. A CG-terv csak akkor kezdődhet, ha ennek a tervnek az elfogadási feltételei (7.) teljesülnek.
 >

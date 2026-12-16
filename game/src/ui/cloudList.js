@@ -26,29 +26,29 @@ export const cloudListHeight = (rows) => 34 + rows * (CLOUD_ROW + GAP) + 10;
 export function drawCloudList(ui, x, y, w, h, view, { selected, onSelect, onRemove, scroll, rebuild, empty = null }) {
   const C = S.cloud;
   const saves = view.saves ?? [];
-  ui.text(x, y, C.title(saves.length, MAX_CLOUD_SAVES), { size: 15, bold: true, color: T.c.accent });
+  ui.text(x, y, C.title(saves.length, MAX_CLOUD_SAVES), { size: T.f.ml, bold: true, color: T.c.accent });
   const top = y + 34;
   const visible = Math.max(1, Math.floor((h - 34 - 10 + GAP) / (CLOUD_ROW + GAP)));
   const maxScroll = Math.max(0, saves.length - visible);
   scroll.top = Math.max(0, Math.min(scroll.top, maxScroll));
   if (maxScroll > 0) {
-    ui.button(x + w - 76, y - 6, 34, 30, '▲', () => { scroll.top--; rebuild(); }, { style: 'outline', size: 12, enabled: scroll.top > 0 });
-    ui.button(x + w - 36, y - 6, 34, 30, '▼', () => { scroll.top++; rebuild(); }, { style: 'outline', size: 12, enabled: scroll.top < maxScroll });
+    ui.button(x + w - 76, y - 6, 34, 30, '▲', () => { scroll.top--; rebuild(); }, { style: 'outline', size: T.f.s, enabled: scroll.top > 0 });
+    ui.button(x + w - 36, y - 6, 34, 30, '▼', () => { scroll.top++; rebuild(); }, { style: 'outline', size: T.f.s, enabled: scroll.top < maxScroll });
   }
   ui.rect(x, top - 6, w, h - 28, T.panel, 0.55, { radius: 8 });
   const note = view.saves === undefined ? C.loading : view.saves === null ? C.unavailable : !saves.length ? empty ?? C.empty : '';
-  if (note) ui.text(x + 16, top + 8, note, { size: 14, color: view.saves === null ? T.c.bad : T.c.dim, wrap: w - 32 });
+  if (note) ui.text(x + 16, top + 8, note, { size: T.f.m, color: view.saves === null ? T.c.bad : T.c.dim, wrap: w - 32 });
   saves.slice(scroll.top, scroll.top + visible).forEach((s, k) => {
     const ry = top + k * (CLOUD_ROW + GAP);
     const sel = s.id === selected;
     ui.rect(x + 6, ry, w - 12, CLOUD_ROW, sel ? T.panel3 : T.panel2, 1, { radius: 6, stroke: sel ? 2 : 0, strokeColor: T.accent });
     const textW = w - 12 - (onRemove ? 60 : 20);
     ui.zone(x + 6, ry, textW, CLOUD_ROW).on('pointerup', () => onSelect(s.id));
-    const name = ui.text(x + 18, ry + 5, s.name, { size: 15, bold: true });
+    const name = ui.text(x + 18, ry + 5, s.name, { size: T.f.ml, bold: true });
     if (name.width > textW - 20) name.setCrop(0, 0, textW - 20, 40);
-    ui.text(x + 18, ry + 26, cloudLine(s), { size: 12, color: T.c.dim });
+    ui.text(x + 18, ry + 26, cloudLine(s), { size: T.f.s, color: T.c.dim });
     if (onRemove) {
-      const b = ui.button(x + w - 52, ry + 7, 38, 32, '🗑', () => onRemove(s), { style: 'plain', size: 15 });
+      const b = ui.button(x + w - 52, ry + 7, 38, 32, '🗑', () => onRemove(s), { style: 'plain', size: T.f.ml });
       b.zone.on('pointerover', () => b.label.setColor(T.c.bad)).on('pointerout', () => b.label.setColor(T.c.text));
     }
   });

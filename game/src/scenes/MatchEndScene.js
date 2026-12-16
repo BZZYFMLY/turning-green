@@ -58,15 +58,15 @@ export class MatchEndScene extends Phaser.Scene {
     const M = S.matchEnd, G = S.gameOver;
     const sim = this.session.sim;
     const m = ui.modal(600, 380, { dim: 0.55 });
-    ui.text(m.x + m.w / 2, m.y + 50, M.outTitle, { size: 36, bold: true, color: T.c.bad, origin: [0.5, 0.5] });
-    ui.text(m.x + m.w / 2, m.y + 104, G.reason(BALANCE.co2Lethal), { size: 16, wrap: m.w - 48, align: 'center', origin: [0.5, 0.5] });
+    ui.text(m.x + m.w / 2, m.y + 50, M.outTitle, { size: T.f.h1, bold: true, color: T.c.bad, origin: [0.5, 0.5] });
+    ui.text(m.x + m.w / 2, m.y + 104, G.reason(BALANCE.co2Lethal), { size: T.f.l, wrap: m.w - 48, align: 'center', origin: [0.5, 0.5] });
     const days = Math.floor((sim.me.outAt ?? sim.state.elapsed) / BALANCE.secondsPerDay);
-    ui.text(m.x + m.w / 2, m.y + 140, G.lasted(days), { size: 16, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
-    ui.text(m.x + m.w / 2, m.y + 182, M.soldNote(money(sim.me.soldFor)), { size: 14, bold: true, color: T.c.good, wrap: m.w - 56, align: 'center', origin: [0.5, 0.5] });
-    ui.text(m.x + m.w / 2, m.y + 236, M.spectateNote, { size: 13, color: T.c.dim, wrap: m.w - 56, align: 'center', origin: [0.5, 0.5] });
+    ui.text(m.x + m.w / 2, m.y + 140, G.lasted(days), { size: T.f.l, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
+    ui.text(m.x + m.w / 2, m.y + 182, M.soldNote(money(sim.me.soldFor)), { size: T.f.m, bold: true, color: T.c.good, wrap: m.w - 56, align: 'center', origin: [0.5, 0.5] });
+    ui.text(m.x + m.w / 2, m.y + 236, M.spectateNote, { size: T.f.sm, color: T.c.dim, wrap: m.w - 56, align: 'center', origin: [0.5, 0.5] });
     const bw = (m.w - 72) / 2;
-    ui.button(m.x + 24, m.y + m.h - 74, bw, 48, M.quit, () => this.session?.quitToMenu(), { style: 'outline', size: 15 });
-    ui.button(m.x + 48 + bw, m.y + m.h - 74, bw, 48, M.spectate, () => this.close(), { style: 'filled', size: 15 });
+    ui.button(m.x + 24, m.y + m.h - 74, bw, 48, M.quit, () => this.session?.quitToMenu(), { style: 'outline', size: T.f.ml });
+    ui.button(m.x + 48 + bw, m.y + m.h - 74, bw, 48, M.spectate, () => this.close(), { style: 'filled', size: T.f.ml });
   }
 
   /** The final ranking of every player. */
@@ -79,31 +79,31 @@ export class MatchEndScene extends Phaser.Scene {
     const rowH = 38;
     const w = Math.min(860, W - 40);
     const m = ui.modal(w, 236 + rows.length * rowH, { dim: 0.6 });
-    ui.text(m.x + m.w / 2, m.y + 44, M.resultTitle, { size: 34, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
+    ui.text(m.x + m.w / 2, m.y + 44, M.resultTitle, { size: T.f.h1, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
     const why = this.byVote ? M.endedByVote : M.endedLastOne;
     const disputed = this.disputed === null ? M.checking : this.disputed ? M.disputed : '';
-    ui.text(m.x + m.w / 2, m.y + 82, [why, M.soldAll, disputed].filter(Boolean).join(' · '), { size: 13, color: this.disputed ? T.c.warn : T.c.dim, origin: [0.5, 0.5], wrap: m.w - 40, align: 'center' });
+    ui.text(m.x + m.w / 2, m.y + 82, [why, M.soldAll, disputed].filter(Boolean).join(' · '), { size: T.f.sm, color: this.disputed ? T.c.warn : T.c.dim, origin: [0.5, 0.5], wrap: m.w - 40, align: 'center' });
     // Columns: place, name, money, days survived, CO2 %, in or out.
     const x0 = m.x + 28, inner = m.w - 56;
     const cols = [0, 0.07, 0.42, 0.6, 0.73, 0.84].map((f) => x0 + Math.round(f * inner));
     let y = m.y + 112;
-    M.columns.forEach((label, k) => ui.text(cols[k], y, label, { size: 12, bold: true, color: T.c.accent }));
+    M.columns.forEach((label, k) => ui.text(cols[k], y, label, { size: T.f.s, bold: true, color: T.c.accent }));
     y += 26;
     rows.forEach((r, k) => {
       const me = r.id === sim.viewer;
       ui.rect(x0 - 10, y - 6, inner + 20, rowH - 4, me ? T.panel2 : T.panel, me ? 1 : 0.55, { radius: 6 });
       const days = Math.floor(r.survived / BALANCE.secondsPerDay);
-      ui.text(cols[0], y, `${k + 1}.`, { size: 16, bold: true });
-      ui.text(cols[1], y, `${playerName(sim, r.id)}${me ? `  (${S.players.you})` : ''}`, { size: 16, bold: me, color: playerCss(sim, r.id) });
-      ui.text(cols[2], y, money(r.money), { size: 16, bold: true });
-      ui.text(cols[3], y, String(days), { size: 16 });
-      ui.text(cols[4], y, `${r.co2.toFixed(1)}%`, { size: 16, color: r.co2 >= BALANCE.co2Lethal ? T.c.bad : T.c.text });
-      ui.text(cols[5], y, r.out ? M.out : M.in, { size: 14, bold: true, color: r.out ? T.c.bad : T.c.good });
+      ui.text(cols[0], y, `${k + 1}.`, { size: T.f.l, bold: true });
+      ui.text(cols[1], y, `${playerName(sim, r.id)}${me ? `  (${S.players.you})` : ''}`, { size: T.f.l, bold: me, color: playerCss(sim, r.id) });
+      ui.text(cols[2], y, money(r.money), { size: T.f.l, bold: true });
+      ui.text(cols[3], y, String(days), { size: T.f.l });
+      ui.text(cols[4], y, `${r.co2.toFixed(1)}%`, { size: T.f.l, color: r.co2 >= BALANCE.co2Lethal ? T.c.bad : T.c.text });
+      ui.text(cols[5], y, r.out ? M.out : M.in, { size: T.f.m, bold: true, color: r.out ? T.c.bad : T.c.good });
       y += rowH;
     });
     const bw = 220;
-    ui.button(m.x + 24, m.y + m.h - 70, bw, 46, M.close, () => this.close(), { style: 'outline', size: 15 });
-    ui.button(m.x + m.w - 24 - bw, m.y + m.h - 70, bw, 46, M.menu, () => this.session?.quitToMenu(), { style: 'filled', size: 15 });
+    ui.button(m.x + 24, m.y + m.h - 70, bw, 46, M.close, () => this.close(), { style: 'outline', size: T.f.ml });
+    ui.button(m.x + m.w - 24 - bw, m.y + m.h - 70, bw, 46, M.menu, () => this.session?.quitToMenu(), { style: 'filled', size: T.f.ml });
   }
 
   /** Whether any day's valid state was decided by the two-player or the tie rule (the same in every browser). */

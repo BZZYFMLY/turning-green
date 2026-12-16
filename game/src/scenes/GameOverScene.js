@@ -59,21 +59,21 @@ export class GameOverScene extends Phaser.Scene {
     while (cloudRows > 1 && 450 + cloudListHeight(cloudRows) > this.scale.height - 20) cloudRows--;
     const cloudH = this.cloud.uid ? cloudListHeight(cloudRows) : 0;
     const m = ui.modal(this.picking ? 760 : 580, this.picking ? 420 + cloudH + (cloudH ? 30 : 0) : 320, { dim: 0.65 });
-    ui.text(m.x + m.w / 2, m.y + 52, G.title, { size: 40, bold: true, color: T.c.bad, origin: [0.5, 0.5] });
+    ui.text(m.x + m.w / 2, m.y + 52, G.title, { size: T.f.display, bold: true, color: T.c.bad, origin: [0.5, 0.5] });
     const rebuild = () => { this.needsBuild = true; };
     if (!this.picking) {
-      ui.text(m.x + m.w / 2, m.y + 112, G.reason(BALANCE.co2Lethal), { size: 17, wrap: m.w - 40, align: 'center', origin: [0.5, 0.5] });
-      ui.text(m.x + m.w / 2, m.y + 148, G.lasted(sim?.day ?? 0), { size: 17, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
-      ui.text(m.x + m.w / 2, m.y + 178, G.noSave, { size: 13, color: T.c.dim, origin: [0.5, 0.5] });
+      ui.text(m.x + m.w / 2, m.y + 112, G.reason(BALANCE.co2Lethal), { size: T.f.l, wrap: m.w - 40, align: 'center', origin: [0.5, 0.5] });
+      ui.text(m.x + m.w / 2, m.y + 148, G.lasted(sim?.day ?? 0), { size: T.f.l, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
+      ui.text(m.x + m.w / 2, m.y + 178, G.noSave, { size: T.f.sm, color: T.c.dim, origin: [0.5, 0.5] });
       const bw = (m.w - 72) / 2;
-      ui.button(m.x + 24, m.y + m.h - 76, bw, 48, G.menu, () => this.toMenu(), { style: 'outline', size: 16 });
+      ui.button(m.x + 24, m.y + m.h - 76, bw, 48, G.menu, () => this.toMenu(), { style: 'outline', size: T.f.l });
       const anySave = [1, 2, 3].some((n) => slotInfo(n)) || !!this.cloud.saves?.length;
-      ui.button(m.x + 48 + bw, m.y + m.h - 76, bw, 48, G.continue, () => { this.picking = true; rebuild(); }, { style: 'filled', size: 16, enabled: anySave });
-      if (!anySave) ui.text(m.x + m.w / 2, m.y + m.h - 14, G.noSaves, { size: 12, color: T.c.dim, origin: [0.5, 1] });
+      ui.button(m.x + 48 + bw, m.y + m.h - 76, bw, 48, G.continue, () => { this.picking = true; rebuild(); }, { style: 'filled', size: T.f.l, enabled: anySave });
+      if (!anySave) ui.text(m.x + m.w / 2, m.y + m.h - 14, G.noSaves, { size: T.f.s, color: T.c.dim, origin: [0.5, 1] });
       return;
     }
     // Pick another save to continue with.
-    ui.text(m.x + 28, m.y + 96, G.pick, { size: 15, color: T.c.dim });
+    ui.text(m.x + 28, m.y + 96, G.pick, { size: T.f.ml, color: T.c.dim });
     let y = m.y + 124;
     if (cloudH) {
       drawCloudList(ui, m.x + 28, y, m.w - 56, cloudH, this.cloud, {
@@ -82,13 +82,13 @@ export class GameOverScene extends Phaser.Scene {
         scroll: this.cloudScroll, rebuild,
       });
       y += cloudH + 6;
-      ui.text(m.x + 28, y, S.cloud.local, { size: 13, bold: true, color: T.c.accent });
+      ui.text(m.x + 28, y, S.cloud.local, { size: T.f.sm, bold: true, color: T.c.accent });
       y += 24;
     }
     drawSaveCards(ui, m.x + 28, y, m.w - 56, 140, this.selected, (slot) => { if (slotInfo(slot)) { this.selected = slot; this.cloudSel = null; this.error = ''; rebuild(); } });
-    if (this.error) ui.text(m.x + 28, y + 154, this.error, { size: 14, color: T.c.bad, wrap: m.w - 56 });
-    ui.button(m.x + 28, m.y + m.h - 72, 180, 46, S.back, () => { this.picking = false; this.selected = null; rebuild(); }, { style: 'outline', size: 15 });
-    ui.button(m.x + m.w - 228, m.y + m.h - 72, 200, 46, G.load, () => this.loadSelected(), { style: 'filled', size: 15, enabled: !this.loading && (this.selected !== null || this.cloudSel !== null) });
+    if (this.error) ui.text(m.x + 28, y + 154, this.error, { size: T.f.m, color: T.c.bad, wrap: m.w - 56 });
+    ui.button(m.x + 28, m.y + m.h - 72, 180, 46, S.back, () => { this.picking = false; this.selected = null; rebuild(); }, { style: 'outline', size: T.f.ml });
+    ui.button(m.x + m.w - 228, m.y + m.h - 72, 200, 46, G.load, () => this.loadSelected(), { style: 'filled', size: T.f.ml, enabled: !this.loading && (this.selected !== null || this.cloudSel !== null) });
   }
 
   /** @param {string} id */

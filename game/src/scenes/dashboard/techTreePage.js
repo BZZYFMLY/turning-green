@@ -26,7 +26,7 @@ export function buildTechTree(ui, R, ctx) {
   const L = S.tree;
   const detailH = 132;
   const view = { x: R.x, y: R.y + 22, w: R.w, h: R.h - detailH - 34 };
-  ui.text(R.x, R.y, L.help, { size: 12, color: T.c.dim });
+  ui.text(R.x, R.y, L.help, { size: T.f.s, color: T.c.dim });
   ui.rect(view.x, view.y, view.w, view.h, T.navy, 0.6, { radius: 8 });
 
   // ---- layout in tree space (techTreeLayout.js: columns by prerequisites, lines routed between the cards) ----
@@ -37,7 +37,7 @@ export function buildTechTree(ui, R, ctx) {
   // Column label: its tier, or the range of tiers in it ("2–4. SZINT").
   for (const c of LAYOUT.columns) {
     const t = c.tiers, label = t.length === 1 ? L.tier(t[0]) : L.tier(`${t[0]}–${t[t.length - 1]}`);
-    ui.text(OX + c.x, OY, label, { size: 14, bold: true, color: T.c.dim });
+    ui.text(OX + c.x, OY, label, { size: T.f.m, bold: true, color: T.c.dim });
   }
 
   // Relations of the selected technology (named prerequisites only; "any ..." conditions are in the details).
@@ -119,14 +119,14 @@ export function buildTechTree(ui, R, ctx) {
       { stroke: m ? 3 : 2, strokeColor: m ?? (m === null ? T.line : unlocked ? T.accent : avail ? T.warn : T.line), radius: 8 });
     ui.image(p.x + 26, p.y + p.h / 2, `icon-${b.slug}`, 32)?.setAlpha((unlocked || avail ? 1 : 0.45) * dim);
     const price = ui.text(p.x + p.w - 10, p.y + p.h / 2, unlocked ? '✓' : b.unlock ? money(b.unlock) : L.free,
-      { size: 14, bold: true, color: unlocked ? T.c.good : avail ? T.c.warn : T.c.dim, origin: [1, 0.5] });
+      { size: T.f.m, bold: true, color: unlocked ? T.c.good : avail ? T.c.warn : T.c.dim, origin: [1, 0.5] });
     // The name never runs into the price: smaller font first, then two lines.
     const room = p.w - 50 - price.width - 14;
     price.setAlpha(dim);
-    const name = ui.text(p.x + 50, p.y + p.h / 2, nameOf(b.slug), { size: 15, bold: true, color: unlocked || avail ? T.c.text : T.c.dim, origin: [0, 0.5] });
+    const name = ui.text(p.x + 50, p.y + p.h / 2, nameOf(b.slug), { size: T.f.ml, bold: true, color: unlocked || avail ? T.c.text : T.c.dim, origin: [0, 0.5] });
     name.setAlpha(dim);
     if (name.width > room) {
-      name.setFontSize(13);
+      name.setFontSize(T.f.sm);
       if (name.width > room) name.setWordWrapWidth(room).setLineSpacing(-2);
     }
     ui.zone(p.x, p.y, p.w, p.h).on('pointerup', () => {
@@ -143,30 +143,30 @@ export function buildTechTree(ui, R, ctx) {
   const slug = memory.techSelected;
   let refresh = () => {};
   if (!slug) {
-    ui.text(R.x + 16, dy + 16, L.select, { size: 15, color: T.c.dim });
-    ui.text(R.x + 16, dy + 44, L.legend, { size: 13, color: T.c.dim, wrap: R.w - 32 });
+    ui.text(R.x + 16, dy + 16, L.select, { size: T.f.ml, color: T.c.dim });
+    ui.text(R.x + 16, dy + 44, L.legend, { size: T.f.sm, color: T.c.dim, wrap: R.w - 32 });
   } else {
     const d = DEF[slug];
     const info = describe(slug);
-    ui.text(R.x + 16, dy + 12, nameOf(slug).toUpperCase(), { size: 18, bold: true, color: T.c.accent });
-    ui.text(R.x + 16, dy + 42, `${L.produces}: ${info.produces}\n${L.needs}: ${info.needs}\n${L.emission}: ${info.emission}`, { size: 14, wrap: R.w * 0.45 });
-    ui.text(R.x + R.w * 0.48, dy + 42, `${L.buildEach(money(sim.buildPrice(slug)))}\n${L.requires}: ${prereqText(slug)}\n${L.cls}: ${info.cls}`, { size: 14, wrap: R.w * 0.3 });
+    ui.text(R.x + 16, dy + 12, nameOf(slug).toUpperCase(), { size: T.f.lg, bold: true, color: T.c.accent });
+    ui.text(R.x + 16, dy + 42, `${L.produces}: ${info.produces}\n${L.needs}: ${info.needs}\n${L.emission}: ${info.emission}`, { size: T.f.m, wrap: R.w * 0.45 });
+    ui.text(R.x + R.w * 0.48, dy + 42, `${L.buildEach(money(sim.buildPrice(slug)))}\n${L.requires}: ${prereqText(slug)}\n${L.cls}: ${info.cls}`, { size: T.f.m, wrap: R.w * 0.3 });
     // Colour key of the highlight.
     const ky = dy + detailH - 22, kx = R.x + R.w * 0.48;
     const key = ui.graphics();
     key.fillStyle(PREREQ_COLOR, 1); key.fillRect(kx, ky + 4, 12, 12);
-    const k1 = ui.text(kx + 18, ky + 1, L.keyPrereq, { size: 12, color: T.c.dim });
+    const k1 = ui.text(kx + 18, ky + 1, L.keyPrereq, { size: T.f.s, color: T.c.dim });
     key.fillStyle(DEPENDENT_COLOR, 1); key.fillRect(kx + 34 + k1.width, ky + 4, 12, 12);
-    ui.text(kx + 52 + k1.width, ky + 1, L.keyDependent, { size: 12, color: T.c.dim });
+    ui.text(kx + 52 + k1.width, ky + 1, L.keyDependent, { size: T.f.s, color: T.c.dim });
     const chk = sim.canUnlock(slug);
     const unlocked = sim.isUnlocked(slug);
     const bx = R.x + R.w - 200;
     if (unlocked) {
-      ui.text(bx, dy + 20, L.unlocked, { size: 16, bold: true, color: T.c.good });
-      ui.button(bx, dy + 64, 184, 44, L.goToBuild, () => { memory.page = 'build'; ctx.scene.needsBuild = true; }, { style: 'outline', size: 14 });
+      ui.text(bx, dy + 20, L.unlocked, { size: T.f.l, bold: true, color: T.c.good });
+      ui.button(bx, dy + 64, 184, 44, L.goToBuild, () => { memory.page = 'build'; ctx.scene.needsBuild = true; }, { style: 'outline', size: T.f.m });
     } else {
-      ui.text(bx, dy + 16, d.unlock ? money(d.unlock) : L.free, { size: 20, bold: true });
-      if (!chk.ok) ui.text(bx, dy + 44, reasonText(chk.reason), { size: 13, color: T.c.bad });
+      ui.text(bx, dy + 16, d.unlock ? money(d.unlock) : L.free, { size: T.f.xl, bold: true });
+      if (!chk.ok) ui.text(bx, dy + 44, reasonText(chk.reason), { size: T.f.sm, color: T.c.bad });
       ui.button(bx, dy + 70, 184, 44, S.unlock, () => { ctx.session.command({ type: 'unlock', slug }); ctx.rebuild(); }, { style: 'filled', enabled: chk.ok });
     }
     // Money changes while the page is open: redraw when the UNLOCK button's state would change.

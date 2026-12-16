@@ -3,6 +3,7 @@
 // product chain (attachments not counted), CO2 %, income per minute over the last game day, specialization,
 // status, and a goto icon that closes the dashboard and moves the camera to the player's start.
 import { T, money } from '../../ui/Ui.js';
+import { readableSize } from '../../ui/uiScale.js';
 import { BALANCE } from '../../config/balance.js';
 import { CHAINS } from '../../config/buildings.js';
 import { rankingRows } from '../../session/ranking.js';
@@ -13,8 +14,8 @@ import { drawAvatar } from '../../ui/avatar.js';
 export function buildRankingPage(ui, R, ctx) {
   const { sim, session } = ctx;
   const K = S.ranking;
-  ui.text(R.x, R.y, K.title, { size: 22, bold: true, color: T.c.accent });
-  ui.text(R.x, R.y + 34, K.note, { size: 12, color: T.c.dim, wrap: R.w });
+  ui.text(R.x, R.y, K.title, { size: T.f.xxl, bold: true, color: T.c.accent });
+  ui.text(R.x, R.y + 34, K.note, { size: T.f.s, color: T.c.dim, wrap: R.w });
 
   // Columns: fixed ones, the seven chains share the rest of the width.
   const fixed = { rank: 28, player: 150, money: 100, co2: 62, income: 96, spec: 92, status: 128, go: 44 };
@@ -33,7 +34,7 @@ export function buildRankingPage(ui, R, ctx) {
   for (const k of CHAINS) head[k] = K.chains[k];
   for (const c of cols) {
     const centred = CHAINS.includes(c.key);
-    ui.text(centred ? c.x + c.w / 2 : c.x, headY, head[c.key], { size: 11, bold: true, color: T.c.dim, origin: [centred ? 0.5 : 0, 0] });
+    ui.text(centred ? c.x + c.w / 2 : c.x, headY, head[c.key], { size: T.f.xs, bold: true, color: T.c.dim, origin: [centred ? 0.5 : 0, 0] });
   }
 
   const rowH = 46, top = headY + 24;
@@ -46,17 +47,17 @@ export function buildRankingPage(ui, R, ctx) {
     const mid = y + rowH / 2;
     const t = (key, opt = {}) => {
       const c = at[key], centred = CHAINS.includes(key);
-      return ui.text(centred ? c.x + c.w / 2 : c.x, mid, '', { size: 14, origin: [centred ? 0.5 : 0, 0.5], ...opt });
+      return ui.text(centred ? c.x + c.w / 2 : c.x, mid, '', { size: T.f.m, origin: [centred ? 0.5 : 0, 0.5], ...opt });
     };
-    ui.text(at.rank.x, mid, String(k + 1), { size: 15, bold: true, origin: [0, 0.5] });
+    ui.text(at.rank.x, mid, String(k + 1), { size: T.f.ml, bold: true, origin: [0, 0.5] });
     drawAvatar(ui, at.player.x + 8, mid, 11, playerColor(sim, r.id), playerPhoto(r.id));
     // The name fits its column (smaller type, then an ellipsis); the own row says (you) under it, not after it.
     const nameW = at.player.w - 30;
-    const name = ui.text(at.player.x + 26, mine ? mid - 7 : mid, playerName(sim, r.id), { size: 14, bold: true, origin: [0, 0.5] });
-    for (let size = 13; name.width > nameW && size >= 11; size--) name.setFontSize(size);
+    const name = ui.text(at.player.x + 26, mine ? mid - 7 : mid, playerName(sim, r.id), { size: T.f.m, bold: true, origin: [0, 0.5] });
+    for (let size = T.f.sm; name.width > nameW && size >= readableSize(T.f.xs); size--) name.setFontSize(size);
     while (name.width > nameW && name.text.length > 2) name.setText(name.text.slice(0, -2) + '…');
-    if (mine) ui.text(at.player.x + 26, mid + 10, `(${S.players.you})`, { size: 11, bold: true, color: T.c.accent, origin: [0, 0.5] });
-    const cell = { money: t('money', { bold: true }), co2: t('co2', { bold: true }), income: t('income'), spec: t('spec', { size: 13 }), status: t('status', { size: 12, bold: true }) };
+    if (mine) ui.text(at.player.x + 26, mid + 10, `(${S.players.you})`, { size: T.f.xs, bold: true, color: T.c.accent, origin: [0, 0.5] });
+    const cell = { money: t('money', { bold: true }), co2: t('co2', { bold: true }), income: t('income'), spec: t('spec', { size: T.f.sm }), status: t('status', { size: T.f.s, bold: true }) };
     for (const ch of CHAINS) cell[ch] = t(ch);
     ui.iconButton(at.go.x + 4, y + (rowH - 36) / 2, 36, 'goto', () => session.jumpToHome(r.id));
     return { id: r.id, cell };

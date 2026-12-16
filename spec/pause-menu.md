@@ -15,7 +15,7 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Irányítópult](./da
 
 Felül a beállítások ([Settings](#settings)), alattuk két gomb: `CREATE SAVE` és `QUIT TO MAIN MENU`.
 
-- **Jóváhagyva (2026-12-08):** a menüben látszik a játék seedje: `SEED: 1834201992`, mellette másolás gomb ([új játék képernyő](./new-game.md#a-seed-később-is-látszik)). **(javaslat)** A gombok alatt, kis, halvány betűvel.
+- **Jóváhagyva (2026-12-08):** a menüben látszik a játék seedje: `SEED: 1834201992`, mellette másolás gomb ([új játék képernyő](./new-game.md#a-seed-később-is-látszik)). **Jóváhagyva (2026-12-16):** a beállítások utolsó sora után, a `RESUME` / `SAVE` / `QUIT` gombsor fölött, halvány betűvel. A felirat a beállítások címkéinek oszlopában áll, a másolás gomb bal éle egy vonalban van a beállítások gombjainak bal élével. A dashboard `SETTINGS` lapjának alján ugyanígy igazodik.
 - **Többjátékos módban** a pause menü nem állítja meg a játékot ([többjátékos mód](./multiplayer.md#idő-sebesség-szünet)); a felső sor ezt írja: `Többjátékos módban a játék közben is megy. Esc: bezárás.`
 - **Jóváhagyva (2026-12-11):** többjátékos módban **nincs mentés**: a `CREATE SAVE` (`MENTÉS`) gomb hiányzik, csak a `RESUME` (`FOLYTATÁS`) és a `QUIT TO MAIN MENU` (`KILÉPÉS A FŐMENÜBE`) gomb van. A többjátékos játékot a szoba tárolja (napló és ellenőrzőpontok), helyi mentésként nincs értelme. A kilépés csak megerősítést kér ([lent](#quit-to-main-menu)).
 
