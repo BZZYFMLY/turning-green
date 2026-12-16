@@ -2,6 +2,8 @@
 // A friend's invite shows a window with the friend, the room code, ACCEPT and DECLINE. ACCEPT leaves the current
 // screen (a running game too: quit to the menu; a lobby: leave the room) and joins the room on the new game screen,
 // which then opens its lobby. DECLINE removes the invite and closes the window.
+// A room chosen on CrazyGames (its friends list or notification, while the game runs: crazyJoin) is joined at once
+// from the menus; from a game or a lobby the player hosts, the same window asks first.
 import Phaser from 'phaser';
 import { Ui, T } from '../ui/Ui.js';
 import { S } from '../strings.js';
@@ -11,6 +13,7 @@ import { PLAYER_COLORS } from '../config/players.js';
 import { watchAccount, connect } from '../net/connection.js';
 import { watchInvites, removeInvite } from '../net/invites.js';
 import { starHandle } from '../net/profanity.js';
+import { parseCode } from '../net/roomLink.js';
 
 export class InviteScene extends Phaser.Scene {
   constructor() { super('Invite'); }
@@ -99,7 +102,7 @@ export class InviteScene extends Phaser.Scene {
     if (!inv) return;
     this.scene.bringToTop();
     const I = S.invites;
-    const p = this.profiles.get(inv.from);
+    const p = inv.from ? this.profiles.get(inv.from) : null;
     const handle = p?.name ? starHandle(`${p.name}#${p.tag}`) : '…';
     const color = PLAYER_COLORS[p?.color] ?? PLAYER_COLORS[0];
     const { inGame } = this.current();
@@ -108,13 +111,33 @@ export class InviteScene extends Phaser.Scene {
     const hosting = this.hostingLobby(inv.code);
     const warn = hosting ? I.hosting : game?.session ? (game.session.net ? I.leaveMulti : I.leaveGame) : '';
     const m = ui.modal(560, warn ? 300 : 260, { title: I.title, dim: 0.5 });
-    drawAvatar(ui, m.x + 46, m.y + 96, 20, color, p?.photo);
-    ui.text(m.x + 80, m.y + 80, I.from(handle), { size: T.f.l, bold: true, wrap: m.w - 104 });
+    if (inv.crazy) ui.text(m.x + 24, m.y + 80, I.crazyJoin, { size: T.f.l, bold: true, wrap: m.w - 48 });
+    else {
+      drawAvatar(ui, m.x + 46, m.y + 96, 20, color, p?.photo);
+      ui.text(m.x + 80, m.y + 80, I.from(handle), { size: T.f.l, bold: true, wrap: m.w - 104 });
+    }
     ui.text(m.x + 80, m.y + 108, I.room(inv.code), { size: T.f.m, color: T.c.dim });
     if (warn) ui.text(m.x + 24, m.y + 150, warn, { size: T.f.sm, color: T.c.warn, wrap: m.w - 48 });
     const bw = (m.w - 64) / 2, by = m.y + m.h - 68;
     ui.button(m.x + 24, by, bw, 46, I.decline, () => this.decline(inv), { style: 'outline', size: T.f.l, enabled: !this.busy });
     ui.button(m.x + 40 + bw, by, bw, 46, I.accept, () => this.accept(inv), { style: 'filled', size: T.f.l, enabled: !this.busy && !hosting });
+  }
+
+  /**
+   * A friend's room chosen on CrazyGames while the game runs (platform/crazyGames.js onCrazyJoinRoom). From the menus
+   * it is joined at once; leaving a game or a hosted lobby is asked first, in the invite window.
+   * @param {string} text the room code of the invite parameters
+   */
+  crazyJoin(text) {
+    const code = parseCode(text);
+    if (!code) return;
+    const { inGame, inLobby } = this.current();
+    if (inLobby && /** @type {any} */ (this.scene.get('Lobby'))?.code === code) return;   // already there
+    const inv = /** @type {any} */ ({ from: '', code, at: 0, crazy: true });
+    const game = inGame ? /** @type {any} */ (this.scene.get('Game')) : null;
+    if (!game?.session && !this.hostingLobby(code)) { this.accept(inv); return; }
+    this.invites = [inv, ...this.invites.filter((x) => !/** @type {any} */ (x).crazy)];
+    this.needsBuild = true;
   }
 
   /** The player created the lobby it is in (another room than the invite's): leaving it would close it. @param {string} code */
@@ -126,19 +149,19 @@ export class InviteScene extends Phaser.Scene {
 
   /** @param {import('../net/invites.js').Invite} inv */
   decline(inv) {
-    if (!this.net) return;
+    if (!this.net && !inv.crazy) return;
     this.invites = this.invites.filter((x) => x !== inv);
     this.needsBuild = true;
-    removeInvite(this.net, inv.from).catch(() => {});
+    if (!inv.crazy && this.net) removeInvite(this.net, inv.from).catch(() => {});
   }
 
   /** @param {import('../net/invites.js').Invite} inv */
   accept(inv) {
-    if (!this.net || this.busy || this.hostingLobby(inv.code)) return;
+    if ((!this.net && !inv.crazy) || this.busy || this.hostingLobby(inv.code)) return;
     this.busy = true;
     this.invites = this.invites.filter((x) => x !== inv);
     this.needsBuild = true;
-    removeInvite(this.net, inv.from).catch(() => {});
+    if (!inv.crazy && this.net) removeInvite(this.net, inv.from).catch(() => {});
     const go = () => {
       this.busy = false;
       const mgr = this.game.scene;
@@ -163,6 +186,8 @@ export class InviteScene extends Phaser.Scene {
     go();
   }
 }
+
+/** @typedef {import('../net/invites.js').Invite & { crazy?: boolean }} AnyInvite */
 
 /** Shows or hides the screen's text fields (DOM, above the canvas). @param {boolean} on */
 function showDomFields(on) {

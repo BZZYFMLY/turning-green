@@ -1,0 +1,14 @@
+{
+  "_comment": "Models left out of the scale sheet (their folders stay): the old forest, hill and mountain decorations, replaced by the terrain generator (study/terrain-gen) and the veg-* families.",
+  "hidden": [
+    "forest",
+    "forest-100",
+    "forest-200",
+    "tree-field",
+    "bush-field",
+    "hill-500-a",
+    "hill-500-b",
+    "mountain-1000-a",
+    "mountain-1000-b"
+  ]
+}

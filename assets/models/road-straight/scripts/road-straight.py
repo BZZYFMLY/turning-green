@@ -21,7 +21,8 @@ Conventions: 1 BU = 1 m, Z up, tile x/y -2.5..2.5, origin at the tile centre, bo
 lies on a 0.3 m high embankment, so its top (z 0.3) is flush with the settlement tiles' ground (0.3 m skirt) and the
 road continues their edge roads. The cross-section is identical on every connected edge (asphalt |x| <= 2.2,
 gravel slope to |x| = 2.5), so any two pieces join seamlessly. Grass-coloured verge (2 cm) where no road runs. Axis-aligned pieces are an exact 4 x 4 heightfield (breakpoints
-+-2.2 / +-2.5); the curve is a polar mesh around its inner corner (12 segments).
++-2.2 / +-2.5); the curve is a polar mesh around its inner corner (12 segments) and ends at its outer slope foot
+(no grass verge in the outer corner, decision 2026-12-14: the terrain shows there).
 Dashed centre line: 1.25 m dashes, 2.5 m period, continuous across straight tiles.
 The tile is one closed heightfield mesh (top + side skirts + bottom) plus the closed marking strips.
 """
@@ -117,15 +118,14 @@ else:
     for r, h in ((SLOPE, TOP), (HALF + ROAD, TOP), (2 * HALF, VERGE)):  # inner slope top, outer asphalt edge, outer slope foot
         rings[r] = [at(r, math.pi / 2 * k / SEG, h) for k in range(SEG + 1)]
     corner = bm.verts.new((HALF, -HALF, VERGE))
-    far = bm.verts.new((-HALF, HALF, VERGE))
     r0, r1, r2 = sorted(rings)
     for k in range(SEG):
         paint(bm.faces.new([corner, rings[r0][k], rings[r0][k + 1]]))
         for ra, rb in ((r0, r1), (r1, r2)):
             paint(bm.faces.new([rings[ra][k], rings[rb][k], rings[rb][k + 1], rings[ra][k + 1]]))
-        paint(bm.faces.new([rings[r2][k], far, rings[r2][k + 1]]))
-    # boundary: corner -> S edge (angle 0) outwards -> far corner -> E edge (angle 90) inwards
-    rim = [corner, rings[r0][0], rings[r1][0], rings[r2][0], far, rings[r2][SEG], rings[r1][SEG], rings[r0][SEG]]
+    # no grass in the outer corner (beyond the outer slope foot): the terrain shows there, whatever its colour
+    # boundary: corner -> S edge (angle 0) outwards -> along the outer slope foot -> E edge (angle 90) inwards
+    rim = [corner, rings[r0][0], rings[r1][0]] + rings[r2] + [rings[r1][SEG], rings[r0][SEG]]
 low = [bm.verts.new((v.co.x, v.co.y, 0.0)) for v in rim]
 for k in range(len(rim)):
     a, b = rim[k], rim[(k + 1) % len(rim)]

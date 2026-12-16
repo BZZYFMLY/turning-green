@@ -85,10 +85,10 @@ const PLAYER_KEYS = ['money', 'stock', 'co2', 'unlocked', 'reserves', 'fogBucket
 
 /**
  * Homes of the players on a grid of BALANCE.homeSpacing cells: the first at the origin (single player is
- * unchanged), players 2–4 on the corners of the first square, players 5–8 on the third column and row
- * (spec/multiplayer.md#kezdés-és-hely-a-pályán). Each is moved by up to BALANCE.homeJitter cells per axis from the
+ * unchanged), players 2–3 on the first square's neighbouring corners, player 4 on the far corner (2, 2), players 5–8 on
+ * the rest of the ring; the middle place (1, 1) stays empty (2026-12-15, spec/multiplayer.md#kezdés-és-hely-a-pályán). Each is moved by up to BALANCE.homeJitter cells per axis from the
  * seed: column 0 outward (negative), column c ≥ 1 to c·S + (c−1)·J + jitter, so neighbouring columns (and rows)
- * are always at least S apart and every two homes at least HOME_GAP cells. (Up to 4 players the homes are the same
+ * are always at least S apart and every two homes at least HOME_GAP cells. (Up to 3 players the homes are the same
  * as before the 8-player grid, 2026-12-08.)
  * @param {number} seed @param {number} n number of players (1..MAX_PLAYERS)
  * @returns {{ i: number, j: number }[]}
@@ -97,7 +97,7 @@ export function homesFor(seed, n) {
   const r = rng(seed ^ 0x40e5);
   const S = BALANCE.homeSpacing, J = BALANCE.homeJitter;
   const at = (c) => { const x = Math.floor(r() * (J + 1)); return c ? c * S + (c - 1) * J + x : -x; };
-  const cells = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [2, 1], [0, 2], [1, 2]];
+  const cells = [[0, 0], [1, 0], [0, 1], [2, 2], [2, 0], [2, 1], [0, 2], [1, 2]];
   return cells.slice(0, n).map(([ci, cj], k) => k === 0 ? { i: 0, j: 0 } : { i: at(ci), j: at(cj) });
 }
 

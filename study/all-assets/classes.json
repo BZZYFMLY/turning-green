@@ -1,32 +1,38 @@
 {
   "Energia": [
     "powerplant",
-    "transformer-station",
+    "power-station",
     "solar-park",
     "solar-farm",
     "wind-turbine",
-    "power-station"
+    "transformer-station"
   ],
   "Olaj és gáz": [
     "oil-pumpjack",
-    "gas-drilling-rig",
-    "scrubbers",
-    "oil-refinery",
     "oil-drilling-rig",
+    "gas-drilling-rig",
+    "oil-refinery",
+    "scrubbers",
     "scrubber-dry"
   ],
   "Ipar és bányászat": [
     "factory",
-    "loading-warehouse",
     "warehouse",
+    "loading-warehouse",
     "coal-mine"
   ],
-  "Járművek": [
+  "Nukleáris": [
+    "nuclear-plant",
+    "uranium-enrichment-plant",
+    "uranium-mine"
+  ],
+  "Munkagépek és teherautók": [
     "truck",
+    "semi-truck",
     "tanker-truck",
     "excavator"
   ],
-  "Forgalom (dekoráció)": [
+  "Személyautók és buszok (dekoráció)": [
     "car-sedan",
     "car-hatchback",
     "car-suv",
@@ -35,23 +41,19 @@
     "bus-city",
     "bus-coach"
   ],
-  "Légiforgalom (dekoráció)": [
+  "Repülők (dekoráció)": [
     "plane-small",
     "plane-medium",
     "plane-large"
   ],
-  "Természet": [
-    "tree-field",
-    "bush-field",
-    "forest",
-    "lake",
-    "forest-100",
-    "forest-200"
-  ],
-  "Nukleáris": [
-    "nuclear-plant",
-    "uranium-enrichment-plant",
-    "uranium-mine"
+  "Hajók (dekoráció)": [
+    "sailboat-small",
+    "boat-small",
+    "fishing-barge",
+    "sailboat",
+    "river-boat",
+    "passenger-ship",
+    "cargo-ship"
   ],
   "Falvak": [
     "village-50-a",
@@ -75,5 +77,38 @@
     "road-t",
     "road-cross",
     "road-end"
+  ],
+  "Hidak": [
+    "road-bridge-abutment",
+    "road-bridge-pier",
+    "road-bridge-span"
+  ],
+  "Víz és part": [
+    "lake",
+    "jetty",
+    "lighthouse",
+    "reeds",
+    "shore-rocks"
+  ],
+  "Sziklák": [
+    "rock-outcrop-a",
+    "rock-outcrop-b",
+    "boulder-cluster"
+  ],
+  "Természet – növényzet": [
+    "veg-broadleaf",
+    "veg-conifer",
+    "veg-solitary",
+    "veg-bush",
+    "veg-ground",
+    "veg-rock",
+    "veg-dead",
+    "veg-steppe",
+    "veg-wetland",
+    "veg-alpine",
+    "veg-shore"
+  ],
+  "Crops (mezőgazdaság)": [
+    "veg-crops"
   ]
 }

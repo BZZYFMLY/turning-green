@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import straightUrl from '../../../assets/models/road-straight/road-straight.glb?url';
 import curveUrl from '../../../assets/models/road-curve/road-curve.glb?url';
 import tUrl from '../../../assets/models/road-t/road-t.glb?url';
@@ -93,7 +94,7 @@ class ViewerScene extends Phaser.Scene {
     rotate.addEventListener('click', this.onRotate);
     document.getElementById('reset').addEventListener('click', this.onReset);
 
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const entries = [...Object.entries(PIECES), ['village-50-a', villageUrl]];
     Promise.all(entries.map(([slug, url]) => loader.loadAsync(url).then((g) => [slug, g.scene])))
       .then((list) => {

@@ -41,8 +41,10 @@ Kapcsolódó specek: [Menürendszer](./ui_menu-sys.md) · [Főmenü](./main-menu
 - **Jóváhagyva (2026-12-07):** a modelleket a webes letöltéshez a build tömöríti (`game/scripts/compressGlb.js`); a forrás GLB-k az `assets/models/` alatt változatlanok. A lépések:
   1. a textúra nélküli anyagú primitívekről lekerülnek a textúrakoordináták (`TEXCOORD_*`): minden modell sima színes, a Blender-export UV-jait semmi nem olvassa, és a tömörített méret kb. felét adták;
   2. a nem használt adatok törlődnek, de minden csomópont (a `Smoke_*`, `RoadPort_*` és `Streets` jelölők) és attribútum megmarad;
-  3. meshopt `high` szint: kvantált pozíció (14 bit), a normálok 8 bites oktaéderes szűrővel, `EXT_meshopt_compression`.
+  3. meshopt `high` szint: kvantált pozíció (14 bit; 2026-12-14 óta nem, lásd lent), a normálok 8 bites oktaéderes szűrővel, `EXT_meshopt_compression`.
 - Eredmény (2026-12-07): az összes GLB a buildben 16,8 MB → 8,2 MB; például a `city-300-a` 2,3 MB → 0,96 MB, a `forest-200` 2,3 MB → 0,97 MB. Mind az 54 modellnél ellenőrizve, hogy a név szerinti csomópontok az extrákkal, az animációk, a háromszögszám és az anyagok megegyeznek a forrással.
+- **Módosítva (2026-12-14, a projekt gazdájának döntése):** a forrás GLB-k is tömörítve vannak tárolva az `assets/models/` alatt, ugyanezekkel a lépésekkel (`game/scripts/compressModels.mjs`; a `set_new_asset.py` minden Blender-export után lefuttatja a modellre). A repóban az összes GLB 64,7 MB → 18,6 MB. A build a már tömörített fájlt nem tömöríti újra. Minden betöltő (a játék, a tanulmányok, a `footprints.js`) `MeshoptDecoder`-t használ. A Blender-forrás a `.blend` marad.
+  - **A pozíciók nincsenek kvantálva** (a 3. lépés 14 bites pozíciója kimarad, a normálok 8 bites szűrője és a meshopt marad): a kvantálás a modell méretarányát és eltolását a csomópontra teszi, és a terepgenerálás növényzete, amely a csomópont nélkül csak a geometriát példányosítja, egységnyi méretű fákat kapott. Így a csúcspontok a modell saját koordinátáiban maradnak, és a méretek a forrással azonosak.
 - Háromszögcsökkentés (simplify) nincs: 0,05%-os hibahatárral is alig hozott valamit (a városnál kb. 1%), a szénbányánál pedig látható részleteket vett volna el.
 
 ## Alaptechnológiák

@@ -8,4 +8,6 @@ npm run dev     # utána nyisd meg a kiírt URL-t
 npm run build
 ```
 
+Az oszlopokat a `classes.json` adja (osztály → modellek; ami nincs benne, az „Other” oszlopba kerül). A `hidden.json` listáján lévő modellek nem jelennek meg: ezek a régi erdő-, domb- és hegydíszek (`forest*`, `tree-field`, `bush-field`, `hill-500-*`, `mountain-1000-*`), amelyeket a terepgenerálás (`study/terrain-gen/`) és a `veg-*` családok váltottak le. A mappájuk megmarad, mert más tanulmányok még használják.
+
 Új asset ellenőrzése és felvétele: `python study/all-assets/scripts/set_new_asset.py --new <model-slug>` (megírja a `new-asset.json`-t).

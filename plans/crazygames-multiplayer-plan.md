@@ -1,6 +1,6 @@
 # Terv: a többjátékos játék a CrazyGames előírásai szerint
 
-> **Állapot:** javaslat, 2026-12-12, nincs jóváhagyva. Forrás: a [`docs/crazy-games/`](../docs/crazy-games/) dokumentáció (követelmények és HTML5 SDK).
+> **Állapot:** részben megvalósítva (2026-12-16). A kódban megvan: a CG-build (2.), a belépés CG-fiókkal és vendégként (3.), az SDK alapjai (4.), de a CG QA-ban ezek még nincsenek igazolva; a többjátékos SDK-funkciók (`updateRoom`, `inviteLink`, azonnali többjátékos mód, 6.) és a többi még hátra van, a nyitott pontok listája: [`crazygames-submission-checklist.md`](./crazygames-submission-checklist.md). Eredetileg: javaslat, 2026-12-12. Forrás: a [`docs/crazy-games/`](../docs/crazy-games/) dokumentáció (követelmények és HTML5 SDK).
 >
 > **Kiindulópont:** a mai többjátékos mód ([`spec/multiplayer.md`](../spec/multiplayer.md), [`spec/new-game.md`](../spec/new-game.md)).
 > - Szerver nincs (C változat, [`done/multiplayer-plan-firebase-only.md`](./done/multiplayer-plan-firebase-only.md)).

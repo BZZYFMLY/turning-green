@@ -44,7 +44,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 ## Kezdés és hely a pályán
 
 - Minden játékos a kezdő pumpjackkel és raktárral indul, **legalább 1000 mezőre** (5 km) a többiektől (jóváhagyva 2026-12-08; korábban 3000).
-  - A távolság a `game/src/config/balance.js` `homeSpacing` értéke. A kezdőhelyek egy ekkora rácson vannak: az 1. játékos a (0, 0)-n, a 2–4. az első négyzet többi sarkán, az 5–8. a harmadik oszlopban és sorban (3 × 3-as rács, egy sarok üres). A seed tengelyenként legfeljebb `homeJitter` (100) mezővel tolja őket, úgy, hogy két kezdőhely sosem kerül közelebb a beállított távolságnál. Négy játékosig a kezdőhelyek ugyanazok, mint a 8 fős rács előtt.
+  - A távolság a `game/src/config/balance.js` `homeSpacing` értéke. A kezdőhelyek egy ekkora rácson vannak: az 1. játékos a (0, 0)-n, a 2–3. a szomszédos (1, 0) és (0, 1) helyen, a 4. a szemközti (2, 2) sarokban, az 5–8. a gyűrű többi helyén (3 × 3-as rács, a középső (1, 1) hely üres; döntés, 2026-12-15). A seed tengelyenként legfeljebb `homeJitter` (100) mezővel tolja őket, úgy, hogy két kezdőhely sosem kerül közelebb a beállított távolságnál. Három játékosig a kezdőhelyek ugyanazok, mint a 8 fős rács előtt.
   - A kezdőhelyek a szoba `seed`-jéből és a játékosok számából számolódnak.
 - Minden kezdőhely rajta van az úthálózaton: a kezdőépületek akkor is bekötést kapnak a legközelebbi települési úthoz, ha az 600 m-nél messzebb van, legfeljebb 2 km-re ([ipari utak](./buildings-and-tech-tree.md#települések-és-utak)).
 - A játékosok sorrendje a lobby sorrendje (a létrehozó az első). A név és a szín a játékos profiljából jön (név#címke, a választott szín; ha ketten ugyanazt a színt választották, lásd [Közösség](#közösség)); profil nélküli régi szobában `N. JÁTÉKOS` és a sorrend szerinti szín (kék, narancs, lila, sárga, türkiz, rózsaszín, fehér, barna).
@@ -160,6 +160,16 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
   - a lobby 1 óra alatt sem indult el (a létrehozó lapja kilépés nélkül szűnt meg).
   - Saját szerver nincs, ezért a törlést egy böngésző végzi: aki utolsóként lép ki a gombbal, vagy ha az utolsó csak bezárta a lapját, a következő, aki megnyitja a `TÖBBJÁTÉKOS` fület vagy szobát hoz létre. Üres szobát a szabályok szerint bárki törölhet, nem üreset senki (a lobbyt a létrehozója igen).
   - Egy törölt játékba nem lehet visszatérni (a törlés a félbehagyott játékot is viszi). Amíg a szoba megvan, a játékosa visszatérhet ([visszatérés](#visszatérés-egy-futó-játékba)); a takarítás azt a szobát nem törli, amelyre a böngészőlap visszatérhet.
+
+### CrazyGames: szoba, meghívás, azonnali játék (jóváhagyva, 2026-12-16)
+
+Csak a CrazyGames-csomagban (docs/crazy-games/requirements/06-multiplayer.md); a Firebase- és a Cloudflare-változat webes buildjében ezek nem futnak, ott a `?room=KÓD` link marad.
+- **Szobaállapot:** a lobbyban a játék jelenti a CG-nek a szobát (`roomId` = szobakód) és azt, hogy csatlakozható-e (amíg van szabad hely); a meghívási paraméter a szobakód (`room`). A futó játék nem csatlakozható. Kilépéskor a játék jelzi, hogy a játékos elhagyta a szobát.
+- **Meghívólink:** a lobby `LINK MÁSOLÁSA` gombja és az e-mailes meghívó a CG meghívólinkjét adja.
+- **Indítás meghívóból:** ha a CG meghívóval indítja a játékot, a játék a többjátékos fülre ugrik, és a belépés után a szobába lép.
+- **Azonnali többjátékos mód:** ha a CG így indítja (`isInstantMultiplayer`), a játék a belépés után egy új, privát szobát nyit alapbeállításokkal; a játékos azonnal meghívható.
+- **Csatlakozás a CG felületéről játék közben:** a menükből a játék azonnal átlép a barát szobájába. Futó játékból vagy a saját lobbyjából előbb rákérdez (a meghívóablak, ugyanazokkal a figyelmeztetésekkel, mint egy barát meghívójánál).
+- **Chat:** ha a CG beállításai kikapcsolják (`disableChat`), a szobachat nem tölt be üzenetet, nem küld, csak kiírja, hogy ki van kapcsolva.
 
 ### Visszatérés egy futó játékba
 

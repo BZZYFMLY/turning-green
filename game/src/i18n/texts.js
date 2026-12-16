@@ -74,7 +74,7 @@ const en = {
     inviteFriend: 'INVITE A FRIEND', pickTitle: 'INVITE FRIENDS', invite: 'INVITE', invited: 'INVITED', inRoom: 'IN THE ROOM',
     noFriends: 'You have no friends yet. Add them in the FRIENDS window (main menu, top right corner).',
     failed: 'The invite could not be sent.',
-    title: 'INVITE', from: (h) => `${h} invites you to a game.`, room: (c) => `ROOM ${c}`,
+    title: 'INVITE', from: (h) => `${h} invites you to a game.`, crazyJoin: 'You chose a friend\'s room on CrazyGames.', room: (c) => `ROOM ${c}`,
     leaveGame: 'Accepting it leaves your current game (an unsaved single player game is lost).',
     leaveMulti: 'Accepting it leaves your current multiplayer game (you can return while its room exists).',
     hosting: 'You created the room you are in: leaving it would close it for the others. Leave your lobby first to accept.',
@@ -184,7 +184,7 @@ const en = {
     offline: 'No connection to the server: the command was not sent', invalidCommand: 'Invalid command',
   },
   chat: {
-    title: 'ROOM CHAT', placeholder: 'Message to the room… (Enter)', empty: 'No messages yet', unread: (n) => `${n} new`,
+    title: 'ROOM CHAT', placeholder: 'Message to the room… (Enter)', empty: 'No messages yet', disabled: 'The chat is turned off in the CrazyGames settings', unread: (n) => `${n} new`,
     tooFast: 'One message a second', refused: 'The message was not sent',
   },
   votes: {
@@ -512,7 +512,7 @@ const hu = {
     inviteFriend: 'BARÁT MEGHÍVÁSA', pickTitle: 'BARÁTOK MEGHÍVÁSA', invite: 'MEGHÍV', invited: 'MEGHÍVVA', inRoom: 'A SZOBÁBAN',
     noFriends: 'Még nincs barátod. A BARÁTOK ablakban (főmenü, jobb felső sarok) veheted fel őket.',
     failed: 'A meghívót nem lehetett elküldeni.',
-    title: 'MEGHÍVÁS', from: (h) => `${h} meghívott egy játékba.`, room: (c) => `SZOBA: ${c}`,
+    title: 'MEGHÍVÁS', from: (h) => `${h} meghívott egy játékba.`, room: (c) => `SZOBA: ${c}`, crazyJoin: 'A CrazyGames-en egy barátod szobáját választottad.',
     leaveGame: 'Ha elfogadod, kilépsz a mostani játékodból (a mentetlen egyjátékos haladás elvész).',
     leaveMulti: 'Ha elfogadod, kilépsz a mostani többjátékos játékodból (visszatérhetsz, amíg a szobája létezik).',
     hosting: 'Te hoztad létre a szobát, amelyben vagy: ha kilépnél, a többieknek megszűnne. Az elfogadáshoz előbb lépj ki a lobbydból.',
@@ -622,7 +622,7 @@ const hu = {
     offline: 'Nincs kapcsolat a szerverrel: a parancs nem ment el', invalidCommand: 'Érvénytelen parancs',
   },
   chat: {
-    title: 'SZOBACHAT', placeholder: 'Üzenet a szobának… (Enter)', empty: 'Még nincs üzenet', unread: (n) => `${n} új`,
+    title: 'SZOBACHAT', placeholder: 'Üzenet a szobának… (Enter)', empty: 'Még nincs üzenet', disabled: 'A chat ki van kapcsolva a CrazyGames beállításaiban', unread: (n) => `${n} új`,
     tooFast: 'Másodpercenként egy üzenet', refused: 'Az üzenet nem ment el',
   },
   votes: {

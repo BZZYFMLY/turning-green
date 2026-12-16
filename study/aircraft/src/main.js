@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 // Every matching GLB from the repo's assets/models/ (bundled as URLs, loaded on demand).
 const urls = import.meta.glob('../../../assets/models/plane-*/*.glb', { query: '?url', import: 'default', eager: true });
@@ -27,7 +28,7 @@ class ViewerScene extends Phaser.Scene {
     const sun = new THREE.DirectionalLight(0xffffff, 2.2);
     sun.position.set(60, 120, 80);
     this.scene3.add(sun);
-    this.loader = new GLTFLoader();
+    this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     this.size = 20;
 
     this.controls.autoRotate = true;

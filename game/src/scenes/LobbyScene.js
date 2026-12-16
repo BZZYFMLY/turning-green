@@ -21,6 +21,7 @@ import { drawAvatar } from '../ui/avatar.js';
 import { setPresence } from '../net/connection.js';
 import { openInvitePicker } from '../ui/invitePicker.js';
 import { ChatView, UNKNOWN_SENDER_COLOR } from '../ui/chatView.js';
+import { reportRoom, reportLeftRoom } from '../platform/crazyGames.js';
 import { starProfanity, starHandle } from '../net/profanity.js';
 
 /** The buttons on the right (public/private, invite a friend, start) share one column and width. */
@@ -92,6 +93,7 @@ export class LobbyScene extends Phaser.Scene {
     if (!meta || meta.state === 'closed') {
       if (meta?.creator === this.conn.uid) return;
       this.left = true;
+      reportLeftRoom();
       this.scene.start('NewGame', { tab: 'multi', notice: S.lobby.closed });
       return;
     }
@@ -101,10 +103,13 @@ export class LobbyScene extends Phaser.Scene {
       this.left = true;
       this.offDisconnect?.();
       this.offDisconnect = null;
+      reportLeftRoom();
       this.scene.start('NewGame', { tab: 'multi', notice: S.lobby.kicked });
       return;
     }
     this.offDisconnect ??= leaveOnDisconnect(this.conn, this.code, meta.creator === this.conn.uid, meta.slot);
+    // CrazyGames' Join / Invite: friends may join while a seat is free.
+    reportRoom(this.code, Object.keys(players ?? {}).length < roomSize(meta));
     this.needsBuild = true;
   }
 
@@ -318,6 +323,7 @@ export class LobbyScene extends Phaser.Scene {
     this.offDisconnect?.();
     this.offDisconnect = null;
     if (this.meta?.state === 'lobby') leaveRoom(this.conn, this.code, this.isCreator, this.meta.slot);
+    reportLeftRoom();
     this.scene.start('NewGame', next);
   }
 }

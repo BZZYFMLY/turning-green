@@ -1,6 +1,7 @@
 // @ts-check
 // Room codes and room links (spec/new-game.md#többjátékos-fül). No Firebase here: the boot scene reads the link
-// before anything is connected.
+// before anything is connected. On CrazyGames the link is CrazyGames' invite link (platform/crazyGames.js).
+import { crazyInviteLink } from '../platform/crazyGames.js';
 //   link: the game's address with ?room=CODE. Opened, it goes to the MULTIPLAYER tab and joins the room (after the
 //   Google sign-in and the player name, if those are still missing).
 
@@ -18,6 +19,8 @@ export function parseCode(text) {
 
 /** The link that opens this game and joins the room. @param {string} code */
 export function roomLink(code) {
+  const crazy = crazyInviteLink(code);
+  if (crazy) return crazy;
   const loc = globalThis.location;
   return `${loc ? `${loc.origin}${loc.pathname}` : ''}?room=${code}`;
 }

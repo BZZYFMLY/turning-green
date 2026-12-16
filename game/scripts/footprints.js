@@ -6,11 +6,13 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 const CELL = 5;          // metres per grid cell
 const TOLERANCE = 0.5;   // a model may overhang its cells by this much (m)
 const dir = new URL('../../assets/models/', import.meta.url);
-const loader = new GLTFLoader();
+await MeshoptDecoder.ready;
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);   // the GLBs are meshopt-compressed
 const out = {};
 const ports = {};
 const streets = {};
