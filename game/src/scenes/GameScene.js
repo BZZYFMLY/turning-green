@@ -14,7 +14,7 @@ import { setRoster } from '../ui/players.js';
 
 const DRAG_THRESHOLD = 6;
 
-import { setPlaying } from '../platform/crazyGames.js';
+import { setPlaying, reportRoom, reportLeftRoom } from '../platform/crazyGames.js';
 export class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
@@ -33,7 +33,7 @@ export class GameScene extends Phaser.Scene {
     const sim = net
       ? new Simulation(net.checkpoint ? JSON.parse(net.checkpoint.state) : newGameState(net.seed, net.order), { viewer: net.conn.uid })
       : new Simulation(this.initState ?? newGameState(this.seed));
-    if (net) { rememberGame(net.conn, net.code); setPresence('game'); }   // the player can return to the game from any browser (net/rooms.js)
+    if (net) { rememberGame(net.conn, net.code); setPresence('game'); reportRoom(net.code, false); }   // a running match: no joining   // the player can return to the game from any browser (net/rooms.js)
     setRoster(net ? net.order : null, net?.roster ?? null);   // the players' names and colours (ui/players.js)
     const world = new World(services.worldRenderer, services.lib, sim);
     world.resize(this.scale.width, this.scale.height);
@@ -168,6 +168,7 @@ export class GameScene extends Phaser.Scene {
 
   cleanup() {
     setPlaying(false);
+    if (this.net) reportLeftRoom();
     this.session.dispose();
     this.session = null;
     this.scale.off('resize', this.onResize);

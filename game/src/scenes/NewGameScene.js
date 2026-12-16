@@ -45,6 +45,8 @@ export class NewGameScene extends Phaser.Scene {
     this.editProfile = !!data?.editProfile;
     /** an accepted invite or a room link: this room is joined as soon as the player is signed in with a name */
     this.joinCode = typeof data?.joinCode === 'string' ? data.joinCode : null;
+    /** CrazyGames' instant multiplayer: a new private room with the default settings, once signed in with a name */
+    this.instant = !!data?.instant;
     /** @type {string | null} the note shown while a linked room waits for the sign-in */
     this.linkNote = null;
   }
@@ -119,8 +121,8 @@ export class NewGameScene extends Phaser.Scene {
     }) : null;
     // An accepted invite (InviteScene) or a room link: join its room, which opens the lobby; the code waits in the
     // code field until the player is signed in and has a name.
-    if (this.joinCode) {
-      this.codeText = this.joinCode;
+    if (this.joinCode || this.instant) {
+      if (this.joinCode) this.codeText = this.joinCode;
       this.time.delayedCall(0, () => this.joinPending());
     }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -170,6 +172,12 @@ export class NewGameScene extends Phaser.Scene {
 
   /** The room of an invite or a link is joined once the player is signed in with a name. */
   joinPending() {
+    if (this.instant && !this.joinCode && this.sys.isActive() && this.account.uid && this.account.profile) {
+      this.instant = false;
+      this.visibility = 'private';
+      this.createRoom();
+      return;
+    }
     if (!this.joinCode || !this.sys.isActive()) return;
     if (!this.account.uid || !this.account.profile) {
       if (this.account.ready && !this.netError) this.netError = this.linkNote = S.newGameScreen.linkWaiting(this.joinCode);

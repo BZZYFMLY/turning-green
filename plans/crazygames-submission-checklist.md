@@ -66,15 +66,16 @@ A QA eszköz: a CG-portál előnézete `qaTool=true` paraméterrel. Jobb oldalt 
 - [ ] `Happytime`: nincs hívva. Nem kötelező; jó pillanat lehet egy technológia feloldása vagy egy mérföldkő.
 - [ ] `Game completion reported`: nincs hívva. Kiderítendő, kell-e (a játéknak nincs győzelmi képernyője).
 
-**Multiplayer-követelmények** ([06-multiplayer](../docs/crazy-games/requirements/06-multiplayer.md); a QA „Multiplayer requirements” pontja). Egyik sincs még bekötve, a [CG multiplayer-terv](./crazygames-multiplayer-plan.md) része:
-- [ ] **Update multiplayer room** (`updateRoom`): a játékos szobája és az, hogy csatlakozható-e (`isJoinable`), meghívási paraméterekkel. Enélkül a CG barátlistájából nem lehet csatlakozni vagy meghívni.
-- [ ] **Invite Link** (`inviteLink`): a játékon belüli LINK MÁSOLÁSA gomb a CG meghívólinkjét adja.
-- [ ] **Instant Multiplayer** (`isInstantMultiplayer`): ha a CG így indítja a játékot (pl. a multiplayer-nyitóoldalról), a játékos rögtön egy új privát szobába kerül, alapbeállításokkal. A QA-ban a „Reload with Instant Multiplayer” és az „Instant Multiplayer” kapcsoló tesztel.
-- [ ] **Room join listener**: ha a játékos már bent van a játékban, és a CG-n egy barátja szobájához csatlakozik, a játék oldal-újratöltés nélkül lépjen be oda. A QA-ban: „Invite parameters simulation” és „Call join listener”.
-- [ ] Indításkor a meghívási paraméter (invite param) alapján azonnal a szobába lépjen, belépő képernyők nélkül.
+**Multiplayer-követelmények** ([06-multiplayer](../docs/crazy-games/requirements/06-multiplayer.md); a QA „Multiplayer requirements” pontja). Az első öt pont 2026-12-16-án a kódba került (`game/src/platform/crazyGames.js`), a QA eszközben még ellenőrizni kell; a többi nyitott. A [CG multiplayer-terv](./crazygames-multiplayer-plan.md) része:
+- [x] **Update multiplayer room** (`updateRoom`, kódban kész: a lobby `roomId` = szobakód, `isJoinable`, amíg van szabad hely, `inviteParams: { room }`; a futó meccs nem csatlakozható; kilépéskor `leftRoom`): a játékos szobája és az, hogy csatlakozható-e (`isJoinable`), meghívási paraméterekkel. Enélkül a CG barátlistájából nem lehet csatlakozni vagy meghívni.
+- [x] **Invite Link** (`inviteLink`, kódban kész): a játékon belüli LINK MÁSOLÁSA gomb a CG meghívólinkjét adja.
+- [x] **Instant Multiplayer** (`isInstantMultiplayer`, kódban kész: a boot a TÖBBJÁTÉKOS fülre visz, és a belépés után privát szoba nyílik): ha a CG így indítja a játékot (pl. a multiplayer-nyitóoldalról), a játékos rögtön egy új privát szobába kerül, alapbeállításokkal. A QA-ban a „Reload with Instant Multiplayer” és az „Instant Multiplayer” kapcsoló tesztel.
+- [x] **Room join listener** (kódban kész: a menükből azonnal belép; játékból vagy saját lobbyból előbb rákérdez a meghívóablakban): ha a játékos már bent van a játékban, és a CG-n egy barátja szobájához csatlakozik, a játék oldal-újratöltés nélkül lépjen be oda. A QA-ban: „Invite parameters simulation” és „Call join listener”.
+- [x] Indításkor a meghívási paraméter (invite param) alapján azonnal a szobába lépjen, belépő képernyők nélkül (kódban kész; a vendég névválasztása még előtte jöhet, lásd a CG-felhasználónév pontot).
 - [ ] Körökre osztott játék: a meccs végén ugyanaz a csapat folytathassa (új meccs ugyanabban a szobában vagy közös új szoba).
 - [ ] Futó meccsbe csatlakozáskor nézőmód vagy „a szoba nem elérhető” ablak.
 - [ ] A CG-felhasználónév jelenjen meg a játékban.
+- [x] **Chat:** a CG `disableChat` beállítása kikapcsolja a szobachatet (kódban kész, 2026-12-16); profanitásszűrő már van.
 
 **Egyéb a QA listájából**
 - [ ] `Show Account Link Prompt`, `Get User`, `Submit leaderboard score`, `Track Order`, bannerek, `Request Rewarded Ad`: nem használjuk. Basic launchban a reklám nem is megengedett. Ellenőrizni, hogy a midgame-reklám hívása basic launchban ne fusson le, vagy a CG ott ne tekintse hibának.

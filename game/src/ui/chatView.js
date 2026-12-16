@@ -3,6 +3,7 @@
 // the lobby goes on in the game. Messages show the sender's avatar (no name), the time and the text, newest at the
 // bottom; the wheel scrolls back, ▾ jumps to the newest. A text field at the bottom sends with Enter.
 import { Ui, T } from './Ui.js';
+import { chatDisabled } from '../platform/crazyGames.js';
 import { textField } from './domInput.js';
 import { drawAvatar } from './avatar.js';
 import { S } from '../strings.js';
@@ -45,7 +46,10 @@ export class ChatView {
     /** server time of the last message seen (null: nothing loaded yet; the first load counts as read) */
     this.seenAt = /** @type {number | null} */ (null);
     this.sent = 0;
-    this.off = watchChat(conn, code, (list) => this.onMessages(list));
+    // CrazyGames' settings can turn the chat off (docs/crazy-games/requirements/06-multiplayer.md#chat): no messages
+    // are read or sent, the window only says so.
+    this.disabled = chatDisabled();
+    this.off = this.disabled ? () => {} : watchChat(conn, code, (list) => this.onMessages(list));
   }
 
   /** Messages of the others not seen yet (while the window is closed). */
@@ -90,6 +94,7 @@ export class ChatView {
     this.box = box;
     if (!box) { this.ui.clear(); return; }
     this.markRead();
+    if (this.disabled) { this.draw(); return; }
     this.field = textField(box.x, box.y + box.h - CHAT_FIELD_H, box.w, CHAT_FIELD_H, {
       value: text, size: T.f.sm, maxLength: CHAT_MAX, onEnter: () => this.send(),
     });
@@ -111,8 +116,8 @@ export class ChatView {
     const area = { x: box.x, y: box.y, w: box.w, h: box.h - CHAT_FIELD_H - 6 };
     // Wheel up shows older messages, down newer ones.
     ui.zone(area.x, area.y, area.w, area.h).on('wheel', (_p, _dx, dy) => this.scrollBy(dy < 0 ? 1 : -1));
-    if (!this.messages.length) {
-      ui.text(area.x + area.w / 2, area.y + area.h / 2, S.chat.empty, { size: T.f.sm, color: T.c.dim, origin: [0.5, 0.5] });
+    if (this.disabled || !this.messages.length) {
+      ui.text(area.x + area.w / 2, area.y + area.h / 2, this.disabled ? S.chat.disabled : S.chat.empty, { size: T.f.sm, color: T.c.dim, origin: [0.5, 0.5] });
       return;
     }
     let bottom = area.y + area.h;
