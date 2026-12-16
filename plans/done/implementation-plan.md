@@ -16,11 +16,11 @@ Az első játszható, GitHub Pagesre telepített verzió (v1) a specben jóváha
 - HUD; irányítópult három füllel (`STATISTICS`, `TECH TREE`, `BUILD`), mögötte fut a játék; építés ghosttal, `DESTROY`;
 - külön pause menü (`Esc`, a játék áll): beállítások, `CREATE SAVE`, `QUIT TO MAIN MENU`;
 - kötelező füst és részecskék csúszkával, árnyékbeállítás, gyenge gép felismerése;
-- zene és 6 hangeffekt a [hangspec](../spec/sfx.md) szerint, külön zene- és effekthangerővel;
-- [animációk](../spec/animations.md): ami a studyjában animál (`excavator`, `oil-pumpjack`, `wind-turbine`), a játékban is; a járművek állnak;
-- legalább 30 kép/mp a [mérési körülmények](../spec/tech-stack.md#teljesítmény) között.
+- zene és 6 hangeffekt a [hangspec](../../spec/sfx.md) szerint, külön zene- és effekthangerővel;
+- [animációk](../../spec/animations.md): ami a studyjában animál (`excavator`, `oil-pumpjack`, `wind-turbine`), a játékban is; a járművek állnak;
+- legalább 30 kép/mp a [mérési körülmények](../../spec/tech-stack.md#teljesítmény) között.
 
-**Nincs benne (spec szerint):** `UPGRADE` és épületszintek, napszakok, időjárás, láng/szikra/por/levél/pára effektek, fiókos mentés, mobil támogatás, valamint az [economy.md elvetett ötletei](../spec/economy.md#elvetett-korai-ötletek) (jármű az eladáshoz, vasbánya, eladható urán).
+**Nincs benne (spec szerint):** `UPGRADE` és épületszintek, napszakok, időjárás, láng/szikra/por/levél/pára effektek, fiókos mentés, mobil támogatás, valamint az [economy.md elvetett ötletei](../../spec/economy.md#elvetett-korai-ötletek) (jármű az eladáshoz, vasbánya, eladható urán).
 
 ## 2. Jóváhagyott keretek (röviden)
 
@@ -28,7 +28,7 @@ Az első játszható, GitHub Pagesre telepített verzió (v1) a specben jóváha
 |---|---|
 | Stack | Phaser 4, Three.js, Vite 8, **sima JavaScript** (JSDoc megjegyzésekkel) |
 | Felépítés | minden képernyő külön Phaser scene, minden játékelem saját objektum |
-| Képernyők | [menürendszer](../spec/ui_menu-sys.md): Main Menu, Asset Wiki, Settings, Game 3D + HUD, Pause Menu, In-Game Menu |
+| Képernyők | [menürendszer](../../spec/ui_menu-sys.md): Main Menu, Asset Wiki, Settings, Game 3D + HUD, Pause Menu, In-Game Menu |
 | Canvasok | alul Three.js pálya, középen átlátszó Phaser UI, felül közös kártya-renderer (`BUILD` kártyák és wiki) |
 | Hurok | egyetlen játékhurok: a Phaser léptet, onnan fut a logika és minden Three.js render |
 | Idő | ráták valós percben; 1 játéknap = 2 valós perc; pause menüben, szünetben és bezárt játéknál nem telik; az irányítópult mögött fut |
@@ -99,8 +99,8 @@ A ráták egység/percben, a futó játékidő **valós percében** (jóváhagyv
 4. **Termelés** a központi készletbe. **Kotró** (jóváhagyva: 1 kotró = 1 bánya): +50% egyetlen szénbánya kitermelésére; bányánként legfeljebb egy. Hozzárendelés (javaslat): a szomszédos, még kotró nélküli, legközelebbi bánya; ha nincs, `NO MINE` állapot; bányarombolásnál újra-hozzárendelés.
 5. **Fogyasztás** előbb a friss termelésből, a maradék többlet kerül raktárba; a raktárkapacitás feletti rész **elvész**. Raktárkapacitás = Σ kis raktár 500 + nagy raktár 1000; az energia, az uránérc és a reaktorfűtőanyag is ezt foglalja.
 6. **Kiégett fűtőelem:** külön, 100 egységes tár. Automatikus elszállítás 25 $/egység, ha van rá pénz; ha nincs, szünetel (adósság nincs). Tele tárnál az atomerőmű leáll.
-7. **Kibocsátás:** `Σ szennyezés × ratio × (1 − tisztítás)` hozzáadva az összesített CO₂-számhoz. Tisztítás (javaslat, [spec](../spec/buildings-and-tech-tree.md#épületek)): a szomszédos tisztítók hatása **szorzódik**, `1 − Π(1 − r_i × ratio_i)`, legfeljebb **90%**; nedves `r` = 0,8, száraz `r` = 0,5, `ratio_i` a tisztító energiaellátottsága.
-8. **Köd-mutató** (javaslat, [spec](../spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat)): 120 rekeszes gyűrűs puffer (rekeszenként 5 s = 1 játékóra), `E5` = az utolsó 10 perc kibocsátása, `f = min(1, E5 / 500)`. A megjelenítés 3 s időállandóval közelít `f`-hez.
+7. **Kibocsátás:** `Σ szennyezés × ratio × (1 − tisztítás)` hozzáadva az összesített CO₂-számhoz. Tisztítás (javaslat, [spec](../../spec/buildings-and-tech-tree.md#épületek)): a szomszédos tisztítók hatása **szorzódik**, `1 − Π(1 − r_i × ratio_i)`, legfeljebb **90%**; nedves `r` = 0,8, száraz `r` = 0,5, `ratio_i` a tisztító energiaellátottsága.
+8. **Köd-mutató** (javaslat, [spec](../../spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat)): 120 rekeszes gyűrűs puffer (rekeszenként 5 s = 1 játékóra), `E5` = az utolsó 10 perc kibocsátása, `f = min(1, E5 / 500)`. A megjelenítés 3 s időállandóval közelít `f`-hez.
 9. **Szakosodás:** az ágankénti épületszám (a kezdő szénbánya és a közös infrastruktúra, köztük a kotró nélkül) alapján; csak az egyedül vezető ág kap 10% építésiár-kedvezményt.
 10. **Járműbónusz:** járművenként +1% eladási ár, legfeljebb +10%. Az eladáshoz nem kell jármű, és a járművek nem mozognak.
 
@@ -113,7 +113,7 @@ Parancsok: `sell(product, amount)` – működési tartalék (alapból 5 percnyi
 - Látótávolság: 3 fokozat (közeli / **közepes** / távoli) = renderelt chunk-sugár; a pontos méterértékek méréssel (spec nyitott kérdés).
 - Épületek renderelése modelltípusonként instancinggal, ahol a modell statikus; animált modellek (kotró, pumpjack, szélerőmű) külön példányok, távol ritkított `AnimationMixer`-rel.
 
-### 3.6 Bemenet és képernyőváltás (döntés a [menürendszer](../spec/ui_menu-sys.md) szerint)
+### 3.6 Bemenet és képernyőváltás (döntés a [menürendszer](../../spec/ui_menu-sys.md) szerint)
 
 | Billentyű / elem | Hatás |
 |---|---|
@@ -124,7 +124,7 @@ Parancsok: `sell(product, amount)` – működési tartalék (alapból 5 percnyi
 
 ## 4. Mérföldkövek
 
-Sorrend a [tech-stack javasolt sorrendje](../spec/tech-stack.md#javasolt-sorrend-javaslat) és a [részecske-fázisok](../spec/lighting-shadows-particles.md#fázisok) alapján. Minden mérföldkő végén a `game/` buildelhető és a Pagesre telepíthető marad.
+Sorrend a [tech-stack javasolt sorrendje](../../spec/tech-stack.md#javasolt-sorrend-javaslat) és a [részecske-fázisok](../../spec/lighting-shadows-particles.md#fázisok) alapján. Minden mérföldkő végén a `game/` buildelhető és a Pagesre telepíthető marad.
 
 ### M0 – Integrációs study és mérés (M)
 
@@ -139,7 +139,7 @@ Sorrend a [tech-stack javasolt sorrendje](../spec/tech-stack.md#javasolt-sorrend
 ### M1 – `game/` váz és telepítés (S)
 
 - `game/package.json` (`phaser@^4`, `three@^0.187`, `vite@^8`), `vite.config.js` (`base: './'`, `server.fs.allow`), `npm run build` → `game/dist`.
-- `index.html` belépő szkript: mobil/táblagép felismerés ([main-menu: Mobil](../spec/main-menu.md#mobil-eszközök)); mobilon csak a tájékoztató képernyő, a Phaser/Three/modellek/hangok nem töltődnek le.
+- `index.html` belépő szkript: mobil/táblagép felismerés ([main-menu: Mobil](../../spec/main-menu.md#mobil-eszközök)); mobilon csak a tájékoztató képernyő, a Phaser/Three/modellek/hangok nem töltődnek le.
 - Asztali ágon dinamikus `import()`: Boot → Preload → MainMenu üres vázzal; a scene-kulcsok a menürendszer szerint.
 - Eszköz-URL-ek `new URL(..., import.meta.url)` / `import.meta.glob` útján; ellenőrzés `vite build --base=/turning-green/` + `vite preview`.
 - **Kész, ha:** a `main`-re küldött commit után a Pages oldal betölt; mobilon a tájékoztató jelenik meg (main-menu 5–6. feltétel).
@@ -151,7 +151,7 @@ Sorrend a [tech-stack javasolt sorrendje](../spec/tech-stack.md#javasolt-sorrend
 - `GameState` sorosítás, mentésverzió + migrációs hely; `localStorage` kulcsok `turning-green:` előtaggal; 3 mentési hely.
 - Eszközszintű beállítások (`settingsStore`): hangerők, zene be/ki, érzékenység, FOV, látótávolság, `PARTICLE QUALITY`, `SHADOWS`; érvénytelen/hiányzó érték → alapérték (gyenge gépen `LOW` részecske, `OFF` árnyék, közeli látótáv).
 - `game/scripts/simulate.js`: a kezdőállapotból N percet szimulál, és kiírja a készleteket, a CO₂-t és `f`-et.
-- **Kész, ha:** a szkript visszaadja a spec példáit: 20 energiás gyár 10 energián 50%-on termel; a kezdő energia kb. 21 percig tart; megtelt raktárnál a készlet nem nő; a tartalék alá nem lehet eladni; nedves + száraz tisztító 90%-ot csökkent, két nedves is csak 90%-ot; a [köd-példatáblázat](../spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat) `f` értékei kijönnek.
+- **Kész, ha:** a szkript visszaadja a spec példáit: 20 energiás gyár 10 energián 50%-on termel; a kezdő energia kb. 21 percig tart; megtelt raktárnál a készlet nem nő; a tartalék alá nem lehet eladni; nedves + száraz tisztító 90%-ot csökkent, két nedves is csak 90%-ot; a [köd-példatáblázat](../../spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat) `f` értékei kijönnek.
 
 ### M3 – 3D pálya és kamera (M–L)
 
@@ -177,7 +177,7 @@ Sorrend a [tech-stack javasolt sorrendje](../spec/tech-stack.md#javasolt-sorrend
   - `TECH TREE`: fa a tier-ek szerint, előfeltétel-vonalak, ár és fő hatás a feloldás előtt, csak teljesült előfeltétellel vehető.
   - `BUILD`: kártyák élő 3D modellel (M6), két kattintásos `PRICE` → `PURCHASE` → ghost.
 - **Pause menü** (`PauseScene`, a játék áll): `SettingsPanel`, `CREATE SAVE`, `QUIT TO MAIN MENU` (`SAVE BEFORE QUITTING?` – `THANKS, NAH` / `YES, SURE`), `RESUME`/`X`.
-- **Főmenü** ([main-menu](../spec/main-menu.md)): sötétkék háló, cím, `NEW GAME >` (animált nyíl), `CONTINUE` (inaktív üres választásnál), `SETTINGS`, `WIKI`, három mentési kártya napszámmal; a `SettingsPanel` közös a pause menüvel.
+- **Főmenü** ([main-menu](../../spec/main-menu.md)): sötétkék háló, cím, `NEW GAME >` (animált nyíl), `CONTINUE` (inaktív üres választásnál), `SETTINGS`, `WIKI`, három mentési kártya napszámmal; a `SettingsPanel` közös a pause menüvel.
 - Mentési dialógus: üres helyen `SAVE GAME`, foglaltan `REMOVE SAVE` / `OVERWRITE` megerősítéssel.
 - Minden felirat a `strings.js`-ből.
 - **Kész, ha:** dashboard 1–3., 6. és 10., pause menü 1–2. és 7., valamint főmenü 1–4. feltétele teljesül.
@@ -188,7 +188,7 @@ Sorrend a [tech-stack javasolt sorrendje](../spec/tech-stack.md#javasolt-sorrend
 - Csak a látható kártya rajzolódik, és csak nyitott `BUILD` oldalnál vagy a wikiben; lassú forgás (a wikiben jobbra), animációs klip lejátszása, ≤ 30 kép/mp; pixel ratio 1, árnyék nélkül.
 - A kártyákra kinyúló Phaser-felugrók kezelése (a kártya-canvas alatt vannak).
 - Nyitott irányítópultnál a pálya renderje ritkítható.
-- **Asset-wiki** (`WikiScene`, [spec](../spec/Wiki_page.md)): lista tier szerint és a díszítő elemek, kiválasztott asset forgó modellel; termelés, igény, kibocsátás, feloldási és építési ár a `config/`-ból; díszítő elemnél `DECORATION`, járműnél a bónusz; `BACK`/`Esc` a főmenübe.
+- **Asset-wiki** (`WikiScene`, [spec](../../spec/Wiki_page.md)): lista tier szerint és a díszítő elemek, kiválasztott asset forgó modellel; termelés, igény, kibocsátás, feloldási és építési ár a `config/`-ból; díszítő elemnél `DECORATION`, járműnél a bónusz; `BACK`/`Esc` a főmenübe.
 - **Kész, ha:** dashboard 8–9. feltétele, wiki 1–3. és főmenü 7. feltétele teljesül.
 
 ### M7 – Füst és részecskék (kötelező) (M)
@@ -201,18 +201,18 @@ Alap: `study/all-assets/src/main.js` pontfelhős rendszere, a spec szerint átdo
 - `PARTICLE QUALITY` csúszka: `OFF` 0 / `LOW` 500 / `MEDIUM` 1500 / `HIGH` 3000 / `ULTRA` 4000; skálázza a rátát, az élettartamot és a pool-korlátot; azonnal érvényes; `OFF` felett egy látható jelölő sem némul el.
 - Leállt épület is füstöl (halványabban); gáztisztító szomszédságában kevesebb és világosabb füst (a 3.4/7. pont tényezője szerint); a kamerán kívüli emitter leáll, a távoli ritkul.
 - A `BUILD` kártyák és a wiki modelljei is füstölnek, a keretbe beszámítva.
-- **Kész, ha:** az [environment.md elfogadási feltételei](../spec/environment.md#elfogadási-feltételek), a dashboard 15. és a pause menü 3. feltétele teljesül, közeli, füstös nézetben is ≥ 30 kép/mp.
+- **Kész, ha:** az [environment.md elfogadási feltételei](../../spec/environment.md#elfogadási-feltételek), a dashboard 15. és a pause menü 3. feltétele teljesül, közeli, füstös nézetben is ≥ 30 kép/mp.
 
 ### M8 – Szennyezés-köd és árnyékbeállítás (S–M)
 
-- Köd és égszín a köd-mutatóból a [javasolt leképezés](../spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat) szerint: `FogExp2`, a sűrűség `f`-fel arányos és a látótávolsághoz igazított; `f` = 1-nél barnás-szürke (`#8a8170`), ég 50%-kal fakóbb, nap −30%; a kamera célpontja legalább 70%-ban látszik.
+- Köd és égszín a köd-mutatóból a [javasolt leképezés](../../spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat) szerint: `FogExp2`, a sűrűség `f`-fel arányos és a látótávolsághoz igazított; `f` = 1-nél barnás-szürke (`#8a8170`), ég 50%-kal fakóbb, nap −30%; a kamera célpontja legalább 70%-ban látszik.
 - `SHADOWS`: `OFF` / `LOW` (blob) / `MEDIUM` (1024-es shadow map, csak építéskor/rombolásnál frissítve); azonnal érvényes, eszközszinten tárolva.
 - Gyenge gép felismerése az M0-ban választott módszerrel → `LOW` részecske, `OFF` árnyék, közeli látótáv induló értékként (a mentett saját beállítás elsőbbséget élvez).
-- **Kész, ha:** pause menü 4–5. feltétele és a [köd-fázis feltétele](../spec/lighting-shadows-particles.md#fázisok) teljesül.
+- **Kész, ha:** pause menü 4–5. feltétele és a [köd-fázis feltétele](../../spec/lighting-shadows-particles.md#fázisok) teljesül.
 
 ### M9 – Hang és animáció (S–M)
 
-A [hangspec](../spec/sfx.md) és az [animáció-spec](../spec/animations.md) szerint:
+A [hangspec](../../spec/sfx.md) és az [animáció-spec](../../spec/animations.md) szerint:
 
 - Phaser SoundManager; az első felhasználói művelet után indul; `MAIN`, `MUSIC`, `SFX` hangerő, `MUSIC ON/OFF`.
 - Zene (`zene.mp3`) a főmenüben és játék közben, ismétlődve; a pause menüben halkabban.
@@ -248,26 +248,26 @@ M2 (logika) és M3 (pálya) párhuzamosan haladhat; az M4 mindkettőt igényli. 
 
 | Spec | Feltételek | Mérföldkő |
 |---|---|---|
-| [main-menu.md](../spec/main-menu.md#elfogadási-feltételek) | 1–4 | M5 |
+| [main-menu.md](../../spec/main-menu.md#elfogadási-feltételek) | 1–4 | M5 |
 | | 5–6 | M1 |
 | | 7 | M6 |
-| [dashboard.md](../spec/dashboard.md#elfogadási-feltételek) | 1–3, 6, 10 | M5 |
+| [dashboard.md](../../spec/dashboard.md#elfogadási-feltételek) | 1–3, 6, 10 | M5 |
 | | 4–5 | M4 |
 | | 7 | M10 |
 | | 8–9 | M6 |
 | | 11 | M2 |
 | | 12–14 | M3 |
 | | 15 | M7 |
-| [pause-menu.md](../spec/pause-menu.md#elfogadási-feltételek) | 1–2, 7 | M5 |
+| [pause-menu.md](../../spec/pause-menu.md#elfogadási-feltételek) | 1–2, 7 | M5 |
 | | 3 | M7 |
 | | 4–5 | M8 |
 | | 6 | M9 |
-| [Wiki_page.md](../spec/Wiki_page.md#elfogadási-feltételek) | 1–3 | M6 |
-| [sfx.md](../spec/sfx.md#elfogadási-feltételek) | 1–4 | M9 |
-| [animations.md](../spec/animations.md#elfogadási-feltételek) | 1, 3–6 | M9 |
+| [Wiki_page.md](../../spec/Wiki_page.md#elfogadási-feltételek) | 1–3 | M6 |
+| [sfx.md](../../spec/sfx.md#elfogadási-feltételek) | 1–4 | M9 |
+| [animations.md](../../spec/animations.md#elfogadási-feltételek) | 1, 3–6 | M9 |
 | | 2 | M6 (kártya, wiki) + M9 |
-| [environment.md](../spec/environment.md#elfogadási-feltételek) | mind | M7 (a `.blend`/`.glb` egyezés modellmunka) |
-| [lighting-shadows-particles.md](../spec/lighting-shadows-particles.md#fázisok) | 0., 3., 4. fázis | M0, M7, M8 |
+| [environment.md](../../spec/environment.md#elfogadási-feltételek) | mind | M7 (a `.blend`/`.glb` egyezés modellmunka) |
+| [lighting-shadows-particles.md](../../spec/lighting-shadows-particles.md#fázisok) | 0., 3., 4. fázis | M0, M7, M8 |
 
 ## 7. Ellenőrzés
 
@@ -301,11 +301,11 @@ M2 (logika) és M3 (pálya) párhuzamosan haladhat; az M4 mindkettőt igényli. 
 
 **Javaslatként a specben, jóváhagyásra vár:**
 
-1. Gáztisztítók halmozódása: szorzódó hatás, legfeljebb 90% ([spec](../spec/buildings-and-tech-tree.md#épületek)).
-2. Kibocsátás → köd: `E_ref` = 500 pont, 120 rekesz, 3 s simítás, látvány-korlátok ([spec](../spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat)).
+1. Gáztisztítók halmozódása: szorzódó hatás, legfeljebb 90% ([spec](../../spec/buildings-and-tech-tree.md#épületek)).
+2. Kibocsátás → köd: `E_ref` = 500 pont, 120 rekesz, 3 s simítás, látvány-korlátok ([spec](../../spec/lighting-shadows-particles.md#kibocsátás-és-köd-javaslat)).
 3. Kotró hozzárendelése a szomszédos, legközelebbi szabad bányához.
 4. `Tab` és HUD-gomb az irányítópulthoz; az `Esc` sorrendje.
-5. A kotró animációja a hozzá rendelt bánya termelési arányát követi; szünetben a pálya animációi állnak ([animations.md](../spec/animations.md)).
+5. A kotró animációja a hozzá rendelt bánya termelési arányát követi; szünetben a pálya animációi állnak ([animations.md](../../spec/animations.md)).
 
 **Nyitott:**
 
@@ -317,7 +317,7 @@ M2 (logika) és M3 (pálya) párhuzamosan haladhat; az M4 mindkettőt igényli. 
 
 ## 10. Megvalósítás állapota (2026-12-05)
 
-Az első játszható verzió elkészült a `game/` mappában; felépítés és döntések: [`game/README.md`](../game/README.md).
+Az első játszható verzió elkészült a `game/` mappában; felépítés és döntések: [`game/README.md`](../../game/README.md).
 
 | Mérföldkő | Állapot |
 |---|---|
@@ -343,14 +343,14 @@ A „first release” commit utáni módosítások. A döntések a specben is r�
 
 | Változás | Spec | Kód |
 |---|---|---|
-| A kezdőépület szénbánya helyett **pumpjack** (+ kis raktár); a kezdő energia 30 percig tart, közben 240 olaj termelődik | [Kezdőállapot](../spec/buildings-and-tech-tree.md#kezdőállapot) | `sim/simulation.js` `newGameState` |
-| A CO₂ **százalékban** látszik, nagyon lassan nő (100% = 6 240 pont; erős fosszilis bázissal 50% kb. 60 perc alatt; a 15. pont szerint később 20%-ra módosult) | [CO₂-szám](../spec/game-dilemma.md#co₂-szám-a-hud-on) | `config/balance.js`, `HudScene` |
-| **50% CO₂ = game over**: a játék megáll, `GAME OVER` ablak a napszámmal, onnan főmenü. Felülírja a korábbi „nincs game over” döntést | [Dilemma](../spec/game-dilemma.md#a-dilemma-működése) | `GameOverScene`, `Simulation.gameOver` |
-| A HUD-on és az irányítópulton **pause / play ikon** felirat helyett | [HUD](../spec/dashboard.md#hud-állandó-kijelző) | `Ui.iconButton` |
-| Az eladási csúszka **húzható és kattintható** is, nem csak `-`/`+` | [Eladás](../spec/dashboard.md#eladás) | `dashboard/statisticsPage.js` |
-| A **tech tree** teljes méretű, jobbra görgethető, **bal egérgombbal húzható, görgővel zoomolható** (saját Phaser-kamera) | [Tech Tree](../spec/dashboard.md#tech-tree) | `dashboard/techTreePage.js` |
+| A kezdőépület szénbánya helyett **pumpjack** (+ kis raktár); a kezdő energia 30 percig tart, közben 240 olaj termelődik | [Kezdőállapot](../../spec/buildings-and-tech-tree.md#kezdőállapot) | `sim/simulation.js` `newGameState` |
+| A CO₂ **százalékban** látszik, nagyon lassan nő (100% = 6 240 pont; erős fosszilis bázissal 50% kb. 60 perc alatt; a 15. pont szerint később 20%-ra módosult) | [CO₂-szám](../../spec/game-dilemma.md#co₂-szám-a-hud-on) | `config/balance.js`, `HudScene` |
+| **50% CO₂ = game over**: a játék megáll, `GAME OVER` ablak a napszámmal, onnan főmenü. Felülírja a korábbi „nincs game over” döntést | [Dilemma](../../spec/game-dilemma.md#a-dilemma-működése) | `GameOverScene`, `Simulation.gameOver` |
+| A HUD-on és az irányítópulton **pause / play ikon** felirat helyett | [HUD](../../spec/dashboard.md#hud-állandó-kijelző) | `Ui.iconButton` |
+| Az eladási csúszka **húzható és kattintható** is, nem csak `-`/`+` | [Eladás](../../spec/dashboard.md#eladás) | `dashboard/statisticsPage.js` |
+| A **tech tree** teljes méretű, jobbra görgethető, **bal egérgombbal húzható, görgővel zoomolható** (saját Phaser-kamera) | [Tech Tree](../../spec/dashboard.md#tech-tree) | `dashboard/techTreePage.js` |
 | **Debug-panel** csak helyben (`npm run dev`): pénz, energia, CO₂ %, tech tree feloldások; az éles buildben nincs benne | – (fejlesztői eszköz) | `debug/DebugPanel.js`, `main.js` |
-| **Angol és magyar** nyelv, választható a beállításokban (főmenü és pause menü), alapértelmezés a böngésző nyelve; minden szöveg egy JS-objektumban | [Settings](../spec/pause-menu.md#settings) | `i18n/texts.js`, `strings.js` |
+| **Angol és magyar** nyelv, választható a beállításokban (főmenü és pause menü), alapértelmezés a böngésző nyelve; minden szöveg egy JS-objektumban | [Settings](../../spec/pause-menu.md#settings) | `i18n/texts.js`, `strings.js` |
 | A gombok a feliratukhoz méreteződnek (a hover-háttér nem keskenyebb a szövegnél); a választósorok betűmérete szükség szerint kisebb | – | `ui/Ui.js` |
 
 **Ellenőrizve:** `npm run simulate` (25 ellenőrzés, köztük a pumpjackes kezdés és az 50%-os game over); Chrome-ban a fejlesztői szerveren: magyar alapnyelv magyar böngészőben, nyelvváltás, csúszka kattintás és húzás, tech tree húzás és zoom, debug-panel (pénz, feloldások; a panelbe gépelés nem mozgatja a kamerát), game over; az éles buildben nincs debug-kód.
@@ -389,7 +389,7 @@ A 4. pont mérföldköveihez és a spec elfogadási feltételeihez képest. A li
 
 ## 13. Részecske-extrák (2026-12-05)
 
-A spec által későbbre halasztott extrák elkészültek, `HIGH` részecske-fokozattól; leírás: [Részecske-extrák](../spec/lighting-shadows-particles.md#részecske-extrák-megvalósítva).
+A spec által későbbre halasztott extrák elkészültek, `HIGH` részecske-fokozattól; leírás: [Részecske-extrák](../../spec/lighting-shadows-particles.md#részecske-extrák-megvalósítva).
 
 - Láng a finomító fáklyáján (minden `Smoke_Flare*` jelölőn), a kártyán és a wikiben is; szikra a transzformátoron; kitermelési por a bányák és a kotró fölött; porpamacs a száraz, gőz a nedves tisztítón; levél, virágpor és pára a közeli díszítőkön; porfelhő építéskor és rombolásnál; ritka eső vagy hó.
 - Kód: `fx/SmokeSystem.js` általánosítva (gravitáció, szórás, végszín, terület, impulzus, additív és csík alak), `fx/extras.js` (adatok), `fx/WorldEffects.js` (a pálya extrái), `CardRenderer` (láng a kártyán), debug-panel: RAIN / SNOW / CLEAR.
@@ -400,7 +400,7 @@ A spec által későbbre halasztott extrák elkészültek, `HIGH` részecske-fok
 
 ## 14. Rátétek és felületi javítások (2026-12-05)
 
-- **Rátétek** ([spec](../spec/buildings-and-tech-tree.md#rátétek)): a kotró a szén- és az uránbányára kerül (1/bánya, a szénbányán a sárga keretes beállóba), a teherautó és a tartálykocsi a kis raktár nyitott kapujába tolatva vagy a rakodóraktár csukott kapuja elé, a nyerges vontató a rakodóraktár nyitott öblébe. A bónuszok változatlanok (kotró +50%, járművenként +1%, legfeljebb +10%). Kód: `config/attachments.js`, `Simulation.canAttach/freeSlot`, `World.slotPose`, a ghost a szabad helyre ugrik.
+- **Rátétek** ([spec](../../spec/buildings-and-tech-tree.md#rátétek)): a kotró a szén- és az uránbányára kerül (1/bánya, a szénbányán a sárga keretes beállóba), a teherautó és a tartálykocsi a kis raktár nyitott kapujába tolatva vagy a rakodóraktár csukott kapuja elé, a nyerges vontató a rakodóraktár nyitott öblébe. A bónuszok változatlanok (kotró +50%, járművenként +1%, legfeljebb +10%). Kód: `config/attachments.js`, `Simulation.canAttach/freeSlot`, `World.slotPose`, a ghost a szabad helyre ugrik.
 - **Eladás:** 0 készletnél zárolt sor; nagyobb térköz a csúszka, a `-`/`+` és a `SELL` között.
 - **Tech tree:** szélesebb csomópontok; a túl hosszú név kisebb betűvel, szükség esetén két sorban (az „Uranium Enrichment Plant” rácsúszott az árra).
 - **Build oldal:** görgetősáv (húzható csúszka, kattintásra lapozás).
@@ -408,7 +408,7 @@ A spec által későbbre halasztott extrák elkészültek, `HIGH` részecske-fok
 
 ## 15. CO₂-határ és gazdasági egyensúly (2026-12-05)
 
-- **CO₂:** a halálos szint 20% (eddig 50%), 15%-tól a HUD kijelzője pirosan villog. A skála maradt (100% = 6 240 pont): erős fosszilis bázissal kb. 24 perc a 20%. Game over után nincs mentés; `FŐMENÜ` vagy `FOLYTATÁS` egy másik mentéssel ([spec](../spec/game-dilemma.md#co₂-szám-a-hud-on)).
-- **Gazdasági dilemma:** a zöld energia túl drága volt, az eladásból nem lehetett fejlődni. Javítás ([spec](../spec/buildings-and-tech-tree.md#alapárak)): minden termék kb. +50% (szén 8, olaj 12, gáz 9, energia 3, üzemanyag 30, áru 45 $); szélerőmű 900, napelempark 1 000, napelemfarm 2 000 $. A szélerőmű így gyorsabban térül meg (kb. 28 perc), mint a széntüzelésű erőmű (kb. 54 perc), és a kezdőpénzből is megvehető.
+- **CO₂:** a halálos szint 20% (eddig 50%), 15%-tól a HUD kijelzője pirosan villog. A skála maradt (100% = 6 240 pont): erős fosszilis bázissal kb. 24 perc a 20%. Game over után nincs mentés; `FŐMENÜ` vagy `FOLYTATÁS` egy másik mentéssel ([spec](../../spec/game-dilemma.md#co₂-szám-a-hud-on)).
+- **Gazdasági dilemma:** a zöld energia túl drága volt, az eladásból nem lehetett fejlődni. Javítás ([spec](../../spec/buildings-and-tech-tree.md#alapárak)): minden termék kb. +50% (szén 8, olaj 12, gáz 9, energia 3, üzemanyag 30, áru 45 $); szélerőmű 900, napelempark 1 000, napelemfarm 2 000 $. A szélerőmű így gyorsabban térül meg (kb. 28 perc), mint a széntüzelésű erőmű (kb. 54 perc), és a kezdőpénzből is megvehető.
 - **Ellenőrizve:** `npm run simulate` 37 ellenőrzés (15% csak figyelmeztet, 20% game over, megtérülési sorrend); Chrome: villogás, game over ablak mentés nélkül, `Esc` nem nyit pause menüt, `FOLYTATÁS` betölt egy másik mentést.
 - **Figyelem:** a régi mentés, amelyben a CO₂ már 20% fölött van, betöltéskor azonnal game overbe fut.

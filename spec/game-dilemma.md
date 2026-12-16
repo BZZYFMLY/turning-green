@@ -58,7 +58,7 @@ Ez a rész összehangolandó az [épületek és tech tree](./buildings-and-tech-
 
 ## Gazdasági szabályok (2026-12-06)
 
-**Jóváhagyva (2026-12-06)**, a [gazdasági vizsgálat](../plans/economy-review.md) javaslatai alapján (J1, J2, J4–J8, J10; a győzelmi feltétel és a „biztonságos kezdés” nem lett elfogadva). Az értékek javaslatok, játékteszttel hangolandók; helyük `game/src/config/balance.js`.
+**Jóváhagyva (2026-12-06)**, a [gazdasági vizsgálat](../plans/done/economy-review.md) javaslatai alapján (J1, J2, J4–J8, J10; a győzelmi feltétel és a „biztonságos kezdés” nem lett elfogadva). Az értékek javaslatok, játékteszttel hangolandók; helyük `game/src/config/balance.js`.
 
 - **Látható szén-keret (J1):** a 20% = 1248 CO₂-pont az egész játékra (a valós „szén-költségvetés” mintájára). A HUD a CO₂ mellett mutatja, hány nap van hátra a 20%-ig a mostani kibocsátással; a lerakási sáv előre jelzi, mennyivel kerül közelebb (vagy egy gáztisztítónál: távolabb); a MARKET oldal a megmaradt pontokat.
 - **Piaci telítődés (J2):** minél többet ad el a játékos egy termékből, annál alacsonyabb az ára; néhány nap alatt visszaáll. A diverzifikáció számít, a korlátlan exponenciális növekedés megszűnik.

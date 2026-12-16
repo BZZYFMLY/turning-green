@@ -73,4 +73,4 @@ A felhasználó kérésére: `R` / `Shift+R` és ⟳ gomb a lerakási sávban, 9
 - Állatok (nyúl, őz, medve) kóborlása az épületeket kerülve – Blender-modellek a `model-script-and-scale-sheet` szabály szerint.
 - Dekorációváltozatok, havas modellváltozatok.
 - További zeneszámok (fájl az `assets/music/` alá + egy sor a `MUSIC_TRACKS`-ben).
-- ~~A gazdasági motor vizsgálata~~ → [`plans/economy-review.md`](./economy-review.md).
+- ~~A gazdasági motor vizsgálata~~ → [`plans/done/economy-review.md`](./economy-review.md).

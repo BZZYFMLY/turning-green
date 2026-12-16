@@ -8,6 +8,7 @@ import { services } from './services.js';
 import { settings } from './state/settingsStore.js';
 import { detectWeakMachine } from './boot/weakMachine.js';
 import { installHiDpi } from './ui/hidpi.js';
+import { scaleFor, setUiScale, uiScale } from './ui/uiScale.js';
 import { S } from './strings.js';
 import { BootScene } from './scenes/BootScene.js';
 import { MainMenuScene } from './scenes/MainMenuScene.js';
@@ -46,6 +47,32 @@ const game = new Phaser.Game({
 
 followMuteSetting(game);
 
+// The UI scale (ui/uiScale.js): Phaser's RESIZE mode sizes the game to its parent, so the parent is reported in
+// logical pixels (CSS size / s). Same checks as Phaser's own getParentBounds: a change in size or scale, or a moved
+// canvas, means a refresh.
+{
+  const sm = game.scale;
+  sm.getParentBounds = function getParentBounds() {
+    if (!this.parent) return false;
+    const r = this.parent.getBoundingClientRect();
+    const s = scaleFor(r.width, r.height);
+    const w = r.width / s, h = r.height / s;
+    if (s !== uiScale() || this.parentSize.width !== w || this.parentSize.height !== h) {
+      setUiScale(s);
+      this.parentSize.setSize(w, h);
+      return true;
+    }
+    if (this.canvas) {
+      const c = this.canvas.getBoundingClientRect();
+      const x = c.left + (window.pageXOffset || 0) - (document.documentElement.clientLeft || 0);
+      const y = c.top + (window.pageYOffset || 0) - (document.documentElement.clientTop || 0);
+      if (x !== this.canvasBounds.x || y !== this.canvasBounds.y) return true;
+    }
+    return false;
+  };
+  sm.refresh();
+}
+
 // Sharp UI on high-DPI screens: the Phaser canvas renders at CSS size × devicePixelRatio (see ui/hidpi.js).
 if (game.isRunning) installHiDpi(game); else game.events.once(Phaser.Core.Events.READY, () => installHiDpi(game));
 
@@ -65,8 +92,10 @@ addEventListener('tg:screensize', (e) => onScreenSize(e.detail.small));
 if (window.__tgSmallScreen) onScreenSize(true);
 
 // Every canvas follows Phaser's resize event: Phaser resizes its own, the two Three.js canvases are resized here.
+// size is logical (ui/uiScale.js): the world renders at CSS size; the card canvas keeps logical pixels (the build
+// page gives the cards logical rectangles) and CSS stretches it over the page (index.html .card-layer).
 game.scale.on('resize', (size) => {
-  services.worldRenderer?.setSize(size.width, size.height);
+  services.worldRenderer?.setSize(Math.round(size.width * uiScale()), Math.round(size.height * uiScale()));
   services.cards?.resize(size.width, size.height);
 });
 
@@ -87,5 +116,6 @@ if (import.meta.env.DEV) {
   /** The running play session, or null outside a game. */
   const session = () => game.scene.getScene('Game')?.session ?? null;
   window.__tg = { game, services, settings, get session() { return session(); } };
-  import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel(session, game));
+  // ?nodebug hides the panel (dev/frame.html: screenshots of the UI at the CrazyGames sizes).
+  if (!/[?&]nodebug\b/.test(location.search)) import('./debug/DebugPanel.js').then((m) => m.mountDebugPanel(session, game));
 }

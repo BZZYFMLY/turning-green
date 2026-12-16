@@ -23,7 +23,8 @@
     "build:cf": "vite build --mode cloudflare",
     "deploy:cf": "cf deploy",
     "nettest:cf": "node scripts/netTest.mjs --cloudflare",
-    "build:cg": "vite build --mode crazygames && node scripts/zipDir.mjs dist-crazygames turning-green-crazygames.zip"
+    "build:cg": "vite build --mode crazygames && node scripts/zipDir.mjs dist-crazygames turning-green-crazygames.zip",
+    "download:cg": "node scripts/downloadCgBuild.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.0",

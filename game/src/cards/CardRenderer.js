@@ -7,6 +7,7 @@ import { isSmokeNode, readEmitterParams } from '../assets/ModelLibrary.js';
 import { SmokeSystem } from '../fx/SmokeSystem.js';
 import { settings } from '../state/settingsStore.js';
 import { FX, EXTRAS_LEVELS } from '../fx/extras.js';
+import { uiScale } from '../ui/uiScale.js';
 
 const SPIN = -0.45;          // rad/s; negative = turning right (clockwise seen from above)
 const CARD_SMOKE_POOL = 300; // per model; counted on top of the world budget (spec/dashboard.md nyitott kérdés)
@@ -34,15 +35,17 @@ export class CardRenderer {
     this.cards = [];
     this.clock = 0;
     this.lastDraw = 0;
-    this.resize(innerWidth, innerHeight);
+    // Logical UI pixels, like the card rectangles of the build page (ui/uiScale.js); CSS stretches the canvas.
+    this.resize(innerWidth / uiScale(), innerHeight / uiScale());
     this.hide();
   }
 
   resize(w, h) {
     this.width = w; this.height = h;
     this.renderer.setSize(w, h, false);
-    this.canvas.style.width = `${w}px`;
-    this.canvas.style.height = `${h}px`;
+    // w, h are logical UI pixels; on the page the canvas covers the window (CSS pixels = logical × s).
+    this.canvas.style.width = `${w * uiScale()}px`;
+    this.canvas.style.height = `${h * uiScale()}px`;
   }
 
   /** The cards that are visible this frame (screen px, Phaser coordinates). */
