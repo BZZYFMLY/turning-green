@@ -424,8 +424,9 @@ export function checkWrite(rules, tree, changes, auth, now) {
     }
     return true;
   };
+  // Every written path is checked, even when its value does not change: Firebase does (a slot in use stays refused
+  // when its own value is written again).
   for (const [path] of list) {
-    if (JSON.stringify(getAt(tree, path) ?? null) === JSON.stringify(getAt(next, path) ?? null)) continue;
     if (!writable(path)) return { ok: false, path: joinPath(path), why: 'permission' };
   }
 
