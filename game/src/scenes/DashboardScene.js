@@ -83,6 +83,9 @@ export class DashboardScene extends Phaser.Scene {
     ui.text(r.x + 16, r.y + r.h - 84, S.dash.keepsRunning, { size: 12, color: T.c.dim });
     const session = this.session;
     this.pauseBtn = ui.iconButton(r.x + 14, r.y + r.h - 44, 34, session.sim.paused ? 'play' : 'pause', () => session.togglePause());
+    // EXIT opens the pause menu (save, quit to the main menu), as Esc does: in a full-screen iframe (CrazyGames) Esc
+    // leaves full screen instead of reaching the game (spec/dashboard.md).
+    ui.button(r.x + 14 + 34 + 10, r.y + r.h - 44, navW - 28 - 44, 34, S.dash.exit, () => session.openPause(), { style: 'outline', size: 14 });
     ui.button(r.x + r.w - 48, r.y + 10, 36, 36, 'X', () => session.toggleDashboard(false), { style: 'plain', size: 20 });
     this.pageRect = { x: r.x + navW + 20, y: r.y + 16, w: r.w - navW - 76, h: r.h - 32 };
     this.buildPage();
