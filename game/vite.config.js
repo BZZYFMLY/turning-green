@@ -9,14 +9,22 @@ import { compressGlbPlugin } from './scripts/compressGlb.js';
 // base './' keeps the build working from a GitHub Pages project subpath; the deploy workflow also passes --base.
 // Mode "cloudflare" (`npm run dev:cf`, `npm run build:cf`) is the Cloudflare build (plans/dual-deploy-plan.md): the
 // Cloudflare plugin adds the server (server/worker.js, cloudflare.config.ts) and VITE_NET_BACKEND picks the
-// client's transport; every other mode is the Firebase build for GitHub Pages.
-export default defineConfig(({ mode }) => ({
+// client's transport. Mode "crazygames" (`npm run build:cg`) is the same client for upload to CrazyGames: static
+// files only (dist-crazygames/ and a zip), talking to the deployed Cloudflare server at VITE_CF_SERVER.
+// Every other mode is the Firebase build for GitHub Pages.
+export default defineConfig(({ mode }) => {
+  const crazyGames = mode === 'crazygames';
+  if (crazyGames && !/^https:\/\//.test(process.env.VITE_CF_SERVER ?? '')) {
+    throw new Error('The CrazyGames build needs VITE_CF_SERVER: the https URL of the deployed Cloudflare Worker.');
+  }
+  return {
   base: './',
-  define: { 'import.meta.env.VITE_NET_BACKEND': JSON.stringify(mode === 'cloudflare' ? 'cloudflare' : 'firebase') },
+  define: { 'import.meta.env.VITE_NET_BACKEND': JSON.stringify(mode === 'cloudflare' || crazyGames ? 'cloudflare' : 'firebase') },
   server: { fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] } },
   // The GLBs in dist/ are meshopt-compressed copies; the sources in assets/models/ stay as authored.
   plugins: [compressGlbPlugin(), watchSharedAssets(), ...(mode === 'cloudflare' ? [cloudflare()] : [])],
   build: {
+    ...(crazyGames ? { outDir: 'dist-crazygames' } : {}),
     assetsInlineLimit: 0,
     // The two engines change rarely, the game code often: separate chunks keep the browser cache useful.
     // Phaser alone is ~1.2 MB minified, hence the raised warning limit.
@@ -32,7 +40,8 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-}));
+  };
+});
 
 /** Dev server: watch the shared ../assets folder too, so added or changed files update the glob imports at once. */
 function watchSharedAssets() {

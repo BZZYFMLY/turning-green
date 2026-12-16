@@ -13,6 +13,7 @@ This repository will contain this browser game, implemented with Phaser, Three.j
 - Two protected branches, two builds of the same game (plans/dual-deploy-plan.md). Both take changes only through pull requests.
   - `.github/workflows/deploy-pages.yml`: a push to `develop` (including a merge) deploys the Firebase build. It deploys `database.rules.json` to Firebase, then the game from `game/` to GitHub Pages. Keep the build output and Vite base path compatible with a repository subpath.
   - `.github/workflows/deploy-cloudflare.yml`: a push to `main` deploys the Cloudflare build (`npx cf deploy --mode cloudflare` in `game/`). This build has no Firebase: the Worker (`game/server/`, `game/cloudflare.config.ts`) serves the game and its data, with CrazyGames accounts or guests.
+  - The same deploy also builds the CrazyGames package (`npm run build:cg`, mode `crazygames`). It is the Cloudflare client as static files (`game/dist-crazygames/` and `turning-green-crazygames.zip`) that talk to the deployed Worker at `VITE_CF_SERVER`. CI keeps it as the run's artifact. CrazyGames does not accept a zip upload, so the files are dragged into the Developer Portal.
   - `.github/workflows/ci.yml`: tests every pull request and branch push against both backends. Both deploy workflows run it first.
 
 The planned experience includes a menu scene, game scene, pause menu, and settings menu, with music and sound effects. Treat these as planned requirements; follow the specification for details as it grows.

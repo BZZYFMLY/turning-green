@@ -1,7 +1,7 @@
 name: Tests (both backends)
 
 # Every change is tested against both multiplayer backends (plans/dual-deploy-plan.md, 4.):
-#   check               rules, determinism, types, and both builds (Firebase for Pages, Cloudflare)
+#   check               rules, determinism, types, and the three builds (Firebase for Pages, Cloudflare, CrazyGames)
 #   nettest-firebase    the multiplayer and rules tests against the Firebase emulators
 #   nettest-cloudflare  the same multiplayer tests against the Cloudflare server (workerd, locally)
 # Pull requests into develop and main must pass all three (branch protection). The deploy workflows of develop and
@@ -51,6 +51,11 @@ jobs:
       - name: Build (Cloudflare)
         working-directory: game
         run: npx cf build --mode cloudflare
+      - name: Build (CrazyGames package)
+        working-directory: game
+        env:
+          VITE_CF_SERVER: https://turning-green.example.workers.dev
+        run: npm run build:cg
 
   nettest-firebase:
     runs-on: ubuntu-latest

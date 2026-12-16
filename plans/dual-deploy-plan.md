@@ -27,6 +27,11 @@
 >   - Ezért a WebSocketek nem hibernálnak. Ennek ára legfeljebb napi ~10 800 GB-s, ami az ingyenes 13 000-en belül van.
 > - Azonosítás (`game/server/auth.js`): CrazyGames-en a CG-fiók (RS256-token, JWKS, `gameId`-ellenőrzés), máshol a szerver által aláírt vendégtoken.
 > - Build: `vite --mode cloudflare` (`npm run dev:cf`, `npm run build:cf`, `npx cf deploy --mode cloudflare`). Mindkét build csak a saját backendjének kódját tartalmazza (ellenőrizve).
+> - **Harmadik build, CrazyGames-csomag** (`npm run build:cg`, `--mode crazygames`).
+>   - Ugyanaz a Cloudflare-kliens statikus fájlokként (`dist-crazygames/` és egy zip), a telepített Workert használja (`VITE_CF_SERVER`).
+>   - A `main` deployja utána építi, és a futás artefaktjaként tölthető le.
+>   - A CG portál nem fogad zipet: a fájlokat kell behúzni.
+>   - A Worker a CG-játékkeret originjét (`https://*.game-files.crazygames.com`) engedi; ezt a 6.3/B mérés igazolta.
 > - Tesztek, mind zöld:
 >   - `npm run nettest:cf` a helyi Cloudflare-szerveren;
 >   - `npm run nettest` és `npm run rulestest` a Firebase-emulátoron;
