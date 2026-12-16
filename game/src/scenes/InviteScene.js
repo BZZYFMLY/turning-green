@@ -33,6 +33,8 @@ export class InviteScene extends Phaser.Scene {
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
     this.offAccount = watchAccount((a) => {
+      // A guest gets no invites (spec/multiplayer.md#áttekintés).
+      if (a.guest) a = { ...a, uid: null };
       if (a.uid === this.uid) return;
       this.uid = a.uid;
       this.offInvites?.();

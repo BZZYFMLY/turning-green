@@ -1,5 +1,6 @@
 // @ts-check
 // Device-level settings in localStorage (not per save). Spec: spec/pause-menu.md#settings.
+import { storage } from '../platform/crazyGames.js';
 import { MUSIC_IDS } from '../config/music.js';
 const KEY = 'turning-green:settings';
 
@@ -65,7 +66,7 @@ class SettingsStore {
     this.weak = weakMachine;
     const defaults = { ...BASE, language: browserLanguage(), ...(weakMachine ? WEAK : {}) };
     let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { saved = {}; }
+    try { saved = JSON.parse(storage().getItem(KEY) ?? '{}') ?? {}; } catch { saved = {}; }
     this.values = /** @type {typeof BASE} */ (Object.fromEntries(Object.keys(BASE).map((k) => [k, VALID[k](saved[k]) ? saved[k] : defaults[k]])));
     // The language is stored only once the player picks one; until then it follows the browser.
     this.languageChosen = VALID.language(saved.language);
@@ -79,7 +80,7 @@ class SettingsStore {
     if (k === 'language') this.languageChosen = true;
     const stored = { ...this.values };
     if (!this.languageChosen) delete stored.language;
-    try { localStorage.setItem(KEY, JSON.stringify(stored)); } catch { /* storage full or blocked: keep in memory */ }
+    try { storage().setItem(KEY, JSON.stringify(stored)); } catch { /* storage full or blocked: keep in memory */ }
     for (const fn of this.listeners) fn(k, v);
   }
 

@@ -4,7 +4,7 @@ Turnin' Green is an industrial tycoon game built around environmental protection
 
 For all repository work, read and follow [`AGENTS.md`](./AGENTS.md), which contains the shared project instructions for every AI coding agent.
 
-Use `study/` for prior experiments and technical studies, and develop the production game in `game/`. The GitHub Pages workflow builds `game/` on pushes to `main`, including merges. Keep the Vite build deployable from a GitHub Pages project subpath.
+Use `study/` for prior experiments and technical studies, and develop the production game in `game/`. Pushes to `develop`, including merges, deploy the Firebase build to GitHub Pages. Pushes to `main` deploy the Cloudflare build (see `AGENTS.md`). Keep the Vite build deployable from a GitHub Pages project subpath.
 
 The root `spec/` directory is the source of truth for game behavior and acceptance criteria. Read the relevant specification before implementing game features. Keep project decisions in shared files rather than relying on Claude-only context so Codex, Copilot, OpenCode, Kilo Code, DeepSeek, and other agents can follow them too.
 

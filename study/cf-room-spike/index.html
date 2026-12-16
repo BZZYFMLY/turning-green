@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="hu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Study: Cloudflare room spike</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <h1>Cloudflare room spike <small>Worker + Durable Object + WebSocket</small></h1>
+
+    <section class="panel">
+      <form id="join">
+        <label>Szoba <input id="room" maxlength="8" pattern="[A-Za-z0-9]{4,8}" required /></label>
+        <label>Név <input id="name" maxlength="24" placeholder="Vendég" /></label>
+        <label>Hely (új szobánál)
+          <select id="loc">
+            <option value="">automatikus</option>
+            <option value="weur">weur – Nyugat-Európa</option>
+            <option value="eeur">eeur – Kelet-Európa</option>
+            <option value="enam">enam – USA kelet</option>
+            <option value="wnam">wnam – USA nyugat</option>
+            <option value="apac">apac – Ázsia</option>
+          </select>
+        </label>
+        <button id="connect" type="submit">Csatlakozás</button>
+        <button id="disconnect" type="button" disabled>Kilépés</button>
+      </form>
+      <p id="status" class="status">Nincs kapcsolat.</p>
+      <p id="share"></p>
+    </section>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Kapcsolat</h2>
+        <dl id="conn"></dl>
+        <h2>Tagok</h2>
+        <ul id="members"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>Késleltetés</h2>
+        <dl id="latency"></dl>
+        <p class="hint">
+          <b>Kliens ↔ DO</b>: ping a szobaobjektumig és vissza.<br />
+          <b>Kliens → DO → másik kliens</b>: a „bounce” teljes útjának fele (A → DO → B → DO → A).<br />
+          <b>Tartalék</b>: mennyivel a parancs tickje előtt érkezett meg (K = 1 mp). Negatív = késve.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>Parancsnapló</h2>
+        <div class="row">
+          <button id="send" type="button" disabled>Parancs küldése</button>
+          <label><input id="auto" type="checkbox" disabled /> automatikus (5/mp)</label>
+          <button id="stats" type="button" disabled>Szerver-statisztika</button>
+        </div>
+        <dl id="ledger"></dl>
+        <ol id="log" reversed></ol>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

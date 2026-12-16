@@ -1,17 +1,37 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { cloudflare } from '@cloudflare/vite-plugin';
 import { compressGlbPlugin } from './scripts/compressGlb.js';
 
 // The shared ../assets folder lives outside game/, so the dev server must be allowed to read the repo root.
 // It must also watch it: Vite only watches its own root, so a new icon or model added to ../assets would not reach
 // the import.meta.glob lists (icons in BootScene, models in ModelLibrary) until the dev server was restarted.
 // base './' keeps the build working from a GitHub Pages project subpath; the deploy workflow also passes --base.
-export default defineConfig({
+// Mode "cloudflare" (`npm run dev:cf`, `npm run build:cf`) is the Cloudflare build (plans/dual-deploy-plan.md): the
+// Cloudflare plugin adds the server (server/worker.js, cloudflare.config.ts) and VITE_NET_BACKEND picks the
+// client's transport. Mode "crazygames" (`npm run build:cg`) is the same client for upload to CrazyGames: static
+// files only (dist-crazygames/ and a zip), talking to the deployed Cloudflare server at VITE_CF_SERVER.
+// Every other mode is the Firebase build for GitHub Pages.
+export default defineConfig(({ mode, command }) => {
+  const crazyGames = mode === 'crazygames';
+  // The deployed Cloudflare Worker is a backend only; the local dev server serves the game too (cloudflare.config.ts).
+  if (mode === 'cloudflare' && command === 'serve') process.env.CF_SERVE_GAME = '1';
+  // https, or a local server for testing the package against `npm run dev:cf`.
+  if (crazyGames && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(process.env.VITE_CF_SERVER ?? '')) {
+    throw new Error('The CrazyGames build needs VITE_CF_SERVER: the https URL of the deployed Cloudflare Worker.');
+  }
+  return {
   base: './',
+  define: {
+    'import.meta.env.VITE_NET_BACKEND': JSON.stringify(mode === 'cloudflare' || crazyGames ? 'cloudflare' : 'firebase'),
+    // The CrazyGames SDK (src/platform/crazyGames.js) is used only in the CrazyGames package.
+    'import.meta.env.VITE_PLATFORM': JSON.stringify(crazyGames ? 'crazygames' : 'web'),
+  },
   server: { fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] } },
   // The GLBs in dist/ are meshopt-compressed copies; the sources in assets/models/ stay as authored.
-  plugins: [compressGlbPlugin(), watchSharedAssets()],
+  plugins: [compressGlbPlugin(), watchSharedAssets(), ...(mode === 'cloudflare' ? [cloudflare()] : [])],
   build: {
+    ...(crazyGames ? { outDir: 'dist-crazygames' } : {}),
     assetsInlineLimit: 0,
     // The two engines change rarely, the game code often: separate chunks keep the browser cache useful.
     // Phaser alone is ~1.2 MB minified, hence the raised warning limit.
@@ -27,6 +47,7 @@ export default defineConfig({
       },
     },
   },
+  };
 });
 
 /** Dev server: watch the shared ../assets folder too, so added or changed files update the glob imports at once. */

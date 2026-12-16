@@ -41,12 +41,17 @@ export function accountDataPaths(uid, { profile, friends, requests, sent, blocks
 export async function eraseAccountData(net) {
   const { D, db, uid } = net;
   const read = (p) => withTimeout(D.get(D.ref(db, p))).then((s) => s.val());
+  // A guest has no friends, invites or cloud saves, and may not read or write them (the rules).
+  const guest = net.guest;
+  const none = () => Promise.resolve(null);
   const [profile, game, friends, requests, sent, blocks, invites] = await Promise.all([
-    read(`profiles/${uid}`), read(`private/${uid}/game`), read(`friends/${uid}`), read(`friendRequests/${uid}`),
-    read(`sentRequests/${uid}`), read(`blocks/${uid}`), read(`invites/${uid}`),
+    read(`profiles/${uid}`), read(`private/${uid}/game`), guest ? none() : read(`friends/${uid}`), guest ? none() : read(`friendRequests/${uid}`),
+    guest ? none() : read(`sentRequests/${uid}`), read(`blocks/${uid}`), guest ? none() : read(`invites/${uid}`),
   ]);
   // The running game it remembers (an older version kept it in the profile).
   const room = typeof game === 'string' ? game : profile?.game;
   if (typeof room === 'string') await leaveGame(net, room).catch(() => {});
-  await withTimeout(D.update(D.ref(db), accountDataPaths(uid, { profile, friends, requests, sent, blocks, invites })));
+  const paths = accountDataPaths(uid, { profile, friends, requests, sent, blocks, invites });
+  if (guest) for (const p of Object.keys(paths)) if (/^(saves|saveStates|requestAt)\//.test(p)) delete paths[p];
+  await withTimeout(D.update(D.ref(db), paths));
 }

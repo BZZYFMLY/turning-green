@@ -15,6 +15,7 @@ import { firebaseConfigured } from '../net/config.js';
 
 const ICONS = import.meta.glob('../../../assets/icons/*.png', { query: '?url', import: 'default', eager: true });
 
+import { setLoading } from '../platform/crazyGames.js';
 export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
 
@@ -52,6 +53,7 @@ export class BootScene extends Phaser.Scene {
     services.cards = new CardRenderer(services.root, services.lib);
     services.audio = new AudioController(this.sound);
     services.audio.startMusic();   // fetched in the background; plays in the main menu and in the game (spec/sfx.md)
+    setLoading(false);
     if (this.linkedRoom && firebaseConfigured()) this.scene.start('NewGame', { tab: 'multi', joinCode: this.linkedRoom });
     else this.scene.start('MainMenu');
   }

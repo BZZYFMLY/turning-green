@@ -9,3 +9,14 @@ __pycache__/
 .firebase/
 firebase-debug.log
 database-debug.log
+
+# Blender auto-backups (never committed)
+*.blend1
+
+# Cloudflare build of the game (cf build / vite --mode cloudflare) and its local secrets
+.cloudflare/
+.dev.vars
+
+# CrazyGames build of the game (npm run build:cg)
+dist-crazygames/
+turning-green-crazygames.zip

@@ -22,6 +22,11 @@ import { PauseScene } from './scenes/PauseScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
 import { MatchEndScene } from './scenes/MatchEndScene.js';
 import { InviteScene } from './scenes/InviteScene.js';
+import { loadCrazyGames, followMuteSetting, setLoading } from './platform/crazyGames.js';
+
+// The CrazyGames package: the SDK first, its data module keeps the settings and saves (platform/crazyGames.js).
+await loadCrazyGames();
+setLoading(true);
 
 services.root = document.getElementById('root');
 services.weak = detectWeakMachine();
@@ -38,6 +43,8 @@ const game = new Phaser.Game({
   disableContextMenu: true,
   scene: [BootScene, MainMenuScene, NewGameScene, LobbyScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene, MatchEndScene, InviteScene],
 });
+
+followMuteSetting(game);
 
 // Sharp UI on high-DPI screens: the Phaser canvas renders at CSS size × devicePixelRatio (see ui/hidpi.js).
 if (game.isRunning) installHiDpi(game); else game.events.once(Phaser.Core.Events.READY, () => installHiDpi(game));
