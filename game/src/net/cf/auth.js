@@ -67,11 +67,26 @@ async function crazyGames() {
   return sdk?.environment === 'crazygames' ? sdk : null;
 }
 
+let gameIdLogged = false;
+/**
+ * Writes the token's gameId to the console once: the number the server checks (CG_GAME_ID, server/auth.js). It is
+ * not secret (the token is in this browser anyway); the Developer Portal shows it only later. @param {string} token
+ */
+function logGameId(token) {
+  if (gameIdLogged) return;
+  gameIdLogged = true;
+  try {
+    const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    console.info('[crazygames] gameId (CG_GAME_ID):', JSON.parse(atob(b64)).gameId);
+  } catch { /* not a JWT: the server will say no */ }
+}
+
 /** The CrazyGames account's token and uid, or null if the player is not signed in there. @param {any} sdk */
 async function crazyGamesToken(sdk) {
   if (!sdk?.user?.isUserAccountAvailable) return null;
   const token = await sdk.user.getUserToken().catch(() => null);
   if (!token) return null;
+  logGameId(token);
   const who = await fetch(`${server()}/api/whoami?token=${encodeURIComponent(token)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   return who?.uid ? { token, uid: who.uid } : null;
 }
