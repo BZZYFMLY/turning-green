@@ -14,6 +14,7 @@ import { listRates, perMin, fmtAmount } from '../ui/describe.js';
 import { BALANCE } from '../config/balance.js';
 import { isMultiplayer, playerColor, playerPhoto, playerCss, playerName } from '../ui/players.js';
 import { drawAvatar } from '../ui/avatar.js';
+import { copyText } from '../ui/domInput.js';
 import { ChatView, UNKNOWN_SENDER_COLOR } from '../ui/chatView.js';
 
 /** Height of the chat window (messages and field) in the player list. */
@@ -39,6 +40,9 @@ export class HudScene extends Phaser.Scene {
     this.markerUi = new Ui(this, 30);
     this.playersUi = new Ui(this, 35);
     this.voteUi = new Ui(this, 55);
+    /** CrazyGames money bonus (single player, rewarded ad; spec/crazygames.md#reklám) */
+    this.bonusUi = new Ui(this, 35);
+    this.bonusKey = null;
     this.voteKey = null;
     this.markers = [];
     this.markerKey = null;
@@ -154,20 +158,31 @@ export class HudScene extends Phaser.Scene {
     const w = chat ? 300 : 220, rowH = 26, x = this.scale.width - w - 16, y = BAR_H + 8;
     const open = s.playerListOpen;
     const chatH = chat ? CHAT_H + 14 : 0;
-    const h = 32 + (open ? sim.companies.length * rowH + 6 + chatH : 0);
+    // The room code under the title (click: copy), so the others can be told where to join or watch.
+    const head = s.net ? 52 : 32;
+    const h = head + (open ? sim.companies.length * rowH + 6 + chatH : 0);
     ui.rect(x, y, w, h, T.navy, 0.85, { radius: 8 });
     ui.blocker(x, y, w, h);
     const unread = chat && !open ? this.chat.unread : 0;
     ui.text(x + 12, y + 9, unread ? `${P.title} · ${S.chat.unread(unread)}` : P.title, { size: T.f.s, bold: true, color: unread ? T.c.warn : T.c.dim });
     ui.button(x + w - 34, y + 4, 28, 24, open ? '▾' : '▸', () => { s.playerListOpen = !open; this.buildPlayers(); }, { style: 'plain', size: T.f.m, fit: false });
+    if (s.net) {
+      const codeT = ui.text(x + 12, y + 30, P.room(s.net.code), { size: T.f.s, bold: true, color: T.c.accent });
+      const cz = ui.zone(x + 4, y + 26, w - 44, 22);
+      cz.on('pointerup', () => copyText(s.net?.code ?? '').then((ok) => {
+        if (!ok || !codeT.scene) return;
+        codeT.setText(P.roomCopied);
+        this.time.delayedCall(1200, () => { if (codeT.scene && s.net) codeT.setText(P.room(s.net.code)); });
+      }));
+    }
     if (!open) return;
     if (chat) {
-      const cy = y + 32 + sim.companies.length * rowH + 6;
+      const cy = y + head + sim.companies.length * rowH + 6;
       ui.rect(x + 8, cy, w - 16, 1, T.line, 1);
       this.chat.layout({ x: x + 8, y: cy + 6, w: w - 16, h: CHAT_H });
     }
     this.playerRows = sim.companies.map((c, k) => {
-      const ry = y + 32 + k * rowH;
+      const ry = y + head + k * rowH;
       drawAvatar(ui, x + 18, ry + rowH / 2, Math.min(10, rowH / 2 - 2), playerColor(sim, c.id), playerPhoto(c.id));
       const me = c.id === sim.viewer;
       ui.text(x + 32, ry + rowH / 2, me ? `${playerName(sim, c.id)} (${P.you})` : playerName(sim, c.id), { size: T.f.sm, bold: me, origin: [0, 0.5] });
@@ -242,6 +257,7 @@ export class HudScene extends Phaser.Scene {
     this.pauseBtn.setKind(sim.paused ? 'play' : 'pause');
     if (this.shownSpeed !== sim.speed) this.needsBuild = true;
     this.scrubTip(time);
+    this.updateBonus();
     const pausedText = sim.playerPaused && !sim.ended ? S.hud.paused : '';
     if (this.last.paused !== pausedText) { this.pausedLabel.setText(pausedText); this.last.paused = pausedText; }
     if (this.debugText) {
@@ -595,6 +611,26 @@ export class HudScene extends Phaser.Scene {
     const W = this.scale.width;
     const t = ui.text(W / 2, BAR_H + 84, label, { size: T.f.m, bold: true, color: T.c.warn, origin: [0.5, 0] });
     ui.rect(W / 2 - t.width / 2 - 14, BAR_H + 76, t.width + 28, t.height + 16, T.navy, 0.9, { radius: 6 }).setDepth(54);   // under the text (layer 55)
+  }
+
+  /**
+   * The money bonus button under the bar's right end (single player, CrazyGames, rewarded ads allowed): BONUS +$X
+   * when it can be taken, a countdown until then (docs/crazy-games/requirements/04-ads.md: not too often, with a timer).
+   */
+  updateBonus() {
+    const s = this.session;
+    const offered = s.bonusOffered;
+    const wait = offered ? s.bonusWait() : 0;
+    const R = S.rewards;
+    const label = !offered ? '' : s.adBusy ? R.playing : wait > 0 ? R.bonusIn(Math.ceil(wait / 1000)) : R.bonus(money(this.sim.rewardBonus));
+    const key = `${label}|${this.scale.width}`;
+    if (key === this.bonusKey) return;
+    this.bonusKey = key;
+    this.bonusUi.clear();
+    if (!label) return;
+    const w = 220, x = this.scale.width - w - 16;
+    this.bonusUi.blocker(x, BAR_H + 8, w, 36);
+    this.bonusUi.button(x, BAR_H + 8, w, 36, label, () => s.claimBonus(), { style: wait > 0 || s.adBusy ? 'outline' : 'filled', size: T.f.m, enabled: wait <= 0 && !s.adBusy });
   }
 
   toast(message, kind = 'info', ms = 1800) {

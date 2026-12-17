@@ -2,6 +2,8 @@
 // Firebase settings of the multiplayer (plan C, plans/multiplayer-plan-firebase-only.md) from the Vite environment:
 // game/.env.local in development (see game/.env.example), the repository's secrets in the Pages build.
 // Without them the game is single player only: no MULTIPLAYER tab, and the Firebase SDK is never loaded.
+import { offlineMode } from '../platform/crazyGames.js';
+
 const env = /** @type {Record<string, string | undefined>} */ (import.meta.env ?? {});   // {} outside Vite (Node test scripts)
 
 export const firebaseConfig = {
@@ -18,8 +20,11 @@ export const firebaseConfig = {
  */
 export const cloudflareBackend = env.VITE_NET_BACKEND === 'cloudflare';
 
-/** The multiplayer can be offered: the Firebase project is set, or this is the Cloudflare build. */
-export const firebaseConfigured = () => cloudflareBackend || !!(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId);
+/**
+ * The multiplayer can be offered: the Firebase project is set, or this is the Cloudflare build; not in an offline
+ * copy in the CrazyGames app (platform/crazyGames.js offlineMode).
+ */
+export const firebaseConfigured = () => !offlineMode() && (cloudflareBackend || !!(firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId));
 
 /**
  * App Check (reCAPTCHA v3 site key, registered for the Pages domain; free, no billing needed): with it the browser proves to Firebase that it runs this game, so a script

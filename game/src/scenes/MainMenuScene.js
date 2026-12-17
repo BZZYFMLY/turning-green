@@ -12,6 +12,7 @@ import { watchAccount, accountState } from '../net/connection.js';
 import { drawAccountCorner, signInMessage, signOutQuietly } from '../ui/accountCorner.js';
 import { openFriends } from '../ui/friendsDialog.js';
 import { followFriends } from '../net/friends.js';
+import { crazyGamesBuild } from '../platform/crazyGames.js';
 
 export class MainMenuScene extends Phaser.Scene {
   constructor() { super('MainMenu'); }
@@ -36,7 +37,7 @@ export class MainMenuScene extends Phaser.Scene {
     this.requests = 0;
     this.friendsDlg = null;
     this.offFriends = firebaseConfigured() ? followFriends((v) => {
-      const n = v.data?.requests.length ?? 0;
+      const n = crazyGamesBuild ? 0 : v.data?.requests.length ?? 0;
       if (n !== this.requests) { this.requests = n; this.needsBuild = true; }
     }) : null;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.offLang(); this.offAccount?.(); this.offFriends?.(); this.scale.off('resize', this.onResize); });

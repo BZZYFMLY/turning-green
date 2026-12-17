@@ -12,6 +12,8 @@ name: Deploy main (Cloudflare)
 #             CF_SERVER_URL         the Worker's https URL (https://turning-green.<subdomain>.workers.dev): the
 #                                   CrazyGames package talks to it
 #             ALLOWED_ORIGINS       optional: the browser origins besides the Worker's own (cloudflare.config.ts)
+#             VITE_CG_REWARDED      optional: '1' = rewarded ads in the CrazyGames package (Full Launch only)
+#             VITE_CG_LEADERBOARD_KEY optional: the leaderboard Encryption Key of the CrazyGames Developer Portal
 #
 # After the deploy, the "crazygames" job builds the same client for CrazyGames (npm run build:cg): static files that
 # use this Worker as their server. The run's artifact "turning-green-crazygames" holds them. CrazyGames does not take
@@ -83,6 +85,10 @@ jobs:
         working-directory: game
         env:
           VITE_CF_SERVER: ${{ vars.CF_SERVER_URL }}
+          # Full Launch only (spec/crazygames.md#hang-és-reklám): '1' shows the rewarded ad buttons; the encryption key of
+          # the Developer Portal's leaderboard turns on the multiplayer win leaderboard. Empty: both off.
+          VITE_CG_REWARDED: ${{ vars.VITE_CG_REWARDED }}
+          VITE_CG_LEADERBOARD_KEY: ${{ vars.VITE_CG_LEADERBOARD_KEY }}
         run: npm run build:cg
       # The artifact download is itself a zip of these files.
       - name: Upload the CrazyGames package

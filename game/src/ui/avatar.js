@@ -1,6 +1,6 @@
-// A player's Google profile picture in a ring of the player's colour (lobby, HUD player list, RANKING, account corner).
+// A player's picture (Google profile picture in the Firebase build, CrazyGames avatar in the CrazyGames package) in a ring of the player's colour (lobby, HUD player list, RANKING, account corner).
 // Without a picture, or until it has loaded, the plain colour dot is shown. The picture is cut round on a canvas once
-// and kept as a texture of the game (shared by every scene); googleusercontent.com allows it (CORS).
+// and kept as a texture of the game (shared by every scene); googleusercontent.com and images.crazygames.com allow it (CORS).
 import { safePhoto } from '../net/connection.js';
 
 const SIZE = 96;

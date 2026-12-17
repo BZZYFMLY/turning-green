@@ -8,6 +8,7 @@
 //   'menu' (open)         a menu that stops the game (pause, game over) opened or closed (GameScene ducks the music)
 //   'placed' (slug)       a building or attachment was placed (GameScene plays the sound)
 //   'tracked'             the set of buildings with a HUD marker changed (eye on the BUILDINGS page)
+//   'bonus'               the CrazyGames money bonus button changed (an ad started or ended)
 // The session knows nothing about audio or rendering; the GameScene turns these events into sounds.
 import Phaser from 'phaser';
 import { PlacementController } from './PlacementController.js';
@@ -17,7 +18,9 @@ import { S, reasonText } from '../strings.js';
 import { latestCheckpoint, awaitCheckpoint } from '../net/checkpoints.js';
 import { forgetGame, playAgain, RoomError } from '../net/rooms.js';
 import { playerName } from '../ui/players.js';
-import { happytime } from '../platform/crazyGames.js';
+import { happytime, rewardedAd, rewardedAvailable, submitWin } from '../platform/crazyGames.js';
+import { rankingRows } from './ranking.js';
+import { BALANCE } from '../config/balance.js';
 
 /**
  * "Accepted: 5× speed (3 yes, 1 no)" for the result of a speed or pause vote.
@@ -74,6 +77,9 @@ export class GameSession extends Phaser.Events.EventEmitter {
     this.playerListOpen = true;
     /** Buildings whose marker the HUD shows (eye switched on, BUILDINGS page); for this session only. */
     this.tracked = new Set();
+    /** CrazyGames money bonus (single player): real time (ms) from when it can be taken; a rewarded ad is playing */
+    this.bonusAt = Date.now() + BALANCE.rewardBonusFirstSec * 1000;
+    this.adBusy = false;
     /** multiplayer: a restart (checkpoint or seed) is on its way */
     this.restarting = false;
     /** the session ended (its scene shut down) */
@@ -92,6 +98,8 @@ export class GameSession extends Phaser.Events.EventEmitter {
       this.scenes.stop('Pause');
       // Multiplayer: the final ranking of every player (spec/multiplayer.md#kiesés-és-a-játék-vége).
       if (this.net) {
+        // CrazyGames leaderboard: a win of a multiplayer game (first place) adds 1 (spec/crazygames.md#ranglista).
+        if (!this.spectator && !/** @type {any} */ (this.driver).catchingUp && rankingRows(sim)[0]?.id === sim.viewer) submitWin();
         this.scenes.stop('MatchEnd');
         this.scenes.launch('MatchEnd', { session: this, mode: 'result', byVote: !!e?.vote });
         return;
@@ -301,6 +309,57 @@ export class GameSession extends Phaser.Events.EventEmitter {
       this.emit('toast', e instanceof RoomError ? errors[e.code] ?? errors.failed : errors.failed, 'bad', 5000);
     } finally {
       this.joiningNext = false;
+    }
+  }
+
+  // ---------- CrazyGames rewarded ads (single player; spec/crazygames.md#reklám) ----------
+  /** The Phaser game (the ad mutes its sound). */
+  get phaserGame() { return /** @type {any} */ (this.scenes).systems.game; }
+
+  /** The money bonus button can be shown: single player, the build and the session allow rewarded ads. */
+  get bonusOffered() { return !this.net && rewardedAvailable() && !this.sim.ended; }
+
+  /** Real ms until the money bonus can be taken (0: now). */
+  bonusWait() { return Math.max(0, this.bonusAt - Date.now()); }
+
+  /** Single player: a rewarded ad, then the money bonus. Nothing if the ad did not play to the end. */
+  async claimBonus() {
+    if (!this.bonusOffered || this.bonusWait() > 0 || this.adBusy) return;
+    this.adBusy = true;
+    this.emit('bonus');
+    try {
+      const ok = await rewardedAd(this.phaserGame);
+      if (this.disposed) return;
+      const amount = ok ? this.sim.grantBonus() : 0;
+      if (amount > 0) {
+        this.bonusAt = Date.now() + BALANCE.rewardBonusEverySec * 1000;
+        this.emit('toast', S.rewards.bonusGot(amount), 'good', 5000);
+      } else this.emit('toast', S.rewards.noAd, 'bad', 4000);
+    } finally {
+      this.adBusy = false;
+      this.emit('bonus');
+    }
+  }
+
+  /** The second chance can be offered at GAME OVER (single player, once per game, rewarded ads allowed). */
+  get reviveOffered() { return !this.net && rewardedAvailable() && this.sim.canRevive; }
+
+  /** Single player at GAME OVER: a rewarded ad, then the CO2 falls back and the game goes on. @returns {Promise<boolean>} */
+  async reviveByAd() {
+    if (!this.reviveOffered || this.adBusy) return false;
+    this.adBusy = true;
+    try {
+      const ok = await rewardedAd(this.phaserGame);
+      if (this.disposed || !ok || !this.sim.revive()) {
+        if (!this.disposed && !ok) this.emit('toast', S.rewards.noAd, 'bad', 4000);
+        return false;
+      }
+      this.scenes.stop('GameOver');
+      this.setMenuPaused(false);
+      this.emit('toast', S.rewards.revived(BALANCE.secondChanceCo2), 'good', 6000);
+      return true;
+    } finally {
+      this.adBusy = false;
     }
   }
 

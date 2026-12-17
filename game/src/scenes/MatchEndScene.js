@@ -10,7 +10,8 @@ import { BALANCE } from '../config/balance.js';
 import { S } from '../strings.js';
 import { settings } from '../state/settingsStore.js';
 import { rankingRows } from '../session/ranking.js';
-import { playerName, playerCss } from '../ui/players.js';
+import { playerName, playerCss, playerColor, playerPhoto } from '../ui/players.js';
+import { drawAvatar } from '../ui/avatar.js';
 import { decideDay } from '../session/consensus.js';
 
 import { midgameAd } from '../platform/crazyGames.js';
@@ -104,7 +105,8 @@ export class MatchEndScene extends Phaser.Scene {
       ui.rect(x0 - 10, y - 6, inner + 20, rowH - 4, me ? T.panel2 : T.panel, me ? 1 : 0.55, { radius: 6 });
       const days = Math.floor(r.survived / BALANCE.secondsPerDay);
       ui.text(cols[0], y, `${k + 1}.`, { size: T.f.l, bold: true });
-      ui.text(cols[1], y, `${playerName(sim, r.id)}${me ? `  (${S.players.you})` : ''}`, { size: T.f.l, bold: me, color: playerCss(sim, r.id) });
+      drawAvatar(ui, cols[1] + 11, y + 12, 12, playerColor(sim, r.id), playerPhoto(r.id));
+      ui.text(cols[1] + 30, y, `${playerName(sim, r.id)}${me ? `  (${S.players.you})` : ''}`, { size: T.f.l, bold: me, color: playerCss(sim, r.id) });
       ui.text(cols[2], y, money(r.money), { size: T.f.l, bold: true });
       ui.text(cols[3], y, String(days), { size: T.f.l });
       ui.text(cols[4], y, `${r.co2.toFixed(1)}%`, { size: T.f.l, color: r.co2 >= BALANCE.co2Lethal ? T.c.bad : T.c.text });

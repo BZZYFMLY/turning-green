@@ -42,15 +42,15 @@ A CG minden beküldött játékot kézzel néz át. Ezek a leggyakoribb elutasí
 
 ## 3. Kipróbálás a CG Preview-ban
 
-- [ ] Vendégként automatikusan belép, nevet választ, szobát nyit és belép egy szobába.
-- [ ] Bejelentkezés CG-fiókkal: a „BELÉPÉS CRAZYGAMES-SZEL” gomb a CG belépési ablakát nyitja meg, és a szerver elfogadja a valódi tokent.
+- [ ] Vendégként automatikusan belép `Guest` néven (névválasztás a CG-buildben nincs, 2026-12-17), szobát nyit és belép egy szobába.
+- [ ] Bejelentkezés CG-fiókkal: a „BELÉPÉS CRAZYGAMES-SZEL” gomb a CG belépési ablakát nyitja meg, és a szerver elfogadja a valódi tokent. *Részben igazolva (2026-12-17, `94c15e02`): a CG-fiókkal automatikus a belépés, a szerver elfogadta a tokent (a név `DreamyCake_CCNF#1581`, a szobanyitás működött); a gombot vendégként még nem próbáltuk.*
 - [ ] Ha a vendég játék közben belép a CG-be, a játék azonnal átvált a fiókjára (auth listener).
-- [ ] CG-fiókkal nincs KILÉPÉS gomb.
+- [x] CG-fiókkal nincs KILÉPÉS gomb (2026-12-17, `94c15e02`: a főmenü jobb felső sarkában csak a név és a BARÁTOK gomb).
 - [ ] Vendégként nincs barátlista, meghívó és felhőmentés; CG-fiókkal ezek működnek.
 - [ ] A mentés a Data modulba kerül, és újratöltés után megmarad. Ha a vendég belép, a CG átviszi a fiókjára.
 - [ ] A midgame-reklám csak a játék végén jelenik meg (game over, meccs vége). Közben a hang néma, és a képernyő nem fogad bevitelt. Reklám után a játék folytatható.
 - [ ] A CG némítás-beállítása (`muteAudio`) elnémítja a játékot.
-- [ ] A `gameplayStart` / `gameplayStop`, illetve a `loadingStart` / `loadingStop` események a megfelelő pillanatban érkeznek (szünetmenü, betöltés).
+- [ ] A `gameplayStart` / `gameplayStop`, illetve a `loadingStart` / `loadingStop` események a megfelelő pillanatban érkeznek (szünetmenü, betöltés). *Részben igazolva (2026-12-17): a QA eszköz a Loading Start/Stop és a Gameplay Start eseményt észlelte; a szünetmenü melletti `gameplayStop`-ot még nem néztük.*
 
 ## 4. A CG QA eszköz megállapításai (2026-12-16)
 
@@ -78,7 +78,7 @@ A QA eszköz: a CG-portál előnézete `qaTool=true` paraméterrel. Jobb oldalt 
 **Egyéb a QA listájából**
 - [x] `Show Account Link Prompt`, `Submit leaderboard score`, `Track Order`, bannerek, `Request Rewarded Ad`: nem használjuk. A `getUser` és a `showAuthPrompt` a CG-belépés gombjánál fut. Basic Launchban a midgame-reklám kérésére az SDK `adsDisabled` hibát ad, a játék ilyenkor azonnal folytatódik (`platform/crazyGames.js` `midgameAd`); ez nem hiba.
 - [x] A QA „No external login options” pontja: a CG-buildben csak CG-fiók és vendég van (a Cloudflare-build `net/cf/auth.js` belépése; Google- és e-mailes belépés nincs benne).
-- [ ] A „Continue” gombbal kell beküldeni a buildet QA-ra: a `bbb420bf` build QA-űrlapja most van kitöltés alatt (6. fejezet).
+- [x] A Preview „Continue” gombja megnyitja a QA-űrlapot: a `94c15e02` build űrlapja kitöltve (2026-12-17, 7. fejezet). A beküldés (jelölőnégyzet és Continue) a 7.4 teendője.
 
 ## 5. QA-futás a `491f4d70` builddel (2026-12-17) és döntések
 
@@ -110,21 +110,72 @@ A build a `main` #28-ból készült. A QA eszközt Claude nézte át a projekt g
 
 ## 6. A `bbb420bf` build (a `main` #30-ból, 2026-12-17)
 
-- [ ] QA eszköz: a nyelv `en-US` mellett angol, a `Happytime` zöld, és 801 × 409-es keretben CG-fiókkal az ÚJ JÁTÉK és a TÖBBJÁTÉKOS fül gombjai nem fedik egymást.
-- [ ] A főmenü alján az adatvédelmi sor és a `privacy.html` link látszik és működik.
-- [ ] QA-űrlap kitöltése, a válaszokat a projekt gazdája hagyja jóvá; beküldés **2026-12-21 előtt**. A `bbb420bf` buildben még nincs benne a nézőmód, az `ÚJ JÁTÉK EGYÜTT` és a CG-név: ezekhez új build kell (`main` deploy), utána minden pontra „Yes” adható.
+- [ ] QA eszköz: a nyelv `en-US` mellett angol, a `Happytime` zöld, és 801 × 409-es keretben CG-fiókkal az ÚJ JÁTÉK és a TÖBBJÁTÉKOS fül gombjai nem fedik egymást. *Részben igazolva (2026-12-17, `94c15e02`): a felület angol, a Preview keretében CG-fiókkal az ÚJ JÁTÉK és a TÖBBJÁTÉKOS fül gombjai nem fedik egymást; a `Happytime` csak technológia feloldásakor jön, ezt még nem próbáltuk.*
+- [ ] A főmenü alján az adatvédelmi sor és a `privacy.html` link látszik és működik. *Részben igazolva (2026-12-17): a sor és a „Privacy Policy” link látszik; a linkre még nem kattintottunk.*
+- [x] QA-űrlap kitöltése: kész a `94c15e02` builddel (benne a nézőmód, az `ÚJ JÁTÉK EGYÜTT` és a CG-név), minden pontra „Yes” (7. fejezet). A jóváhagyás és a beküldés a 7.4 teendője, **2026-12-21 előtt**.
 
-## 7. Teendő: a QA-űrlap kitöltése (Continue → „QA Results”)
+## 7. Teendő: a QA-űrlap kitöltése (Preview → Continue → „QA Results”, Basic)
 
-A portálon a **Continue** után nyíló önbevallós QA-listát kell kitölteni. **Csak kitölteni, nem menteni és nem beküldeni**, amíg a projekt gazdája jóvá nem hagyja (2026-12-17). A kitöltés a projekt gazdájának böngészőjében történik, mert a CG-portálra be kell lépni. Az alábbi válaszok az új build (a `develop` e504cf4 → `main` deploy) állapotát írják le; a `bbb420bf` buildre a „Keep rooms across rounds” és a CG-név még nem igaz.
+A Preview jobb alsó sarkában lévő **Continue** megnyitja a fejlesztői portálon a `qa-continue/<submission>?buildId=<build>` oldalt (ehhez be kell lépni a portálra). Az űrlap **csak az utolsó Preview-futásban mért eseményeket** látja. Ha egy automatikus sor „No” vagy „Not detected”, azt a futást a „Restart preview” gombbal újra kell indítani, és a lépéseket meg kell ismételni. Kipróbálva 2026-12-17-én, a `94c15e02` builddel. Kitöltve, de a projekt gazdája nem mentette és nem küldte be.
 
-- [ ] Új CG-build a `main`-ből (nézőmód, ÚJ JÁTÉK EGYÜTT, CG-név), feltöltve; a QA-űrlap ennél a buildnél.
-- [ ] **Technical:** Yes. Kezdeti letöltés 12 MB (≤ 50 MB), a csomag kb. 30 MB és 166 fájl (≤ 250 MB, ≤ 1500 fájl); SDK és `gameplayStart`; a mute beállítás követve.
-- [ ] **Gameplay:** Yes. Vizuális QA: 800 × 400-tól minden képernyő elfér, a nyelv a CG `locale` szerint, angol tartalékkal; PEGI 12-nek megfelel (nincs erőszak, trágárszűrő a chatben és a nevekben). Nem kerül azonnal játékba (főmenü marad, döntés 2026-12-17): ez Full Launch-ajánlás, Basicben nem kötelező.
-- [ ] **Advertisement:** Yes. Basic Launchban nincs reklám (az SDK `adsDisabled`), külső reklám nincs.
-- [ ] **Account integration:** Yes. Nincs külső belépés (csak CG-fiók és vendég); automatikus belépés CG-fiókkal; a haladás (mentés) a CG Data modulban; a név a CG-felhasználónév. A CG-avatart nem használjuk (Full Launch-ajánlás).
-- [ ] **Terms / Privacy:** Yes. A főmenü alján adatvédelmi sor, `privacy.html`.
-- [ ] **Multiplayer:** Yes. Szobaadatok (`updateRoom`), meghívólink, azonnali többjátékos mód, room join listener, `disableChat`; **„Game retains friends in a lobby at end of round”: Yes** (ÚJ JÁTÉK EGYÜTT); futó szobába nézőmód; CG-felhasználónevek a játékban.
-- [ ] **In-game purchases:** nem alkalmazható (nincs vásárlás).
-- [ ] Lobbyméret megadása a buildnél: 2–8 játékos (gyors játék: 4).
-- [ ] A kitöltött űrlapot a projekt gazdája átnézi; mentés és beküldés csak az ő jóváhagyásával, **2026-12-21 előtt**.
+### 7.1 A Preview-ban a Continue előtt
+
+Ezeket a lépéseket ugyanabban a Preview-futásban, ebben a sorrendben kell elvégezni. Mindegyik egy automatikus sort tesz zölddé.
+
+1. Ha az értesítéskérő ablak megjelenik, a „Maybe later” gombbal zárd be.
+2. ÚJ JÁTÉK → TÖBBJÁTÉKOS → PRIVÁT → SZOBA LÉTREHOZÁSA. Ez a lépés az `updateRoom` hívás, a „Game updates multiplayer room” sor.
+3. A lobbyban: LINK MÁSOLÁSA. Ez az `inviteLink` hívás, az „InviteLink functionality used” sor. Utána: KILÉPÉS.
+4. EGYJÁTÉKOS → INDÍTÁS, a játékképernyőn menü nélkül. Ez a `gameplayStart` esemény, a „First gameplay start” sor.
+5. A Preview-ban: **Continue**.
+
+### 7.2 Az űrlap válaszai
+
+**Basic Launch requirements**
+
+| Kérdés | Válasz | Miért |
+|---|---|---|
+| Initial download size <50MB | Yes (automatic) | Kezdeti letöltés 12 MB, teljes méret 28.8 MB |
+| First gameplay start | Yes (automatic) | A 7.1/4. lépés után |
+| First gameplay start implemented correctly | **Yes** | A `gameplayStart` csak a játékképernyőn megy ki, nyitott menü mellett nem |
+| Complies to Gameplay requirements | **Yes** | 800 × 400-tól minden képernyő elfér; a nyelvet a CG `locale` adja meg; PEGI 12-nek megfelel |
+| Runs on all CrazyGames domains | **Yes** | Nincs sitelock. A szerver a `*.game-files.crazygames.com` címet engedi (`ALLOWED_ORIGINS`) |
+| Browser checks | **Yes** | Chrome, Edge, Firefox |
+| No external ads | **Yes** | Nincs reklám. Basicben az SDK `adsDisabled` |
+| Does not offer external login options | **Yes** | Csak CG-fiók és vendég |
+| In-game mention of Terms & Conditions and/or Privacy Policy | **Yes** | A főmenü alján: „Privacy Policy” → `privacy.html` |
+
+**Multiplayer requirements**
+
+| Kérdés | Válasz | Miért |
+|---|---|---|
+| Game updates multiplayer room | Yes (automatic) | A 7.1/2. lépés után |
+| Room join listener used | Yes (automatic) | Induláskor regisztrálva |
+| InviteLink functionality used | Yes (automatic) | A 7.1/3. lépés után |
+| InviteButton functionality used (deprecated) | Not detected (automatic) | Rendben van: az elavult gombot nem használjuk |
+| Game uses Invite Button correctly (deprecated) | **Yes** | Nem használjuk, így hibás használat sincs |
+| IsInstantMultiplayer is supported for party leader | **Yes** | Azonnali többjátékos indításnál a játék rögtön új privát szobát hoz létre (`BootScene` → `NewGame` `instant`) |
+| Friend invitation flows work as expected | **Yes** | A meghívólink (`room=KÓD`) a join listeneren át belép a szobába |
+| Game retains friends in a lobby at end of round | **Yes** | Az eredménytáblán az ÚJ JÁTÉK EGYÜTT gomb közös lobbyba visz |
+| The game has chat functionality | **Yes, with filter/moderation** | Trágárságszűrő a chatben és a nevekben |
+| The game supports 'disableChat' through the SDK | **Yes** | A `disableChat` elrejti a chatet |
+
+A legalsó jelölőnégyzet: „I confirm that these results are correct…”. Csak beküldéskor kell bepipálni, utána jön a **Continue**.
+
+### 7.3 Ami Basic Launchban nem zöld, és nem is kell
+
+A „Full requirements / SDK functionality” panelen ezek nem zöldek, és ez így rendben van:
+
+- **Reklámok** (Midgame, Rewarded, Banner…): Basicben tilos.
+- Show Account Link Prompt, Get Xsolla User Token, Submit leaderboard score, Track Order, Game completion reported, valamint a Data modul Clear és Remove Item funkciója: nem használjuk.
+- **Happytime:** csak technológia feloldásakor jön.
+- **Show Auth Prompt:** vendégként a belépés gombra jön.
+- **Set Item:** mentéskor jön.
+
+QA Settings: az „Instant Multiplayer” és a „Disable Chat setting” kapcsoló bekapcsolása, majd Relaunch után ez a két funkció kipróbálható. Az „Invite parameters simulation” mezőbe ezt írd: `{"room":"SZOBAKÓD"}`, utána nyomd meg a „Call join listener” gombot.
+
+### 7.4 Teendők
+
+- [x] Új CG-build a `main`-ből (nézőmód, ÚJ JÁTÉK EGYÜTT, CG-név): `94c15e02`. A Preview-ban a CG-név látszik.
+- [x] Preview-futás a 7.1 szerint, az űrlap kitöltve a 7.2 szerint (2026-12-17).
+- [x] Lobbyméret megadása a buildnél: 2–8 játékos (gyors játék: 4).
+- [ ] A kitöltött űrlapot a projekt gazdája átnézi; a mentés és a beküldés csak az ő jóváhagyásával történhet, **2026-12-21 előtt**.

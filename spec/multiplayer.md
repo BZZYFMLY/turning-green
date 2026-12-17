@@ -113,6 +113,9 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - A szobachatet olvashatja, de nem írhat bele (`Nézőként olvashatod a chatet, de nem írhatsz`).
 - A szabályok ugyanezt őrzik: a napló, a szavazások, az online jelölés és a chat írása csak a szoba játékosainak megengedett. A nézők száma nincs korlátozva.
 - A futó játékot a CrazyGames-nek csatlakozhatónak jelenti (`isJoinable`), így a barátok a CG felületéről is beléphetnek nézőként.
+- **Betelt lobby (2026-12-17):** egy betelt, még el nem indult lobbyba kóddal, linkkel vagy a listából nézőként lehet belépni. A néző látja a játékosokat és olvassa a chatet, de nem ír semmit, nem foglal helyet, és nem kap READY-, kirúgás-, láthatóság- vagy meghívógombot (`A lobby betelt: nézőként vagy itt…`). Ha közben felszabadul egy hely, a `BE JÁTÉKOSKÉNT` gombbal elfoglalhatja. A START után nézőként a játékba kerül.
+- **Nyilvános lista (2026-12-17):** a listán a szabad helyes lobbyk (`BELÉPÉS`), a betelt lobbyk és a futó nyilvános játékok is szerepelnek (`NÉZÉS`; futó játéknál `JÁTÉKBAN · N`). A nyilvános szoba bejegyzése indításkor `running: true` jelzést kap, és csak a szoba törlésekor vagy priváttá tételekor kerül le. A gyors játék a futó játékokat és a betelt lobbykat kihagyja.
+- **Szobakód a játékban:** a HUD `JÁTÉKOSOK` listájában, a cím alatt (`SZOBA: KÓD`, kattintásra a vágólapra másolja), hogy a többieknek el lehessen küldeni.
 
 ### A játék vége: új játék együtt
 
@@ -121,7 +124,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - A többiek eredménytábláján ekkor megjelenik: `Új lobby várja a játék játékosait.`, a gomb felirata `BE AZ ÚJ LOBBYBA`; megnyomva ugyanabba a lobbyba kerülnek. Ha ketten egyszerre nyomják meg, a szabályok az elsőt tartják meg, a másik a saját lobbyját törli, és az elsőbe lép.
 - A gomb után a játékos elhagyja a véget ért játékot (a profil elfelejti), és a lobbyba kerül, ahol a szokásos módon indul az új játék.
 - Szabály: a `next` csak egyszer írható, csak a régi szoba játékosa írhatja, és csak egy olyan lobby kódjával, amelyet ő hozott létre. A régi szoba a `next`-tel együtt törlődik, amikor mindenki kilépett.
-- Ha mind a 10 szobahely foglalt, a gomb a `Mind a 10 szoba foglalt…` hibát adja (a véget ért szoba is foglal egy helyet, amíg valaki bent van).
+- Ha minden szobahely foglalt, a gomb a `Minden szoba foglalt…` hibát adja (a véget ért szoba is foglal egy helyet, amíg valaki bent van).
 
 ## Közös parancsnapló és hitelesség
 
@@ -152,6 +155,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
   - Az első belépés után a névválasztó ablak nyílik, és amíg nincs név, a `TÖBBJÁTÉKOS` fül csak ezt kínálja. Később a jobb felső sarokban a névre kattintva a név és a szín módosítható.
   - A szobához csatlakozáskor a játékos neve és színe a szoba játékoslistájába kerül (`rooms/{kód}/players/{uid} = { joinedAt, name, color }`); a lobby, a HUD játékoslistája, a `RANKING` lap és a tulajdonos-jelzés ezt mutatja. Ha ketten ugyanazt a színt választották, a szoba sorrendjében az első megtartja, a következő az első szabad színt kapja (mindenkinél ugyanígy).
 - **Barátok:** jelölés név#címke alapján, elfogadás, elutasítás, törlés, tiltás; online állapot (offline / online / lobbyban / játékban), csak barátoknak látható.
+  - **CrazyGames-csomag (2026-12-17):** a barátok a játékos CG-barátai (`listFriends`, felírva: `cgFriends/{én}/{ő} = CG-név`, minden induláskor újra); név#címkés kérés ott nincs. A CG-barát úgy láthatja az állapotot és küldhet meghívót, mint egy barát, a tiltás mindkettőt megszünteti. A fiók törlése a listát is törli. Részletek: [CrazyGames-csomag](./crazygames.md#többjátékos-mód).
   - **Megvalósítva (2026-12-11):**
     - **Hol:** belépve, névvel a fiók sarkában (főmenü, új játék képernyő) `BARÁTOK` gomb. Függő kérésnél `BARÁTOK (n)`, kitöltve. A gomb a `BARÁTOK` ablakot nyitja; `Esc` vagy `X` zárja.
     - **Az ablak:** felül `BARÁT HOZZÁADÁSA NÉV#CÍMKE ALAPJÁN` mező (`Név#1234`) és `KÜLDÉS`; alatta egy görgethető lista.
@@ -171,7 +175,7 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
     - **Elküldött kérések (2026-12-11):** a `BARÁTOK` ablakban `ELKÜLDÖTT KÉRÉSEK (n)` szakasz, soronként a címzett, `válaszra vár` és `VISSZAVON`. Elfogadáskor, elutasításkor és tiltáskor a sor eltűnik; a visszavont kérés a címzettnél is eltűnik.
 - **Szobák:** létrehozás (név, láthatóság, 2–8 játékos, seed), meghívás barátnak vagy kóddal/linkkel, gyors játék, nyilvános szobalista, lobby „kész” jelzéssel ([új játék képernyő és lobby](./new-game.md#többjátékos-fül)).
   - **Megvalósítva (2026-12-11):** létrehozás névvel, létszámmal (2–8), seeddel és láthatósággal; csatlakozás kóddal, szobalinkkel (`?room=KÓD`) vagy a nyilvános listából; gyors játék; meghívó barátnak (felugró üzenet); lobby `KÉSZ` jelzéssel, kirúgással, indítás legalább 2 játékossal. A seed a lobbyban **nem** módosítható (a projekt gazdájának döntése). A létrehozó kilépése vagy lapjának bezárása megszünteti a szobát. Részletek: [új játék képernyő és lobby](./new-game.md#többjátékos-fül).
-- **Legfeljebb 10 szoba egyszerre (jóváhagyva, 2026-12-08):** lobbyk és futó játékok együtt. Ha mind foglalt, a `SZOBA LÉTREHOZÁSA` hibaüzenetet ad (`Mind a 10 szoba foglalt. Csatlakozz egyhez a listából, vagy próbáld újra később.`); meglévő szobához csatlakozni ilyenkor is lehet. A korlátot a jogosultsági szabályok őrzik (10 szobahely, `slots/0..9`), nem csak a felület.
+- **Legfeljebb 10 szoba egyszerre (jóváhagyva, 2026-12-08):** lobbyk és futó játékok együtt. Ha mind foglalt, a `SZOBA LÉTREHOZÁSA` hibaüzenetet ad (`Minden szoba foglalt. Csatlakozz egyhez a listából, vagy próbáld újra később.`); meglévő szobához csatlakozni ilyenkor is lehet. A korlátot a jogosultsági szabályok őrzik (10 szobahely, `slots/0..9`), nem csak a felület. **A CrazyGames-csomag szerverén 20 szoba (2026-12-17):** `slots/0..19`, a 10–19-es helyeket a szabályok csak a Cloudflare-szerver tokenjének (`auth.token.server`) engedik ([CrazyGames-csomag](./crazygames.md#többjátékos-mód)).
   - **A privát szoba kódja titok (2026-12-12):** a szobahelyek csak egyenként olvashatók, és egy hely csak akkor, ha a szobája nyilvános, vagy már üres (törölhető). Egy élő privát szoba kódja így nem olvasható ki a helyéből; a takarító böngésző az ilyen helyet foglaltnak veszi. A szobakód kriptográfiai véletlenszám (`crypto.getRandomValues`).
 - **Az üres szoba törlődik (jóváhagyva, 2026-12-08):** ha mindenki kilépett, a szoba a naplójával, hash-eivel és listabejegyzésével együtt törlődik, a helye felszabadul. Üres a szoba, ha:
   - a lobbyban nincs játékos, vagy a létrehozó kilépett belőle (vagy bezárta a lapját): ez azonnal törli;

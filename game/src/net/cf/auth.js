@@ -43,14 +43,18 @@ function authError(code) {
   return e;
 }
 
-/** @param {string} uid @param {'guest' | 'crazygames'} provider @returns {User} */
-const userOf = (uid, provider) => ({
+/**
+ * @param {string} uid @param {'guest' | 'crazygames'} provider
+ * @param {string} [picture] the CrazyGames avatar as the server read it from the token (the `picture` claim the rules see)
+ * @returns {User}
+ */
+const userOf = (uid, provider, picture) => ({
   uid,
   provider,
   isAnonymous: provider === 'guest',
   providerData: provider === 'guest' ? [] : [{ providerId: 'crazygames' }],
   getIdToken: async () => '',
-  getIdTokenResult: async () => ({ claims: {} }),
+  getIdTokenResult: async () => ({ claims: picture ? { picture } : {} }),
 });
 
 /** @param {User | null} user @param {string | null} token */
@@ -89,7 +93,7 @@ async function crazyGamesToken(sdk) {
   if (!token) return null;
   logGameId(token);
   const who = await fetch(`${server()}/api/whoami?token=${encodeURIComponent(token)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  return who?.uid ? { token, uid: who.uid } : null;
+  return who?.uid ? { token, uid: who.uid, picture: typeof who.picture === 'string' ? who.picture : undefined } : null;
 }
 
 /** Keeps the CrazyGames token fresh (a reconnect needs a valid one). @param {any} sdk @param {string} uid */
@@ -151,7 +155,7 @@ async function signInNow(guestOnly = false) {
   const sdk = guestOnly ? null : onCrazyGames;
   const cg = await crazyGamesToken(sdk);
   if (cg) {
-    become(userOf(cg.uid, 'crazygames'), cg.token);
+    become(userOf(cg.uid, 'crazygames', cg.picture), cg.token);
     refreshCrazyGames(sdk, cg.uid);
     return;
   }

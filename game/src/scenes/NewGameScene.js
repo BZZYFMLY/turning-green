@@ -112,7 +112,7 @@ export class NewGameScene extends Phaser.Scene {
     this.requests = 0;
     this.friendsDlg = null;
     this.offFriends = firebaseConfigured() ? followFriends((v) => {
-      const n = v.data?.requests.length ?? 0;
+      const n = crazyGamesBuild ? 0 : v.data?.requests.length ?? 0;
       if (n !== this.requests) { this.requests = n; this.needsBuild = true; }
     }) : null;
     this.offCloud = firebaseConfigured() ? followCloudSaves((v) => {
@@ -626,8 +626,10 @@ export class NewGameScene extends Phaser.Scene {
       fit(ui.text(r.x + 22, y + 7, room.name ? starProfanity(room.name) : room.code, { size: T.f.l, bold: true }));
       const by = room.creatorName ? `${starHandle(room.creatorName)} · ` : '';
       fit(ui.text(r.x + 22, y + 31, `${by}${room.code} · ${S.seedInfo(room.seed)} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: T.f.s, color: T.c.dim }));
-      ui.text(r.x + r.w - 160, y + 27, N.roomPlayers(room.players, room.maxPlayers), { size: T.f.m, bold: true, color: T.c.accent }).setOrigin(1, 0.5);
-      ui.button(r.x + r.w - 150, y + 9, 134, 36, N.join, () => this.joinRoom(room.code), { style: 'outline', size: T.f.m, enabled: !this.busy });
+      // A running game or a full lobby can be watched (spec/multiplayer.md#nézőmód); a lobby with a free seat joined.
+      const watch = room.running || room.players >= room.maxPlayers;
+      ui.text(r.x + r.w - 160, y + 27, room.running ? N.roomRunning(room.players) : N.roomPlayers(room.players, room.maxPlayers), { size: T.f.m, bold: true, color: room.running ? T.c.warn : T.c.accent }).setOrigin(1, 0.5);
+      ui.button(r.x + r.w - 150, y + 9, 134, 36, watch ? N.watch : N.join, () => this.joinRoom(room.code), { style: watch ? 'outline' : 'filled', size: T.f.m, enabled: !this.busy });
     });
   }
 
@@ -722,7 +724,8 @@ export class NewGameScene extends Phaser.Scene {
     if (!code) { this.codeField?.setInvalid(true); this.netError = S.newGameScreen.errors.badCode; this.needsBuild = true; return; }
     this.withConnection(async (conn) => {
       const running = await joinRoom(conn, code);
-      if (running) await this.enterRunning(conn, code, running.meta, running.spectator);
+      if (running?.lobby) this.scene.start('Lobby', { conn, code, watching: true });   // a full lobby: watch it
+      else if (running) await this.enterRunning(conn, code, running.meta, running.spectator);
       else this.scene.start('Lobby', { conn, code });
     });
   }

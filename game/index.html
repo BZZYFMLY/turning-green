@@ -49,6 +49,9 @@
     #small button:hover { background: #b5e2ff; }
     #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #8fa9c7; font-size: 18px; }
     #error { display: none; position: fixed; inset: 0; z-index: 10; background: rgba(11, 29, 51, 0.92); color: #ff6b6b; padding: 32px; white-space: pre-wrap; }
+    /* The CrazyGames package: no text selection (text fields keep it). */
+    .cg body { user-select: none; -webkit-user-select: none; }
+    .cg input, .cg textarea { user-select: text; -webkit-user-select: text; }
   </style>
 </head>
 <body>
@@ -66,6 +69,10 @@
       try { const l = JSON.parse(localStorage.getItem('turning-green:settings') || '{}')?.language; if (l) return l === 'hu'; } catch { /* no saved settings */ }
       return browserHu;
     };
+    // The CrazyGames package (vite.config.js crazyGamesPage): the mobile notice is decided by CrazyGames' device type
+    // (main.js, the SDK's systemInfo; this user agent test only when the SDK does not tell), and the small window
+    // notice offers no full screen (CrazyGames has its own full screen button and forbids the game's own).
+    const cg = window.__TG_CG === true;
     const ua = navigator.userAgent || '';
     // A desktop system: the browser says it is not a mobile device, or (without userAgentData, e.g. Firefox) the user
     // agent names Windows, a Linux desktop or ChromeOS. Android tablets are caught by the user agent test below.
@@ -76,7 +83,19 @@
       // Touch as the primary pointer counts only when the browser does not say it runs on a computer: a touchscreen
       // laptop often reports touch as primary and its touchpad not at all (Chrome/Brave on Windows), but it is a computer.
       || (!desktopOs && matchMedia('(hover: none) and (pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
-    if (mobile) {
+    window.__tgMobileUa = mobile;
+    if (cg) {
+      // CrazyGames' common fixes (docs/crazy-games/sdk/12-html5-common-fixes.md): no context menu, no text selection,
+      // and Space and the arrows do not scroll the portal page (text fields keep them).
+      addEventListener('contextmenu', (e) => e.preventDefault());
+      document.documentElement.classList.add('cg');
+      addEventListener('keydown', (e) => {
+        const t = /** @type {HTMLElement} */ (e.target);
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
+      });
+    }
+    if (mobile && !cg) {
       if (browserHu) document.querySelector('#mobile p').textContent = 'EZ A JÁTÉK CSAK ASZTALI SZÁMÍTÓGÉPEN MŰKÖDIK.';
       document.getElementById('loading').remove();
       document.getElementById('root').remove();
@@ -96,10 +115,11 @@
             : `THIS GAME NEEDS A WINDOW AT LEAST ${MIN_W} PX WIDE AND ${MIN_H} PX HIGH.`;
           small.querySelector('.now').textContent = (hu ? 'Jelenleg: ' : 'Now: ') + `${w} × ${h} px`;
           // Full screen often gains the missing height (no tabs, address bar or taskbar).
-          const canFs = !!document.documentElement.requestFullscreen && !document.fullscreenElement;
+          const canFs = !cg && !!document.documentElement.requestFullscreen && !document.fullscreenElement;
           small.querySelector('.hint').textContent = canFs
             ? (hu ? 'Próbáld ki teljes képernyős nézetben (F11), vagy nagyítsd ki az ablakot.' : 'Try full screen view (F11), or maximize the window.')
             : (hu ? 'Nagyítsd ki az ablakot, vagy kisebbítsd a böngésző nagyítását (Ctrl −).' : 'Maximize the window, or zoom the browser out (Ctrl −).');
+          if (cg) small.querySelector('.hint').textContent = hu ? 'Nagyítsd ki a böngésző ablakát.' : 'Make the browser window larger.';
           const fs = small.querySelector('.fs');
           fs.textContent = hu ? 'TELJES KÉPERNYŐ' : 'FULL SCREEN';
           fs.style.display = canFs ? '' : 'none';

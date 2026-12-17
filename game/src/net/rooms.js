@@ -13,9 +13,10 @@
 //   rooms/{code}/online/{uid}  = true while the player's browser is in the running game (removed on disconnect)
 //   rooms/{code}/next          = the code of the lobby the players of a finished game play on in (PLAY AGAIN TOGETHER,
 //                                  2026-12-17): written once, by a player of the room who created that lobby
-//   publicRooms/{code}         = { creator, seed, createdAt, name, creatorName, maxPlayers }   the list of open public rooms: only lobbies; an entry
-//                                  goes when the game starts, the room turns private or the creator closes it
-//   slots/{0..9}               = room code: at most MAX_ROOMS rooms at a time (2026-12-08). Read one by one: the
+//   publicRooms/{code}         = { creator, seed, createdAt, name, creatorName, maxPlayers, running? }   the list of public rooms:
+//                                  lobbies (also full ones: watched) and, since 2026-12-17, running games (running: true, to
+//                                  watch); an entry goes when the room turns private, the creator closes it or the room is deleted
+//   slots/{0..MAX_ROOMS-1}     = room code: at most MAX_ROOMS rooms at a time (2026-12-08). Read one by one: the
 //                                  rules hide the slot of a live private room, so its code stays secret (2026-12-12).
 //                                  A room takes a free slot when it is created (meta.slot); a slot is free when
 //                                  it is empty or its room is empty (isEmptyRoom). An empty room is deleted: by the last player leaving it,
@@ -43,8 +44,12 @@ export class RoomError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
 
-/** Most rooms at a time (slots/0..MAX_ROOMS-1); database.rules.json allows the same slots. */
-export const MAX_ROOMS = 10;
+/**
+ * Most rooms at a time (slots/0..MAX_ROOMS-1); database.rules.json allows the same slots. Firebase (Spark: 100
+ * connections at a time) 10; the Cloudflare server (the CrazyGames package, the project owner's decision of
+ * 2026-12-17) 20: the rules allow slots 10..19 only to a Cloudflare token (auth.token.server).
+ */
+export const MAX_ROOMS = /** @type {any} */ (import.meta).env?.VITE_NET_BACKEND === 'cloudflare' ? 20 : 10;
 /** A running game nobody is in is empty this long after its start (the players' browsers open it meanwhile). */
 export const EMPTY_GRACE_MS = 30000;
 /** A lobby not started for this long is abandoned (its creator's tab died before it could leave). */
@@ -207,9 +212,11 @@ export async function createRoom(net, settings) {
 /**
  * Joins a room that is still a lobby, public or private. A running game is entered again by one of its players, as
  * long as the room exists; anybody else watches it as a spectator (2026-12-17, spec/multiplayer.md#nézőmód): reads
- * the room, writes nothing, takes no seat.
+ * the room, writes nothing, takes no seat. A full lobby is watched the same way (2026-12-17): the spectator sees
+ * the lobby and enters the game as a spectator when it starts.
  * @param {import('./connection.js').Connection} net @param {string} code
- * @returns {Promise<{ meta: any, spectator: boolean } | null>} null: in the lobby; else a running game to enter
+ * @returns {Promise<{ meta: any, spectator: boolean, lobby?: boolean } | null>} null: in the lobby as a player;
+ *   lobby: watching a full lobby; else a running game to enter
  */
 export async function joinRoom(net, code) {
   const { D, db, uid } = net;
@@ -225,8 +232,14 @@ export async function joinRoom(net, code) {
   }
   if (meta.state === 'running' && Array.isArray(meta.order)) return { meta, spectator: !meta.order.includes(uid) };
   if (meta.state !== 'lobby') throw new RoomError('started');
-  if (Object.keys(players).length >= roomSize(meta)) throw new RoomError('full');
-  await takeSeat(net, code, playerEntry(net), meta);
+  if (Object.keys(players).length >= roomSize(meta)) return { meta, spectator: true, lobby: true };
+  try {
+    await takeSeat(net, code, playerEntry(net), meta);
+  } catch (e) {
+    // The last seat went meanwhile: watch the lobby instead.
+    if (e instanceof RoomError && e.code === 'full') return { meta, spectator: true, lobby: true };
+    throw e;
+  }
   return null;
 }
 
@@ -425,7 +438,7 @@ export function canStart(meta, players) {
 export async function quickGame(net, fresh) {
   const { D, db } = net;
   const list = (await withTimeout(D.get(D.query(D.ref(db, 'publicRooms'), D.orderByChild('createdAt'), D.limitToLast(LIST_LIMIT))))).val() ?? {};
-  const oldest = Object.entries(list).sort(([, a], [, b]) => Number(a?.createdAt) - Number(b?.createdAt)).map(([code]) => code);
+  const oldest = Object.entries(list).filter(([, v]) => v?.running !== true).sort(([, a], [, b]) => Number(a?.createdAt) - Number(b?.createdAt)).map(([code]) => code);
   for (const code of oldest) {
     try {
       if (!(await joinRoom(net, code))) return code;
@@ -447,15 +460,18 @@ export function playerOrder(meta, players) {
 /** Time between START and tick 0: every browser in the room opens the game in it. */
 export const START_DELAY_MS = 3000;
 
-/** The creator starts the game: the order is fixed, the room leaves the list, the clock starts a moment later. */
-export function startRoom(net, code, order) {
+/**
+ * The creator starts the game: the order is fixed, the clock starts a moment later. A public room stays in the list as
+ * a running game (spectators, spec/multiplayer.md#nézőmód). @param {boolean} [isPublic]
+ */
+export function startRoom(net, code, order, isPublic = false) {
   const { D, db } = net;
   const startAt = Math.round(net.serverNow() + START_DELAY_MS);
   return withTimeout(D.update(D.ref(db), {
     [`rooms/${code}/meta/state`]: 'running',
     [`rooms/${code}/meta/order`]: order,
     [`rooms/${code}/meta/startAt`]: startAt,
-    [`publicRooms/${code}`]: null,
+    ...(isPublic ? { [`publicRooms/${code}/running`]: true } : { [`publicRooms/${code}`]: null }),
   }));
 }
 
@@ -473,25 +489,26 @@ export function watchRoom(net, code, onChange) {
   return () => { offMeta(); offPlayers(); };
 }
 
-/** @typedef {{ code: string, seed: number, createdAt: number, players: number, name: string, creatorName: string, maxPlayers: number }} PublicRoom */
+/** @typedef {{ code: string, seed: number, createdAt: number, players: number, name: string, creatorName: string, maxPlayers: number, running: boolean }} PublicRoom */
 
 /** Most rooms the list shows (the newest). */
 export const LIST_LIMIT = 50;
 
 /**
- * Follows the open public rooms, newest first, with their player counts; full rooms are left out.
+ * Follows the public rooms, newest first, with their player counts: lobbies with a free seat (join), full lobbies and
+ * running games (watch).
  * @param {import('./connection.js').Connection} net @param {(rooms: PublicRoom[]) => void} onChange
  * @returns {() => void} stops following
  */
 export function watchPublicRooms(net, onChange) {
   const { D, db } = net;
-  /** @type {Map<string, { seed: number, createdAt: number, name: string, creatorName: string, maxPlayers: number }>} */
+  /** @type {Map<string, { seed: number, createdAt: number, name: string, creatorName: string, maxPlayers: number, running: boolean }>} */
   let entries = new Map();
   /** @type {Map<string, { players: number, off: () => void }>} player counts, one listener per listed room */
   const counts = new Map();
   const fire = () => {
     const rooms = [...entries].map(([code, e]) => ({ code, ...e, players: counts.get(code)?.players ?? 0 }))
-      .filter((r) => r.players > 0 && r.players < r.maxPlayers)
+      .filter((r) => r.players > 0)
       .sort((a, b) => b.createdAt - a.createdAt || (a.code < b.code ? -1 : 1));
     onChange(rooms);
   };
@@ -503,7 +520,7 @@ export function watchPublicRooms(net, onChange) {
       if (c.key && v && typeof v.seed === 'number') {
         entries.set(c.key, {
           seed: v.seed, createdAt: Number(v.createdAt) || 0, name: typeof v.name === 'string' ? v.name : '',
-          creatorName: typeof v.creatorName === 'string' ? v.creatorName : '', maxPlayers: roomSize(v),
+          creatorName: typeof v.creatorName === 'string' ? v.creatorName : '', maxPlayers: roomSize(v), running: v.running === true,
         });
       }
     });

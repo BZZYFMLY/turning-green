@@ -12,6 +12,17 @@ import { compressGlbPlugin } from './scripts/compressGlb.js';
 // client's transport. Mode "crazygames" (`npm run build:cg`) is the same client for upload to CrazyGames: static
 // files only (dist-crazygames/ and a zip), talking to the deployed Cloudflare server at VITE_CF_SERVER.
 // Every other mode is the Firebase build for GitHub Pages.
+/**
+ * The CrazyGames package's page: window.__TG_CG tells index.html's inline script (which runs before the game code and
+ * has no import.meta.env) that this is the CrazyGames package: no full screen offer, the mobile notice from the SDK.
+ */
+function crazyGamesPage() {
+  return {
+    name: 'crazygames-page',
+    transformIndexHtml: (html) => html.replace('<head>', '<head>\n  <script>window.__TG_CG = true;</script>'),
+  };
+}
+
 export default defineConfig(({ mode, command }) => {
   const crazyGames = mode === 'crazygames';
   // The deployed Cloudflare Worker is a backend only; the local dev server serves the game too (cloudflare.config.ts).
@@ -31,7 +42,7 @@ export default defineConfig(({ mode, command }) => {
   },
   server: { fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] } },
   // The GLBs in dist/ are meshopt-compressed copies; the sources in assets/models/ stay as authored.
-  plugins: [compressGlbPlugin(), watchSharedAssets(), ...(mode === 'cloudflare' ? [cloudflare()] : [])],
+  plugins: [compressGlbPlugin(), watchSharedAssets(), ...(mode === 'cloudflare' ? [cloudflare()] : []), ...(crazyGames ? [crazyGamesPage()] : [])],
   build: {
     ...(crazyGames ? { outDir: 'dist-crazygames' } : {}),
     assetsInlineLimit: 0,

@@ -8,15 +8,22 @@
 //   requestAt/{uid}            = server time of the player's last request: at most one every REQUEST_GAP_MS (rules)
 //   status/{uid}/{connection}  = { state, at }  online / lobby / game of each open page (connection.js), readable by
 //                                            friends only; the friend's state is the highest of them
+//   cgFriends/{me}/{them}      = CrazyGames username   the CrazyGames package (2026-12-17): the account's CrazyGames
+//                                            friends (SDK listFriends), written by the account itself on every start; as
+//                                            friends/, it lets them read the state and send lobby invites (the rules),
+//                                            so a CrazyGames friend needs no friend request. In the CrazyGames
+//                                            package these are the only friends: no name#tag requests there
 // Names, colours and pictures are read from the players' profiles, so a renamed friend shows the new name.
 import { handleKey } from './profile.js';
+import { crazyGamesBuild, crazyFriends } from '../platform/crazyGames.js';
 import { withTimeout, PRESENCE_TTL_MS, PRESENCE_BEAT_MS } from './connection.js';
 
 /** @typedef {import('./connection.js').Connection} Connection */
 /** @typedef {import('./connection.js').Profile} Profile */
 /** @typedef {'online' | 'lobby' | 'game' | 'offline'} FriendState */
 /**
- * @typedef {{ uid: string, profile: Profile | null, state: FriendState }} Friend
+ * @typedef {{ uid: string, profile: Profile | null, state: FriendState, own: boolean, cg: string | null }} Friend
+ *   own: a friendship of the game (friends/); cg: the CrazyGames username of a CrazyGames friend (cgFriends/), else null
  * @typedef {{ uid: string, profile: Profile | null, at: number }} Request
  * @typedef {{ uid: string, profile: Profile | null }} Blocked
  * @typedef {{ friends: Friend[], requests: Request[], sent: Request[], blocked: Blocked[] }} FriendsData
@@ -158,14 +165,51 @@ export function presenceOf(value, now) {
   return best;
 }
 
+/** CrazyGames accounts whose friends were written in this page (once per account and page load). */
+const cgSynced = new Set();
+
+/**
+ * The CrazyGames package, a CrazyGames account: writes the account's CrazyGames friends to cgFriends/{uid} (the
+ * whole list, so a friendship ended on CrazyGames goes too). Once per page load; never throws.
+ * @param {Connection} net
+ */
+export async function syncCrazyFriends(net) {
+  if (!crazyGamesBuild || !net.uid.startsWith('cg-') || cgSynced.has(net.uid)) return;
+  cgSynced.add(net.uid);
+  const list = await crazyFriends();
+  if (!list) { cgSynced.delete(net.uid); return; }
+  /** @type {Record<string, string>} */
+  const map = {};
+  for (const f of list) {
+    const id = `cg-${f.id}`;
+    if (id !== net.uid && /^cg-[A-Za-z0-9_-]{4,64}$/.test(id)) map[id] = f.username.slice(0, 40);
+  }
+  try {
+    await withTimeout(net.D.set(net.D.ref(net.db, `cgFriends/${net.uid}`), Object.keys(map).length ? map : null));
+  } catch (e) {
+    cgSynced.delete(net.uid);
+    console.warn('[friends] the CrazyGames friends were not saved:', e?.code || e);
+  }
+}
+
 /**
  * Follows the friends (with their profiles and states), the requests received and sent, and the blocked players.
+ * In the CrazyGames package the CrazyGames friends (cgFriends/) are friends too.
  * @param {Connection} net @param {(data: FriendsData) => void} fn @returns {() => void} stop
  */
 export function watchFriends(net, fn) {
   const { D, db, uid, serverNow } = net;
   /** @type {Record<string, any> | null} */
-  let friends = null, requests = null, sent = null, blocks = null;
+  let own = null, cg = null, requests = null, sent = null, blocks = null;
+  /** @type {Record<string, any> | null} the game's friends and the CrazyGames friends (not blocked ones) */
+  let friends = null;
+  const merge = () => {
+    if (!own || !cg) return;
+    // The CrazyGames package uses the CrazyGames friends only (the game's own friend system is the Firebase build's).
+    friends = crazyGamesBuild ? {} : { ...own };
+    for (const id of Object.keys(cg)) if (!blocks?.[id]) friends[id] ??= true;
+  };
+  syncCrazyFriends(net);
   /** @type {Map<string, { off: () => void, val: Profile | null }>} */
   const profiles = new Map();
   /** @type {Map<string, { off: () => void, raw: any, val: FriendState }>} */
@@ -184,8 +228,10 @@ export function watchFriends(net, fn) {
     const prof = (id) => profiles.get(id)?.val ?? null;
     const name = (id) => (prof(id)?.name ?? '').toLowerCase();
     fn({
-      friends: Object.keys(friends).map((id) => ({ uid: id, profile: prof(id), state: states.get(id)?.val ?? 'offline' }))
-        .sort((a, b) => ORDER[a.state] - ORDER[b.state] || name(a.uid).localeCompare(name(b.uid))),
+      friends: Object.keys(friends).map((id) => ({
+        uid: id, profile: prof(id), state: states.get(id)?.val ?? 'offline', own: !!own?.[id],
+        cg: typeof cg?.[id] === 'string' ? cg[id] : null,
+      })).sort((a, b) => ORDER[a.state] - ORDER[b.state] || name(a.uid).localeCompare(name(b.uid))),
       requests: Object.entries(requests).map(([id, r]) => ({ uid: id, profile: prof(id), at: Number(r?.at) || 0 }))
         .sort((a, b) => b.at - a.at),
       // A copy left behind by an older client after the request was answered is not shown.
@@ -223,10 +269,14 @@ export function watchFriends(net, fn) {
     emit();
   };
   const offs = [
-    D.onValue(D.ref(db, `friends/${uid}`), (s) => { friends = s.val() ?? {}; sync(); }, () => { friends = {}; sync(); }),
+    D.onValue(D.ref(db, `friends/${uid}`), (s) => { own = s.val() ?? {}; merge(); sync(); }, () => { own = {}; merge(); sync(); }),
+    // Not in the Firebase build (no CrazyGames friends there): an empty list.
+    crazyGamesBuild
+      ? D.onValue(D.ref(db, `cgFriends/${uid}`), (s) => { cg = s.val() ?? {}; merge(); sync(); }, () => { cg = {}; merge(); sync(); })
+      : (cg = {}, () => {}),
     D.onValue(D.ref(db, `friendRequests/${uid}`), (s) => { requests = s.val() ?? {}; sync(); }, () => { requests = {}; sync(); }),
     D.onValue(D.ref(db, `sentRequests/${uid}`), (s) => { sent = s.val() ?? {}; sync(); }, () => { sent = {}; sync(); }),
-    D.onValue(D.ref(db, `blocks/${uid}`), (s) => { blocks = s.val() ?? {}; sync(); }, () => { blocks = {}; sync(); }),
+    D.onValue(D.ref(db, `blocks/${uid}`), (s) => { blocks = s.val() ?? {}; merge(); sync(); }, () => { blocks = {}; merge(); sync(); }),
   ];
   // A stale entry does not change by itself, so nothing would be heard of it: the states are judged again regularly.
   const ageing = setInterval(() => {

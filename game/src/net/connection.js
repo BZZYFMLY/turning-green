@@ -39,11 +39,13 @@ import { PLAYER_COLORS } from '../config/players.js';
 
 /** Thrown with a code the screens translate (S.account.errors). */
 /**
- * The Google profile picture, if it is one (https on googleusercontent.com, as the rules accept it); else null.
+ * The account's picture, if it is one the rules accept: the Google profile picture (https on googleusercontent.com,
+ * the Firebase build) or the CrazyGames avatar (https on images.crazygames.com, the CrazyGames package); else null.
  * @param {string | null | undefined} url
  */
 export function safePhoto(url) {
-  return typeof url === 'string' && url.length <= 500 && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(url) ? url : null;
+  return typeof url === 'string' && url.length <= 500
+    && (/^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(url) || /^https:\/\/images\.crazygames\.com\//.test(url)) ? url : null;
 }
 
 /**

@@ -9,7 +9,7 @@
       ],
       "$room": {
         ".write": "auth != null && (!newData.exists() ? (!data.exists() || data.child('creator').val() === auth.uid || (!root.child('rooms').child($room).child('meta').exists() || root.child('rooms').child($room).child('meta/state').val() === 'closed' || (root.child('rooms').child($room).child('meta/state').val() === 'lobby' && (!root.child('rooms').child($room).child('players').exists() || root.child('rooms').child($room).child('meta/createdAt').val() < now - 3600000)) || (root.child('rooms').child($room).child('meta/state').val() === 'running' && !root.child('rooms').child($room).child('online').exists() && root.child('rooms').child($room).child('meta/startAt').val() < now - 30000))) : (data.exists() ? data.child('creator').val() === auth.uid : newData.child('creator').val() === auth.uid))",
-        ".validate": "newData.hasChildren(['creator', 'seed', 'createdAt']) && newData.child('creator').val() === auth.uid && newData.parent().parent().child('rooms').child($room).child('meta/creator').val() === auth.uid && newData.parent().parent().child('rooms').child($room).child('meta/state').val() === 'lobby' && newData.parent().parent().child('rooms').child($room).child('meta/visibility').val() === 'public'",
+        ".validate": "newData.hasChildren(['creator', 'seed', 'createdAt']) && newData.child('creator').val() === auth.uid && newData.parent().parent().child('rooms').child($room).child('meta/creator').val() === auth.uid && (newData.parent().parent().child('rooms').child($room).child('meta/state').val() === 'lobby' || (data.exists() && newData.parent().parent().child('rooms').child($room).child('meta/state').val() === 'running' && newData.child('running').val() === true)) && newData.parent().parent().child('rooms').child($room).child('meta/visibility').val() === 'public'",
         "seed": {
           ".validate": "newData.isNumber() && newData.val() === newData.parent().parent().parent().child('rooms').child($room).child('meta/seed').val()"
         },
@@ -27,6 +27,9 @@
         },
         "maxPlayers": {
           ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 2 && newData.val() <= 8"
+        },
+        "running": {
+          ".validate": "newData.val() === true"
         },
         "$other": {
           ".validate": false
@@ -65,7 +68,7 @@
             }
           },
           "slot": {
-            ".validate": "newData.isString() && newData.val().matches(/^[0-9]$/) && (!data.exists() || newData.val() === data.val())"
+            ".validate": "newData.isString() && (newData.val().matches(/^[0-9]$/) || (auth.token.server === 'cloudflare' && newData.val().matches(/^1[0-9]$/))) && (!data.exists() || newData.val() === data.val())"
           },
           "name": {
             ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24 && !newData.val().matches(/(fuck|kurv|geci|nigg|picsa|whore|bitch|ribanc|hitler|k[oö]cs[oö]g)/i)"
@@ -94,7 +97,7 @@
               ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 7"
             },
             "photo": {
-              ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//) && newData.val() === auth.token.picture"
+              ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//) || newData.val().matches(/^https:\\/\\/images\\.crazygames\\.com\\//)) && newData.val() === auth.token.picture"
             },
             "ready": {
               ".validate": "newData.isNumber() && newData.val() === root.child('rooms').child($room).child('meta/seed').val()"
@@ -336,7 +339,7 @@
           ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 7"
         },
         "photo": {
-          ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//) && newData.val() === auth.token.picture"
+          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//) || newData.val().matches(/^https:\\/\\/images\\.crazygames\\.com\\//)) && newData.val() === auth.token.picture"
         },
         "$other": {
           ".validate": false
@@ -465,7 +468,7 @@
     },
     "status": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).exists())",
+        ".read": "auth != null && (auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).exists() || (root.child('cgFriends').child($uid).child(auth.uid).exists() && !root.child('blocks').child($uid).child(auth.uid).exists()))",
         ".write": "auth != null && auth.uid === $uid && !newData.exists()",
         "$conn": {
           ".write": "auth != null && auth.uid === $uid && $conn.matches(/^[-_A-Za-z0-9]{20}$/)",
@@ -482,11 +485,20 @@
         }
       }
     },
+    "cgFriends": {
+      "$a": {
+        ".read": "auth != null && auth.uid === $a",
+        ".write": "auth != null && auth.uid === $a && (!newData.exists() || auth.token.firebase.sign_in_provider === 'crazygames' || auth.token.firebase.sign_in_provider === 'test')",
+        "$b": {
+          ".validate": "$b !== $a && $b.matches(/^(cg|t)-[A-Za-z0-9_-]{4,64}$/) && newData.isString() && newData.val().length <= 40"
+        }
+      }
+    },
     "invites": {
       "$to": {
         ".read": "(auth != null && auth.uid === $to) && auth.token.firebase.sign_in_provider !== 'anonymous'",
         "$from": {
-          ".write": "(auth != null && $to !== $from && ((auth.uid === $from && (!newData.exists() || (root.child('friends').child($to).child($from).exists() && root.child('rooms').child(newData.child('code').val()).child('players').child($from).exists() && root.child('rooms').child(newData.child('code').val()).child('meta/state').val() === 'lobby'))) || (auth.uid === $to && !newData.exists()))) && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          ".write": "(auth != null && $to !== $from && ((auth.uid === $from && (!newData.exists() || ((root.child('friends').child($to).child($from).exists() || (root.child('cgFriends').child($to).child($from).exists() && !root.child('blocks').child($to).child($from).exists())) && root.child('rooms').child(newData.child('code').val()).child('players').child($from).exists() && root.child('rooms').child(newData.child('code').val()).child('meta/state').val() === 'lobby'))) || (auth.uid === $to && !newData.exists()))) && auth.token.firebase.sign_in_provider !== 'anonymous'",
           ".validate": "newData.hasChildren(['code', 'at'])",
           "code": {
             ".validate": "newData.isString() && newData.val().length === 6"
@@ -502,8 +514,8 @@
     },
     "slots": {
       "$n": {
-        ".read": "auth != null && $n.matches(/^[0-9]$/) && (!data.exists() || root.child('rooms').child(data.val()).child('meta/visibility').val() === 'public' || (!root.child('rooms').child(data.val()).child('meta').exists() || root.child('rooms').child(data.val()).child('meta/state').val() === 'closed' || (root.child('rooms').child(data.val()).child('meta/state').val() === 'lobby' && (!root.child('rooms').child(data.val()).child('players').exists() || root.child('rooms').child(data.val()).child('meta/createdAt').val() < now - 3600000)) || (root.child('rooms').child(data.val()).child('meta/state').val() === 'running' && !root.child('rooms').child(data.val()).child('online').exists() && root.child('rooms').child(data.val()).child('meta/startAt').val() < now - 30000)))",
-        ".write": "auth != null && $n.matches(/^[0-9]$/) && (newData.exists() ? ((!data.exists() || (!root.child('rooms').child(data.val()).child('meta').exists() || root.child('rooms').child(data.val()).child('meta/state').val() === 'closed' || (root.child('rooms').child(data.val()).child('meta/state').val() === 'lobby' && (!root.child('rooms').child(data.val()).child('players').exists() || root.child('rooms').child(data.val()).child('meta/createdAt').val() < now - 3600000)) || (root.child('rooms').child(data.val()).child('meta/state').val() === 'running' && !root.child('rooms').child(data.val()).child('online').exists() && root.child('rooms').child(data.val()).child('meta/startAt').val() < now - 30000))) && newData.isString() && newData.parent().parent().child('rooms').child(newData.val()).child('meta/creator').val() === auth.uid && newData.parent().parent().child('rooms').child(newData.val()).child('meta/slot').val() === $n) : (data.exists() && ((!root.child('rooms').child(data.val()).child('meta').exists() || root.child('rooms').child(data.val()).child('meta/state').val() === 'closed' || (root.child('rooms').child(data.val()).child('meta/state').val() === 'lobby' && (!root.child('rooms').child(data.val()).child('players').exists() || root.child('rooms').child(data.val()).child('meta/createdAt').val() < now - 3600000)) || (root.child('rooms').child(data.val()).child('meta/state').val() === 'running' && !root.child('rooms').child(data.val()).child('online').exists() && root.child('rooms').child(data.val()).child('meta/startAt').val() < now - 30000)) || (root.child('rooms').child(data.val()).child('meta/creator').val() === auth.uid && root.child('rooms').child(data.val()).child('meta/state').val() === 'lobby'))))"
+        ".read": "auth != null && ($n.matches(/^[0-9]$/) || (auth.token.server === 'cloudflare' && $n.matches(/^1[0-9]$/))) && (!data.exists() || root.child('rooms').child(data.val()).child('meta/visibility').val() === 'public' || (!root.child('rooms').child(data.val()).child('meta').exists() || root.child('rooms').child(data.val()).child('meta/state').val() === 'closed' || (root.child('rooms').child(data.val()).child('meta/state').val() === 'lobby' && (!root.child('rooms').child(data.val()).child('players').exists() || root.child('rooms').child(data.val()).child('meta/createdAt').val() < now - 3600000)) || (root.child('rooms').child(data.val()).child('meta/state').val() === 'running' && !root.child('rooms').child(data.val()).child('online').exists() && root.child('rooms').child(data.val()).child('meta/startAt').val() < now - 30000)))",
+        ".write": "auth != null && ($n.matches(/^[0-9]$/) || (auth.token.server === 'cloudflare' && $n.matches(/^1[0-9]$/))) && (newData.exists() ? ((!data.exists() || (!root.child('rooms').child(data.val()).child('meta').exists() || root.child('rooms').child(data.val()).child('meta/state').val() === 'closed' || (root.child('rooms').child(data.val()).child('meta/state').val() === 'lobby' && (!root.child('rooms').child(data.val()).child('players').exists() || root.child('rooms').child(data.val()).child('meta/createdAt').val() < now - 3600000)) || (root.child('rooms').child(data.val()).child('meta/state').val() === 'running' && !root.child('rooms').child(data.val()).child('online').exists() && root.child('rooms').child(data.val()).child('meta/startAt').val() < now - 30000))) && newData.isString() && newData.parent().parent().child('rooms').child(newData.val()).child('meta/creator').val() === auth.uid && newData.parent().parent().child('rooms').child(newData.val()).child('meta/slot').val() === $n) : (data.exists() && ((!root.child('rooms').child(data.val()).child('meta').exists() || root.child('rooms').child(data.val()).child('meta/state').val() === 'closed' || (root.child('rooms').child(data.val()).child('meta/state').val() === 'lobby' && (!root.child('rooms').child(data.val()).child('players').exists() || root.child('rooms').child(data.val()).child('meta/createdAt').val() < now - 3600000)) || (root.child('rooms').child(data.val()).child('meta/state').val() === 'running' && !root.child('rooms').child(data.val()).child('online').exists() && root.child('rooms').child(data.val()).child('meta/startAt').val() < now - 30000)) || (root.child('rooms').child(data.val()).child('meta/creator').val() === auth.uid && root.child('rooms').child(data.val()).child('meta/state').val() === 'lobby'))))"
       }
     }
   }

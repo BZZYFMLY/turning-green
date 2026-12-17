@@ -170,6 +170,11 @@ check(nameProblem('kurva') === 'profane' && nameProblem('Fuck3r') === 'profane' 
   check(vulgar.every((w) => starProfanity(w) !== w), 'chat filter: vulgar English and Hungarian forms are starred');
   check(plain.every((w) => starProfanity(w) === w && !isProfane(w)), 'chat filter: ordinary words that contain a stem are left alone');
   check(starProfanity('ez egy k u r v a jó játék') === 'ez egy * * * * * jó játék', 'chat filter: letters written apart are starred together');
+  // The whole-word list (net/badWords.js, from CrazyGames' list): whole words only, ordinary words and the game's
+  // own texts pass.
+  check(['pain in the ass', 'you are an a$$', 'horny', 'scumbag', 'anal sex', 'whitey'].every(isProfane), "chat filter: CrazyGames' list, whole words");
+  check(['assassin', 'class', 'the horde is coming', 'annál', 'a 4 fős szoba', 'szénigény', 'ugyanígy', 'hátránya', 'analysis'].every((w) => !isProfane(w)), "chat filter: CrazyGames' list does not catch parts of words");
+  check(isProfane('nigger') && isProfane('tranny'), 'chat filter: the stems still catch slurs');
 }
 check(nameProblem('ab') === 'short' && nameProblem('a.b.c') === 'chars', 'too short or invalid characters are refused');
 let noProfileRoom = null;
@@ -348,7 +353,9 @@ if (cloudflare) {
 
 // Public and private rooms: only public lobbies are listed; any room can be joined with its code.
 let listed = [];
-const offList = watchPublicRooms(c.conn, (rooms) => { listed = rooms.map((r) => r.code); });
+/** @type {import('../src/net/rooms.js').PublicRoom[]} */
+let listedRooms = [];
+const offList = watchPublicRooms(c.conn, (rooms) => { listedRooms = rooms; listed = rooms.map((r) => r.code); });
 const waitFor = async (cond, ms = 3000) => { for (let t = 0; t < ms && !cond(); t += 50) await sleep(50); return cond(); };
 // Closing the tab in a lobby (onDisconnect): the lobby's operations are queued on their own paths, so cancelling them
 // at the start of the game does not cancel the removal of the page's status entry (it stayed in the database).
@@ -438,6 +445,33 @@ check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only 
   offInv();
   await removeFriend(a.conn, c.conn.uid);
 }
+// CrazyGames friends (cgFriends/, the CrazyGames package): listed by the account itself, they let the friend see the
+// state and invite without a friend request; a block ends both. Firebase has no CrazyGames accounts: a Google
+// account cannot write the list.
+if (cloudflare) {
+  const ref = (cl, path) => D.ref(cl.conn.db, path);
+  check(await refusedRead(() => D.set(ref(a, `cgFriends/${b.conn.uid}`), { [a.conn.uid]: 'A' })), "nobody writes another's CrazyGames friends");
+  check(await refusedRead(() => D.set(ref(c, `cgFriends/${c.conn.uid}/${c.conn.uid}`), 'C')), 'oneself is no CrazyGames friend');
+  check(await refusedRead(() => D.set(ref(c, `cgFriends/${c.conn.uid}/bad`), 'x')), 'a CrazyGames friend needs an account id');
+  await D.set(ref(c, `cgFriends/${c.conn.uid}`), { [a.conn.uid]: 'A' });
+  check(!(await refusedRead(() => D.get(ref(a, `status/${c.conn.uid}`)))), "a CrazyGames friend sees the player's state");
+  check(await refusedRead(() => D.get(ref(b, `status/${c.conn.uid}`))), 'others do not');
+  await sendInvite(a.conn, c.conn.uid, code);
+  check((await D.get(ref(c, `invites/${c.conn.uid}/${a.conn.uid}`))).val()?.code === code, 'a CrazyGames friend can invite without a friend request');
+  let strangerInvite = true;
+  try { await sendInvite(b.conn, c.conn.uid, code); } catch { strangerInvite = false; }
+  check(!strangerInvite, 'a stranger still cannot invite');
+  await removeInvite(c.conn, a.conn.uid);
+  await D.set(ref(c, `blocks/${c.conn.uid}/${a.conn.uid}`), true);
+  check(await refusedRead(() => D.get(ref(a, `status/${c.conn.uid}`))), 'a blocked CrazyGames friend no longer sees the state');
+  let blockedInvite = true;
+  try { await sendInvite(a.conn, c.conn.uid, code); } catch { blockedInvite = false; }
+  check(!blockedInvite, 'nor invites');
+  await D.set(ref(c, `blocks/${c.conn.uid}/${a.conn.uid}`), null);
+  await D.set(ref(c, `cgFriends/${c.conn.uid}`), null);
+} else {
+  check(await refusedRead(() => D.set(D.ref(a.conn.db, `cgFriends/${a.conn.uid}`), { [b.conn.uid]: 'B' })), 'a Google account has no CrazyGames friends');
+}
 // Lobby (phase 6): room name and size, READY, removing a player, at least 2 players, quick game, links.
 {
   const ref = (conn, path) => D.ref(conn.db, `rooms/${code}/${path}`);
@@ -457,9 +491,11 @@ check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only 
   // A small room: two places, removing a player, one player cannot start.
   const small = await createRoom(c.conn, { seed: 3, visibility: 'private', name: 'Kicsi', maxPlayers: 2 });
   await joinRoom(a.conn, small);
-  let full = null;
-  try { await joinRoom(b.conn, small); } catch (e) { full = e; }
-  check(full?.code === 'full', 'a room of 2 is full with 2 players');
+  // A full lobby is watched (2026-12-17, spec/multiplayer.md#nézőmód): no seat, no player entry.
+  const watched = await joinRoom(b.conn, small);
+  const smallPlayers = (await D.get(D.ref(c.conn.db, `rooms/${small}/players`))).val() ?? {};
+  check(watched?.lobby === true && watched.spectator === true && Object.keys(smallPlayers).length === 2 && !smallPlayers[b.conn.uid],
+    'a room of 2 is full with 2 players: a third one watches the lobby without a seat');
   let selfKick = true;
   try { await kickPlayer(a.conn, small, c.conn.uid); } catch { selfKick = false; }
   check(!selfKick, 'only the creator removes players');
@@ -491,10 +527,13 @@ check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only 
     await setVisibility(a.conn, code, 'public', m1);
   }
 }
-await startRoom(a.conn, code, order);
+await startRoom(a.conn, code, order, true);
 const meta = (await D.get(D.ref(a.conn.db, `rooms/${code}/meta`))).val();
 check(meta.state === 'running' && typeof meta.startAt === 'number', 'room started with a server start time');
-check(await waitFor(() => !listed.includes(code)), 'a started room leaves the list');
+check(await waitFor(() => listedRooms.some((r) => r.code === code && r.running)), 'a started public room stays in the list as a running game (to watch)');
+let forgedRunning = true;
+try { await D.set(D.ref(c.conn.db, `publicRooms/${code}/running`), true); } catch { forgedRunning = false; }
+check(!forgedRunning, "only the creator marks the list entry as running");
 offList();
 // After the start an outsider can only watch (spectator mode, 2026-12-17): no seat, no player entry.
 const late = await joinRoom(c.conn, code);
@@ -724,6 +763,10 @@ for (const x of extra) {
   await leaveRoom(c.conn, x, true, m.slot);
 }
 check((await sweepRooms(c.conn)).length === MAX_ROOMS - 1, 'the deleted lobbies free their slots');
+// The Cloudflare server has 20 slots (CrazyGames), Firebase 10: the rules allow slots 10..19 only to a Cloudflare token.
+if (cloudflare) check(!(await refusedRead(() => D.get(D.ref(c.conn.db, 'slots/15')))), 'the Cloudflare server has slots 10..19');
+else check(await refusedRead(() => D.get(D.ref(c.conn.db, 'slots/15'))), 'Firebase has 10 slots only');
+check(await refusedRead(() => D.get(D.ref(c.conn.db, 'slots/20'))), 'no slot 20');
 
 // PLAY AGAIN TOGETHER (2026-12-17): the first player creates the next lobby and writes its code once; the others join it.
 check(await refusedRead(() => D.set(D.ref(c.conn.db, `rooms/${code}/next`), 'ABCDEF')), 'someone outside the room cannot set the next lobby');
