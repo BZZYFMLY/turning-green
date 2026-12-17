@@ -6,6 +6,7 @@
 //                    around the target; the vehicles beyond it keep their blobs)
 //   the game's renderer: pixel ratio 1, no antialiasing (the study's own: the screen's ratio, antialiased)
 import * as THREE from 'three';
+import { islandsOf } from '../../../game/src/world/terrain/MapModels.js';
 
 export const RENDER_METRES = { NEAR: 260, MEDIUM: 420, FAR: 700 };
 export const PARTICLE_CAP = { OFF: 0, LOW: 500, MEDIUM: 1500, HIGH: 3000, ULTRA: 4000 };
@@ -13,46 +14,7 @@ export const PARTICLE_CAP = { OFF: 0, LOW: 500, MEDIUM: 1500, HIGH: 3000, ULTRA:
 const SHADOW_SIZE = 110;   // metres around the target (Atmosphere.js)
 /** the road vehicles with a blob shadow at most (trafficLayer.js CAR_CAP + MAX_TRUCKS) */
 const VEHICLE_BLOBS = 96;
-/** a building smaller than this (m², its footprint) gets no blob of its own (a shed, a chimney part) */
-const BLOB_MIN_AREA = 6;
-
-/** @type {Map<string, { x0: number, z0: number, x1: number, z1: number, y: number }[]>} geometry uuid -> its islands */
-const islandCache = new Map();
-/**
- * The separate pieces of a merged mesh (a settlement's _Buildings: every building one piece), each by its box in the
- * geometry's own coordinates (x, z extent, lowest y). The vertices are welded by position (5 cm), as the export splits
- * them at every sharp edge.
- * @param {THREE.BufferGeometry} geo
- */
-function islandsOf(geo) {
-  let out = islandCache.get(geo.uuid);
-  if (out) return out;
-  const pos = geo.attributes.position, n = pos.count, idx = geo.index;
-  const parent = new Int32Array(n).map((_, k) => k);
-  const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
-  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
-  const weld = new Map();
-  for (let v = 0; v < n; v++) {
-    const k = `${Math.round(pos.getX(v) * 20)},${Math.round(pos.getY(v) * 20)},${Math.round(pos.getZ(v) * 20)}`;
-    const w = weld.get(k);
-    if (w === undefined) weld.set(k, v); else join(w, v);
-  }
-  const tri = idx ? idx.count : n;
-  for (let t = 0; t < tri; t += 3) {
-    const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
-    join(a, b); join(a, c);
-  }
-  const boxes = new Map();
-  for (let v = 0; v < n; v++) {
-    const r = find(v), x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
-    const b = boxes.get(r);
-    if (!b) boxes.set(r, { x0: x, z0: z, x1: x, z1: z, y });
-    else { b.x0 = Math.min(b.x0, x); b.z0 = Math.min(b.z0, z); b.x1 = Math.max(b.x1, x); b.z1 = Math.max(b.z1, z); b.y = Math.min(b.y, y); }
-  }
-  out = [...boxes.values()].filter((b) => (b.x1 - b.x0) * (b.z1 - b.z0) >= BLOB_MIN_AREA);
-  islandCache.set(geo.uuid, out);
-  return out;
-}
+/** (a settlement's blob under every building: islandsOf, game/src/world/terrain/MapModels.js) */
 
 export class GfxLayer {
   /** @param {import('./view3d.js').View3D} view @param {import('./smoke.js').SmokeLayer} smoke */

@@ -8,6 +8,8 @@
 //   TrafficLayer - cars and buses driving between the settlements near the camera
 //   AirTrafficLayer - aeroplanes crossing the view 45 m above the ground (climbing over the cities)
 //   TerrainSurface - the map's ground and water (terrain/: the quadtree of mesh nodes built in workers)
+//   TownLayer      - the map's settlements and roads (bridges, tunnels), the industrial roads merged in
+//   MapModels      - the placed map models' smoke and shadows
 //   Atmosphere - lights, sky, emission fog and the sun's shadow map
 // It only shows the simulation; it never changes it.
 import * as THREE from 'three';
@@ -30,6 +32,10 @@ import { PendingBuilds } from './PendingBuilds.js';
 import { uiScale } from '../ui/uiScale.js';
 import { settings, PARTICLE_CAP, RENDER_METRES } from '../state/settingsStore.js';
 import { TerrainSurface, WATER_LIFT } from './terrain/TerrainSurface.js';
+import { SettlementLayer as TownLayer } from './terrain/SettlementLayer.js';
+import { MapModels } from './terrain/MapModels.js';
+import { dirOf } from '../sim/terrain/v2/settlements.js';
+import footprints from '../config/footprints.js';
 
 /** Settings the world follows; the others (volumes, language) do not touch it. */
 const WORLD_SETTINGS = new Set(['renderDistance', 'fov', 'sensitivity', 'particles', 'shadows']);
@@ -100,6 +106,17 @@ export class World {
     this.decor = flatMap ? new DecorLayer({ lib, sim, root: this.root, fx: this.fx }) : null;
     this.settlements = flatMap ? new SettlementLayer({ lib, sim, root: this.root, smoke: this.smoke }) : null;
     this.traffic = flatMap ? new TrafficLayer({ lib, sim, root: this.root }) : null;
+    if (this.surface) {
+      this.towns = new TownLayer(this.root);
+      this.towns.setWorld(terrain.world);
+      this.towns.extraRoads = (i, j, w, d) => sim.industry.roadsIn(i, j, w, d);
+      this.mapModels = new MapModels(this.root, this.smoke, this.units.blobMat.map);
+      this.mapModels.onChanged = () => this.atmosphere.invalidateShadow();
+      this.towns.smoke = this.mapModels;
+      /** industrial links already sent to the mesh workers (their ground graded to them) */
+      this.linksSent = new Set();
+      this.sendIndustryRoads();
+    }
     this.owners = new OwnerFrames(this.root, sim, (id) => playerColor(sim, id), (i, j, w, d) => this.baseAt(i, j, w, d));
     this.air = new AirTrafficLayer({ lib, root: this.root, heightAt: (x, z) => this.surfaceAt(x, z) });
 
@@ -116,6 +133,7 @@ export class World {
     for (const u of sim.units) this.units.add(u);
     const offBuild = sim.on('build', (e) => {
       this.sendPads();
+      this.sendIndustryRoads();
       this.units.add(e.unit);
       for (const o of e.removedDecorations) this.decor?.remove(o);
       this.fx.burst(e.unit.size, this.units.center(e.unit.id) ?? new THREE.Vector3());
@@ -123,6 +141,7 @@ export class World {
     const offDestroy = sim.on('destroy', (e) => {
       const c = this.units.center(e.unit.id);
       this.units.remove(e.unit);
+      this.sendIndustryRoads();
       this.owners.removed(e.unit.id);
       if (c) this.fx.burst(e.unit.size, c);
     });
@@ -178,6 +197,8 @@ export class World {
     this.atmosphere.setShadows(sh);
     this.units.setShadows(sh);
     this.decor?.sync(this.rig.target, R);   // reloads only if the render distance changed
+    if (this.towns) this.towns.radius = { settlements: R * 1.15, roads: R * 1.15 };
+    this.mapModels?.setShadows(sh);
     this.settlements?.sync(this.rig.target, R);
   }
 
@@ -219,6 +240,30 @@ export class World {
     this.padsSent = pads.length;
   }
 
+  /**
+   * The industrial roads to the drawing (TownLayer redraws them with the settlement roads) and the new links to the
+   * mesh workers, so the ground beside them is cut and filled like beside the settlement roads. (A demolished
+   * building's road disappears from the drawing; the ground once graded stays, as presentation.)
+   */
+  sendIndustryRoads() {
+    if (!this.towns) return;
+    this.towns.extraVersion++;
+    const fresh = [];
+    for (const l of this.sim.industry.links) {
+      if (this.linksSent.has(l.id) || !l.cells.length) continue;
+      this.linksSent.add(l.id);
+      const P = l.cells, n = P.length;
+      const d0 = n > 1 ? dirOf(P[1].i - P[0].i, P[1].j - P[0].j) : 0, d1 = n > 1 ? dirOf(P[n - 1].i - P[n - 2].i, P[n - 1].j - P[n - 2].j) : 0;
+      const path = P.map((c) => ({ i: c.i, j: c.j, level: /** @type {any} */ (c).level ?? this.sim.terrain.levelAt(c.i, c.j), kind: 0 }));
+      const link = { path, pa: { dir: (d0 + 2) % 4 }, pb: { dir: d1 } };
+      let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;
+      for (const c of P) { i0 = Math.min(i0, c.i); j0 = Math.min(j0, c.j); i1 = Math.max(i1, c.i); j1 = Math.max(j1, c.j); }
+      fresh.push(link);
+      this.surface?.addRoads([link], [i0 - 3, j0 - 3, i1 + 4, j1 + 4]);
+    }
+    return fresh.length;
+  }
+
   /** The height a footprint stands on: its levelled base on the terrain (sim/terrain/ground.js), 0 on the flat map. */
   baseAt(i, j, w, d) { return this.surface ? this.sim.ground.probe(i, j, w, d).base : 0; }
 
@@ -243,7 +288,9 @@ export class World {
   roofAt(x, z) {
     const i = Math.floor(x / CELL), j = Math.floor(z / CELL);
     let h = this.surfaceAt(x, z);
-    for (const u of this.sim.occupiedBy(i, j)) h = Math.max(h, u.def.h);
+    for (const u of this.sim.occupiedBy(i, j)) h = Math.max(h, this.baseAt(u.p.i, u.p.j, u.size.w, u.size.d) + u.def.h);
+    const s = this.surface ? /** @type {any} */ (this.sim.terrain).settlementAt(i, j) : null;
+    if (s) h = Math.max(h, s.pad + (footprints.models[s.slug]?.h ?? 0));
     return h;
   }
 
@@ -382,6 +429,8 @@ export class World {
     // Ground follows the camera in whole cells so the grid stays put.
     this.ground?.position.set(Math.round(t.x / CELL) * CELL, 0, Math.round(t.z / CELL) * CELL);
     this.surface?.update(this.camera.position, t, this.renderDistance);
+    this.towns?.update(t);
+    this.mapModels?.update(t, this.renderDistance);
 
     const view = { frustum: this.frustum, camPos: this.camera.position, farDistance: this.renderDistance };
     this.pending.update();
@@ -434,6 +483,8 @@ export class World {
     this.smoke.dispose();
     this.fx.dispose();
     this.atmosphere.dispose();
+    this.mapModels?.dispose();
+    this.towns?.dispose();
     this.surface?.dispose();
     if (this.ground) {
       this.ground.geometry.dispose();
