@@ -113,3 +113,18 @@ A build a `main` #28-ból készült. A QA eszközt Claude nézte át a projekt g
 - [ ] QA eszköz: a nyelv `en-US` mellett angol, a `Happytime` zöld, és 801 × 409-es keretben CG-fiókkal az ÚJ JÁTÉK és a TÖBBJÁTÉKOS fül gombjai nem fedik egymást.
 - [ ] A főmenü alján az adatvédelmi sor és a `privacy.html` link látszik és működik.
 - [ ] QA-űrlap kitöltése, a válaszokat a projekt gazdája hagyja jóvá; beküldés **2026-12-21 előtt**. A `bbb420bf` buildben még nincs benne a nézőmód, az `ÚJ JÁTÉK EGYÜTT` és a CG-név: ezekhez új build kell (`main` deploy), utána minden pontra „Yes” adható.
+
+## 7. Teendő: a QA-űrlap kitöltése (Continue → „QA Results”)
+
+A portálon a **Continue** után nyíló önbevallós QA-listát kell kitölteni. **Csak kitölteni, nem menteni és nem beküldeni**, amíg a projekt gazdája jóvá nem hagyja (2026-12-17). A kitöltés a projekt gazdájának böngészőjében történik, mert a CG-portálra be kell lépni. Az alábbi válaszok az új build (a `develop` e504cf4 → `main` deploy) állapotát írják le; a `bbb420bf` buildre a „Keep rooms across rounds” és a CG-név még nem igaz.
+
+- [ ] Új CG-build a `main`-ből (nézőmód, ÚJ JÁTÉK EGYÜTT, CG-név), feltöltve; a QA-űrlap ennél a buildnél.
+- [ ] **Technical:** Yes. Kezdeti letöltés 12 MB (≤ 50 MB), a csomag kb. 30 MB és 166 fájl (≤ 250 MB, ≤ 1500 fájl); SDK és `gameplayStart`; a mute beállítás követve.
+- [ ] **Gameplay:** Yes. Vizuális QA: 800 × 400-tól minden képernyő elfér, a nyelv a CG `locale` szerint, angol tartalékkal; PEGI 12-nek megfelel (nincs erőszak, trágárszűrő a chatben és a nevekben). Nem kerül azonnal játékba (főmenü marad, döntés 2026-12-17): ez Full Launch-ajánlás, Basicben nem kötelező.
+- [ ] **Advertisement:** Yes. Basic Launchban nincs reklám (az SDK `adsDisabled`), külső reklám nincs.
+- [ ] **Account integration:** Yes. Nincs külső belépés (csak CG-fiók és vendég); automatikus belépés CG-fiókkal; a haladás (mentés) a CG Data modulban; a név a CG-felhasználónév. A CG-avatart nem használjuk (Full Launch-ajánlás).
+- [ ] **Terms / Privacy:** Yes. A főmenü alján adatvédelmi sor, `privacy.html`.
+- [ ] **Multiplayer:** Yes. Szobaadatok (`updateRoom`), meghívólink, azonnali többjátékos mód, room join listener, `disableChat`; **„Game retains friends in a lobby at end of round”: Yes** (ÚJ JÁTÉK EGYÜTT); futó szobába nézőmód; CG-felhasználónevek a játékban.
+- [ ] **In-game purchases:** nem alkalmazható (nincs vásárlás).
+- [ ] Lobbyméret megadása a buildnél: 2–8 játékos (gyors játék: 4).
+- [ ] A kitöltött űrlapot a projekt gazdája átnézi; mentés és beküldés csak az ő jóváhagyásával, **2026-12-21 előtt**.
