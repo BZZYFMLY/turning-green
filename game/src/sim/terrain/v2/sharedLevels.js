@@ -10,6 +10,7 @@
 const BLOCK = 64, MARGIN = 6;   // MARGIN: blocks around the playing area too (the road searches' boxes reach out)
 const WAIT_MS = 5000;           // a computing thread that never finishes: after this the waiting one computes it itself
 // only a worker may block on Atomics.wait (the page's main thread computes a block in progress itself)
+// @ts-ignore: the worker scope's type is not in the game's DOM lib
 const CAN_WAIT = typeof WorkerGlobalScope !== 'undefined';
 
 /**

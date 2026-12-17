@@ -2,9 +2,9 @@
 // world from the seed, the tuning and
 // the engine, the roads passed on by the page in the order it got them (so the road levels at crossings are the
 // same as the page's), and the vertex arrays of the requested nodes, transferred back without a copy.
-import { createWorld } from './gen/world.js';
-import { initWasm } from './gen/wasm.js';
-import wasmUrl from './wasm/terrain.wasm?url';
+import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';
+import { initWasm } from '../../../game/src/sim/terrain/v2/wasm.js';
+import wasmUrl from '../../../game/src/sim/terrain/v2/terrain.wasm?url';
 import { buildNodeArrays, flattenPads } from './meshBuild.js';
 import { computeTileArrays } from './mapTile.js';
 

@@ -201,7 +201,7 @@ export function createVegetation(w) {
   /**
    * The elements of one chunk: per element its variant, position, yaw and scale. Cells with a road (and their
    * neighbours: the road's cut and embankment) and settlement cells get none.
-   * @returns {{ v: Uint8Array, p: Float32Array, n: number, cls: Uint8Array }} p: x, y, z, yaw, scale per element
+   * @returns {{ v: Uint8Array, p: Float32Array, n: number, cls: Uint8Array, meadow?: any, lv?: any }} p: x, y, z, yaw, scale per element
    */
   function scatter(ci, cj) {
     const i0 = ci * CHUNK, j0 = cj * CHUNK;

@@ -3,19 +3,18 @@
 // level hash of seeds 1–5 for the Node ↔ browser comparison (the study page shows the hash of its seed).
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createTerrain, levelHash, CLIFF_LEVELS, lakeReach, LAKE_DAM, HOME_WARP } from '../src/gen/terrain.js';
-import { createWorld } from '../src/gen/world.js';
-import { initWasmSync, wasmRoadAdd } from '../src/gen/wasm.js';
+import { createTerrain, levelHash, CLIFF_LEVELS, lakeReach, LAKE_DAM, HOME_WARP } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';
+import { initWasmSync, wasmRoadAdd } from '../../../game/src/sim/terrain/v2/wasm.js';
 import { buildNodeArrays } from '../src/meshBuild.js';
 import { computeTileArrays } from '../src/mapTile.js';
-import { LAKE_BANK, BRIDGE_CLEAR, RAMP_MAX, START_BUILDINGS, ROAD_KIND, TUNNEL_MAX, PORTAL_COVER, gradeRule } from '../src/gen/settlements.js';
-import { createIndustry, createIndustryJs } from '../src/gen/industry.js';
-import { createBuildings } from '../src/gen/buildings.js';
-import { CONFIG } from '../src/gen/config.js';
-import { MAPGEN } from '../../../game/src/config/mapgen.js';
-import { buildProbe, buildProbeJs } from '../src/gen/buildProbe.js';
-import { createVegetation, VEG_VARIANTS, CHUNK } from '../src/gen/vegetation.js';
-import { bounds as fieldBounds, inside as inField, overlapsBox, overlapsField } from '../src/gen/fields.js';
+import { LAKE_BANK, BRIDGE_CLEAR, RAMP_MAX, START_BUILDINGS, ROAD_KIND, TUNNEL_MAX, PORTAL_COVER, gradeRule } from '../../../game/src/sim/terrain/v2/settlements.js';
+import { createIndustry, createIndustryJs } from '../../../game/src/sim/terrain/v2/industry.js';
+import { createBuildings } from '../../../game/src/sim/terrain/v2/buildings.js';
+import { CONFIG } from '../src/config.js';
+import { buildProbe, buildProbeJs } from '../../../game/src/sim/terrain/v2/buildProbe.js';
+import { createVegetation, VEG_VARIANTS, CHUNK } from '../../../game/src/sim/terrain/v2/vegetation.js';
+import { bounds as fieldBounds, inside as inField, overlapsBox, overlapsField } from '../../../game/src/sim/terrain/v2/fields.js';
 
 const SEEDS = Number(process.argv[2]) || 100;
 const ROAD_SEEDS = Math.min(SEEDS, 20);
@@ -23,26 +22,24 @@ const WASM_ROAD_SEEDS = Math.min(SEEDS, 5);
 let fieldCount = 0, industryCount = 0;
 let jsRouteMs = 0, wasmRouteMs = 0, meshCompared = 0, tilesCompared = 0, wasmCompared = 0;
 let vegItems = 0, vegTrees = 0, vegChunks = 0;
-// the Rust engine (src/wasm/terrain.wasm, built from study/terrain-wasm by npm run build:wasm)
-initWasmSync(readFileSync(fileURLToPath(new URL('../src/wasm/terrain.wasm', import.meta.url))));
-const GEN_DIR = fileURLToPath(new URL('../src/gen/', import.meta.url));
+// the Rust engine (game/src/sim/terrain/v2/terrain.wasm, built from study/terrain-wasm by npm run build:wasm)
+initWasmSync(readFileSync(fileURLToPath(new URL('../../../game/src/sim/terrain/v2/terrain.wasm', import.meta.url))));
+const GEN_DIR = fileURLToPath(new URL('../../../game/src/sim/terrain/v2/', import.meta.url));
 const failures = [];
 const fail = (seed, msg) => { if (failures.length < 40) failures.push(`seed ${seed}: ${msg}`); else failures.length++; };
 
-// 1. no browser-dependent maths in src/gen/ (the rule of game/scripts/determinism.js)
+// 1. no browser-dependent maths in game/src/sim/terrain/v2/ (the rule of game/scripts/determinism.js)
 const FORBIDDEN = /Math\.(sin|cos|tan|asin|acos|atan2?|sinh|cosh|tanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot)\b|\*\*/;
-for (const f of readdirSync(GEN_DIR)) {
+for (const f of readdirSync(GEN_DIR).filter((n) => n.endsWith('.js'))) {
   // comments out (kept line by line, so the line numbers stay right)
   const code = readFileSync(GEN_DIR + f, 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/\/\/.*$/gm, '');
   code.split('\n').forEach((line, n) => {
-    if (FORBIDDEN.test(line)) failures.push(`src/gen/${f}:${n + 1}: forbidden maths: ${line.trim()}`);
+    if (FORBIDDEN.test(line)) failures.push(`game/src/sim/terrain/v2/${f}:${n + 1}: forbidden maths: ${line.trim()}`);
   });
 }
 
-// 0. the game's copy of the tuning (game/src/config/mapgen.js, written by SAVE) holds the same values
-if (JSON.stringify(MAPGEN) !== JSON.stringify(CONFIG)) failures.push('game/src/config/mapgen.js differs from src/gen/config.js: press SAVE in the study');
 
 const t0 = performance.now();
 let bridgeCount = 0, bridgeCells = 0, tunnelCount = 0, tunnelCells = 0;

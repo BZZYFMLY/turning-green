@@ -4,7 +4,7 @@
 // building from its road port to the nearest earlier industrial road or port (at most 60 cells), and the network once
 // to the nearest settlement road (the start buildings: at most 400 cells). Deterministic: the seed, the terrain and
 // the settlement roads decide; the roads are added to the world's road network like the settlement roads.
-import footprints from '../../../../game/src/config/footprints.js';
+import footprints from '../../../config/footprints.js';
 import { CELL } from './terrain.js';
 import { buildProbe } from './buildProbe.js';
 import { START_BUILDINGS } from './settlements.js';

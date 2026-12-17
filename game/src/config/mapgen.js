@@ -1,7 +1,6 @@
 // @ts-check
 // Tuning of the terrain generator (plans/map-generation-plan.md 3.2, 4.2, 4.5). Lengths in metres.
-// Written by the SAVE button of study/terrain-gen/ together with its src/gen/config.js: tune it there, not here.
-// Not used by the game yet: the terrain generator comes to game/src/sim/ in step 3 of the plan (8.).
+// Written by the SAVE button of study/terrain-gen/: tune it there, not here. Read by game/src/sim/terrain/v2/.
 export const MAPGEN = {
   "seaThreshold": 0.49,
   "contScale": 12000,

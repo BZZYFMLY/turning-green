@@ -14,7 +14,7 @@ import { createBuildings } from './buildings.js';
 /**
  * @param {number} seed
  * @param {typeof CONFIG} [cfg]
- * @param {import('../../../../game/src/config/worldSizes.js').WorldSize} [size]
+ * @param {import('../../../config/worldSizes.js').WorldSize} [size]
  * @param {'js' | 'wasm'} [engine] the heights and the road search in JavaScript or in Rust (wasm.js)
  */
 export function createWorld(seed, cfg = CONFIG, size = 'medium', engine = 'js') {

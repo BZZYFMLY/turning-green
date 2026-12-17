@@ -1,7 +1,7 @@
 # terrain-wasm: the terrain generator in Rust / WebAssembly
 
 The second engine of the [`terrain-gen`](../terrain-gen/) study. It contains the same terrain generator and the same
-road A* as `terrain-gen/src/gen/`, written in Rust and compiled to WebAssembly. The JavaScript stays the reference and
+road A* as `game/src/sim/terrain/v2/`, written in Rust and compiled to WebAssembly. The JavaScript stays the reference and
 the default, and the two run side by side. On the study page, the **Motor** select switches between them.
 
 ## The same bits
@@ -27,15 +27,15 @@ You need Rust with the `wasm32-unknown-unknown` target (`rustup target add wasm3
 
 ```sh
 cd study/terrain-gen
-npm run build:wasm   # cargo build --release, then copies the module to src/wasm/terrain.wasm
+npm run build:wasm   # cargo build --release, then copies the module to game/src/sim/terrain/v2/terrain.wasm
 ```
 
-The built module (`terrain-gen/src/wasm/terrain.wasm`, about 80 kB) is committed, so the study runs without Rust.
+The built module (`game/src/sim/terrain/v2/terrain.wasm`, about 80 kB) is committed, so the study runs without Rust.
 There are no dependencies and no wasm-bindgen: the module exports plain functions on numbers and pointers into its
-own memory, and `terrain-gen/src/gen/wasm.js` loads it with `WebAssembly.instantiate`. It imports a few functions
+own memory, and `game/src/sim/terrain/v2/wasm.js` loads it with `WebAssembly.instantiate`. It imports a few functions
 from `env` (wasm.js gives them): `now` (the routing budget), `queue_next` / `queue_load` (the route workers' shared
 queue of regions) and `block_get` / `block_put` (the level blocks shared by every thread of the page,
-`terrain-gen/src/gen/sharedLevels.js`). Outside the browser they fall back to doing nothing shared.
+`game/src/sim/terrain/v2/sharedLevels.js`). Outside the browser they fall back to doing nothing shared.
 
 ## What it does
 

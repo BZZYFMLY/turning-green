@@ -31,7 +31,7 @@ const queues = new Map();
 /** What the module imports: the clock (the routing budget), the shared queue of regions and the shared level blocks. */
 const imports = {
   env: {
-    now: () => performance.now(),
+    now: () => performance.now(),   // det-ok: the routing budget only
     queue_next: (h, phase) => Atomics.add(/** @type {Int32Array} */ (queues.get(h)), phase, 1),
     queue_load: (h, k) => Atomics.load(/** @type {Int32Array} */ (queues.get(h)), k),
     block_get: (h, bi, bj, ptr) => {
@@ -122,7 +122,7 @@ export function wasmTerrain(seed, cfg, spacing, jitter, players) {
  * @param {{ i: number, j: number, w: number, d: number }[]} settlements @param {{ i: number, j: number }[]} homes
  * @param {{ i0: number, j0: number, i1: number, j1: number }} area
  * @param {{ i: number, j: number, dir: number }} pa @param {{ i: number, j: number }} pb
- * @param {{ cliffSpan: number, roadClear: number, lakeBank: number, run: number, cut: number, noDir: boolean, maxExpanded: number, near: number, slope: number, turn: number, earth: number, hWeight: number }} o
+ * @param {{ cliffSpan: number, roadClear: number, lakeBank: number, run: number, cut: number, noDir: boolean, maxExpanded: number, near: number, slope: number, turn: number, earth: number, hWeight: number, tunnels?: boolean, grade?: number, bridge: number, tunnel: number, portal: number }} o
  */
 export function wasmGridRoute(handle, mode, box, settlements, homes, area, pa, pb, o) {
   const { i0, j0, W, D, L } = box;

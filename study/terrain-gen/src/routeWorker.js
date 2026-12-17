@@ -5,9 +5,9 @@
 // region, or with a shared queue the next region nobody took yet); the page passes each one's links on to the others
 // (relay), so none searches a link twice.
 // With the Rust engine (engine: 'wasm') the worker loads its own copy of the WebAssembly module first.
-import { createWorld } from './gen/world.js';
-import { initWasm } from './gen/wasm.js';
-import wasmUrl from './wasm/terrain.wasm?url';
+import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';
+import { initWasm } from '../../../game/src/sim/terrain/v2/wasm.js';
+import wasmUrl from '../../../game/src/sim/terrain/v2/terrain.wasm?url';
 
 let world = null, worldKey = '', area = null, token = 0, posted = 0;
 

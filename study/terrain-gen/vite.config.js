@@ -2,20 +2,20 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const CONFIG_FILE = fileURLToPath(new URL('./src/gen/config.js', import.meta.url));
-// the game's copy of the same tuning, so the game can be tuned from here in one go (plans/map-generation-plan.md 3.2)
+// the study's own start settings (STUDY)
+const STUDY_FILE = fileURLToPath(new URL('./src/config.js', import.meta.url));
+// the generator's tuning (CONFIG): the game's file, read by game/src/sim/terrain/v2/ (plans/map-generation-plan.md 3.2)
 const GAME_CONFIG_FILE = fileURLToPath(new URL('../../game/src/config/mapgen.js', import.meta.url));
 const GAME_HEAD = `// @ts-check
 // Tuning of the terrain generator (plans/map-generation-plan.md 3.2, 4.2, 4.5). Lengths in metres.
-// Written by the SAVE button of study/terrain-gen/ together with its src/gen/config.js: tune it there, not here.
-// Not used by the game yet: the terrain generator comes to game/src/sim/ in step 3 of the plan (8.).
+// Written by the SAVE button of study/terrain-gen/: tune it there, not here. Read by game/src/sim/terrain/v2/.
 `;
 
 /**
  * The SAVE button (plans/map-generation-plan.md 3.2): POST /__save-config with { cfg, study } as JSON rewrites
- * src/gen/config.js (CONFIG: every setting of the generator, STUDY: the study's own view and graphics settings) and
- * game/src/config/mapgen.js (CONFIG only). Every key the panel sends is written (the file's keys in their order, new ones
- * after them); a value must be a finite number or a word.
+ * game/src/config/mapgen.js (MAPGEN: every setting of the generator) and src/config.js (STUDY: the study's own view
+ * and graphics settings). Every key the panel sends is written (the file's keys in their order, new ones after them);
+ * a value must be a finite number or a word.
  */
 function saveConfig() {
   return {
@@ -28,10 +28,6 @@ function saveConfig() {
         req.on('end', () => {
           try {
             const next = JSON.parse(body);
-            const text = readFileSync(CONFIG_FILE, 'utf8');
-            const at = text.indexOf('export const CONFIG'), atStudy = text.indexOf('\n// The study\'s own settings');
-            const head = text.slice(0, at);
-            const studyPart = atStudy > at ? text.slice(atStudy) : '';
             // the keys in the file's order, then the new ones; every value a finite number or a word
             const ordered = (section, values) => {
               const keys = [...section.matchAll(/"(\w+)":/g)].map((m) => m[1]);
@@ -45,15 +41,14 @@ function saveConfig() {
               }
               return out;
             };
-            const cfg = ordered(text.slice(at, atStudy > at ? atStudy : undefined), next.cfg ?? next);
-            const json = JSON.stringify(cfg, null, 2);
-            let study = studyPart;
+            const cfg = ordered(readFileSync(GAME_CONFIG_FILE, 'utf8'), next.cfg ?? next);
+            let study = null;
             if (next.study) {
-              const comment = studyPart ? studyPart.slice(0, studyPart.indexOf('export const STUDY')) : "\n// The study's own settings (its view and graphics, not the generator's; not copied to the game): its start values,\n// unless the browser has its own. The SAVE button writes them too.\n";
-              study = `${comment}export const STUDY = ${JSON.stringify(ordered(studyPart, next.study), null, 2)};\n`;
+              const text = readFileSync(STUDY_FILE, 'utf8'), at = text.indexOf('export const STUDY');
+              study = `${text.slice(0, at)}export const STUDY = ${JSON.stringify(ordered(text.slice(at), next.study), null, 2)};\n`;
             }
-            writeFileSync(CONFIG_FILE, `${head}export const CONFIG = ${json};\n${study}`);
-            writeFileSync(GAME_CONFIG_FILE, `${GAME_HEAD}export const MAPGEN = ${json};\n`);
+            writeFileSync(GAME_CONFIG_FILE, `${GAME_HEAD}export const MAPGEN = ${JSON.stringify(cfg, null, 2)};\n`);
+            if (study) writeFileSync(STUDY_FILE, study);
             res.end('ok');
           } catch (e) {
             res.statusCode = 400;

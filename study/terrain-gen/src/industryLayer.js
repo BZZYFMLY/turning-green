@@ -1,4 +1,4 @@
-// The industrial buildings of the study in the 3D view (gen/industry.js): one of each around every home, on the base
+// The industrial buildings of the study in the 3D view (game/src/sim/terrain/v2/industry.js): one of each around every home, on the base
 // level of their footprint (buildProbe), registered in world.buildings (the vegetation keeps off them), and their
 // industrial roads (spec "Ipari utak"): a few per frame into the road network (drawn and graded like the settlement
 // roads), and each home's network on to the nearest settlement road once the routed roads reach it.
@@ -6,9 +6,9 @@ import * as THREE from 'three';
 import { centred, placeCopy } from './modelFit.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { CELL } from './gen/terrain.js';
-import { buildProbe } from './gen/buildProbe.js';
-import { createIndustry, INDUSTRY } from './gen/industry.js';
+import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { buildProbe } from '../../../game/src/sim/terrain/v2/buildProbe.js';
+import { createIndustry, INDUSTRY } from '../../../game/src/sim/terrain/v2/industry.js';
 
 const URLS = import.meta.glob('../../../assets/models/*/*.glb', { query: '?url', import: 'default', eager: true });
 const urlOf = (slug) => Object.entries(URLS).find(([p]) => p.endsWith(`/${slug}/${slug}.glb`))?.[1];

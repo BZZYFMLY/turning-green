@@ -3,12 +3,12 @@
 // every chunk twice: cold (its levels not yet cached) and warm. Prints JS and, if the engine has it, Rust.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createWorld } from '../src/gen/world.js';
-import { initWasmSync } from '../src/gen/wasm.js';
-import { CONFIG } from '../src/gen/config.js';
-import { createVegetation, CHUNK } from '../src/gen/vegetation.js';
+import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';
+import { initWasmSync } from '../../../game/src/sim/terrain/v2/wasm.js';
+import { CONFIG } from '../src/config.js';
+import { createVegetation, CHUNK } from '../../../game/src/sim/terrain/v2/vegetation.js';
 
-initWasmSync(readFileSync(fileURLToPath(new URL('../src/wasm/terrain.wasm', import.meta.url))));
+initWasmSync(readFileSync(fileURLToPath(new URL('../../../game/src/sim/terrain/v2/terrain.wasm', import.meta.url))));
 const seed = Number(process.argv[2]) || 645959;
 const w = createWorld(seed, CONFIG, 'medium', 'wasm');
 const h = w.homes[0];

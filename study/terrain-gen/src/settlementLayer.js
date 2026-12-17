@@ -2,14 +2,14 @@
 // assets/models/ (always their current version). Settlements stand on their levelled pad; the road tiles (road-*) are
 // instanced and bent to the terrain in the vertex shader: every vertex is lifted by the bilinear height of the cell's
 // four corner levels at its position (no new model needed, 4.3). Roads are routed for the whole playing area in workers
-// (routeWorker.js). Presentation only: the layout comes from src/gen/settlements.js.
+// (routeWorker.js). Presentation only: the layout comes from game/src/sim/terrain/v2/settlements.js.
 import * as THREE from 'three';
 import { centred, placeCopy } from './modelFit.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { CELL } from './gen/terrain.js';
+import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
 import { gradeAt } from './meshBuild.js';
-import { ROAD_TILE, ROAD_KIND, DX, DZ, dirOf, turn } from './gen/settlements.js';
+import { ROAD_TILE, ROAD_KIND, DX, DZ, dirOf, turn } from '../../../game/src/sim/terrain/v2/settlements.js';
 
 const URLS = import.meta.glob('../../../assets/models/{village,town,city,road}-*/*.glb', { query: '?url', import: 'default', eager: true });
 const urlOf = (slug) => Object.entries(URLS).find(([p]) => p.endsWith(`/${slug}/${slug}.glb`))?.[1];
@@ -95,7 +95,7 @@ export class SettlementLayer {
     return { generation: this.generation, seed: w.seed, cfg: w.cfg, size: w.size, engine: w.engine, shared: /** @type {any} */ (w).sharedLevels };
   }
 
-  /** @param {import('./gen/world.js').World} world */
+  /** @param {import('../../../game/src/sim/terrain/v2/world.js').World} world */
   setWorld(world) {
     this.world = world;
     for (const o of this.placed.values()) o.removeFromParent();

@@ -7,7 +7,7 @@ import { hash3, rng, fbm, ridged, smoothstep } from './noise.js';
 import { homesFor, MAX_PLAYERS } from './homes.js';
 import { wasmTerrain, wasmLakeAt, wasmLakesIn, wasmLakeS, wasmMoistureAt, wasmSegmentsIn, wasmRivers, wasmRiverSurface, wasmRiverSurfaceNear } from './wasm.js';
 import { RIVER_BANK, RIVER_REACH, MAX_WATER } from './rivers.js';
-import { WORLD_SIZES } from '../../../../game/src/config/worldSizes.js';
+import { WORLD_SIZES } from '../../../config/worldSizes.js';
 import { createRivers } from './rivers.js';
 
 /** Cell size in metres. */
@@ -50,7 +50,7 @@ const DIRS = (() => {
 /**
  * @param {number} seed
  * @param {typeof CONFIG} [cfg]
- * @param {import('../../../../game/src/config/worldSizes.js').WorldSize} [size]
+ * @param {import('../../../config/worldSizes.js').WorldSize} [size]
  * @param {'js' | 'wasm'} [engine] who computes the heights: this JavaScript (the reference) or the Rust module
  *   (wasm.js; the same bits, it must be loaded first). On the Rust engine the homes, the added mountain groups, the
  *   lakes, the rivers, the chains for the map and the moisture come from Rust too; this file stays their reference.
@@ -59,7 +59,7 @@ export function createTerrain(seed, cfg = CONFIG, size = 'medium', engine = 'js'
   seed |= 0;
   const ws = WORLD_SIZES[size] ?? WORLD_SIZES.medium;
   // the Rust engine (terrain-wasm/src/terrain.rs): it places the homes and the added groups itself (the same bits)
-  const rust = engine === 'wasm' ? wasmTerrain(seed, cfg, ws.homeSpacing, ws.homeJitter, MAX_PLAYERS) : null;
+  const rust = engine === 'wasm' ? wasmTerrain(seed, /** @type {any} */ (cfg), ws.homeSpacing, ws.homeJitter, MAX_PLAYERS) : null;
   const homes = rust ? rust.homes()
     : homesFor(seed, MAX_PLAYERS, ws.homeSpacing, ws.homeJitter).map((h) => ({ i: h.i, j: h.j, x: h.i * CELL, z: h.j * CELL }));
   // the distances of the world size: the config holds the medium ones; the others scale with the home spacing, but the

@@ -1,10 +1,10 @@
 // The terrain-generation study (plans/map-generation-plan.md 3.): seed, tuning sliders, 3D view, 2D map,
-// measurements and the determinism hash. The generator itself is src/gen/ (pure, deterministic).
-import { levelHash, CELL, CLIFF_LEVELS } from './gen/terrain.js';
-import { createWorld } from './gen/world.js';
-import { createSharedLevels } from './gen/sharedLevels.js';
-import { initWasm } from './gen/wasm.js';
-import wasmUrl from './wasm/terrain.wasm?url';
+// measurements and the determinism hash. The generator itself is game/src/sim/terrain/v2/ (pure, deterministic).
+import { levelHash, CELL, CLIFF_LEVELS } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';
+import { createSharedLevels } from '../../../game/src/sim/terrain/v2/sharedLevels.js';
+import { initWasm } from '../../../game/src/sim/terrain/v2/wasm.js';
+import wasmUrl from '../../../game/src/sim/terrain/v2/terrain.wasm?url';
 import { SettlementLayer } from './settlementLayer.js';
 import { BeaconLayer } from './beaconLayer.js';
 import { VegLayer } from './vegLayer.js';
@@ -12,13 +12,13 @@ import { IndustryLayer } from './industryLayer.js';
 import { TrafficLayer } from './trafficLayer.js';
 import { SmokeLayer } from './smoke.js';
 import { GfxLayer, RENDER_METRES } from './gfx.js';
-import { CONFIG, STUDY } from './gen/config.js';
-import { biomeOf } from './gen/biome.js';
+import { CONFIG, STUDY } from './config.js';
+import { biomeOf } from '../../../game/src/sim/terrain/v2/biome.js';
 import { TerrainView } from './view3d.js';
 import { MapView } from './map2d.js';
 import { BIOME_COLOR, BIOME_LABEL, HOME_COLORS } from './colors.js';
-import { ROAD_KIND } from './gen/settlements.js';
-import { buildProbe } from './gen/buildProbe.js';
+import { ROAD_KIND } from '../../../game/src/sim/terrain/v2/settlements.js';
+import { buildProbe } from '../../../game/src/sim/terrain/v2/buildProbe.js';
 import { tunnelCandidates, tunnelsOf } from './tunnelStats.js';
 import { TECHS, footprintOf } from '../../../game/src/config/buildings.js';
 import { BALANCE } from '../../../game/src/config/balance.js';
@@ -163,7 +163,7 @@ function syncSliders() {
 function regenerate() {
   const seed = Number($('seed').value) | 0;
   const t0 = performance.now();
-  // the Rust engine (study/terrain-wasm); the JavaScript in src/gen/ is its reference (npm run check compares them)
+  // the Rust engine (study/terrain-wasm); the JavaScript in game/src/sim/terrain/v2/ is its reference (npm run check compares them)
   terrain = createWorld(seed, { ...cfg }, /** @type {any} */ ($('size').value), ENGINE);
   // the level blocks shared by the page and its workers (null without cross-origin isolation: each keeps its own)
   // (?noshare in the address: off, for comparing)
@@ -249,7 +249,7 @@ $('save').addEventListener('click', async () => {
     const study = { seed: Number(val('seed')) | 0, size: val('size'), winter: Number(val('winter')), night: Number(val('night')), viewDist: Number(val('viewDist')),
       fov: Number(val('fov')), particles: val('particles'), shadows: val('shadows'), gameRenderer: /** @type {HTMLInputElement} */ ($('gameRenderer')).checked ? 1 : 0 };
     const res = await fetch('/__save-config', { method: 'POST', body: JSON.stringify({ cfg, study }) });
-    $('saveMsg').textContent = res.ok ? 'Mentve: src/gen/config.js (generátor + a tanulmány nézete) és game/src/config/mapgen.js (generátor).' : `Hiba: ${await res.text()}`;
+    $('saveMsg').textContent = res.ok ? 'Mentve: game/src/config/mapgen.js (generátor) és src/config.js (a tanulmány nézete).' : `Hiba: ${await res.text()}`;
   } catch {
     $('saveMsg').textContent = 'Mentés csak a fejlesztői szerveren (npm run dev) működik.';
   }

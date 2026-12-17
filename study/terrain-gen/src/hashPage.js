@@ -1,8 +1,8 @@
 // The browser side of `npm run check:browsers` (scripts/browserHash.mjs): computes the map fingerprints of the seeds
 // with both engines in this browser and posts them to the script. ?seeds=N&first=1&report=http://127.0.0.1:PORT/
-import wasmUrl from './wasm/terrain.wasm?url';
-import { initWasm } from './gen/wasm.js';
-import { worldHash } from './gen/worldHash.js';
+import wasmUrl from '../../../game/src/sim/terrain/v2/terrain.wasm?url';
+import { initWasm } from '../../../game/src/sim/terrain/v2/wasm.js';
+import { worldHash } from '../../../game/src/sim/terrain/v2/worldHash.js';
 
 const q = new URLSearchParams(location.search);
 const first = Number(q.get('first') ?? 1), n = Number(q.get('seeds') ?? 100), report = q.get('report');

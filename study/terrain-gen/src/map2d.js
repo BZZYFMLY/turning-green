@@ -2,8 +2,8 @@
 // hill shading, contour lines every 100 m, the mountain chains, the homes with their guarantee zones and the 3D
 // view's position. Built of cached tiles, computed a few per frame, so panning and zooming back are instant and the
 // page stays responsive. Presentation only.
-import { CELL } from './gen/terrain.js';
-import { BIOMES } from './gen/biome.js';
+import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { BIOMES } from '../../../game/src/sim/terrain/v2/biome.js';
 import { TILE } from './mapTile.js';
 import { pool } from './workerPool.js';
 
@@ -56,7 +56,7 @@ export class MapView {
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.5 : 1 / 1.5); }, { passive: false });
   }
 
-  /** @param {import('./gen/terrain.js').Terrain} t */
+  /** @param {import('../../../game/src/sim/terrain/v2/terrain.js').Terrain} t */
   setTerrain(t) { this.t = t; this.tiles.clear(); this.queue = []; this.inflight.clear(); this.asked.clear(); this.measured = ''; this.fit(); this.redraw(); }
 
   /** Zoom by a step of the ladder (f > 1: out, f < 1: in), around the middle. */

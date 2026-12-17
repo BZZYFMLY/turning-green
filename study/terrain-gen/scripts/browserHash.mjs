@@ -1,6 +1,6 @@
 // `npm run check:browsers [-- --seeds 100 --first 1]` (plans/map-generation-plan.md 3.2): the map of every seed must be
 // the same, bit for bit, in Node and in every browser engine, with both generator engines (JS and Rust/WASM): two Node
-// runs cannot show it, one engine always gives itself the same. The fingerprint: src/gen/worldHash.js (levels, water,
+// runs cannot show it, one engine always gives itself the same. The fingerprint: game/src/sim/terrain/v2/worldHash.js (levels, water,
 // homes, lakes, rivers).
 // Runs the study's dev server (Vite), opens hash.html headless in Chrome, Edge and Firefox (those installed; paths:
 // CHROME_PATH, EDGE_PATH, FIREFOX_PATH), takes their results on a small local endpoint and compares them with Node's.
@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { initWasmSync } from '../src/gen/wasm.js';
-import { worldHash } from '../src/gen/worldHash.js';
+import { initWasmSync } from '../../../game/src/sim/terrain/v2/wasm.js';
+import { worldHash } from '../../../game/src/sim/terrain/v2/worldHash.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const SEEDS = Number(arg('seeds', 100)), FIRST = Number(arg('first', 1));
@@ -30,7 +30,7 @@ const BROWSERS = [
 ];
 
 // ---- Node: the reference of this run ----
-initWasmSync(readFileSync(join(ROOT, 'src/wasm/terrain.wasm')));
+initWasmSync(readFileSync(join(ROOT, '../../game/src/sim/terrain/v2/terrain.wasm')));
 const t0 = Date.now();
 const node = new Map();
 for (let s = FIRST; s < FIRST + SEEDS; s++) for (const e of ['js', 'wasm']) node.set(`${s}:${e}`, worldHash(s, e));

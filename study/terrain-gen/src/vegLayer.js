@@ -1,4 +1,4 @@
-// Vegetation in the 3D view (plans/map-generation-plan.md 4.4): the single elements of src/gen/vegetation.js, scattered
+// Vegetation in the 3D view (plans/map-generation-plan.md 4.4): the single elements of game/src/sim/terrain/v2/vegetation.js, scattered
 // per chunk and drawn with one InstancedMesh per variant and LOD step (the veg-* GLBs from assets/models/, 6.4):
 //   near    0–near m:        LOD0, with ground cover and small stones
 //   middle  near–far m:      LOD1, only the trees, the bushes (to bushFar) and the big rocks
@@ -7,13 +7,13 @@
 // nothing pops. The distances and the density come from the quality level (Settings: low for a Chromebook). In winter
 // the broadleaf trees are leafless and the ground cover is gone. The chunks are generated a few per frame, nearest
 // first, and their instance matrices are kept, so moving the camera only copies arrays.
-// Presentation only (three.js): what grows where is decided in src/gen/vegetation.js, from the seed.
+// Presentation only (three.js): what grows where is decided in game/src/sim/terrain/v2/vegetation.js, from the seed.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { CELL } from './gen/terrain.js';
-import { createVegetation, VEG_VARIANTS, CHUNK, bloomAt, BLOOM } from './gen/vegetation.js';
-import { CROPS, inside as inField, local as fieldLocal, bounds as fieldBounds } from './gen/fields.js';
+import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { createVegetation, VEG_VARIANTS, CHUNK, bloomAt, BLOOM } from '../../../game/src/sim/terrain/v2/vegetation.js';
+import { CROPS, inside as inField, local as fieldLocal, bounds as fieldBounds } from '../../../game/src/sim/terrain/v2/fields.js';
 
 const URLS = import.meta.glob(['../../../assets/models/veg-*/*.glb', '../../../assets/models/{reeds,shore-rocks,rock-outcrop-a,rock-outcrop-b,boulder-cluster,jetty,lighthouse}/*.glb'],
   { query: '?url', import: 'default', eager: true });
@@ -31,7 +31,7 @@ const CHUNK_M = CHUNK * CELL;
 const CARPET_FROM = BLOOM - 0.06;   // the flower carpet thins out from here to the meadow's core (BLOOM + 0.06)
 const CARPET_LIFT = 0.12;           // metres above the levels (and pushed forward in depth)
 
-// ---- the farm fields (gen/fields.js): a mesh draped over the field's cells, cut to its rectangle in the shader, the
+// ---- the farm fields (game/src/sim/terrain/v2/fields.js): a mesh draped over the field's cells, cut to its rectangle in the shader, the
 // crop drawn as rows along the road (antialiased: a mean colour where the rows are finer than a pixel), a headland
 // around it, a little colour noise; snowed over in winter ----
 const FIELD_LIFT = 0.08;
@@ -386,7 +386,7 @@ export class VegLayer {
     this.loaded = true;
   }
 
-  /** @param {import('./gen/world.js').World} world */
+  /** @param {import('../../../game/src/sim/terrain/v2/world.js').World} world */
   setWorld(world) {
     this.world = world;
     // a building put up or demolished: its chunks are scattered again (nothing in it; after a demolition the plants

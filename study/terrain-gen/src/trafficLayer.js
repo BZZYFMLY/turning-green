@@ -3,7 +3,7 @@
 // - Cars and buses (game/src/world/TrafficLayer.js): around the camera target on the roads between the settlements,
 //   in through the streets of every settlement on the way to its centre, out on another road; right-hand lane,
 //   rounded corners, following, giving way to the right. They never take an industrial road.
-// - Trucks, tankers and semi-trucks: at the road ports of the industrial buildings (gen/industry.js), from building
+// - Trucks, tankers and semi-trucks: at the road ports of the industrial buildings (game/src/sim/terrain/v2/industry.js), from building
 //   to building over the industrial and the settlement roads; the truck and the semi-truck sometimes to a settlement.
 // - Aeroplanes: straight crossings, 45 m above the ground (and over the settlements), as the game's AirTrafficLayer.
 // - Ships: the passenger ship and the container ship on the open sea only; the smaller boats on the sea, up and
@@ -12,8 +12,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import footprints from '../../../game/src/config/footprints.js';
-import { CELL } from './gen/terrain.js';
-import { DX, DZ, dirOf, turn, ROAD_KIND } from './gen/settlements.js';
+import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { DX, DZ, dirOf, turn, ROAD_KIND } from '../../../game/src/sim/terrain/v2/settlements.js';
 import { outletsOf } from './smoke.js';
 
 const URLS = import.meta.glob('../../../assets/models/{car-*,bus-*,truck,tanker-truck,semi-truck,plane-*,boat-small,sailboat,sailboat-small,fishing-barge,river-boat,passenger-ship,cargo-ship}/*.glb',

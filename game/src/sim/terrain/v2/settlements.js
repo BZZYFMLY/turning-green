@@ -13,7 +13,7 @@
 // - a road whose search fails is left out (counted in `failed`), but every settlement gets on the network: if none of
 //   its links found a road, a rescue link goes to the nearest settlement (`rescue`); bridges come with the rivers.
 // Deterministic like the rest of src/gen/ (only the allowed operations).
-import footprints from '../../../../game/src/config/footprints.js';
+import footprints from '../../../config/footprints.js';
 import { rng } from './noise.js';
 import { CELL } from './terrain.js';
 import { wasmGridRoute, wasmWorldInit, wasmRegion, wasmLink, wasmRescue, wasmAccept, wasmDrain, wasmEnsure, wasmRoadAdd, wasmRoadCount, wasmRoadCorners, wasmRoadsIn } from './wasm.js';
@@ -150,12 +150,15 @@ const hash = (seed, x, z, salt) => (Math.imul(seed ^ salt, 73856093) ^ Math.imul
 export class SettlementMap {
   /**
    * @param {number} seed
-   * @param {{ levelAt: (i: number, j: number) => number }} ground the terrain before the pads
+   * @param {any} ground the terrain before the pads (terrain.js: levelAt, lakesIn, isWater, rivers, engine, ...)
    * @param {{ i: number, j: number }[]} homes
    * @param {(i: number, j: number) => number} [worldLevel] the terrain with the pads (for the roads)
+   * @param {any} [worldLevels] the boxes of world levels at once (world.js levelsIn)
    */
   constructor(seed, ground, homes, worldLevel, worldLevels) {
     this.seed = seed;
+    /** @type {any} the shared-queue state of ensureQueued */
+    this.queued = null;
     this.ground = ground;
     this.homes = homes;
     this.worldLevel = worldLevel ?? ((i, j) => ground.levelAt(i, j));
@@ -346,7 +349,7 @@ export class SettlementMap {
       this.waiting = r.waiting;
       return r.done;
     }
-    const t0 = performance.now();
+    const t0 = performance.now();   // det-ok: only the routing budget (stops early, the next call goes on)
     // only the part inside the playing area
     const A = this.area;
     const ci0 = Math.max(i, A.i0), cj0 = Math.max(j, A.j0), ci1 = Math.min(i + w, A.i1), cj1 = Math.min(j + d, A.j1);
@@ -370,7 +373,7 @@ export class SettlementMap {
       if (this.region(rx, rz)) {
         for (const axis of [0, 1]) {
           if (this.links.has(`${rx},${rz},${axis}`)) continue;
-          if (performance.now() - t0 > budgetMs) return false;
+          if (performance.now() - t0 > budgetMs) return false;   // det-ok: budget
           this.link(rx, rz, axis);
         }
       }
@@ -379,7 +382,7 @@ export class SettlementMap {
     for (const [rx, rz] of mineOnly) {
       const s = this.region(rx, rz);
       if (s && rx > rx0 && rz > rz0 && !this.links.has(`${rx},${rz},r`)) {
-        if (performance.now() - t0 > budgetMs) return false;
+        if (performance.now() - t0 > budgetMs) return false;   // det-ok: budget
         this.rescue(s);
       }
       this.progress.done++;
@@ -411,7 +414,7 @@ export class SettlementMap {
         if (this.region(rx, rz)) {
           for (const axis of [0, 1]) {
             if (this.links.has(`${rx},${rz},${axis}`)) continue;
-            if (performance.now() - t0 > budgetMs) return false;
+            if (performance.now() - t0 > budgetMs) return false;   // det-ok: budget
             this.link(rx, rz, axis);
           }
         }
@@ -421,7 +424,7 @@ export class SettlementMap {
           // the links it reads, as far as other workers decide them: not here yet (on the way from the page)
           const need = [[rx, rz, 0], [rx, rz, 1], [rx - 1, rz, 0], [rx, rz - 1, 1], [rx - 2, rz, 0], [rx, rz - 2, 1]];
           if (need.some(([x, z, a]) => x >= rx0 && z >= rz0 && x <= rx1 && z <= rz1 && !this.links.has(`${x},${z},${a}`) && this.region(x, z))) { this.waiting = true; return false; }
-          if (performance.now() - t0 > budgetMs) return false;
+          if (performance.now() - t0 > budgetMs) return false;   // det-ok: budget
           this.rescue(s);
         }
       }

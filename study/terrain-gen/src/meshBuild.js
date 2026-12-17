@@ -1,12 +1,12 @@
 // The arrays of one terrain node of the 3D view (view3d.js): (QUADS + 1)² corner vertices plus the skirts, their
 // normals and colours. Pure (no three.js), so the mesh workers (meshWorker.js) build them off the main thread; the
-// page only turns them into geometry. Presentation only: it reads src/gen/.
-import { CELL, CLIFF_LEVELS } from './gen/terrain.js';
-import { biomeOf } from './gen/biome.js';
-import { forestClass, FLOOR_TINT, FLOOR_COLOR } from './gen/vegetation.js';
-import { hash3, unit } from './gen/noise.js';
+// page only turns them into geometry. Presentation only: it reads game/src/sim/terrain/v2/.
+import { CELL, CLIFF_LEVELS } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { biomeOf } from '../../../game/src/sim/terrain/v2/biome.js';
+import { forestClass, FLOOR_TINT, FLOOR_COLOR } from '../../../game/src/sim/terrain/v2/vegetation.js';
+import { hash3, unit } from '../../../game/src/sim/terrain/v2/noise.js';
 import { BIOME_COLOR } from './colors.js';
-import { wasmNodeArrays } from './gen/wasm.js';
+import { wasmNodeArrays } from '../../../game/src/sim/terrain/v2/wasm.js';
 
 export const QUADS = 32;   // quads per node side
 
@@ -74,7 +74,7 @@ export function gradeAt(sm, x, z, y, wet = false) {
 
 /**
  * The vertex arrays of the node of `cells` cells at the corner (i0, j0).
- * @param {import('./gen/world.js').World} t
+ * @param {import('../../../game/src/sim/terrain/v2/world.js').World} t
  * @returns {{ pos: Float32Array, nor: Float32Array, col: Float32Array, rock: Float32Array }}
  */
 /** metres: the soft edge of a building's levelled ground (flattenPads) */

@@ -6,14 +6,14 @@
 // roads (fine and coarse; routing not timed), map tiles, the vegetation scatter of 64 chunks. Each stage on a fresh world, best of rounds.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createTerrain } from '../src/gen/terrain.js';
-import { createWorld } from '../src/gen/world.js';
-import { initWasmSync, wasmRoadAdd, wasmNodeArrays } from '../src/gen/wasm.js';
+import { createTerrain } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';
+import { initWasmSync, wasmRoadAdd, wasmNodeArrays } from '../../../game/src/sim/terrain/v2/wasm.js';
 import { computeTileArrays } from '../src/mapTile.js';
-import { createVegetation, CHUNK } from '../src/gen/vegetation.js';
-import { CONFIG } from '../src/gen/config.js';
+import { createVegetation, CHUNK } from '../../../game/src/sim/terrain/v2/vegetation.js';
+import { CONFIG } from '../src/config.js';
 
-const file = process.argv[2] && !/^\d+$/.test(process.argv[2]) ? process.argv[2] : fileURLToPath(new URL('../src/wasm/terrain.wasm', import.meta.url));
+const file = process.argv[2] && !/^\d+$/.test(process.argv[2]) ? process.argv[2] : fileURLToPath(new URL('../../../game/src/sim/terrain/v2/terrain.wasm', import.meta.url));
 const rounds = Number(process.argv.find((a, k) => k >= 2 && /^\d+$/.test(a))) || 3;
 initWasmSync(readFileSync(file));
 

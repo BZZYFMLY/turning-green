@@ -5,6 +5,8 @@
 //  2. A bot plays a few game hours (alone, and as four players on one map) and records its commands as a log; a
 //     second simulation replays only the log. Every game day's state hash must match.
 //  3. Restoring a checkpoint (the state as canonical JSON text) and continuing the log must give the same hashes as running on.
+//  4. The terrain generator (src/sim/terrain/v2/): the Rust / WASM engine and the JavaScript fallback give the same
+//     map on fixed seeds (the full comparison, settlements and roads too: study/terrain-gen `npm run check`).
 // The final hashes are printed: the browser study (study/multiplayer-ledger/) must print the single-player one.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -12,6 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { newGameState } from '../src/sim/simulation.js';
 import { runLog, restore, stateHash, canonicalJson, hash53, TICKS_PER_DAY } from '../src/sim/replay.js';
 import { playBot } from './detBot.js';
+import { initWasmSync } from '../src/sim/terrain/v2/wasm.js';
+import { worldHash } from '../src/sim/terrain/v2/worldHash.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 let failed = 0;
@@ -27,7 +31,7 @@ const FORBIDDEN = [
   [/\b(Date\.now|performance\.now|new Date)\b/, 'clock'],
 ];
 const lint = [];
-for (const dir of ['sim', 'config']) {
+for (const dir of ['sim', 'sim/terrain/v2', 'config']) {
   for (const file of readdirSync(join(root, dir)).filter((f) => f.endsWith('.js'))) {
     if (dir === 'sim' && file === 'detmath.js') continue;
     const lines = readFileSync(join(root, dir, file), 'utf8').split(/\r?\n/);   // CRLF too (Windows checkout)
@@ -97,6 +101,19 @@ ${label}`);
 verify('single player', 4242, 3, 1);
 // Four companies on one map: their commands interleave in one log, they share the market and the weather.
 verify('four players', 4242, 1, 4);
+
+// ---------- 5. the terrain generator: the Rust / WASM engine and the JavaScript reference give the same map ----------
+// (plans/terrain-integration-plan.md 3.1, 3.7: a player on the JavaScript fallback must not drift from the others)
+console.log('\nterrain generator (sim/terrain/v2)');
+initWasmSync(readFileSync(join(root, 'sim/terrain/v2/terrain.wasm')));
+for (const size of ['tiny', 'medium']) {
+  for (const seed of [1, 2, 4242]) {
+    const js = worldHash(seed, 'js', size), wasm = worldHash(seed, 'wasm', size);
+    check(`seed ${seed} ${size}: JS = WASM`, js.all === wasm.all,
+      js.all === wasm.all ? `map hash ${js.all}, ${js.nRivers} rivers`
+        : Object.keys(js).filter((k) => js[k] !== wasm[k] && k !== 'engine').join(', ') + ' differ');
+  }
+}
 
 if (failed) { console.log(`\n${failed} check(s) failed`); process.exit(1); }
 console.log('\nall determinism checks passed');

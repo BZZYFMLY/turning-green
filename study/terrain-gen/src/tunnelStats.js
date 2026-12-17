@@ -4,8 +4,8 @@
 // ends, no diagonals), its climb (every level up and down), and its pass (its highest point above the higher end).
 // The roads ranked by what the A* paid for going round and over: the extra cells plus the slope cost of the climb
 // (ROAD_COSTS: one level per sloping cell). Reads the links only; it changes nothing.
-import { CELL } from './gen/terrain.js';
-import { ROAD_COSTS, ROAD_KIND } from './gen/settlements.js';
+import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { ROAD_COSTS, ROAD_KIND } from '../../../game/src/sim/terrain/v2/settlements.js';
 
 /**
  * The tunnels the road search dug (cfg.tunnels): every run of tunnel cells, longest first.

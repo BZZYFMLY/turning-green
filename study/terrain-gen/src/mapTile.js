@@ -1,15 +1,15 @@
 // One tile of the 2D map (map2d.js): the heights (with a 1 pixel border for the shading), its coloured pixels and, per
 // pixel, the class and the landscape type for the measurements. Pure (no DOM), so the view workers (meshWorker.js)
-// compute the tiles off the main thread. Presentation only: it reads src/gen/.
-import { CELL } from './gen/terrain.js';
-import { biomeOf, BIOMES } from './gen/biome.js';
+// compute the tiles off the main thread. Presentation only: it reads game/src/sim/terrain/v2/.
+import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
+import { biomeOf, BIOMES } from '../../../game/src/sim/terrain/v2/biome.js';
 import { BIOME_COLOR } from './colors.js';
-import { wasmTile } from './gen/wasm.js';
+import { wasmTile } from '../../../game/src/sim/terrain/v2/wasm.js';
 
 export const TILE = 128;   // pixels per tile side
 
 /**
- * @param {import('./gen/world.js').World} t @param {number} mpp metres per pixel @param {number} tx @param {number} tz
+ * @param {import('../../../game/src/sim/terrain/v2/world.js').World} t @param {number} mpp metres per pixel @param {number} tx @param {number} tz
  * @returns {{ rgba: Uint8ClampedArray, heights: Float32Array, kind: Uint8Array, biomeIx: Uint8Array }}
  */
 export function computeTileArrays(t, mpp, tx, tz) {

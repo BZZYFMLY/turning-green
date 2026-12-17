@@ -5,7 +5,7 @@ the new map generation. Nothing in the game changes until the project owner acce
 
 ```
 npm install
-npm run dev      # the study page; the SAVE button writes src/gen/config.js (dev server only)
+npm run dev      # the study page; the SAVE button writes game/src/config/mapgen.js and src/config.js (dev server only)
 npm run check    # self-check on 100 seeds (or: npm run check -- 20)
 npm run check:browsers   # the map of seeds 1–100 bit for bit the same in Node, Chrome, Edge and Firefox, JS = Rust
 npm run build
@@ -13,9 +13,11 @@ npm run build
 
 ## Layout
 
-- `src/gen/`: the generator. Pure, deterministic functions with the game's rules (`game/src/sim/detmath.js`): only
-  `+ − × /`, `Math.floor`, `Math.abs`, `Math.sqrt`, `Math.imul` and integer bit operations. After acceptance it moves to
-  `game/src/sim/` unchanged.
+- [`game/src/sim/terrain/v2/`](../../game/src/sim/terrain/v2/): the generator, **in the game since 2026-12-17**
+  (plans/terrain-integration-plan.md step 1; the study imports it from there, there is one copy). Pure, deterministic
+  functions with the game's rules (`game/src/sim/detmath.js`): only `+ − × /`, `Math.floor`, `Math.abs`, `Math.sqrt`,
+  `Math.imul` and integer bit operations (the game's `npm run determinism` lints it and compares JS and WASM on fixed
+  seeds). `terrain.wasm` (the Rust engine, built from `../terrain-wasm`) is in the same folder.
   - `noise.js`: integer hash, seeded PRNG (the same mulberry32 as `sim/decor.js`), value noise, fbm, ridged noise.
   - `terrain.js`: `createTerrain(seed, cfg)` → `levelAt(i, j)` (whole-number corner level, 1 level = 1 m, the sea is
     level 0), `heightAt(x, z)` (bilinear between the corner levels, plan 4.1), `rawAt`, `moistureAt`, the homes, the
@@ -24,9 +26,10 @@ npm run build
   - `biome.js`: the landscape types (plan 4.2).
   - `vegetation.js`: the vegetation class per cell (`vegAt`: none, scrub, sparse, forest, denseForest) and the element
     scatter per 32 × 32-cell chunk (plan 4.4).
-  - `config.js`: the tuning (`CONFIG`, copied to the game) and the study's own start settings (`STUDY`: seed, size,
-    winter, view distance, field of view, particles, shadows, game renderer); both rewritten by the SAVE button, so every
-    setting of the panel goes into the file.
+  - `config.js`: re-exports the tuning, the game's `game/src/config/mapgen.js` (`MAPGEN` as `CONFIG`).
+- `src/config.js`: the study's own start settings (`STUDY`: seed, size, winter, view distance, field of view,
+  particles, shadows, game renderer) and the tuning re-exported. The SAVE button writes `STUDY` here and the tuning
+  into `game/src/config/mapgen.js`, so every setting of the panel goes into a file.
 - `src/view3d.js`: the 3D view, a quadtree of terrain nodes (32 × 32 quads each; near the camera one vertex per cell
   corner, so the surface is exactly the simulation's levels), skirts against cracks, snow in the shader.
 - `src/map2d.js`: the 2D map (landscape colours, hill shading, contours every 100 m, chains, homes, the 3D view).
@@ -40,7 +43,7 @@ npm run build
 - Plains and hill country, mountain groups (ridged noise) and long **mountain chains** (30 km regions, 20–50 km long
   ridge lines with passes and side ridges, plan 4.5); about 18% of the land is above 150 m, peaks up to 800 m.
 - Rare **terraced** areas (plateaus and scarps).
-- **Build test** (plan 4.3, `src/gen/buildProbe.js`): pick a building (and a quarter turn, and the game day for the
+- **Build test** (plan 4.3, `game/src/sim/terrain/v2/buildProbe.js`): pick a building (and a quarter turn, and the game day for the
   carbon fee) in the panel, then click the terrain: its footprint goes on the clicked cell, with the base level (the
   mean of the corner levels, rounded), the earthwork (Σ |corner − base|), its price (4 $ a unit), its CO₂ points
   (0.05 a unit) and the carbon fee of that day (the game's `BALANCE`), or why it cannot be built (water, cliff, a
@@ -66,13 +69,13 @@ npm run build
   from the shallow sea as a mountainous island).
 - The **guarantee zone** around the 8 actual homes (600 m; its edge irregular, ±200 m by a 500 m noise, so it is no circle and is sure only to 400 m): land, gentle, no cliff; mountains stay 2 km away.
 - Landscape colours, rock on steep slopes, the snow line in the shader with a winter slider (seasonal snow line).
-- Tuning sliders, SAVE (writes `src/gen/config.js` and the game's `game/src/config/mapgen.js` together; `npm run check` fails if they differ), measurements over the map area (sea, land, mountains, landscape types, highest point, the
+- Tuning sliders, SAVE (writes the game's `game/src/config/mapgen.js`, the generator's only tuning, and the study's `src/config.js`), measurements over the map area (sea, land, mountains, landscape types, highest point, the
   nearest mountain from every home, FPS, node building time).
-- **Settlements and roads** (`src/gen/settlements.js`, taken over from the game's `game/src/sim/settlements.js`):
+- **Settlements and roads** (`game/src/sim/terrain/v2/settlements.js`, taken over from the game's `game/src/sim/settlements.js`):
   the same 1 km regions, spawn chance, settlement weights, gaps, ports, street centrelines, links and road tiles.
   Changes for the terrain:
   - every settlement looks for the best of 14 sites in its region (dry, not too steep, coast is a plus), and the ground
-    under it is levelled to one pad level with a 50 m soft edge (`src/gen/world.js`, plan 4.3);
+    under it is levelled to one pad level with a 50 m soft edge (`game/src/sim/terrain/v2/world.js`, plan 4.3);
   - the road search (A* over cell, direction and straight run, as in the game) also carries the road's own level: it
     climbs at most one level per cell (20%) and lies at most 4 m below or above the ground, the difference being cut or
     embankment (its earthwork costs in the A*, so serpentines come by themselves). No road on water, through a
@@ -114,7 +117,7 @@ npm run build
   - The route workers take the regions from a shared queue (a SharedArrayBuffer, `Atomics.add`): whichever worker is
     free takes the next one, so the one that got the long mountain searches does not hold back the rest; the rescue
     links start when every region's links are done and passed on. The order is fixed when the routing starts (it does
-    not follow the camera then). The level blocks are shared too (`src/gen/sharedLevels.js`: a block one thread
+    not follow the camera then). The level blocks are shared too (`game/src/sim/terrain/v2/sharedLevels.js`: a block one thread
     computed, the others read; a worker waits for a block another one is computing). Both need cross-origin isolation:
     `vite.config.js` sends the COOP / COEP headers; without it every worker takes every n-th region and keeps its own
     blocks. `?noshare` in the address turns the shared blocks off, for comparing.
@@ -123,7 +126,7 @@ npm run build
   - `npm run check` checks the first 20 seeds: settlements on a dry, level pad; every road cell on land, at most one
     level per cell, never inside a settlement.
 - The shore no longer flickers: the ground under the sea is drawn 2.5 m lower (presentation only).
-- Rivers (plan 4.2, method A only for now: `src/gen/rivers.js`, the same in `terrain-wasm/src/rivers.rs`): a priority
+- Rivers (plan 4.2, method A only for now: `game/src/sim/terrain/v2/rivers.js`, the same in `terrain-wasm/src/rivers.rs`): a priority
   flood over a 100 m grid around the playing area; sources in the mountains (sliders "Folyóforrások esélye",
   `riverSourceMin`), every river runs downhill to the sea, its surface never rises. The water is 7.5 m wide at the
   source and widens downstream (6 m per km of river above, 3 m per tributary, at most 160 m), with a 2.5 m bank; the

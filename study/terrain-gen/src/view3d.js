@@ -1,20 +1,20 @@
 // The 3D view of the study (plans/map-generation-plan.md 3.2, 7.): the endless terrain as a quadtree of mesh nodes.
 // Near the camera the nodes are small (32 cells, one vertex per cell corner: exactly the simulation's levels),
 // farther away they are larger with the same vertex count, so the vertex budget stays flat however far one looks.
-// Vertical skirts hide the cracks between nodes of different sizes. Presentation only: it reads src/gen/.
+// Vertical skirts hide the cracks between nodes of different sizes. Presentation only: it reads game/src/sim/terrain/v2/.
 import * as THREE from 'three';
 import { centred, placeCopy } from './modelFit.js';
 import { CameraRig } from './cameraRig.js';
 import footprints from '../../../game/src/config/footprints.js';
-import { CELL, lakeReach } from './gen/terrain.js';
+import { CELL, lakeReach } from '../../../game/src/sim/terrain/v2/terrain.js';
 import { HOME_COLORS } from './colors.js';
-import { STUDY } from './gen/config.js';
+import { STUDY } from './config.js';
 import { QUADS, nodeIndex } from './meshBuild.js';
 import { pool } from './workerPool.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { buildProbe } from './gen/buildProbe.js';
-import { START_BUILDINGS } from './gen/settlements.js';
+import { buildProbe } from '../../../game/src/sim/terrain/v2/buildProbe.js';
+import { START_BUILDINGS } from '../../../game/src/sim/terrain/v2/settlements.js';
 
 // the start buildings of every home (the game's start: a pumpjack and a warehouse), from assets/models/
 // the river spring (assets/models/river-spring): a rock mound with a cave mouth at the first point of every river
@@ -167,7 +167,7 @@ export class TerrainView {
     requestAnimationFrame(this.loop);
   }
 
-  /** @param {import('./gen/world.js').World} t */
+  /** @param {import('../../../game/src/sim/terrain/v2/world.js').World} t */
   setTerrain(t) {
     this.t = t;
     for (const n of this.nodes.values()) { n.mesh.geometry.dispose(); n.mesh.removeFromParent(); }
@@ -385,7 +385,7 @@ export class TerrainView {
     return p;
   }
 
-  /** The build test's ghost: the footprint as a slab at the base level, and a frame. @param {import('./gen/buildProbe.js').Probe} p */
+  /** The build test's ghost: the footprint as a slab at the base level, and a frame. @param {import('../../../game/src/sim/terrain/v2/buildProbe.js').Probe} p */
   showProbe(p) {
     for (const c of [...this.ghost.children]) { /** @type {any} */ (c).geometry.dispose(); c.removeFromParent(); }
     const ok = p.reasons.length === 0, color = ok ? 0x3ad16b : 0xe04848;

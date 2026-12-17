@@ -1,13 +1,13 @@
-// Times the industry (gen/industry.js, terrain-wasm/src/industry.rs) on the Rust engine: placing one of each
+// Times the industry (game/src/sim/terrain/v2/industry.js, terrain-wasm/src/industry.rs) on the Rust engine: placing one of each
 // industrial building around every home, their roads, the links to the settlement roads; JavaScript against Rust,
 // and whether both give the same: npm run bench:industry [seed]
 import { readFileSync } from 'node:fs';
-import { createWorld } from '../src/gen/world.js';
-import { initWasmSync } from '../src/gen/wasm.js';
-import { CONFIG } from '../src/gen/config.js';
-import { createIndustry, createIndustryJs } from '../src/gen/industry.js';
-import { START_BUILDINGS } from '../src/gen/settlements.js';
-initWasmSync(readFileSync(new URL('../src/wasm/terrain.wasm', import.meta.url)));
+import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';
+import { initWasmSync } from '../../../game/src/sim/terrain/v2/wasm.js';
+import { CONFIG } from '../src/config.js';
+import { createIndustry, createIndustryJs } from '../../../game/src/sim/terrain/v2/industry.js';
+import { START_BUILDINGS } from '../../../game/src/sim/terrain/v2/settlements.js';
+initWasmSync(readFileSync(new URL('../../../game/src/sim/terrain/v2/terrain.wasm', import.meta.url)));
 const seed = Number(process.argv[2]) || 1;
 const run = (make) => {
   const w = createWorld(seed, CONFIG, 'medium', 'wasm');

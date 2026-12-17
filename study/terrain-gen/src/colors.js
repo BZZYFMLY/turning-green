@@ -1,4 +1,4 @@
-// Landscape-type colours shared by the 3D view and the 2D map (presentation only, not part of src/gen/).
+// Landscape-type colours shared by the 3D view and the 2D map (presentation only, not part of game/src/sim/terrain/v2/).
 // The meadow is the game's ground colour (#7fa35a, spec/buildings-and-tree.md#pálya, Terepszín).
 export const BIOME_COLOR = {
   sea: [0x3d, 0x6b, 0x8a],

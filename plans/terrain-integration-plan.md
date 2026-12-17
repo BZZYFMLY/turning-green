@@ -121,7 +121,7 @@ A szerveroldali kód nem változik: a Cloudflare-szerver ugyanazt a `database.ru
 | Lépés | Tartalom | Igény |
 |---|---|---|
 | 0 | köd és minitérkép a mai pályán (11–12.), a terep nélkül is hasznosak | M |
-| 1 | a WASM-motor, az illesztője és a JS-tartalék a játékba (`sim/terrain/v2/`), a tanulmány innen importál; `determinism`, `check`, `check:browsers` zöld | M |
+| 1 | a WASM-motor, az illesztője és a JS-tartalék a játékba (`sim/terrain/v2/`), a tanulmány innen importál; `determinism`, `check`, `check:browsers` zöld. **Kész (2026-12-17):** a generátor és a `terrain.wasm` a `game/src/sim/terrain/v2/` alatt (egy példány), a hangolás egyetlen forrása a `game/src/config/mapgen.js`; a `determinism` a mappát is ellenőrzi, és rögzített seedeken (1, 2, 4242; `tiny`, `medium`) összeveti a JS-t és a WASM-ot | M |
 | 2 | `Terrain` réteg, előkészítés workerekben, gyorsítótár, betöltőképernyő (3.2, 4.) | M |
 | 3 | szimuláció: települések, utak, növényzet-osztályok, építés lejtőn, `mapVersion`, mentések (3.3–3.6) | L |
 | 4 | megjelenítés: terep, víz, utak, hidak, növényzet, kamera, kijelölés (6.) | L |
