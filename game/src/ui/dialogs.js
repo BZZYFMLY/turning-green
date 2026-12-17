@@ -59,9 +59,12 @@ export function saveDialog(scene, getState, { onSaved = () => {}, onClose = () =
   let field = null, offCloud = null, closed = false;
   const defaultName = () => S.cloud.defaultName(getInfo ? getInfo().day : 0);
   const rebuild = () => scene.time.delayedCall(0, () => { if (!closed) build(); });
-  const dispose = () => { closed = true; offCloud?.(); offCloud = null; field?.remove(); field = null; };
+  // A resize (the CrazyGames frame settling, a window change) rebuilds the dialog, so the DOM field follows its row.
+  const onResize = () => rebuild();
+  const dispose = () => { closed = true; offCloud?.(); offCloud = null; field?.remove(); field = null; scene.scale.off('resize', onResize); };
   const close = () => { dispose(); scene.time.delayedCall(0, () => ui.clear()); };
   scene.events.once('shutdown', dispose);
+  scene.scale.on('resize', onResize);
   const say = (text, isBad = false) => { message = text; bad = isBad; rebuild(); };
   const write = (slot) => {
     if (saveSlot(slot, getState())) { say(S.dialogs.saved(slot)); onSaved(slot); } else say(S.dialogs.refused, true);
@@ -115,6 +118,7 @@ export function saveDialog(scene, getState, { onSaved = () => {}, onClose = () =
       y += 22;
       const fw = m.w - 48 - 190;
       if (!field) field = textField(m.x + 24, y, fw, 44, { value: defaultName(), size: T.f.l, maxLength: SAVE_NAME_MAX, onInput: () => field?.setInvalid(false), onEnter: () => writeCloud(null) });
+      else field.place(m.x + 24, y, fw, 44);
       const full = (cloud.saves?.length ?? 0) >= MAX_CLOUD_SAVES;
       ui.button(m.x + m.w - 24 - 176, y, 176, 44, S.cloud.newSave, () => writeCloud(null), { style: 'filled', size: T.f.ml, enabled: !busy && !!cloud.net && !full });
       y += 64;

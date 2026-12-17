@@ -47,7 +47,7 @@ export function buildRankingPage(ui, R, ctx) {
   const order = rows.map((r) => r.id).join('|');
   const cells = rows.map((r, k) => {
     const y = top + k * (rowH + 6);
-    const mine = r.id === sim.viewer;
+    const mine = r.id === sim.viewer && !session.spectator;   // a spectator has no company of its own
     ui.rect(R.x - 8, y, R.w + 8, rowH, mine ? T.panel3 : T.panel2, 1, { radius: 8, stroke: mine ? 2 : 0, strokeColor: T.accent });
     const mid = y + rowH / 2;
     const t = (key, opt = {}) => {

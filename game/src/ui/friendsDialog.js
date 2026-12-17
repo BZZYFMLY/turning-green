@@ -27,7 +27,7 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
   let field = null;
   const rebuild = () => scene.time.delayedCall(0, () => { if (!closed) build(); });
   const offFriends = followFriends((v) => { view = v; rebuild(); });
-  const dispose = () => { if (closed) return; closed = true; offFriends(); field?.remove(); field = null; scene.input.off('wheel', onWheel); };
+  const dispose = () => { if (closed) return; closed = true; offFriends(); field?.remove(); field = null; scene.input.off('wheel', onWheel); scene.scale.off('resize', onResize); };
   const close = () => { dispose(); scene.time.delayedCall(0, () => ui.clear()); onClose(); };
   scene.events.once('shutdown', dispose);
   let listRect = null;
@@ -38,6 +38,9 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
     rebuild();
   };
   scene.input.on('wheel', onWheel);
+  // A resize (the CrazyGames frame settling, a window change) rebuilds the dialog, so the DOM field follows its row.
+  const onResize = () => rebuild();
+  scene.scale.on('resize', onResize);
 
   /** A friend's name: name#tag, or the CrazyGames username of a CrazyGames friend not yet in the game. */
   const handle = (p, cg = null) => (p ? starHandle(`${p.name}#${p.tag}`) : cg ? starHandle(cg) : F.unknown);
@@ -85,7 +88,7 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
       if (!field) {
         field = textField(m.x + 24, y, fw, 44, { size: T.f.l, maxLength: 21, onInput: () => field?.setInvalid(false), onEnter: send });
         field.el.placeholder = F.placeholder;
-      }
+      } else field.place(m.x + 24, y, fw, 44);
       field.setInvalid(bad && !!message);
       ui.button(m.x + m.w - 24 - 148, y, 148, 44, F.send, send, { style: 'filled', size: T.f.ml, enabled: !busy && !!view.net });
       y += 52;

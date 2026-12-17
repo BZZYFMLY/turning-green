@@ -101,7 +101,7 @@ export class MatchEndScene extends Phaser.Scene {
     M.columns.forEach((label, k) => ui.text(cols[k], y, label, { size: T.f.s, bold: true, color: T.c.accent }));
     y += 26;
     rows.forEach((r, k) => {
-      const me = r.id === sim.viewer;
+      const me = r.id === sim.viewer && !this.session.spectator;   // a spectator has no company of its own
       ui.rect(x0 - 10, y - 6, inner + 20, rowH - 4, me ? T.panel2 : T.panel, me ? 1 : 0.55, { radius: 6 });
       const days = Math.floor(r.survived / BALANCE.secondsPerDay);
       ui.text(cols[0], y, `${k + 1}.`, { size: T.f.l, bold: true });

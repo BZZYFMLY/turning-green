@@ -496,6 +496,24 @@ if (cloudflare) {
   const smallPlayers = (await D.get(D.ref(c.conn.db, `rooms/${small}/players`))).val() ?? {};
   check(watched?.lobby === true && watched.spectator === true && Object.keys(smallPlayers).length === 2 && !smallPlayers[b.conn.uid],
     'a room of 2 is full with 2 players: a third one watches the lobby without a seat');
+  // The same for a guest and a public room: the full public lobby is listed, and the guest watches it.
+  {
+    const pub = await createRoom(c.conn, { seed: 4, visibility: 'public', name: 'Tele', maxPlayers: 2 });
+    await joinRoom(a.conn, pub);
+    const g = await client('watcher', { google: false });
+    await saveProfile(g.conn, { name: 'Guest', color: 3 }).catch(() => null);
+    /** @type {any[]} */
+    let seen = [];
+    const off = watchPublicRooms(g.conn, (rooms) => { seen = rooms; });
+    check(await waitFor(() => seen.some((r) => r.code === pub && r.players === 2 && r.maxPlayers === 2)), 'a guest sees a full public lobby in the list');
+    off();
+    const gw = await joinRoom(g.conn, pub).catch((e) => e);
+    check(gw?.lobby === true && gw.spectator === true, `a guest watches a full public lobby (${gw?.code ?? JSON.stringify(gw)})`);
+    const gWatch = await D.get(D.ref(g.conn.db, `rooms/${pub}/players`)).then((x) => Object.keys(x.val() ?? {}).length).catch(() => -1);
+    check(gWatch === 2, 'the watching guest reads the lobby');
+    await closeClient(g);
+    await leaveRoom(c.conn, pub, true, (await D.get(D.ref(c.conn.db, `rooms/${pub}/meta`))).val().slot);
+  }
   let selfKick = true;
   try { await kickPlayer(a.conn, small, c.conn.uid); } catch { selfKick = false; }
   check(!selfKick, 'only the creator removes players');
