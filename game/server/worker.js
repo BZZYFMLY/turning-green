@@ -3,7 +3,7 @@
 // database connection to the World Durable Object (server/world.js).
 //   POST /api/guest  → { uid, token }     a new guest identity (outside CrazyGames)
 //   POST /api/test-account → { uid, token }  a test account that is not a guest (local dev server only, the tests)
-//   GET  /api/whoami?token=…  → { uid, provider }  checks a token
+//   GET  /api/whoami?token=…  → { uid, provider, picture? }  checks a token (picture: the CrazyGames avatar)
 //   GET  /db?token=…  WebSocket           the database connection, as the player of the token
 // Everything else is a static file of the game (cloudflare.config.ts assets).
 import { verifyToken, newGuest, newTestAccount } from './auth.js';
@@ -50,7 +50,7 @@ export default {
 
     if (url.pathname === '/api/whoami') {
       const auth = await verifyToken(url.searchParams.get('token'), env);
-      return auth ? json({ uid: auth.uid, provider: auth.provider }, { headers: cors }) : json({ error: 'invalid token' }, { status: 401, headers: cors });
+      return auth ? json({ uid: auth.uid, provider: auth.provider, ...(auth.token.picture ? { picture: auth.token.picture } : {}) }, { headers: cors }) : json({ error: 'invalid token' }, { status: 401, headers: cors });
     }
 
     if (url.pathname === '/db') {

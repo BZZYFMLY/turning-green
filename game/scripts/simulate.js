@@ -712,5 +712,30 @@ const place = (sim, slug, i, j, host) => {
   }
 }
 
+// ---------- CrazyGames rewarded ads (single player; spec/crazygames.md#reklám) ----------
+{
+  const sim = new Simulation(newGameState(77));
+  const before = sim.money;
+  const bonus = sim.grantBonus();
+  check('reward: the money bonus is at least the minimum and is added', bonus >= BALANCE.rewardBonusMin && sim.money === before + bonus, `${bonus}`);
+  check('reward: no second chance while the game runs', !sim.canRevive && !sim.revive());
+  sim.debugSet({ co2Percent: BALANCE.co2Lethal + 0.5 });
+  sim.advance(BALANCE.simStep);
+  check('reward: lethal CO2 ends the single-player game', sim.ended && sim.me.out);
+  check('reward: no money bonus after the end', sim.grantBonus() === 0);
+  check('reward: the second chance brings the CO2 back and the game goes on',
+    sim.canRevive && sim.revive() && !sim.ended && !sim.me.out && Math.abs(sim.co2Percent - BALANCE.secondChanceCo2) < 1e-9);
+  sim.advance(1);
+  check('reward: after the second chance time runs again', sim.state.elapsed > 0 && !sim.ended);
+  const saved = new Simulation(migrateState(JSON.parse(JSON.stringify(sim.state))));
+  sim.debugSet({ co2Percent: BALANCE.co2Lethal + 0.5 });
+  sim.advance(BALANCE.simStep);
+  saved.debugSet({ co2Percent: BALANCE.co2Lethal + 0.5 });
+  saved.advance(BALANCE.simStep);
+  check('reward: the second chance is once per game, also after a save and load', sim.ended && !sim.canRevive && !sim.revive() && saved.ended && !saved.canRevive);
+  const multi = new Simulation(newGameState(77, ['a', 'b']), { viewer: 'a' });
+  check('reward: no money bonus in multiplayer', multi.grantBonus() === 0);
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

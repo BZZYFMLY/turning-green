@@ -281,6 +281,12 @@ const en = {
     needs: (x) => `Needs: ${x}`, needsNothing: 'Needs: nothing', output: (x) => `Average output: ${x}`, emission: (x) => `Emission: +${x}`,
     built: (n) => `built: ${n}`,
   },
+  // CrazyGames rewarded ads, single player (spec/crazygames.md#reklám)
+  rewards: {
+    bonus: (m) => `▶ AD: BONUS +${m}`, bonusIn: (t) => `BONUS IN ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, playing: 'AD PLAYING…',
+    bonusGot: (m) => `Thanks for watching! +${m} added to your money.`, noAd: 'No ad could be shown right now: no reward this time.',
+    revive: (p) => `▶ WATCH AN AD: SECOND CHANCE (CO₂ back to ${p}%, once per game)`, revived: (p) => `Second chance! CO₂ is back at ${p}%. Keep nature in mind.`,
+  },
   pause: { title: 'PAUSED', note: 'The game stands still while this menu is open. Esc resumes.', noteMulti: 'In multiplayer the game keeps running while this menu is open. Esc closes it.' },
   gameOver: {
     title: 'GAME OVER', reason: (p) => `CO₂ reached ${p}%. Nature could not take any more.`, lasted: (n) => `You lasted ${n} ${n === 1 ? 'day' : 'days'}.`, menu: 'MAIN MENU',
@@ -728,6 +734,11 @@ const hu = {
     header: (n, spec, more) => `FELOLDOTT TECHNOLÓGIÁK (${n})${spec ? ` · szakosodás (${spec} ág): -10% építési ár` : ''}${more ? ' · görgess a többiért' : ''}`,
     needs: (x) => `Igény: ${x}`, needsNothing: 'Igény: nincs', output: (x) => `Átlagos termelés: ${x}`, emission: (x) => `Kibocsátás: +${x}`,
     built: (n) => `megépítve: ${n}`,
+  },
+  rewards: {
+    bonus: (m) => `▶ REKLÁM: BÓNUSZ +${m}`, bonusIn: (t) => `BÓNUSZ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} MÚLVA`, playing: 'REKLÁM FUT…',
+    bonusGot: (m) => `Köszönjük, hogy megnézted! +${m} a pénzedhez.`, noAd: 'Most nem lehetett reklámot mutatni: ezúttal nincs jutalom.',
+    revive: (p) => `▶ REKLÁM: MÁSODIK ESÉLY (a CO₂ vissza ${p}%-ra, játékonként egyszer)`, revived: (p) => `Második esély! A CO₂ újra ${p}%. Vigyázz a természetre.`,
   },
   pause: { title: 'SZÜNET', note: 'Amíg ez a menü nyitva van, a játék áll. Esc: folytatás.', noteMulti: 'Többjátékos módban a játék közben is megy. Esc: bezárás.' },
   gameOver: {

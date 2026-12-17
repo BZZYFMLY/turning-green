@@ -39,6 +39,9 @@ export class HudScene extends Phaser.Scene {
     this.markerUi = new Ui(this, 30);
     this.playersUi = new Ui(this, 35);
     this.voteUi = new Ui(this, 55);
+    /** CrazyGames money bonus (single player, rewarded ad; spec/crazygames.md#reklám) */
+    this.bonusUi = new Ui(this, 35);
+    this.bonusKey = null;
     this.voteKey = null;
     this.markers = [];
     this.markerKey = null;
@@ -242,6 +245,7 @@ export class HudScene extends Phaser.Scene {
     this.pauseBtn.setKind(sim.paused ? 'play' : 'pause');
     if (this.shownSpeed !== sim.speed) this.needsBuild = true;
     this.scrubTip(time);
+    this.updateBonus();
     const pausedText = sim.playerPaused && !sim.ended ? S.hud.paused : '';
     if (this.last.paused !== pausedText) { this.pausedLabel.setText(pausedText); this.last.paused = pausedText; }
     if (this.debugText) {
@@ -595,6 +599,26 @@ export class HudScene extends Phaser.Scene {
     const W = this.scale.width;
     const t = ui.text(W / 2, BAR_H + 84, label, { size: T.f.m, bold: true, color: T.c.warn, origin: [0.5, 0] });
     ui.rect(W / 2 - t.width / 2 - 14, BAR_H + 76, t.width + 28, t.height + 16, T.navy, 0.9, { radius: 6 }).setDepth(54);   // under the text (layer 55)
+  }
+
+  /**
+   * The money bonus button under the bar's right end (single player, CrazyGames, rewarded ads allowed): BONUS +$X
+   * when it can be taken, a countdown until then (docs/crazy-games/requirements/04-ads.md: not too often, with a timer).
+   */
+  updateBonus() {
+    const s = this.session;
+    const offered = s.bonusOffered;
+    const wait = offered ? s.bonusWait() : 0;
+    const R = S.rewards;
+    const label = !offered ? '' : s.adBusy ? R.playing : wait > 0 ? R.bonusIn(Math.ceil(wait / 1000)) : R.bonus(money(this.sim.rewardBonus));
+    const key = `${label}|${this.scale.width}`;
+    if (key === this.bonusKey) return;
+    this.bonusKey = key;
+    this.bonusUi.clear();
+    if (!label) return;
+    const w = 220, x = this.scale.width - w - 16;
+    this.bonusUi.blocker(x, BAR_H + 8, w, 36);
+    this.bonusUi.button(x, BAR_H + 8, w, 36, label, () => s.claimBonus(), { style: wait > 0 || s.adBusy ? 'outline' : 'filled', size: T.f.m, enabled: wait <= 0 && !s.adBusy });
   }
 
   toast(message, kind = 'info', ms = 1800) {

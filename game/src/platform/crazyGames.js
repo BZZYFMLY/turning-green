@@ -7,6 +7,11 @@
 //     the muteAudio setting (it overrides the game's own volume).
 //   - Video ads: a midgame ad only at the end of a game (game over, match end), never during play or on a navigation
 //     button (docs/crazy-games/requirements/04-ads.md); the game is muted while it plays and its screen waits for it.
+//     Rewarded ads (single player: a money bonus, a second chance at GAME OVER; spec/crazygames.md#reklám) only when
+//     the package is built with VITE_CG_REWARDED=1 (Full Launch): in Basic Launch CrazyGames shows no ads, and a
+//     rewarded button without effect gets the game rejected. A session that reports adsDisabled or adblock hides them.
+//   - Leaderboard (spec/crazygames.md#ranglista): multiplayer wins, submitted encrypted with the key of
+//     VITE_CG_LEADERBOARD_KEY (the Developer Portal's Encryption Key; without it nothing is submitted).
 // The user module (sign-in) is in net/cf/auth.js, which uses the SDK loaded here.
 
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
@@ -142,6 +147,82 @@ export function midgameAd(game) {
       });
     } catch { finish(); }
   });
+}
+
+const env = /** @type {Record<string, string | undefined>} */ ((() => { try { return import.meta.env ?? {}; } catch { return {}; } })());
+/** Rewarded ads may be offered in this session: the build allows them, and CrazyGames has not refused one yet. */
+let rewardedOk = crazyGamesBuild && env.VITE_CG_REWARDED === '1';
+
+/** A rewarded ad can be offered now (the SDK runs, the build allows it, no adsDisabled / adblock this session). */
+export const rewardedAvailable = () => !!sdk?.ad && rewardedOk;
+
+/**
+ * A rewarded ad (docs/crazy-games/sdk/02-video-ads.md). Resolves true only if it played to the end (adFinished):
+ * on adError (unfilled, adblock, cooldown…) there is no reward. adsDisabled and adblock hide the rewarded buttons for
+ * the rest of the session. The game is muted while the ad plays.
+ * @param {{ sound: { mute: boolean } }} game the Phaser game
+ * @returns {Promise<boolean>}
+ */
+export function rewardedAd(game) {
+  if (!rewardedAvailable()) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let over = false;
+    const wasMuted = game.sound.mute;
+    /** @param {boolean} ok */
+    const finish = (ok) => {
+      if (over) return;
+      over = true;
+      clearTimeout(timer);
+      adPlaying = false;
+      game.sound.mute = wasMuted;
+      muteApply();
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), AD_TIMEOUT_MS);
+    try {
+      sdk.ad.requestAd('rewarded', {
+        adStarted: () => { adPlaying = true; game.sound.mute = true; },
+        adFinished: () => finish(true),
+        adError: (/** @type {any} */ e) => {
+          if (e?.code === 'adsDisabled' || e?.code === 'adblock') rewardedOk = false;
+          finish(false);
+        },
+      });
+    } catch { finish(false); }
+  });
+}
+
+/**
+ * The score encrypted for the leaderboard (AES-GCM with the Developer Portal's key, docs/crazy-games/sdk/09-leaderboard-sdk.md).
+ * @param {number} score @param {string} key base64, 32 bytes
+ */
+async function encryptScore(score, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const raw = Uint8Array.from(atob(key), (c) => c.charCodeAt(0));
+  const k = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt']);
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(String(score)));
+  const out = new Uint8Array(iv.length + data.byteLength);
+  out.set(iv);
+  out.set(new Uint8Array(data), iv.length);
+  let bin = '';
+  for (const b of out) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+/**
+ * A multiplayer win for the leaderboard (incremental POINTS: each win adds 1; spec/crazygames.md#ranglista). Only for
+ * a signed-in CrazyGames account, and only when the package has the encryption key; never throws.
+ */
+export async function submitWin() {
+  const key = env.VITE_CG_LEADERBOARD_KEY ?? '';
+  if (!crazyGamesBuild || !key || !sdk?.user?.submitScore) return;
+  try {
+    const user = await sdk.user.getUser();
+    if (!user) return;   // a guest is not on the leaderboard
+    sdk.user.submitScore({ encryptedScore: await encryptScore(1, key), score: 1 });
+  } catch (e) {
+    console.warn('[crazygames] the score was not submitted:', e?.message ?? e);
+  }
 }
 
 // ---- multiplayer (docs/crazy-games/sdk/04-game.md "Room data", "Invite link", "Instant multiplayer", "Room join

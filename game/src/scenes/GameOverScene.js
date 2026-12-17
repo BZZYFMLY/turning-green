@@ -58,13 +58,21 @@ export class GameOverScene extends Phaser.Scene {
     let cloudRows = 4;
     while (cloudRows > 1 && 450 + cloudListHeight(cloudRows) > this.scale.height - 20) cloudRows--;
     const cloudH = this.cloud.uid ? cloudListHeight(cloudRows) : 0;
-    const m = ui.modal(this.picking ? 760 : 580, this.picking ? 420 + cloudH + (cloudH ? 30 : 0) : 320, { dim: 0.65 });
+    const revive = !this.picking && this.session.reviveOffered;
+    const m = ui.modal(this.picking ? 760 : 580, this.picking ? 420 + cloudH + (cloudH ? 30 : 0) : revive ? 372 : 320, { dim: 0.65 });
     ui.text(m.x + m.w / 2, m.y + 52, G.title, { size: T.f.display, bold: true, color: T.c.bad, origin: [0.5, 0.5] });
     const rebuild = () => { this.needsBuild = true; };
     if (!this.picking) {
       ui.text(m.x + m.w / 2, m.y + 112, G.reason(BALANCE.co2Lethal), { size: T.f.l, wrap: m.w - 40, align: 'center', origin: [0.5, 0.5] });
       ui.text(m.x + m.w / 2, m.y + 148, G.lasted(sim?.day ?? 0), { size: T.f.l, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
       ui.text(m.x + m.w / 2, m.y + 178, G.noSave, { size: T.f.sm, color: T.c.dim, origin: [0.5, 0.5] });
+      // CrazyGames, once per game: a rewarded ad for a second chance (spec/crazygames.md#reklám). Watching it is a
+      // choice: MAIN MENU and CONTINUE stay as they are.
+      if (this.session.reviveOffered) {
+        ui.button(m.x + 24, m.y + 204, m.w - 48, 40, S.rewards.revive(BALANCE.secondChanceCo2), async () => {
+          if (!(await this.session?.reviveByAd())) this.needsBuild = true;
+        }, { style: 'outline', size: T.f.m, enabled: !this.session.adBusy });
+      }
       const bw = (m.w - 72) / 2;
       ui.button(m.x + 24, m.y + m.h - 76, bw, 48, G.menu, () => this.toMenu(), { style: 'outline', size: T.f.l });
       const anySave = [1, 2, 3].some((n) => slotInfo(n)) || !!this.cloud.saves?.length;

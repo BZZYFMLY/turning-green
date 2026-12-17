@@ -5,7 +5,8 @@
 //   - elsewhere: a guest token this server signed (HMAC-SHA256 with AUTH_SECRET), kept by the browser; uid = "g-" + random
 // The result is the `auth` object the rules see (database.rules.json): uid, and the sign-in provider as Firebase
 // names it (auth.token.firebase.sign_in_provider): 'anonymous' for a guest, as Firebase's anonymous sign-in, and
-// 'crazygames' for a CrazyGames account. No `picture`: the rules accept only Google pictures.
+// 'crazygames' for a CrazyGames account, with its avatar as `picture` (auth.token.picture, as Firebase has the
+// Google picture; only an images.crazygames.com address, the one the rules accept).
 
 const CG_JWKS_URL = 'https://userportal.crazygames.com/.well-known/jwks.json';
 const GUEST_TTL_S = 365 * 24 * 3600;
@@ -114,7 +115,9 @@ async function verifyCrazyGames(token, gameId) {
   // A token of another game must not sign in here (docs/crazy-games/sdk/05-user.md#verify-the-token).
   if (!gameId || String(payload.gameId) !== String(gameId)) return null;
   if (typeof payload.userId !== 'string' || !/^[A-Za-z0-9_-]{4,64}$/.test(payload.userId)) return null;
-  return authFor(`cg-${payload.userId}`, { provider: 'crazygames', username: String(payload.username ?? '') });
+  const pic = String(payload.profilePictureUrl ?? '');
+  const picture = pic.length <= 500 && /^https:\/\/images\.crazygames\.com\/[-\w./%]+$/.test(pic) ? pic : undefined;
+  return authFor(`cg-${payload.userId}`, { provider: 'crazygames', username: String(payload.username ?? ''), ...(picture ? { picture } : {}) });
 }
 
 /**

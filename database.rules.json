@@ -94,7 +94,7 @@
               ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 7"
             },
             "photo": {
-              ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//) && newData.val() === auth.token.picture"
+              ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//) || newData.val().matches(/^https:\\/\\/images\\.crazygames\\.com\\//)) && newData.val() === auth.token.picture"
             },
             "ready": {
               ".validate": "newData.isNumber() && newData.val() === root.child('rooms').child($room).child('meta/seed').val()"
@@ -336,7 +336,7 @@
           ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 7"
         },
         "photo": {
-          ".validate": "newData.isString() && newData.val().length <= 500 && newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//) && newData.val() === auth.token.picture"
+          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//) || newData.val().matches(/^https:\\/\\/images\\.crazygames\\.com\\//)) && newData.val() === auth.token.picture"
         },
         "$other": {
           ".validate": false

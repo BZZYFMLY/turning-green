@@ -26,14 +26,14 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}`); i
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A signed-in client: Google on the emulator (an unsigned test token), or anonymous (a guest). */
-async function client(name, { google = true } = {}) {
+async function client(name, { google = true, picture: pic = '' } = {}) {
   const app = initializeApp(config, `${name}-${Date.now()}`);
   const auth = initializeAuth(app, { persistence: inMemoryPersistence });
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   const db = D.getDatabase(app);
   D.connectDatabaseEmulator(db, '127.0.0.1', 9000);
   const id = `${name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const picture = `https://lh3.googleusercontent.com/a/rules-${id}`;
+  const picture = pic || `https://lh3.googleusercontent.com/a/rules-${id}`;
   const token = JSON.stringify({ sub: id, email: `${id}@example.com`, email_verified: true, picture });
   const user = google ? (await signInWithCredential(auth, GoogleAuthProvider.credential(token))).user : (await signInAnonymously(auth)).user;
   let offset = 0;
@@ -100,6 +100,15 @@ await set(a, `private/${A}/game`, null);
 check(!(await can(() => set(a, `profiles/${A}/photo`, 'https://evil.example.com/x.png'))), 'profiles: only a Google picture');
 check(!(await can(() => set(a, `profiles/${A}/photo`, b.picture))), 'profiles: only the own Google picture (the one of the sign-in token), not any googleusercontent.com image');
 check(await can(() => set(a, `profiles/${A}/photo`, a.picture)), "profiles: the own Google picture is accepted");
+check(!(await can(() => set(a, `profiles/${A}/photo`, 'https://images.crazygames.com/userportal/avatars/4.png'))), "profiles: a CrazyGames avatar that is not the account's own is refused");
+{
+  // The CrazyGames package: the server puts the CrazyGames avatar in the token's picture (server/auth.js).
+  const cg = await client('rules-cg', { picture: 'https://images.crazygames.com/userportal/avatars/16.png' });
+  await saveProfile(cg.conn, { name: 'Rules CG', color: 2 });
+  check(await can(() => set(cg, `profiles/${cg.conn.uid}/photo`, cg.picture)), "profiles: the own CrazyGames avatar (the token's picture) is accepted");
+  check(!(await can(() => set(cg, `profiles/${cg.conn.uid}/photo`, 'https://images.crazygames.com/userportal/avatars/4.png'))), 'profiles: another CrazyGames avatar is refused');
+  await deleteApp(cg.app);
+}
 check(!(await can(() => set(s, `handles/${handleKey('Someone', '0001')}`, X))), "handles: a name#tag only together with the own profile's name#tag (no squatting)");
 check(!(await can(() => D.remove(r(s, `handles/${handleKey('Rules A', pa.tag)}`)))), "handles: nobody removes another player's name#tag");
 check(!(await can(() => set(s, 'handles/free_0001', A))), 'handles: nobody claims a name#tag for another player');

@@ -41,7 +41,7 @@ export const HOME_GAP = BALANCE.homeSpacing;
  *   out      { player, day, co2 }                   a player reached the lethal CO2 and is out (once per player)
  *   gameover { day, co2 }                           the game is over (once): single player out, or at most one player left
  */
-export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'dispose', 'toggle', 'shutdown', 'debug', 'liquidate', 'out', 'gameover']);
+export const SIM_EVENTS = /** @type {const} */ (['build', 'destroy', 'unlock', 'sell', 'dispose', 'toggle', 'shutdown', 'debug', 'liquidate', 'out', 'gameover', 'bonus', 'revive']);
 export { CO2_BUDGET };
 /** @typedef {(typeof SIM_EVENTS)[number]} SimEvent */
 
@@ -69,6 +69,7 @@ export { CO2_BUDGET };
  * @property {number} salesPrev          $ sales income of the last whole game day
  * @property {number} salesDays          whole game days counted (0: no income per minute yet)
  * @property {number} [out]              game time (s) when the player went out; missing = still in the game
+ * @property {true} [revived]            single player: the second chance at GAME OVER was used (CrazyGames rewarded ad)
  * @typedef {object} GameState
  * @property {number} version
  * @property {number} seed
@@ -183,6 +184,7 @@ function checkPlayer(p, fresh) {
   }
   if (!isInt(p.fogIndex) || p.fogIndex < 0 || p.fogIndex >= BALANCE.fogWindowBuckets) p.fogIndex = 0;
   if (p.out !== undefined && (!isNum(p.out) || p.out < 0)) delete p.out;
+  if (p.revived !== undefined && p.revived !== true) delete p.revived;
 }
 
 /**
@@ -397,6 +399,37 @@ export class Simulation {
     this.halt = null;
     this.liquidateActive();
     this.emit('gameover', { day: this.day, co2: this.me.co2Percent, vote: true });
+  }
+
+  // ---------- CrazyGames rewarded ads (single player only; spec/crazygames.md#reklám) ----------
+  /** The money bonus of a rewarded ad: the last whole day's sales, at least BALANCE.rewardBonusMin. */
+  get rewardBonus() { return Math.max(BALANCE.rewardBonusMin, Math.round(this.me.p.salesPrev)); }
+
+  /** Single player, a rewarded ad watched: the money bonus. @returns {number} the money added (0: not now) */
+  grantBonus() {
+    if (this.companies.length !== 1 || this.ended) return 0;
+    const amount = this.rewardBonus;
+    this.me.p.money += amount;
+    this.emit('bonus', { amount, player: this.viewer });
+    return amount;
+  }
+
+  /** The second chance at GAME OVER can be offered: single player, the game is over, not used in this game yet. */
+  get canRevive() { return this.companies.length === 1 && this.ended && !this.me.p.revived; }
+
+  /**
+   * Single player, a rewarded ad watched at GAME OVER: the CO2 falls back to BALANCE.secondChanceCo2 and the game goes
+   * on (once per game: `revived` is saved). @returns {boolean} done
+   */
+  revive() {
+    if (!this.canRevive) return false;
+    const p = this.me.p;
+    p.revived = true;
+    delete p.out;
+    this.me.setCo2Percent(BALANCE.secondChanceCo2);
+    this.ended = false;
+    this.emit('revive', { player: this.viewer });
+    return true;
   }
 
   /** Multiplayer game end: the companies still in the game sell their units, too (spec/multiplayer.md). */

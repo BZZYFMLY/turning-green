@@ -24,6 +24,11 @@ export const BALANCE = {
   co2Full: 6240,                    // CO2 points that make 100% (a strong fossil base adds ~52 points/min)
   co2Lethal: 20,                    // percent: game over (approved 2026-12-05; ~24 min for a strong fossil base)
   co2Warn: 15,                      // percent: the HUD value flashes red (approved)
+  // CrazyGames rewarded ads, single player (spec/crazygames.md#reklám; approved 2026-12-17):
+  rewardBonusMin: 500,              // the money bonus: the last whole day's sales, at least this much
+  rewardBonusFirstSec: 300,         // real seconds of play before the first money bonus is offered
+  rewardBonusEverySec: 600,         // real seconds between two money bonuses
+  secondChanceCo2: 15,              // percent: the CO2 after the second chance at GAME OVER (once per game)
   simStep: 0.1,                     // seconds per logic step
   speeds: [1, 2, 5],                // game speed choices (approved 2026-12-06)
   buildingGap: 1,                   // free cells required between two buildings (approved 2026-12-06)
