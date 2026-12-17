@@ -184,7 +184,8 @@ export class HudScene extends Phaser.Scene {
     this.playerRows = sim.companies.map((c, k) => {
       const ry = y + head + k * rowH;
       drawAvatar(ui, x + 18, ry + rowH / 2, Math.min(10, rowH / 2 - 2), playerColor(sim, c.id), playerPhoto(c.id));
-      const me = c.id === sim.viewer;
+      // A spectator sees the game from another player's company: that player is not "you".
+      const me = c.id === sim.viewer && !s.spectator;
       ui.text(x + 32, ry + rowH / 2, me ? `${playerName(sim, c.id)} (${P.you})` : playerName(sim, c.id), { size: T.f.sm, bold: me, origin: [0, 0.5] });
       const co2 = ui.text(x + w - 12, ry + rowH / 2, '', { size: T.f.sm, bold: true, origin: [1, 0.5] });
       const z = ui.zone(x + 4, ry, w - 8, rowH);
@@ -449,7 +450,7 @@ export class HudScene extends Phaser.Scene {
     const lines = this.infoLines(u);
     const layout = this.infoLayout;
     // The switch label follows the state, and whether an energy shutdown may be switched on again.
-    const mine = u.owner === this.sim.viewer;
+    const mine = u.owner === this.sim.viewer && !this.session.spectator;   // a spectator owns nothing
     const rows = `${lines.map(([k]) => k).join('|')}|${u.off}|${mine && u.off && this.sim.canSwitchOn(u.id).ok}`;
     if (!layout || layout.id !== u.id || layout.rows !== rows) { this.drawInfo(u, lines, rows); return; }
     for (const [n, [, v, c]] of lines.entries()) {
@@ -478,7 +479,7 @@ export class HudScene extends Phaser.Scene {
     // Multiplayer (spec/dashboard.md#tulajdonos-többjátékos-mód-jóváhagyva-2026-12-08): a strip in the owner's colour
     // and an owner line; another player's building shows its data but has no switch and no DESTROY.
     const multi = isMultiplayer(sim);
-    const mine = u.owner === sim.viewer;
+    const mine = u.owner === sim.viewer && !this.session.spectator;   // a spectator gets no switch and no DESTROY
     const ownerH = multi ? 22 : 0;
     const ctl = mine && !u.sold;   // a sold unit (multiplayer, out or game over) cannot be switched or destroyed
     const sw = ctl && u.switchable;   // production switch above DESTROY (not for vehicles)

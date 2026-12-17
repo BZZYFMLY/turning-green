@@ -627,9 +627,19 @@ export class NewGameScene extends Phaser.Scene {
       const by = room.creatorName ? `${starHandle(room.creatorName)} · ` : '';
       fit(ui.text(r.x + 22, y + 31, `${by}${room.code} · ${S.seedInfo(room.seed)} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: T.f.s, color: T.c.dim }));
       // A running game or a full lobby can be watched (spec/multiplayer.md#nézőmód); a lobby with a free seat joined.
-      const watch = room.running || room.players >= room.maxPlayers;
-      ui.text(r.x + r.w - 160, y + 27, room.running ? N.roomRunning(room.players) : N.roomPlayers(room.players, room.maxPlayers), { size: T.f.m, bold: true, color: room.running ? T.c.warn : T.c.accent }).setOrigin(1, 0.5);
-      ui.button(r.x + r.w - 150, y + 9, 134, 36, watch ? N.watch : N.join, () => this.joinRoom(room.code), { style: watch ? 'outline' : 'filled', size: T.f.m, enabled: !this.busy });
+      // A full lobby says FULL; a watch-only room's button carries an eye.
+      const full = !room.running && room.players >= room.maxPlayers;
+      const watch = room.running || full;
+      const status = room.running ? N.roomRunning(room.players) : full ? N.roomFull(room.players, room.maxPlayers) : N.roomPlayers(room.players, room.maxPlayers);
+      ui.text(r.x + r.w - 160, y + 27, status, { size: T.f.m, bold: true, color: watch ? T.c.warn : T.c.accent }).setOrigin(1, 0.5);
+      const b = ui.button(r.x + r.w - 150, y + 9, 134, 36, watch ? N.watch : N.join, () => this.joinRoom(room.code), { style: watch ? 'outline' : 'filled', size: T.f.m, enabled: !this.busy });
+      if (watch) {
+        b.label.setX(b.label.x + 11);
+        const ex = Math.round(b.label.x - b.label.width / 2 - 14), ey = y + 27;
+        const g = ui.graphics();
+        g.lineStyle(2, T.accent, this.busy ? 0.4 : 1); g.strokeEllipse(ex, ey, 18, 11);
+        g.fillStyle(T.accent, this.busy ? 0.4 : 1); g.fillCircle(ex, ey, 3);
+      }
     });
   }
 
