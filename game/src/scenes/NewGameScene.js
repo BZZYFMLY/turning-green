@@ -785,7 +785,7 @@ export class NewGameScene extends Phaser.Scene {
       if (!state) return;
       startGame(this, { state, slot: this.selected });
     } catch (e) {
-      this.error = S.menu.loadFailed(this.selected, e.message);
+      this.error = e?.code === 'oldMap' ? S.menu.oldMap(this.selected) : S.menu.loadFailed(this.selected, e.message);
       this.needsBuild = true;
     }
   }

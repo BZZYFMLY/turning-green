@@ -9,6 +9,9 @@ import { Simulation, newGameState } from '../src/sim/simulation.js';
 import { BALANCE } from '../src/config/balance.js';
 import { PRODUCT, SELLABLE } from '../src/config/products.js';
 import { DEF, TECHS } from '../src/config/buildings.js';
+import { useFlatTerrain } from './terrainNode.js';
+// the economy and the network do not depend on the terrain: a flat, empty map (sim/terrain/flatTerrain.js)
+useFlatTerrain();
 
 const part = process.argv[2] ?? 'all';
 // Optional what-if values for the strategies run: FEE=perDay,max DEPTH=marketDepth (e.g. FEE=0.5,40 DEPTH=12000 = the first reform values)

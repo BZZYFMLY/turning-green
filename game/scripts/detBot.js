@@ -13,6 +13,9 @@ import { restore, stateHash, tickOf, TICK, TICKS_PER_DAY } from '../src/sim/repl
 const BUILDABLE = Object.values(DEF).filter((d) => d.kind === 'building' && !isAttachment(d.slug)).map((d) => d.slug).sort();
 const TECH_SLUGS = TECHS.map((t) => t.slug).sort();
 
+/** The bot plays on the smallest world (the map is routed before the game: about a second in Node). */
+export const BOT_WORLD = 'tiny';
+
 /** Player ids of a bot game: single player, or p1..pN. @param {number} n */
 export function botPlayers(n) { return n === 1 ? [SOLO_PLAYER] : Array.from({ length: n }, (_, k) => `p${k + 1}`); }
 
@@ -26,7 +29,7 @@ export function botPlayers(n) { return n === 1 ? [SOLO_PLAYER] : Array.from({ le
 export function playBot(seed, hours, players = 1) {
   const ids = botPlayers(players);
   const end = Math.round(hours * 3600 / TICK);
-  const sim = restore(newGameState(seed, ids));
+  const sim = restore(newGameState(seed, ids, BOT_WORLD));
   const rand = rng(seed ^ 0x5eed);
   const log = [];
   const hashes = [];

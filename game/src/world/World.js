@@ -84,11 +84,13 @@ export class World {
       () => sim.weatherNow);
 
     this.units = new UnitViews({ lib, scene: this.scene, root: this.root, smoke: this.smoke, fx: this.fx, onChanged: () => this.atmosphere.invalidateShadow() });
-    this.decor = new DecorLayer({ lib, sim, root: this.root, fx: this.fx });
-    this.settlements = new SettlementLayer({ lib, sim, root: this.root, smoke: this.smoke });
-    this.traffic = new TrafficLayer({ lib, sim, root: this.root });
+    // (the flat map's layers; the terrain's come in step 4 of plans/terrain-integration-plan.md)
+    const flatMap = !!/** @type {any} */ (sim).settlements;
+    this.decor = flatMap ? new DecorLayer({ lib, sim, root: this.root, fx: this.fx }) : null;
+    this.settlements = flatMap ? new SettlementLayer({ lib, sim, root: this.root, smoke: this.smoke }) : null;
+    this.traffic = flatMap ? new TrafficLayer({ lib, sim, root: this.root }) : null;
     this.owners = new OwnerFrames(this.root, sim, (id) => playerColor(sim, id));
-    this.air = new AirTrafficLayer({ lib, root: this.root, heightAt: (x, z) => sim.settlements.heightAt(x, z) });
+    this.air = new AirTrafficLayer({ lib, root: this.root, heightAt: (x, z) => this.surfaceAt(x, z) });
 
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
@@ -102,7 +104,7 @@ export class World {
     for (const u of sim.units) this.units.add(u);
     const offBuild = sim.on('build', (e) => {
       this.units.add(e.unit);
-      for (const o of e.removedDecorations) this.decor.remove(o);
+      for (const o of e.removedDecorations) this.decor?.remove(o);
       this.fx.burst(e.unit.size, this.units.center(e.unit.id) ?? new THREE.Vector3());
     });
     const offDestroy = sim.on('destroy', (e) => {
@@ -116,8 +118,8 @@ export class World {
     this.applySettings();
     this.offSettings = settings.on((k) => { if (WORLD_SETTINGS.has(k)) this.applySettings(); });
     this.resize(innerWidth / uiScale(), innerHeight / uiScale());
-    this.settlements.sync(this.rig.target, this.renderDistance, true);
-    this.decor.sync(this.rig.target, this.renderDistance, true);
+    this.settlements?.sync(this.rig.target, this.renderDistance, true);
+    this.decor?.sync(this.rig.target, this.renderDistance, true);
     this.smoke.prewarm(6, {});
     this.canvas.style.display = 'block';
   }
@@ -160,7 +162,7 @@ export class World {
     const sh = settings.get('shadows');
     this.atmosphere.setShadows(sh);
     this.units.setShadows(sh);
-    this.decor.sync(this.rig.target, R);   // reloads only if the render distance changed
+    this.decor?.sync(this.rig.target, R);   // reloads only if the render distance changed
     this.settlements?.sync(this.rig.target, R);
   }
 
@@ -183,10 +185,13 @@ export class World {
   /** Where an attachment stands on its host (see UnitViews.slotPose). */
   slotPose(host, slot, slug) { return this.units.slotPose(host, slot, slug); }
 
+  /** The ground's height at a world point (step 4 of plans/terrain-integration-plan.md: the terrain; until then flat). */
+  surfaceAt(x, z) { return 0; }
+
   /** Roof height under a world point (buildings and vehicles only). */
   roofAt(x, z) {
     const i = Math.floor(x / CELL), j = Math.floor(z / CELL);
-    let h = this.sim.settlements.heightAt(x, z);
+    let h = this.surfaceAt(x, z);
     for (const u of this.sim.occupiedBy(i, j)) h = Math.max(h, u.def.h);
     return h;
   }
@@ -310,11 +315,11 @@ export class World {
     this.projScreen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const t = this.rig.target;
-    this.settlements.sync(t, this.renderDistance);
-    this.decor.sync(t, this.renderDistance);
+    this.settlements?.sync(t, this.renderDistance);
+    this.decor?.sync(t, this.renderDistance);
     // Road and air traffic run on game time: they speed up with the game (1x / 2x / 5x) like the simulation.
     const gameDt = dt * this.sim.speed;
-    this.traffic.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
+    this.traffic?.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
     this.air.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
 
     // Ground follows the camera in whole cells so the grid stays put.
@@ -343,8 +348,8 @@ export class World {
     });
 
     this.units.updateBounds();
-    this.decor.updateBounds();
-    this.settlements.updateBounds();
+    this.decor?.updateBounds();
+    this.settlements?.updateBounds();
   }
 
   render() {
@@ -363,9 +368,9 @@ export class World {
     this.units.dispose();
     this.pending.dispose();
     this.owners.dispose();
-    this.decor.dispose();
-    this.settlements.dispose();
-    this.traffic.dispose();
+    this.decor?.dispose();
+    this.settlements?.dispose();
+    this.traffic?.dispose();
     this.air.dispose();
     this.setGhost(null);
     this.smoke.dispose();

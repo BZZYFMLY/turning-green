@@ -15,6 +15,9 @@ import { REQUEST_GAP_MS, sendFriendRequest, acceptFriend, blockPlayer, removeFri
 import { writeCloudSave } from '../src/net/cloudSaves.js';
 import { sendInvite } from '../src/net/invites.js';
 import { accountDataPaths, eraseAccountData } from '../src/net/account.js';
+import { useFlatTerrain } from './terrainNode.js';
+// the economy and the network do not depend on the terrain: a flat, empty map (sim/terrain/flatTerrain.js)
+useFlatTerrain();
 
 const config = {
   apiKey: 'demo-key', projectId: 'turning-green-game', appId: 'demo',

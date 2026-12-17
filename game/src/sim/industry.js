@@ -5,12 +5,14 @@
 //
 // The roads are a pure function of the placed buildings, in their placement order (state.buildings), so the save
 // stores nothing new: they are rebuilt on load, on build and on destroy. Each building is routed with only itself and
-// the buildings before it as walls, over a terrain that depends on the seed alone (settlements, big forests, every
-// decoration of the map, built over or not), so a new building never moves an earlier road. A later building cannot
-// stand on an earlier road (roads block building); in older saves one may, and the road is not drawn under it.
+// the buildings before it as walls, over the map of the seed (sim/terrain: water, settlements, farm fields and slopes
+// are walls, a road climbs at most one level a cell, the woods cost more), so a new building never moves an earlier
+// road. A later building cannot stand on an earlier road (roads block building).
 import { footprintOf } from '../config/buildings.js';
 import { isAttachment } from '../config/attachments.js';
-import { DX, DZ, dirOf } from './settlements.js';
+
+const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
+const dirOf = (dx, dz) => (dz < 0 ? 0 : dx > 0 ? 1 : dz > 0 ? 2 : 3);
 
 /** Buildings that get a road and truck traffic (approved 2026-12-07: production and storage buildings). */
 export const INDUSTRIAL = new Set([
@@ -29,28 +31,32 @@ export const ROAD_RANGE = 120;
  */
 export const START_ROAD_MAX = 400;
 const START_ROAD_MARGIN = 40;
-/** Route costs: a step, a turn on top of it, a decoration cell on top of it. */
-const STEP = 1, TURN = 2, DECOR = 6;
+/** Route costs: a step, a turn on top of it; a wooded cell adds its own cost (the map's cell rule). */
+const STEP = 1, TURN = 2;
+/** A cell no road may take (cellInfo). */
+const WALL = -32768;
 const key = (i, j) => `${i},${j}`;
 
 /**
- * @typedef {import('./settlements.js').SettlementMap} SettlementMap
+ * The map as the industrial roads need it (sim/terrain/roadMap.js).
+ * @typedef {object} RoadMap
+ * @property {(slug: string, i: number, j: number, w: number, d: number, rot: number) => Port[]} portsOf
+ * @property {(i: number, j: number, w: number, d: number) => { i: number, j: number, level?: number }[]} roadsIn  settlement roads
+ * @property {(i: number, j: number) => { level: number, cost: number } | null} cell  a cell a road may take (its level
+ *   and extra cost), or null
  * @typedef {{ i: number, j: number, dir: number, x: number, z: number }} Port   cell just outside the building,
  *   outward direction, and the road end on the footprint edge (world metres)
  * @typedef {{ id: string, unit: number, cells: { i: number, j: number }[], to: { unit?: number, road?: boolean } }} IndustryLink
  */
 
 export class IndustryRoads {
-  /**
-   * @param {SettlementMap} map settlements, their roads and the big forests (obstacles and connection targets)
-   * @param {(i: number, j: number, w: number, d: number) => number[]} decoratedCellKeys cell indices (local to the
-   *   rectangle, x * d + z) under a decoration of the seed's map, built over or not (seed only, see above)
-   */
-  constructor(map, decoratedCellKeys) {
+  /** @param {RoadMap} map the settlement roads (connection targets) and the cells a road may take */
+  constructor(map) {
     this.map = map;
-    this.decorated = decoratedCellKeys;
     /** road cells: "i,j" -> connection mask (bit = 1 << dir) */
     this.roads = new Map();
+    /** road cells: "i,j" -> the road's level there (the first road to a cell sets it) */
+    this.roadLevel = new Map();
     /** ports of every industrial building, by unit id @type {Map<number, Port[]>} */
     this.ports = new Map();
     /** port cell "i,j" -> unit id */
@@ -74,6 +80,7 @@ export class IndustryRoads {
    */
   rebuild(buildings) {
     this.roads = new Map();
+    this.roadLevel = new Map();
     this.ports = new Map();
     this.portCell = new Map();
     this.links = [];
@@ -167,7 +174,7 @@ export class IndustryRoads {
 
   /**
    * Saves a route as road cells: into the building at its port, along the cells, and into the building it ends at.
-   * @param {{ cells: { i: number, j: number }[], start: Port }} hit
+   * @param {{ cells: { i: number, j: number, level: number }[], start: Port }} hit
    * @param {number} unit @param {{ unit?: number, road?: boolean }} to @param {Port | undefined} endPort
    * @param {Map<string, number>} net
    */
@@ -181,29 +188,46 @@ export class IndustryRoads {
       set(cells[k], d);
       set(cells[k + 1], (d + 2) % 4);
     }
-    for (const c of cells) if (!net.has(key(c.i, c.j))) net.set(key(c.i, c.j), unit);
+    for (const c of cells) {
+      if (!net.has(key(c.i, c.j))) net.set(key(c.i, c.j), unit);
+      if (!this.roadLevel.has(key(c.i, c.j))) this.roadLevel.set(key(c.i, c.j), c.level);
+    }
     this.links.push({ id: `i${unit}-${this.links.length}`, unit, cells, to });
   }
 
   /**
-   * Cheapest road from any of the ports to a goal cell (Dijkstra over cell and direction; a turn and a decoration
-   * cost extra). Buildings, settlements and big forests are walls; settlement roads may be crossed.
+   * Cheapest road from any of the ports to a goal cell (Dijkstra over cell and direction; a turn and a wooded cell
+   * cost extra, a step climbs at most one level). Buildings and the map's walls (water, settlements, fields, steep
+   * cells) block it; settlement roads may be crossed (on their own level).
    * @param {Port[]} ports @param {{ slug: string, i: number, j: number, r?: number }[]} buildings obstacles
    * @param {(k: string) => boolean} isGoal @param {number} range cells around the ports
-   * @returns {{ cells: { i: number, j: number }[], start: Port } | null}
+   * @returns {{ cells: { i: number, j: number, level: number }[], start: Port } | null}
    */
   route(ports, buildings, isGoal, range) {
     const { i: i0, j: j0, w: W, d: D } = boxOf(ports, range);
-    const wall = new Uint8Array(W * D);
-    const mark = (i, j, w, d) => {
-      for (let x = Math.max(i, i0); x < Math.min(i + w, i0 + W); x++) {
-        for (let z = Math.max(j, j0); z < Math.min(j + d, j0 + D); z++) wall[(x - i0) * D + (z - j0)] = 1;
+    const built = new Uint8Array(W * D);
+    for (const p of buildings) {
+      const s = footprintOf(p.slug, p.r ?? 0);
+      for (let x = Math.max(p.i, i0); x < Math.min(p.i + s.w, i0 + W); x++) {
+        for (let z = Math.max(p.j, j0); z < Math.min(p.j + s.d, j0 + D); z++) built[(x - i0) * D + (z - j0)] = 1;
       }
+    }
+    // the map's cells, asked when the search first reaches them (a far search touches only a small part of its box)
+    const level = new Int16Array(W * D).fill(-32767), extra = new Uint8Array(W * D);
+    const towns = new Map(this.map.roadsIn(i0, j0, W, D).map((r) => [key(r.i, r.j), r.level]));
+    const info = (li, lj) => {
+      const k = li * D + lj;
+      if (level[k] !== -32767) return level[k];
+      let lv = WALL;
+      if (!built[k]) {
+        const town = towns.get(key(li + i0, lj + j0));
+        const c = this.map.cell(li + i0, lj + j0);
+        if (town !== undefined) lv = town ?? c?.level ?? WALL;
+        else if (c) { lv = c.level; extra[k] = c.cost; }
+      }
+      level[k] = lv;
+      return lv;
     };
-    for (const f of this.map.featuresIn(i0, j0, W, D)) mark(f.i, f.j, f.w, f.d);
-    for (const p of buildings) { const s = footprintOf(p.slug, p.r ?? 0); mark(p.i, p.j, s.w, s.d); }
-    const extra = new Uint8Array(W * D);
-    for (const c of this.decorated(i0, j0, W, D)) extra[c] = DECOR;
 
     const N = W * D * 4;
     const cost = new Float64Array(N).fill(Infinity);
@@ -213,7 +237,7 @@ export class IndustryRoads {
     const startOf = new Map();
     for (const q of ports) {
       const li = q.i - i0, lj = q.j - j0;
-      if (wall[li * D + lj]) continue;
+      if (info(li, lj) === WALL) continue;
       const s = (li * D + lj) * 4 + q.dir;
       if (cost[s] <= 0) continue;
       cost[s] = 0;
@@ -226,9 +250,12 @@ export class IndustryRoads {
       if (c > cost[s]) continue;
       const cell = s >> 2, dir = s & 3, li = Math.floor(cell / D), lj = cell % D;
       if (isGoal(key(li + i0, lj + j0))) { goal = s; break; }
+      const here = level[cell];
       for (const nd of [dir, (dir + 1) % 4, (dir + 3) % 4]) {
         const ni = li + DX[nd], nj = lj + DZ[nd];
-        if (ni < 0 || nj < 0 || ni >= W || nj >= D || wall[ni * D + nj]) continue;
+        if (ni < 0 || nj < 0 || ni >= W || nj >= D) continue;
+        const nl = info(ni, nj);
+        if (nl === WALL || Math.abs(nl - here) > 1) continue;
         const ns = (ni * D + nj) * 4 + nd;
         const nc = c + STEP + (nd === dir ? 0 : TURN) + extra[ni * D + nj];
         if (nc < cost[ns]) { cost[ns] = nc; from[ns] = s; heap.push(ns, nc); }
@@ -236,9 +263,10 @@ export class IndustryRoads {
     }
     if (goal < 0) return null;
     const cells = [];
+    const at = (st) => { const ci = Math.floor((st >> 2) / D), cj = (st >> 2) % D; return { i: ci + i0, j: cj + j0, level: level[ci * D + cj] }; };
     let s = goal;
-    for (; from[s] >= 0; s = from[s]) cells.push({ i: Math.floor((s >> 2) / D) + i0, j: ((s >> 2) % D) + j0 });
-    cells.push({ i: Math.floor((s >> 2) / D) + i0, j: ((s >> 2) % D) + j0 });
+    for (; from[s] >= 0; s = from[s]) cells.push(at(s));
+    cells.push(at(s));
     return { cells: cells.reverse(), start: /** @type {Port} */ (startOf.get(s)) };
   }
 
@@ -248,12 +276,12 @@ export class IndustryRoads {
     return false;
   }
 
-  /** Industrial road cells in a cell rectangle. @returns {{ i: number, j: number, mask: number }[]} */
+  /** Industrial road cells in a cell rectangle. @returns {{ i: number, j: number, mask: number, level: number }[]} */
   roadsIn(i, j, w, d) {
     const out = [];
     for (const [k, mask] of this.roads) {
       const [ci, cj] = k.split(',').map(Number);
-      if (ci >= i && ci < i + w && cj >= j && cj < j + d) out.push({ i: ci, j: cj, mask });
+      if (ci >= i && ci < i + w && cj >= j && cj < j + d) out.push({ i: ci, j: cj, mask, level: /** @type {number} */ (this.roadLevel.get(k)) });
     }
     return out;
   }

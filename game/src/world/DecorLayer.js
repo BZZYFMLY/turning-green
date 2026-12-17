@@ -28,6 +28,7 @@ export class DecorLayer {
    *   root: THREE.Group, fx: import('../fx/WorldEffects.js').WorldEffects }} ctx
    */
   constructor(ctx) {
+    /** @type {any} the flat map's layer (replaced in step 4 of plans/terrain-integration-plan.md) */
     this.ctx = ctx;
     /** @type {Map<string, InstancedBatch>} full models */
     this.batches = new Map();

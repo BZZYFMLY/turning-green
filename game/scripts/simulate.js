@@ -8,6 +8,13 @@ import { CHAINS } from '../src/config/buildings.js';
 import { BALANCE } from '../src/config/balance.js';
 import { PRODUCT } from '../src/config/products.js';
 import { DEF } from '../src/config/buildings.js';
+import { useFlatTerrain, realTerrain } from './terrainNode.js';
+import { mapHash, buildMapSync } from '../src/sim/terrain/map.js';
+import { WORLD_SIZES } from '../src/config/worldSizes.js';
+
+// The rules are checked on a flat, empty map (sim/terrain/flatTerrain.js), so the hand-picked spots and prices stay;
+// the terrain's own rules have their own checks on the real map (below, "Terrain").
+useFlatTerrain();
 
 let failed = 0;
 const check = (name, cond, detail = '') => {
@@ -452,79 +459,112 @@ const place = (sim, slug, i, j, host) => {
   check('events are subscribed by name; an unknown name fails', threw && events.join() === 'unlock');
 }
 
-// Hills and mountains (2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak): one per 2 000 m block, placed
-// before the settlements; no settlement, road or big forest on them, and nothing can be built there.
+// Terrain (spec/buildings-and-tech-tree.md#terep, "Építés a terepen"; plans/terrain-integration-plan.md 3.): the real
+// map of a seed ('tiny', routed here with the WASM engine). Water, cliffs, fields, settlements, roads and the edge of
+// the playing area cannot be built on; the footprint is levelled (earthwork: 4 $ and 0.05 CO₂ a unit, the carbon fee
+// on it), the pad stays after a demolition; vegetated cells are fined once, dense forest is in the way.
+console.log('\nterrain');
+const realSim = (seed, ids, size = 'tiny') => new Simulation(newGameState(seed, ids, size), { terrain: realTerrain(seed, size) });
+/** The first spot (a spiral of cells around (i0, j0)) where `test(i, j)` holds. */
+const spotNear = (i0, j0, test, R = 160) => {
+  for (let r = 0; r <= R; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+    if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue;
+    if (test(i0 + a, j0 + b)) return { i: i0 + a, j: j0 + b };
+  }
+  return null;
+};
 {
-  const sim = new Simulation(newGameState(3));
-  const map = sim.settlements;
-  const B = 400, list = [];
-  for (let bx = -2; bx < 2; bx++) for (let bz = -2; bz < 2; bz++) list.push(map.landform(bx, bz));
-  check('every 2 000 m block holds one hill or mountain, inside the block',
-    list.every((l, k) => l && /^(hill-500|mountain-1000)-[ab]$/.test(l.slug) && Math.floor(l.i / B) === Math.floor(k / 4) - 2 && Math.floor((l.i + l.w - 1) / B) === Math.floor(k / 4) - 2));
-  check('both sizes and all four models spawn', new Set([1, 2, 3, 4, 5, 6].flatMap((seed) => {
-    const m = new Simulation(newGameState(seed)).settlements;
-    return [-2, -1, 0, 1].flatMap((bx) => [-2, -1, 0, 1].map((bz) => m.landform(bx, bz)?.slug));
-  })).size === 4);
-  map.ensureArea(-400, -400, 800, 800);
-  const all = /** @type {any[]} */ (list);
-  const touch = (a, b, g = 0) => a.i < b.i + b.w + g && b.i < a.i + a.w + g && a.j < b.j + b.d + g && b.j < a.j + a.d + g;
-  check('no settlement on a hill or mountain or within 14 cells of it', all.every((l) => map.settlementsIn(l.i - 14, l.j - 14, l.w + 28, l.d + 28).length === 0));
-  check('no road crosses a hill or mountain', [...map.roads.keys()].every((k) => {
-    const [i, j] = k.split(',').map(Number);
-    return !map.landformsIn(i, j, 1, 1).length;
-  }));
-  check('no big forest on a hill or mountain', all.every((l) => {
-    for (let rx = Math.floor(l.i / 200); rx <= Math.floor((l.i + l.w) / 200); rx++) {
-      for (let rz = Math.floor(l.j / 200); rz <= Math.floor((l.j + l.d) / 200); rz++) if (map.forestsOf(rx, rz).some((f) => touch(f, l))) return false;
-    }
+  const sim = realSim(1);
+  const t = sim.terrain, home = sim.me.p.home;
+  sim.debugSet({ money: 1e6, unlocked: [...sim.me.p.unlocked, 'solar-park', 'coal-mine', 'wind-turbine'] });
+  check('a new game keeps its map version and world size', sim.state.mapVersion === 2 && sim.state.worldSize === 'tiny');
+  let oldMap = null;
+  try { migrateState({ ...sim.snapshot(), mapVersion: undefined }); } catch (e) { oldMap = e.code; }
+  check('a save of the flat map (no mapVersion) is refused', oldMap === 'oldMap');
+  check('the homes are the map generator\'s', t.homes[0].i === home.i && t.homes[0].j === home.j);
+  check('the start buildings stand on dry, buildable land', sim.units.every((u) => {
+    for (let x = u.p.i; x < u.p.i + u.rect.w; x++) for (let z = u.p.j; z < u.p.j + u.rect.d; z++) if (t.waterAt(x, z) || t.cliffAt(x, z)) return false;
     return true;
   }));
-  const l = all[0];
-  check('nothing can be built on a hill or mountain', sim.canPlace('solar-park', l.i + 10, l.j + 10).reason === 'settlement');
-  check('the start area stays free of hills and mountains', !map.landformsIn(-54, -54, 108, 108).length);
-  // small decorations stand on the flat, free foot of a hill or mountain, lifted onto its ground; never on a slope
-  const onLand = all.flatMap((lf) => sim.decor.inRect(lf.i, lf.j, lf.w, lf.d).filter((o) => o.i >= lf.i && o.j >= lf.j && o.i + o.w <= lf.i + lf.w && o.j + o.d <= lf.j + lf.d).map((o) => ({ o, lf })));
-  check('small decorations also grow on the flat foot of hills and mountains', onLand.length > 20);
-  check('none of them on a slope, a creek, a boulder or a tree of the model', onLand.every(({ o, lf }) => {
-    for (let x = o.i; x < o.i + o.w; x++) for (let z = o.j; z < o.j + o.d; z++) if (map.landformCell(lf, x, z) === null) return false;
-    return true;
-  }));
-  check('they are lifted onto the ground of the hill (0.02..0.27 m)', onLand.every(({ o }) => {
-    const h = map.decorLift(o.i, o.j, o.w, o.d);
-    return h >= 0.02 && h <= 0.27;
-  }));
-  check('the top of every hill and mountain is blocked, whichever way it is turned', all.every((lf) =>
-    map.landformCell(lf, lf.i + lf.w / 2, lf.j + lf.d / 2) === null));
+  check('the start buildings are levelled (free)', sim.units.every((u) => sim.ground.probe(u.p.i, u.p.j, u.rect.w, u.rect.d).units === 0) && sim.me.p.money === 1e6);
+  const A = t.area, R = 900;
+  const find = (test) => spotNear(home.i, home.j, test, R);
+  const reasonAt = (c) => c && sim.canPlace('solar-park', c.i, c.j).reason;
+  /** a coarse scan of the playing area (every 7th cell) */
+  const scan = (test) => { for (let i = A.i0 + 3; i < A.i1 - 3; i += 7) for (let j = A.j0 + 3; j < A.j1 - 3; j += 7) if (test(i, j)) return { i, j }; return null; };
+  const water = scan((i, j) => t.waterAt(i - 1, j - 1) && t.waterAt(i, j) && t.waterAt(i - 1, j) && t.waterAt(i, j - 1));
+  const town = find((i, j) => !!t.settlementAt(i, j));
+  const road = find((i, j) => t.roadsIn(i, j, 1, 1).length > 0 && !t.settlementAt(i, j));
+  const field = find((i, j) => !!t.fieldAt(i, j) && !t.roadsIn(i - 3, j - 3, 7, 7).length);
+
+  check('not on water', water && reasonAt({ i: water.i - 1, j: water.j - 1 }) === 'water', water ? reasonAt({ i: water.i - 1, j: water.j - 1 }) : 'no water');
+  check('not on a settlement', town && reasonAt(town) === 'settlement');
+  check('not on a road', road && ['settlement', 'water'].includes(reasonAt({ i: road.i, j: road.j })), reasonAt(road));
+  check('not on a farm field', !field || ['field', 'settlement'].includes(reasonAt(field)), field ? reasonAt(field) : 'no field near');
+  const cliff = scan((i, j) => t.cliffAt(i, j) && !t.waterAt(i, j) && !t.settlementAt(i, j) && !t.roadsIn(i, j, 1, 1).length);
+  check('not on a cliff', cliff && sim.canPlace('wind-turbine', cliff.i, cliff.j).reason === 'cliff', cliff ? sim.canPlace('wind-turbine', cliff.i, cliff.j).reason : 'no cliff on the map');
+  check('not outside the playing area', sim.canPlace('solar-park', A.i1 + 2, A.j1 + 2).reason === 'outside');
+  // earthwork on a slope: the price, the CO2 and the pad
+  const slope = find((i, j) => { const c = sim.canPlace('coal-mine', i, j); return c.ok && c.earthwork.units >= 8 && c.fine === 0; });
+  check('a footprint on a slope can be levelled', !!slope);
+  if (slope) {
+    const c = sim.canPlace('coal-mine', slope.i, slope.j), co2 = sim.me.p.co2, money = sim.money;
+    check('the earthwork costs 4 $ a unit, its CO2 the carbon fee of the day', c.earthwork.cost === c.earthwork.units * 4 &&
+      Math.abs(c.total - (c.price + c.earthwork.cost + c.earthwork.co2 * sim.carbonFee)) < 1e-9, `${c.earthwork.units} units`);
+    const r = sim.build('coal-mine', slope.i, slope.j);
+    check('building pays it and adds 0.05 CO2 a unit', r.ok && Math.abs(sim.money - (money - c.total)) < 1e-6 && Math.abs(sim.me.p.co2 - co2 - c.earthwork.units * 0.05) < 1e-9);
+    check('the footprint is level afterwards', sim.ground.probe(slope.i, slope.j, r.unit.rect.w, r.unit.rect.d).units === 0);
+    sim.destroy(r.unit.id);
+    const again = sim.canPlace('coal-mine', slope.i, slope.j);
+    check('the pad stays after the demolition: no earthwork the second time', again.ok && again.earthwork.units === 0);
+    const back = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())), { terrain: t });
+    check('the pad is in the save', back.canPlace('coal-mine', slope.i, slope.j).earthwork.units === 0);
+  }
+  const steep = find((i, j) => sim.canPlace('wind-turbine', i, j).reason === 'tooSteep');
+  check('too steep: more than 20% of the shorter side between the corners', !!steep);
+  // vegetation: a fine for every vegetated cell, once; dense forest is in the way
+  const wood = find((i, j) => { const c = sim.canPlace('solar-park', i, j); return c.ok && c.fine > 0; });
+  check('vegetated cells are fined 20 $ each', !!wood && sim.canPlace('solar-park', wood.i, wood.j).fine % BALANCE.decorationFine === 0);
+  if (wood) {
+    const r = sim.build('solar-park', wood.i, wood.j);
+    sim.destroy(r.unit.id);
+    check('built over once, no fine the second time', r.ok && sim.canPlace('solar-park', wood.i, wood.j).fine === 0);
+  }
+  const dense = find((i, j) => t.vegAt(i, j) === 'denseForest' && !t.waterAt(i, j));
+  check('dense forest is in the way', !dense || sim.canPlace('wind-turbine', dense.i, dense.j).reason === 'forest' || sim.canPlace('wind-turbine', dense.i, dense.j).reason === 'tooSteep',
+    dense ? sim.canPlace('wind-turbine', dense.i, dense.j).reason : 'no dense forest near');
 }
 
-// Industrial roads (approved 2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak): every production and
-// storage building gets a road from its RoadPort, to the earlier ones and to a settlement road; roads block building.
+// Industrial roads (approved 2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak) on the terrain: every
+// production and storage building gets a road from its RoadPort, to the earlier ones and to a settlement road; a road
+// climbs at most one level a cell and never runs on water, a settlement or a field; roads block building.
 {
-  const sim = new Simulation(newGameState(1));
-  const ind = sim.industry;
+  const sim = realSim(1);
+  const t = sim.terrain, ind = sim.industry, home = sim.me.p.home;
   const [pump, store] = sim.units;
   const portKey = (u) => ind.ports.get(u.id).map((q) => `${q.i},${q.j}`);
-  check('the starting pumpjack and warehouse have a road port each, on their front edge', portKey(pump).length === 1 && portKey(store).length === 1);
+  check('the starting pumpjack and warehouse have a road port each', portKey(pump).length === 1 && portKey(store).length === 1);
   check('both are on the road network, joined to each other', ind.links.some((l) => l.unit === store.id && l.to.unit === pump.id));
   check('the network is joined to a settlement road', ind.links.some((l) => l.to.road));
   const roadCell = [...ind.roads.keys()][0].split(',').map(Number);
   check('nothing can be built on an industrial road', sim.canPlace('solar-park', roadCell[0], roadCell[1]).reason === 'settlement');
-  check('no industrial road runs under a building, a settlement or a big forest', [...ind.roads.keys()].every((k) => {
+  check('no industrial road on water, a settlement or a field, or under a building', [...ind.roads.keys()].every((k) => {
     const [i, j] = k.split(',').map(Number);
-    return !sim.occupiedBy(i, j).length && !sim.settlements.featuresIn(i, j, 1, 1).length;
+    return !sim.occupiedBy(i, j).length && !t.waterAt(i, j) && !t.settlementAt(i, j) && !t.fieldAt(i, j);
   }));
-  // a new building only adds its own roads; the save gives the same roads back
+  check('an industrial road climbs at most one level a cell', ind.links.every((l) => l.cells.every((c, k) => k === 0 || Math.abs(c.level - l.cells[k - 1].level) <= 1)));
   const before = new Map(ind.roads);
-  sim.debugSet({ money: 1e6, unlocked: [...sim.me.p.unlocked, 'coal-mine'] });
-  const r = sim.build('coal-mine', -30, 20);
+  sim.debugSet({ money: 1e6, unlocked: [...sim.me.p.unlocked, 'coal-mine', 'wind-turbine'] });
+  const spot = spotNear(home.i + 30, home.j + 20, (i, j) => sim.canPlace('coal-mine', i, j).ok);
+  const r = sim.build('coal-mine', spot.i, spot.j);
   check('a new production building is joined to the network', r.ok && ind.links.some((l) => l.unit === r.unit.id));
   check('earlier roads stay where they were', [...before].every(([k, m]) => (ind.roads.get(k) & m) === m));
-  const loaded = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())));
+  const loaded = new Simulation(JSON.parse(JSON.stringify(sim.snapshot())), { terrain: t });
   check('the roads come back the same from the save', JSON.stringify([...loaded.industry.roads].sort()) === JSON.stringify([...ind.roads].sort()));
   sim.destroy(r.unit.id);
   check('destroying the newest building takes its roads away', JSON.stringify([...ind.roads].sort()) === JSON.stringify([...before].sort()));
-  sim.debugSet({ money: 1e6, unlocked: [...sim.me.p.unlocked, 'wind-turbine'] });
-  const wind = sim.build('wind-turbine', 30, -30);
+  const ws = spotNear(home.i - 30, home.j + 30, (i, j) => sim.canPlace('wind-turbine', i, j).ok);
+  const wind = sim.build('wind-turbine', ws.i, ws.j);
   check('energy buildings get no road', wind.ok && !ind.ports.has(wind.unit.id) && !ind.links.some((l) => l.unit === wind.unit.id));
 }
 
@@ -556,8 +596,6 @@ const place = (sim, slug, i, j, host) => {
   check('the first player starts at the origin (single player is unchanged)', homes[0].i === 0 && homes[0].j === 0);
   check('every player starts with an own pumpjack and warehouse at the own home', sim.companies.every((c) =>
     c.units.length === 2 && c.units.every((u) => u.owner === c.id && Math.abs(u.p.i - c.p.home.i) < 10 && Math.abs(u.p.j - c.p.home.j) < 10)));
-  check('no settlement or road on any home', sim.units.every((u) => !sim.settlements.blockedRect(u.p.i, u.p.j, u.rect.w, u.rect.d)));
-  check('every home is joined to the road network', sim.units.every((u) => sim.industry.links.some((l) => l.unit === u.id)));
 
   const start = B.money;
   const mine = placeAs(sim, 'alice', 'coal-mine', 10, 10);
@@ -624,18 +662,20 @@ const place = (sim, slug, i, j, host) => {
   check('the screens show the viewer\'s company', loaded.me.id === 'dora' && loaded.money === D.money);
 }
 
-// 32. Version 1 saves (single player, before multiplayer) load as the company of the single player.
+// 32. Saves of the flat map (version 1: single player; version 2: multiplayer; neither has a mapVersion) cannot be
+//     loaded (spec "Determinizmus és pályaváltozat"): migrateState refuses them with the code 'oldMap'.
 {
   const s = newGameState(3);
   const { id, home, ...company } = s.players[0];
   const v1 = { ...s, ...company, version: 1, money: 1234, buildings: s.buildings.map(({ owner, ...b }) => b) };
-  delete v1.players;
-  const m = migrateState(v1);
-  check('a version 1 save becomes the single player\'s company', m.version === 2 && m.players.length === 1 && m.players[0].id === SOLO_PLAYER &&
-    m.players[0].money === 1234 && m.buildings.every((b) => b.owner === SOLO_PLAYER) && !('money' in m) && !('stock' in m));
-  const sim = new Simulation(v1);
-  run(sim, 10);
-  check('it loads and runs', sim.money <= 1234 && sim.units.length === 2 && sim.me.id === SOLO_PLAYER);
+  delete v1.players; delete v1.mapVersion; delete v1.worldSize;
+  const v2 = { ...s, version: 2 };
+  delete v2.mapVersion; delete v2.worldSize;
+  const code = (st) => { try { migrateState(st); return 'loaded'; } catch (e) { return e.code ?? e.message; } };
+  check('a version 1 save (flat map) is refused', code(v1) === 'oldMap');
+  check('a version 2 save (flat map) is refused', code(v2) === 'oldMap');
+  check('a save of an unknown map version is refused', code({ ...s, mapVersion: 99 }) !== 'loaded');
+  check('a save of this map version loads', code(s) === 'loaded');
 }
 
 // 33. New game screen seed (spec/new-game.md#seed): the field accepts 0..2^31-1, ignores separators,
@@ -645,8 +685,8 @@ const place = (sim, slug, i, j, host) => {
   check('seed field: invalid values', ['', '-1', '2147483648', '12a', '1e3', '99999999999'].every((t) => parseSeed(t) === null));
   const r = Array.from({ length: 50 }, randomSeed);
   check('random seeds are in range', r.every((n) => Number.isInteger(n) && n >= 0 && n <= SEED_MAX));
-  // The map around the start: settlements, forests, landforms and decorations of a 600×600-cell area.
-  const map = (seed) => { const sim = new Simulation(newGameState(seed)); return JSON.stringify([sim.settlements.settlementsIn(-300, -300, 600, 600), sim.settlements.featuresIn(-300, -300, 600, 600), sim.state.buildings]); };
+  // The map of a seed (sim/terrain/map.js mapHash: settlements, links, road cells), routed twice.
+  const map = (seed) => mapHash(buildMapSync(seed, 'tiny', 'wasm')).hash;
   check('the same seed gives the same map', map(1834201992) === map(1834201992));
   check('another seed gives another map', map(1834201992) !== map(77));
 }
@@ -683,7 +723,7 @@ const place = (sim, slug, i, j, host) => {
 {
   console.log('\n35. start roads');
   for (const seed of [77, 424242]) {
-    const sim = new Simulation(newGameState(seed, ['p1', 'p2', 'p3']));
+    const sim = realSim(seed, ['p1', 'p2', 'p3']);
     const unlinked = sim.companies.filter((c) => {
       const ids = sim.units.filter((u) => u.owner === c.id).map((u) => u.id);
       return !sim.industry.links.some((l) => ids.includes(l.unit) && l.to.road);
@@ -697,18 +737,19 @@ const place = (sim, slug, i, j, host) => {
   console.log('\n36. eight players');
   for (const seed of [5, 77, 424242]) {
     const ids = Array.from({ length: 8 }, (_, k) => `p${k + 1}`);
-    const sim = new Simulation(newGameState(seed, ids));
+    const sim = realSim(seed, ids);
     const homes = sim.state.players.map((p) => p.home);
     let gap = Infinity;
     for (let a = 0; a < homes.length; a++) for (let b = a + 1; b < homes.length; b++) gap = Math.min(gap, Math.hypot(homes[a].i - homes[b].i, homes[a].j - homes[b].j));
-    check(`seed ${seed}: 8 players start at least ${HOME_GAP} cells apart`, gap >= HOME_GAP, `${Math.round(gap)} cells`);
+    const tinyGap = WORLD_SIZES.tiny.homeSpacing;
+    check(`seed ${seed}: 8 players start at least ${tinyGap} cells apart ('tiny')`, gap >= tinyGap, `${Math.round(gap)} cells`);
     const unlinked = sim.companies.filter((c) => {
       const own = sim.units.filter((u) => u.owner === c.id).map((u) => u.id);
       return !sim.industry.links.some((l) => own.includes(l.unit) && l.to.road);
     }).map((c) => c.id);
     check(`seed ${seed}: every one of the 8 starts has a road to a settlement`, unlinked.length === 0, unlinked.join());
     check(`seed ${seed}: the first 4 homes are the same as in a 4-player game`,
-      JSON.stringify(homes.slice(0, 4)) === JSON.stringify(newGameState(seed, ids.slice(0, 4)).players.map((p) => p.home)));
+      JSON.stringify(homes.slice(0, 4)) === JSON.stringify(newGameState(seed, ids.slice(0, 4), 'tiny').players.map((p) => p.home)));
   }
 }
 

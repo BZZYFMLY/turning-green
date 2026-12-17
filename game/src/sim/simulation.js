@@ -7,17 +7,26 @@
 import { BUILDINGS, DEF, TECHS, validateBuildings, footprintOf } from '../config/buildings.js';
 import { PRODUCTS, PRODUCT } from '../config/products.js';
 import { BALANCE } from '../config/balance.js';
-import { DecorMap, rng } from './decor.js';
-import { SettlementMap } from './settlements.js';
 import { IndustryRoads } from './industry.js';
+import { terrainFor } from './terrain/provider.js';
+import { MAP_VERSION } from './terrain/map.js';
+import { Ground } from './terrain/ground.js';
+import { roadMapOf } from './terrain/roadMap.js';
+import { homesFor as homesOfSize } from './terrain/v2/homes.js';
+import { START_BUILDINGS } from './terrain/v2/settlements.js';
+import { WORLD_SIZES, DEFAULT_WORLD_SIZE } from '../config/worldSizes.js';
 import { isAttachment } from '../config/attachments.js';
 import { Emitter } from './events.js';
 import { weatherAt } from './weather.js';
 import { dPow } from './detmath.js';
 import { Company, CO2_BUDGET, rectsOverlap, rectsGap, scrubOf } from './company.js';
 
-/** 2: several players (players[], buildings[].owner); version 1 saves are single-player and are converted on load. */
-export const SAVE_VERSION = 2;
+/**
+ * 3: the terrain map (plans/terrain-integration-plan.md 3.5): mapVersion, worldSize, levelled pads, cleared cells.
+ * Saves of the flat map (no mapVersion: version 1 and 2) cannot be loaded (spec "Determinizmus és pályaváltozat").
+ */
+export const SAVE_VERSION = 3;
+export { MAP_VERSION };
 /** The player id of single player (and of every converted version 1 save). */
 export const SOLO_PLAYER = 'p1';
 /** At most this many players share a map (spec/multiplayer.md). */
@@ -73,9 +82,12 @@ export { CO2_BUDGET };
  * @typedef {object} GameState
  * @property {number} version
  * @property {number} seed
+ * @property {number} mapVersion         the map generation (sim/terrain/map.js MAP_VERSION)
+ * @property {import('../config/worldSizes.js').WorldSize} worldSize
  * @property {number} elapsed            running game time (s), shared
  * @property {number} nextId             unit ids are shared by every player
- * @property {string[]} cleared          ids of decorations built over
+ * @property {number[][]} cleared        rectangles [i, j, w, d] whose vegetation was built over (no second fine)
+ * @property {number[][]} pads           levelled pads [i, j, w, d, level], in the order they were made (sim/terrain/ground.js)
  * @property {Record<string, number>} market   recently sold amount per product (saturation, shared, decays over time)
  * @property {PlayerState[]} players     in a fixed order (the room's creator first); the order is part of the rules
  * @property {PlacedBuilding[]} buildings every player's buildings, in build order
@@ -85,21 +97,18 @@ export { CO2_BUDGET };
 const PLAYER_KEYS = ['money', 'stock', 'co2', 'unlocked', 'reserves', 'fogBuckets', 'fogIndex', 'fogAcc', 'cleanBuilt', 'carbonFees'];
 
 /**
- * Homes of the players on a grid of BALANCE.homeSpacing cells: the first at the origin (single player is
- * unchanged), players 2–3 on the first square's neighbouring corners, player 4 on the far corner (2, 2), players 5–8 on
- * the rest of the ring; the middle place (1, 1) stays empty (2026-12-15, spec/multiplayer.md#kezdés-és-hely-a-pályán). Each is moved by up to BALANCE.homeJitter cells per axis from the
- * seed: column 0 outward (negative), column c ≥ 1 to c·S + (c−1)·J + jitter, so neighbouring columns (and rows)
- * are always at least S apart and every two homes at least HOME_GAP cells. (Up to 3 players the homes are the same
- * as before the 8-player grid, 2026-12-08.)
+ * Homes of the players on a 3 × 3 grid of the world size's spacing (config/worldSizes.js; medium: BALANCE.homeSpacing):
+ * the first at the origin, players 2–3 on the first square's neighbouring corners, player 4 on the far corner (2, 2),
+ * players 5–8 on the rest of the ring; the middle place (1, 1) stays empty (spec/multiplayer.md#kezdés-és-hely-a-pályán).
+ * Each is moved by up to the size's jitter per axis from the seed. The map generator makes the same places
+ * (sim/terrain/v2/homes.js; its guarantee zone is around them).
  * @param {number} seed @param {number} n number of players (1..MAX_PLAYERS)
+ * @param {import('../config/worldSizes.js').WorldSize} [size]
  * @returns {{ i: number, j: number }[]}
  */
-export function homesFor(seed, n) {
-  const r = rng(seed ^ 0x40e5);
-  const S = BALANCE.homeSpacing, J = BALANCE.homeJitter;
-  const at = (c) => { const x = Math.floor(r() * (J + 1)); return c ? c * S + (c - 1) * J + x : -x; };
-  const cells = [[0, 0], [1, 0], [0, 1], [2, 2], [2, 0], [2, 1], [0, 2], [1, 2]];
-  return cells.slice(0, n).map(([ci, cj], k) => k === 0 ? { i: 0, j: 0 } : { i: at(ci), j: at(cj) });
+export function homesFor(seed, n, size = DEFAULT_WORLD_SIZE) {
+  const ws = WORLD_SIZES[size] ?? WORLD_SIZES[DEFAULT_WORLD_SIZE];
+  return homesOfSize(seed, n, ws.homeSpacing, ws.homeJitter);
 }
 
 /**
@@ -133,26 +142,30 @@ export function newPlayerState(id, home) {
 
 /**
  * A new game. Every player starts with an oil pumpjack and a small warehouse at the own home
- * (spec/buildings-and-tech-tree.md#kezdőállapot, spec/multiplayer.md#kezdés-és-hely-a-pályán).
+ * (spec/buildings-and-tech-tree.md#kezdőállapot, spec/multiplayer.md#kezdés-és-hely-a-pályán), where the map
+ * generator keeps their place (sim/terrain/v2/settlements.js START_BUILDINGS).
  * @param {number} [seed]
  * @param {string[]} [playerIds] in the room's order (the creator first); single player: [SOLO_PLAYER]
+ * @param {import('../config/worldSizes.js').WorldSize} [worldSize]
  * @returns {GameState}
  */
 // det-ok: only a new single-player game draws its seed; multiplayer passes the room's seed.
-export function newGameState(seed = (Math.random() * 2147483648) | 0, playerIds = [SOLO_PLAYER]) {
+export function newGameState(seed = (Math.random() * 2147483648) | 0, playerIds = [SOLO_PLAYER], worldSize = DEFAULT_WORLD_SIZE) {
   if (!playerIds.length || playerIds.length > MAX_PLAYERS || new Set(playerIds).size !== playerIds.length) throw new Error('invalid players');
-  const homes = homesFor(seed, playerIds.length);
+  if (!WORLD_SIZES[worldSize]) throw new Error('invalid world size');
+  const homes = homesFor(seed, playerIds.length, worldSize);
   const players = playerIds.map((id, k) => newPlayerState(id, homes[k]));
-  const buildings = players.flatMap((p, k) => [
-    { id: 2 * k + 1, slug: 'oil-pumpjack', i: p.home.i, j: p.home.j - 1, paid: 0, starter: true, owner: p.id },
-    { id: 2 * k + 2, slug: 'warehouse', i: p.home.i + 3, j: p.home.j - 3, paid: 0, starter: true, owner: p.id },
-  ]);
+  const buildings = players.flatMap((p, k) => START_BUILDINGS.map((b, n) => (
+    { id: START_BUILDINGS.length * k + n + 1, slug: b.slug, i: p.home.i + b.di, j: p.home.j + b.dj, paid: 0, starter: true, owner: p.id })));
   return {
     version: SAVE_VERSION,
     seed,
+    mapVersion: MAP_VERSION,
+    worldSize,
     elapsed: 0,
-    nextId: 2 * players.length + 1,
+    nextId: START_BUILDINGS.length * players.length + 1,
     cleared: [],
+    pads: [],
     market: Object.fromEntries(PRODUCTS.map((p) => [p.key, 0])),
     players,
     buildings,
@@ -196,7 +209,11 @@ function checkPlayer(p, fresh) {
 export function migrateState(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('invalid save');
   if (isNum(input.version) && input.version > SAVE_VERSION) throw new Error(`save version ${input.version} is newer than the game`);
+  // the flat map's saves (no mapVersion) cannot be loaded; a newer map generation needs a newer game
+  if (input.mapVersion === undefined) throw Object.assign(new Error('a save of the old, flat map'), { code: 'oldMap' });
+  if (input.mapVersion !== MAP_VERSION) throw new Error(`map version ${input.mapVersion} is not known to this game`);
   const s = structuredClone(input);
+  if (!WORLD_SIZES[s.worldSize]) throw new Error('invalid save: worldSize');
   if (!isInt(s.seed)) s.seed = newGameState().seed;
 
   // Version 1: one company, its fields at the top level.
@@ -213,7 +230,7 @@ export function migrateState(input) {
   if (!Array.isArray(s.buildings)) throw new Error('invalid save: buildings');
   if (!s.players.length || s.players.length > MAX_PLAYERS) throw new Error('invalid save: players');
   const ids = new Set();
-  const homes = homesFor(s.seed, s.players.length);
+  const homes = homesFor(s.seed, s.players.length, s.worldSize);
   s.players.forEach((p, k) => {
     if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id || ids.has(p.id)) throw new Error('invalid save: players');
     ids.add(p.id);
@@ -221,7 +238,9 @@ export function migrateState(input) {
   });
   if (!s.market || typeof s.market !== 'object') s.market = {};
   for (const p of PRODUCTS) if (!isNum(s.market[p.key]) || s.market[p.key] < 0) s.market[p.key] = 0;
-  s.cleared = Array.isArray(s.cleared) ? s.cleared.filter((x) => typeof x === 'string') : [];
+  const ints = (n) => (x) => Array.isArray(x) && x.length === n && x.every(isInt);
+  s.cleared = Array.isArray(s.cleared) ? s.cleared.filter(ints(4)) : [];
+  s.pads = Array.isArray(s.pads) ? s.pads.filter(ints(5)) : [];
 
   // Buildings: a known slug, whole-cell position, a unique id, an owner among the players.
   const seen = new Set();
@@ -247,7 +266,8 @@ export function migrateState(input) {
   if (!isInt(s.nextId) || s.nextId <= maxId) s.nextId = maxId + 1;
   // Only the known top-level fields stay (the hash of a checkpoint covers exactly these).
   /** @type {GameState} */
-  const out = { version: SAVE_VERSION, seed: s.seed, elapsed: s.elapsed, nextId: s.nextId, cleared: s.cleared, market: s.market, players: s.players, buildings: s.buildings };
+  const out = { version: SAVE_VERSION, seed: s.seed, mapVersion: s.mapVersion, worldSize: s.worldSize, elapsed: s.elapsed, nextId: s.nextId,
+    cleared: s.cleared, pads: s.pads, market: s.market, players: s.players, buildings: s.buildings };
   return out;
 }
 
@@ -297,26 +317,25 @@ export class Unit {
  * below (money, stock, build, sell, …) are the viewer's; another player's company is `sim.company(id)`.
  */
 export class Simulation {
-  /** @param {GameState} state @param {{ viewer?: string }} [opts] viewer: the player the screens show (default: the first) */
+  /**
+   * @param {GameState} state
+   * @param {{ viewer?: string, terrain?: import('./terrain/provider.js').GameTerrain }} [opts] viewer: the player the screens
+   *   show (default: the first); terrain: the game's map (default: the provider's, sim/terrain/provider.js)
+   */
   constructor(state, opts = {}) {
     validateBuildings();
     this.state = migrateState(state);
-    const homes = this.state.players.map((p) => p.home);
-    // Settlements and roads come from the seed; one never spawns on a building of an older save, and the map's
-    // decorations leave their cells free (spec/buildings-and-tech-tree.md#települések-és-utak). The players' homes
-    // are start areas: no settlement, forest, road or decoration there.
-    this.settlements = new SettlementMap(this.state.seed, (i, j, w, d) => this.state.buildings.some((p) => {
-      if (isAttachment(p.slug)) return false;
-      const s = footprintOf(p.slug, p.r);
-      return i < p.i + s.w && p.i < i + w && j < p.j + s.d && p.j < j + d;
-    }), homes);
-    this.decor = new DecorMap(this.state.seed, (i, j, w, d) => this.settlements.decorBlocked(i, j, w, d), homes);
-    this.cleared = new Set(this.state.cleared);
-    // Decorations under a building (the map's decorations changed with the game version) are cleared free of charge.
+    /** @type {import('./terrain/provider.js').GameTerrain} the map of the seed (prepared before the game) */
+    this.terrain = opts.terrain ?? terrainFor(this.state.seed, this.state.worldSize);
+    if (this.terrain.seed !== this.state.seed || this.terrain.size !== this.state.worldSize) throw new Error('the map is not the game\'s');
+    /** the ground: the map's levels with the levelled pads (state.pads, the same array) */
+    this.ground = new Ground(this.terrain, this.state.pads);
+    // the start buildings stand on a pad of their own, free (made once: a loaded game has them already)
     for (const p of this.state.buildings) {
-      if (isAttachment(p.slug)) continue;
+      if (!p.starter || isAttachment(p.slug)) continue;
       const s = footprintOf(p.slug, p.r);
-      for (const o of this.decorationsIn(p.i, p.j, s.w, s.d)) { this.cleared.add(o.id); this.state.cleared.push(o.id); }
+      const pr = this.ground.probe(p.i, p.j, s.w, s.d);
+      if (pr.units) this.ground.add([p.i, p.j, s.w, s.d, pr.base]);
     }
     /** Every player's companies, in the order of state.players. @type {Company[]} */
     this.companies = this.state.players.map((p) => new Company(this, p));
@@ -329,17 +348,9 @@ export class Simulation {
     /** @type {Map<number, Unit>} */
     this.byId = new Map(this.units.map((u) => [u.id, u]));
     for (const u of this.units) this.byPlayer.get(u.owner).units.push(u);
-    // Industrial roads from the placed buildings (spec/buildings-and-tech-tree.md#települések-és-utak, "Ipari utak").
-    // The terrain cost uses every decoration of the seed's map, built over or not, so earlier roads never move.
-    this.industry = new IndustryRoads(this.settlements, (i, j, w, d) => {
-      const out = [];
-      for (const o of this.decor.inRect(i, j, w, d)) {
-        for (let x = Math.max(i, o.i); x < Math.min(i + w, o.i + o.w); x++) {
-          for (let z = Math.max(j, o.j); z < Math.min(j + d, o.j + o.d); z++) out.push((x - i) * d + (z - j));
-        }
-      }
-      return out;
-    });
+    // Industrial roads from the placed buildings (spec/buildings-and-tech-tree.md#települések-és-utak, "Ipari utak"),
+    // over the map of the seed only (not the pads or the cleared cells), so earlier roads never move.
+    this.industry = new IndustryRoads(roadMapOf(this.terrain));
     this.industry.rebuild(this.state.buildings);
     /** Paused by the player (pause/play button). */
     this.playerPaused = false;
@@ -516,19 +527,34 @@ export class Simulation {
     const r = { i, j, w, d };
     return this.units.filter((u) => !u.attached && rectsGap(u.rect, r) < BALANCE.buildingGap);
   }
-  decorationsIn(i, j, w, d) {
-    return this.decor.inRect(i, j, w, d).filter((o) => !this.cleared.has(o.id));
+  /** Whether a cell's vegetation was built over already (state.cleared). */
+  clearedAt(i, j) {
+    return this.state.cleared.some(([ci, cj, cw, cd]) => i >= ci && i < ci + cw && j >= cj && j < cj + cd);
   }
 
-  /** Cells of the rectangle covered by a not-yet-cleared decoration. */
-  decoratedCells(i, j, w, d) {
-    let n = 0;
-    for (const o of this.decorationsIn(i, j, w, d)) {
-      const x0 = Math.max(i, o.i), x1 = Math.min(i + w, o.i + o.w);
-      const z0 = Math.max(j, o.j), z1 = Math.min(j + d, o.j + o.d);
-      n += Math.max(0, x1 - x0) * Math.max(0, z1 - z0);
+  /**
+   * The map under a footprint (spec "Építés a terepen"): why it cannot be built there (a reasons code, or null),
+   * the vegetated cells not yet cleared (each fined, BALANCE.decorationFine) and the build test on the ground.
+   * @returns {{ reason: string | null, vegCells: number, probe: ReturnType<Ground['probe']> }}
+   */
+  terrainCheck(i, j, w, d) {
+    const t = this.terrain, probe = this.ground.probe(i, j, w, d);
+    let reason = null, vegCells = 0;
+    for (let x = i; x < i + w && !reason; x++) {
+      for (let z = j; z < j + d && !reason; z++) {
+        if (!t.inPlayArea(x, z)) reason = 'outside';
+        else if (t.waterAt(x, z)) reason = 'water';
+        else if (t.cliffAt(x, z)) reason = 'cliff';
+        else if (t.settlementAt(x, z) || t.roadsIn(x, z, 1, 1).length) reason = 'settlement';   // (a tunnel under it is no obstacle)
+        else if (t.fieldAt(x, z)) reason = 'field';
+        else {
+          const veg = t.vegAt(x, z);
+          if (veg !== 'none' && !this.clearedAt(x, z)) { if (veg === 'denseForest') reason = 'forest'; else vegCells++; }
+        }
+      }
     }
-    return n;
+    if (!reason && probe.high - probe.low > probe.limit) reason = 'tooSteep';
+    return { reason, vegCells, probe };
   }
 
   /** Adds a placed building to the map and to its owner's company. @param {PlacedBuilding} p */

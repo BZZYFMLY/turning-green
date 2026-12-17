@@ -107,6 +107,7 @@ export class TrafficLayer {
    *   root: THREE.Group }} ctx
    */
   constructor(ctx) {
+    /** @type {any} the flat map's layer (replaced in step 4 of plans/terrain-integration-plan.md) */
     this.ctx = ctx;
     this.cap = 64;
     /** @type {Map<string, Fleet>} */

@@ -151,19 +151,26 @@ export class Company {
 
   // ---------- placement ----------
   /** reason and warning are codes (texts in src/i18n/texts.js under reasons). r: quarter turns (0..3).
-   * The map is shared: every player's buildings, the settlements and the roads are in the way.
-   * @returns {{ ok: boolean, reason?: string, price: number, fine: number, total: number, warning?: string }} */
+   * The map is shared: every player's buildings, the settlements and the roads are in the way; on the terrain the
+   * footprint is levelled (spec "Építés a terepen"): the earthwork costs money and CO₂ points, with the carbon fee of
+   * the day on them, once.
+   * @returns {{ ok: boolean, reason?: string, price: number, fine: number, total: number, warning?: string,
+   *   earthwork?: { units: number, cost: number, co2: number, fee: number, base: number } }} */
   canPlace(slug, i, j, r = 0) {
     const sim = this.sim;
     const size = footprintOf(slug, r);
     if (isAttachment(slug)) return { ok: false, reason: 'needsHost', price: this.buildPrice(slug), fine: 0, total: this.buildPrice(slug) };
     const price = this.buildPrice(slug);
-    const fine = sim.decoratedCells(i, j, size.w, size.d) * BALANCE.decorationFine;
-    const total = price + fine;
-    const res = { ok: true, price, fine, total };
+    const ground = sim.terrainCheck(i, j, size.w, size.d);
+    const fine = ground.vegCells * BALANCE.decorationFine;
+    const pr = ground.probe, fee = pr.co2 * sim.carbonFee;
+    const earthwork = { units: pr.units, cost: pr.cost, co2: pr.co2, fee, base: pr.base };
+    const total = price + fine + pr.cost + fee;
+    const res = { ok: true, price, fine, earthwork, total };
     if (!this.isUnlocked(slug)) return { ...res, ok: false, reason: 'notUnlocked' };
     if (sim.occupiedBy(i, j, size.w, size.d).length) return { ...res, ok: false, reason: 'occupied' };
-    if (sim.settlements.blockedRect(i, j, size.w, size.d) || sim.industry.blockedRect(i, j, size.w, size.d)) return { ...res, ok: false, reason: 'settlement' };
+    if (ground.reason) return { ...res, ok: false, reason: ground.reason };
+    if (sim.industry.blockedRect(i, j, size.w, size.d)) return { ...res, ok: false, reason: 'settlement' };
     if (sim.tooCloseTo(i, j, size.w, size.d).length) return { ...res, ok: false, reason: 'tooClose' };
     if (this.p.money < total) return { ...res, ok: false, reason: 'noMoney' };
     return res;
@@ -211,8 +218,11 @@ export class Company {
     const chk = this.canPlace(slug, i, j, r);
     if (!chk.ok) return { ok: false, reason: chk.reason };
     const size = footprintOf(slug, r);
-    const removed = sim.decorationsIn(i, j, size.w, size.d);
-    for (const o of removed) { sim.cleared.add(o.id); sim.state.cleared.push(o.id); }
+    // the vegetation is cleared (no second fine), the footprint levelled (the pad stays after a demolition)
+    if (chk.fine) sim.state.cleared.push([i, j, size.w, size.d]);
+    if (chk.earthwork.units) sim.ground.add([i, j, size.w, size.d, chk.earthwork.base]);
+    this.p.co2 += chk.earthwork.co2;
+    this.p.carbonFees += chk.earthwork.fee;
     this.p.money -= chk.total;
     /** @type {import('./simulation.js').PlacedBuilding} */
     const p = { id: sim.state.nextId++, slug, i, j, paid: chk.total, owner: this.id };
@@ -220,7 +230,7 @@ export class Company {
     if (def.branch === 'clean') this.p.cleanBuilt++;
     const u = sim.addUnit(p);
     sim.industry.append(p);   // the newest building: only its own roads are routed
-    sim.emit('build', { unit: u, removedDecorations: removed, player: this.id });
+    sim.emit('build', { unit: u, removedDecorations: [], player: this.id });
     return { ok: true, unit: u };
   }
 

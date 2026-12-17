@@ -15,12 +15,15 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newGameState } from '../src/sim/simulation.js';
 import { runLog, restore, stateHash, canonicalJson, hash53, TICKS_PER_DAY } from '../src/sim/replay.js';
-import { playBot } from './detBot.js';
+import { playBot, BOT_WORLD } from './detBot.js';
+import { useRealTerrain } from './terrainNode.js';
 import { initWasmSync } from '../src/sim/terrain/v2/wasm.js';
 import { worldHash } from '../src/sim/terrain/v2/worldHash.js';
 import { buildMapSync, mapHash, installLinks, createMapWorld, routeInParts, unpackLinks, packLinks, exportLinks } from '../src/sim/terrain/map.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+// the bot games run on the real map of their seed (sim/terrain, the WASM engine)
+useRealTerrain();
 let failed = 0;
 const check = (name, cond, detail = '') => {
   console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
@@ -69,7 +72,7 @@ ${label}`);
 
   // pure replay of the log
   const t1 = Date.now();
-  const replay = restore(newGameState(seed, bot.players));
+  const replay = restore(newGameState(seed, bot.players, BOT_WORLD));
   const replayHashes = [];
   runLog(replay, bot.log, bot.end, { onTick: (t) => { if (t % TICKS_PER_DAY === 0) replayHashes.push(stateHash(replay)); } });
   const replayMs = Date.now() - t1;
@@ -79,7 +82,7 @@ ${label}`);
 
   // restore from a checkpoint and continue
   const checkpointDay = Math.floor(bot.hashes.length / 2);
-  const cp = restore(newGameState(seed, bot.players));
+  const cp = restore(newGameState(seed, bot.players, BOT_WORLD));
   runLog(cp, bot.log, checkpointDay * TICKS_PER_DAY);
   // A checkpoint travels as canonical JSON text (net/checkpoints.js): the game continues from the parsed text.
   const cpText = canonicalJson(cp.state);

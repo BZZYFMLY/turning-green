@@ -32,6 +32,9 @@ import { safePhoto, PRESENCE_TTL_MS } from '../src/net/connection.js';
 import { sendInvite, removeInvite, watchInvites } from '../src/net/invites.js';
 import { REQUEST_GAP_MS, sendFriendRequest, cancelFriendRequest, acceptFriend, declineFriend, removeFriend, blockPlayer, unblockPlayer, watchFriends, parseHandle, presenceOf } from '../src/net/friends.js';
 import { writeCloudSave, loadCloudSave, removeCloudSave, watchCloudSaves, saveNameProblem, MAX_CLOUD_SAVES } from '../src/net/cloudSaves.js';
+import { useFlatTerrain } from './terrainNode.js';
+// the economy and the network do not depend on the terrain: a flat, empty map (sim/terrain/flatTerrain.js)
+useFlatTerrain();
 
 const config = {
   apiKey: 'demo-key', projectId: 'turning-green-game', appId: 'demo',

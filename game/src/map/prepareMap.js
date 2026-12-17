@@ -7,6 +7,7 @@ import { getMap, putMap } from './mapCache.js';
 import { createSharedLevels } from '../sim/terrain/v2/sharedLevels.js';
 import { MAP_VERSION, createMapWorld, routeArea, installLinks, mergeLinks, exportLinks, packLinks, unpackLinks } from '../sim/terrain/map.js';
 import { Terrain } from '../sim/terrain/Terrain.js';
+import { setTerrainProvider } from '../sim/terrain/provider.js';
 
 /** @typedef {import('../sim/terrain/map.js').WorldSize} WorldSize */
 /** @typedef {{ phase: 'engine' | 'cache' | 'roads' | 'world', done: number, total: number }} Progress */
@@ -40,6 +41,8 @@ export function prepareMap(seed, size, onProgress) {
 
 /** The prepared map if it is ready (else null). @param {number} seed @param {WorldSize} size */
 export function preparedMap(seed, size) { return last?.key === mapKey(seed, size) ? last.terrain : null; }
+// the Simulation takes the prepared map from here (a restore, a replay in the page)
+setTerrainProvider(preparedMap);
 
 /** @param {number} seed @param {WorldSize} size @param {(p: Progress) => void} report */
 async function build(seed, size, report) {

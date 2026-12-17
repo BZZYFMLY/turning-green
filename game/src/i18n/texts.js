@@ -52,6 +52,7 @@ const en = {
       name: 'Give the save a name (at most 40 characters).', profane: 'This name cannot be used.',
       full: 'The list is full (10): overwrite or remove a save.', missing: 'This save is not in the cloud any more.',
       failed: 'The cloud save failed. Check the connection.',
+      oldMap: 'This save is from the old, flat map: it cannot be loaded in this version.',
     },
   },
   friends: {
@@ -189,6 +190,8 @@ const en = {
     needsHost: 'Put it on a building with a free place for it', slotTaken: 'No free place on this building',
     tooClose: 'Too close: leave 1 free cell between buildings',
     settlement: 'A village, town, forest or road is in the way',
+    water: 'Not on water', cliff: 'Not on a cliff', field: 'Not on farmland', forest: 'Dense forest is in the way',
+    tooSteep: 'Too steep: the ground differs too much under the building', outside: 'Outside the playing area',
     noEnergySurplus: 'Not enough energy: the production surplus or 5 minutes of stored energy must cover it',
     notOwner: 'This building belongs to another player', out: 'You are out of the game', spectator: 'You are a spectator: you cannot build, sell or vote',
     late: 'The command reached the server too late: it was not carried out',
@@ -236,7 +239,7 @@ const en = {
   branch: { fossil: 'fossil', clean: 'clean', nuclear: 'nuclear' },
   boot: { sounds: 'Loading sounds and icons', models: (d, t, s) => `Loading models ${d} / ${t}  (${s})`, failed: (m) => `Loading failed: ${m}` },
   mapLoad: { title: 'PREPARING THE MAP', engine: 'Starting the terrain generator', cache: 'Looking for the map on this computer', roads: (d, t) => `Building the road network ${Math.min(100, Math.round(100 * d / Math.max(1, t)))}%`, world: 'Laying out the landscape', failed: (m) => `The map could not be prepared: ${m}`, back: 'BACK' },
-  menu: { loadFailed: (n, m) => `SAVE ${n} could not be loaded: ${m}` },
+  menu: { loadFailed: (n, m) => `SAVE ${n} could not be loaded: ${m}`, oldMap: (n) => `SAVE ${n} is from the old, flat map: it cannot be loaded in this version.` },
   hud: {
     money: 'MONEY', energy: 'ENERGY', co2: (p) => `CO₂ (${p}% = GAME OVER)`, day: 'DAY', storage: 'STORAGE', camera: 'CAMERA', paused: 'PAUSED',
     days: (d) => (d >= 999 ? '999+ days' : `${d < 10 ? d.toFixed(1) : Math.round(d)} days`),
@@ -510,6 +513,7 @@ const hu = {
       name: 'Adj nevet a mentésnek (legfeljebb 40 karakter).', profane: 'Ez a név nem használható.',
       full: 'A lista megtelt (10): írj felül vagy törölj egy mentést.', missing: 'Ez a mentés már nincs a felhőben.',
       failed: 'A felhős mentés nem sikerült. Ellenőrizd a kapcsolatot.',
+      oldMap: 'Ez a mentés a régi, sík pályáról való: ebben a változatban nem tölthető be.',
     },
   },
   friends: {
@@ -646,6 +650,8 @@ const hu = {
     needsHost: 'Olyan épületre tedd, ahol van neki szabad hely', slotTaken: 'Ezen az épületen nincs szabad hely',
     tooClose: 'Túl közel: hagyj 1 szabad cellát az épületek között',
     settlement: 'Település, erdő vagy út van útban',
+    water: 'Vízre nem lehet építeni', cliff: 'Sziklafalra nem lehet építeni', field: 'Szántóföldre nem lehet építeni', forest: 'Sűrű erdő van útban',
+    tooSteep: 'Túl meredek: túl nagy a szintkülönbség az épület alatt', outside: 'A játéktéren kívül van',
     noEnergySurplus: 'Kevés az energia: a termelési többletnek vagy 5 percnyi tárolt energiának kell fedeznie',
     notOwner: 'Ez az épület egy másik játékosé', out: 'Kiestél a játékból', spectator: 'Nézőként nem építhetsz, nem adhatsz el és nem szavazhatsz',
     late: 'A parancs túl későn ért a szerverre, ezért nem hajtódott végre',
@@ -693,7 +699,7 @@ const hu = {
   branch: { fossil: 'fosszilis', clean: 'tiszta', nuclear: 'nukleáris' },
   boot: { sounds: 'Hangok és ikonok betöltése', models: (d, t, s) => `Modellek betöltése ${d} / ${t}  (${s})`, failed: (m) => `A betöltés nem sikerült: ${m}` },
   mapLoad: { title: 'A PÁLYA ELKÉSZÍTÉSE', engine: 'A terepgenerátor indítása', cache: 'A pálya keresése ezen a gépen', roads: (d, t) => `Az úthálózat építése ${Math.min(100, Math.round(100 * d / Math.max(1, t)))}%`, world: 'A táj elrendezése', failed: (m) => `A pálya nem készült el: ${m}`, back: 'VISSZA' },
-  menu: { loadFailed: (n, m) => `A(z) ${n}. mentés nem tölthető be: ${m}` },
+  menu: { loadFailed: (n, m) => `A(z) ${n}. mentés nem tölthető be: ${m}`, oldMap: (n) => `A(z) ${n}. mentés a régi, sík pályáról való: ebben a változatban nem tölthető be.` },
   hud: {
     money: 'PÉNZ', energy: 'ENERGIA', co2: (p) => `CO₂ (${p}% = VÉGE)`, day: 'NAP', storage: 'RAKTÁR', camera: 'KAMERA', paused: 'SZÜNET',
     days: (d) => (d >= 999 ? '999+ nap' : `${d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)} nap`),

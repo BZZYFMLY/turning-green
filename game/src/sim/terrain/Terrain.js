@@ -9,6 +9,7 @@ import { VEG_CLASSES, createVegetation } from './v2/vegetation.js';
 import { inside as insideField } from './v2/fields.js';
 import { buildProbe } from './v2/buildProbe.js';
 import { MAP_VERSION, routeArea, mapHash } from './map.js';
+import { portsOf } from './ports.js';
 
 export { CELL, CLIFF_LEVELS, MAP_VERSION };
 
@@ -71,6 +72,9 @@ export class Terrain {
     const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL;
     return this.world.fields.fieldsIn(x, z, x, z).find((f) => insideField(f, x, z)) ?? null;
   }
+  /** The road ports of a placed model in world cells (ports.js). */
+  portsOf(slug, i, j, w, d, rot) { return portsOf(slug, i, j, w, d, rot); }
+
   /** Whether a cell is inside the playing area. */
   inPlayArea(i, j) { const a = this.area; return i >= a.i0 && i < a.i1 && j >= a.j0 && j < a.j1; }
 

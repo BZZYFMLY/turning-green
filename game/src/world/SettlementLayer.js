@@ -19,6 +19,7 @@ export class SettlementLayer {
    *   root: THREE.Group, smoke: import('../fx/SmokeSystem.js').SmokeSystem }} ctx
    */
   constructor(ctx) {
+    /** @type {any} the flat map's layer (replaced in step 4 of plans/terrain-integration-plan.md) */
     this.ctx = ctx;
     /** @type {Map<string, InstancedBatch>} */
     this.batches = new Map();

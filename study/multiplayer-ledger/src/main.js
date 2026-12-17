@@ -1,6 +1,7 @@
 // Runs the determinism bot on the main thread and in a Web Worker and compares with the hash from Node.
 // The simulation is the production one (game/src/sim), imported directly: there is no copy to keep in step.
-import { playBot } from '../../../game/scripts/detBot.js';
+import { playBot, BOT_WORLD } from '../../../game/scripts/detBot.js';
+import { prepareTerrain } from './terrain.js';
 import { restore, runLog, stateHash, TICKS_PER_DAY } from '../../../game/src/sim/replay.js';
 import { newGameState } from '../../../game/src/sim/simulation.js';
 import { EXPECTED, SEED, HOURS, EXPECTED_4, HOURS_4 } from './expected.js';
@@ -32,13 +33,14 @@ document.getElementById('run').addEventListener('click', async (ev) => {
   btn.disabled = true;
   rows.innerHTML = '';
   await new Promise((r) => setTimeout(r, 30));
+  await prepareTerrain();
 
   let t = performance.now();
   const bot = playBot(SEED, HOURS);
   const okBot = row('Bot, fő szál', stateHash(bot.sim), bot.hashes, performance.now() - t);
 
   t = performance.now();
-  const replay = restore(newGameState(SEED));
+  const replay = restore(newGameState(SEED, undefined, BOT_WORLD));
   const hashes = [];
   runLog(replay, bot.log, bot.end, { onTick: (tick) => { if (tick % TICKS_PER_DAY === 0) hashes.push(stateHash(replay)); } });
   const okReplay = row('Napló lejátszása, fő szál', stateHash(replay), hashes, performance.now() - t, bot.hashes);
