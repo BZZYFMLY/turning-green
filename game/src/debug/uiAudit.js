@@ -1,4 +1,4 @@
-// UI audit (dev only, plans/responsive-ui-plan.md 3.5): checks every text the active scenes show.
+// UI audit (dev only, plans/done/responsive-ui-plan.md 3.5): checks every text the active scenes show.
 //  - size:     no text under MIN_TEXT_CSS CSS pixels (font size × its scale × the UI scale);
 //  - outside:  a text reaching past the canvas;
 //  - overlap:  two texts of one scene and one layer (depth) covering each other.

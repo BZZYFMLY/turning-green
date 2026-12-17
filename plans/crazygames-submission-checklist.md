@@ -20,7 +20,7 @@ A CG minden beküldött játékot kézzel néz át. Ezek a leggyakoribb elutasí
   - Helyben (localhost) betölt, és nincs konzolhiba.
 - [ ] **Mobilon kipróbálva és működik, vagy „desktop only”-nak jelölve.**
   - Android Chrome-on a kompatibilitási próba átment ([`cloudflare-vs-firebase-test-results.md`](./done/cloudflare-vs-firebase-test-results.md)), de végig mobilon még nem játszottunk.
-  - A 821×462-es iframe-méretről a [`responsive-ui-plan.md`](./responsive-ui-plan.md) szól.
+  - A 821×462-es iframe-méretről a [`responsive-ui-plan.md`](./done/responsive-ui-plan.md) szól.
   - Döntés kell: mobil támogatás, vagy „desktop only”.
 - [ ] **Az alapértelmezett nyelv angol.**
   - Ma a játék a böngésző nyelvét követi, és angolra esik vissza, ha a nyelv nem támogatott (`settingsStore.js`).
@@ -59,7 +59,7 @@ A CG minden beküldött játékot kézzel néz át. Ezek a leggyakoribb elutasí
 A QA eszköz: a CG-portál előnézete `qaTool=true` paraméterrel. Jobb oldalt a követelmények és az SDK-hívások listája látható, zöld pont jelzi, ami teljesül. A vizsgált build (`gameBuildId=16fc868c…`) még a régi, 900 × 450-es mérethatárral készült.
 
 **Méret és betöltés**
-- [x] **A QA-keret 821 × 418 CSS px.** A régi build ezen csak a „túl kicsi az ablak” tájékoztatót mutatta, a játék el sem indult. Javítva: a mérethatár 800 × 400, a legkisebb UI-skála 0,72 ([reszponzív terv](./responsive-ui-plan.md)). Új buildet kell feltölteni.
+- [x] **A QA-keret 821 × 418 CSS px.** A régi build ezen csak a „túl kicsi az ablak” tájékoztatót mutatta, a játék el sem indult. Javítva: a mérethatár 800 × 400, a legkisebb UI-skála 0,72 ([reszponzív terv](./done/responsive-ui-plan.md)). Új buildet kell feltölteni.
 - [ ] A `Loading Stop` esemény nem érkezett meg (csak a `Loading Start` és a `Mute audio support` volt zöld). Az új builddel újra kell nézni; ha továbbra is hiányzik, a betöltés végét jelezni kell.
 - [ ] `Gameplay Start` / `Gameplay Stop`: a játék el sem indult, ezért nem látszott. Új builddel ellenőrizni.
 - [ ] `Load size` / `Load time`: a QA a betöltés végét várta („waiting…”), ezért nem mért. A teljes csomag 21,6 MB, ez az 50 MB-os határ alatt van. Az új builddel meg kell nézni a betöltési méretet és időt.

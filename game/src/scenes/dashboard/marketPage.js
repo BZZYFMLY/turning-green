@@ -16,7 +16,7 @@ const STEP = 0.1;   // one press adds or removes 10% of the stock (javaslat); th
 export function buildMarket(ui, R, ctx) {
   const { sim, memory, session } = ctx;
   const L = S.stats;
-  // Compact on a narrow page (small window, plans/responsive-ui-plan.md): narrower pie column and row parts.
+  // Compact on a narrow page (small window, plans/done/responsive-ui-plan.md): narrower pie column and row parts.
   // Very narrow (821 px wide window): an even narrower pie column and no product icons (the colour dot stays).
   const compact = R.w < 950, tiny = R.w < 900;
   const pieW = tiny ? 150 : compact ? Math.max(170, Math.round(R.w * 0.24)) : Math.min(280, Math.round(R.w * 0.3));

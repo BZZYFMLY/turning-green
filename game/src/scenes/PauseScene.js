@@ -35,7 +35,7 @@ export class PauseScene extends Phaser.Scene {
   build() {
     const ui = this.ui;
     ui.clear();
-    // A low window (plans/responsive-ui-plan.md): denser settings rows, no SETTINGS heading, smaller gaps.
+    // A low window (plans/done/responsive-ui-plan.md): denser settings rows, no SETTINGS heading, smaller gaps.
     const rowH = settingsRowFor(this.scale.height), compact = rowH !== SETTINGS_ROW;
     const top = compact ? 76 : 100, gap = compact ? 14 : 22, btnH = compact ? 40 : 46;
     // Settings rows, then the seed as one more row, then RESUME / SAVE / QUIT at the bottom (spec/pause-menu.md#elrendezés).

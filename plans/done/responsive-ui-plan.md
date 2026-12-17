@@ -1,6 +1,6 @@
 # Terv: reszponzív felület (HUD, dashboard, menük)
 
-> **Állapot:** kész, 2026-12-17 (jóváhagyva 2026-12-16). Az elfogadási feltételek (7.) teljesülnek, a [CrazyGames-terv](./crazygames-multiplayer-plan.md) végrehajtása kezdődhet. **Döntések (2026-12-16):**
+> **Állapot:** kész, 2026-12-17 (jóváhagyva 2026-12-16). Az elfogadási feltételek (7.) teljesülnek, a [CrazyGames-terv](../crazygames-multiplayer-plan.md) végrehajtása kezdődhet. **Döntések (2026-12-16):**
 > - **Első lépés:** a felület refaktora. A cél, hogy a játék a Full HD képernyőn adódó CrazyGames-keretben (919×474), sőt **900×450 CSS px-en** is élvezhető legyen, ne csak teljes képernyőn. A mobilos játék a **második lépés**, külön tervvel.
 > - **Megközelítés: globális UI-skála** (`game/src/ui/uiScale.js`) a 3.1 elemenkénti tokenjei helyett. A Phaser logikai mérete `ablak / s`, és a vászon a valódi méretre nyúlik (`hidpi.js`), így a jelenetek kódja változatlan marad.
 >   - A skála: `s = clamp(min(w / 1400, h / 720), 0,8, 1,2)`. 900×450-en s = 0,8 (logikai 1125×563), 1366×768-on kb. 1, Full HD-n 1,2.
@@ -15,15 +15,15 @@
 >   - **Kész (2026-12-17): többjátékos képernyők élő szerverrel**, a helyi Firebase-emulátoron (`npm run dev -- --ai`, majd `npm run uishots -- --mp`). Az oldal Google-fiókkal lép be az auth-emulátorba, és négy további fiókot is létrehoz. Képernyők: BARÁTOK ablak (kérés, elküldött kérés, két barát), kétfős lobby chattel, meghívóválasztó, egy barát meghívója, kétfős futó játék (HUD, mind a 8 dashboard-lap) és mindkét végképernyő (`MatchEnd`: kiesés és eredmény). Minden méret után a próbafiókok kilépnek a szobáikból, hogy ne fogyjanak el a szobahelyek (`MAX_ROOMS`).
 >     - A futás egy hibát talált: kis ablakban (s = 0,72) a chat időbélyege rácsúszott az üzenetre, mert a `readableSize` megnövelte, a sorköz viszont rögzített volt. Javítva: a sorköz a mért szövegmagasságból számol (`ui/chatView.js`).
 >     - Eredmény: mind a 9 méreten, 34 képernyőn (306 kép) zöld. A `nettest`, a `simulate`, a `determinism`, a `typecheck` és a `build` is zöld. A `nettest` üres szobahelyeket feltételez, ezért ne fusson egyszerre az `uishots --mp`-vel.
->   - A mobil külön tervben: [`mobile-plan.md`](./mobile-plan.md).
+>   - A mobil külön tervben: [`mobile-plan.md`](../mobile-plan.md).
 >
-> **Sorrend: ezt a tervet KELL ELŐSZÖR végrehajtani, a [CrazyGames-terv](./crazygames-multiplayer-plan.md) előtt.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen. Amíg a felület nem reszponzív, a CG-terv egyik fázisa sem adható be. A CG-terv csak akkor kezdődhet, ha ennek a tervnek az elfogadási feltételei (7.) teljesülnek.
+> **Sorrend: ezt a tervet KELL ELŐSZÖR végrehajtani, a [CrazyGames-terv](../crazygames-multiplayer-plan.md) előtt.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen. Amíg a felület nem reszponzív, a CG-terv egyik fázisa sem adható be. A CG-terv csak akkor kezdődhet, ha ennek a tervnek az elfogadási feltételei (7.) teljesülnek.
 >
 > Munkaigény-jelölés: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
 
 ## 1. Cél
 
-A játék teljes Phaser-felülete (HUD, dashboard lapjai, főmenü, új játék, lobby, pause menü, ablakok) **821×462 és 1920×1080 CSS-pixel között** működjön, 1-es `devicePixelRatio` mellett is olvashatóan. A CrazyGames méretei ([03-gameplay](../docs/crazy-games/requirements/03-gameplay.md)):
+A játék teljes Phaser-felülete (HUD, dashboard lapjai, főmenü, új játék, lobby, pause menü, ablakok) **821×462 és 1920×1080 CSS-pixel között** működjön, 1-es `devicePixelRatio` mellett is olvashatóan. A CrazyGames méretei ([03-gameplay](../../docs/crazy-games/requirements/03-gameplay.md)):
 
 | Asztali, ablakban | Asztali, teljes képernyő |
 |---|---|
@@ -132,9 +132,9 @@ Minden lépés után: `typecheck`, `build`, `uishots`; a többjátékos képerny
 
 ## 5. Spec-változások
 
-- [`spec/main-menu.md`](../spec/main-menu.md#minimális-ablakméret): az új mérethatár és a teljes képernyő ajánlatának megszűnése a CG-buildben.
-- [`spec/ui_menu-sys.md`](../spec/ui_menu-sys.md): a skála, a töréspontok, a tokenek és az alsó betűméret-határ, mint a felület közös szabályai.
-- [`spec/dashboard.md`](../spec/dashboard.md) és a HUD-ot leíró részek: a kompakt elrendezések, a jóváhagyás után.
+- [`spec/main-menu.md`](../../spec/main-menu.md#minimális-ablakméret): az új mérethatár és a teljes képernyő ajánlatának megszűnése a CG-buildben.
+- [`spec/ui_menu-sys.md`](../../spec/ui_menu-sys.md): a skála, a töréspontok, a tokenek és az alsó betűméret-határ, mint a felület közös szabályai.
+- [`spec/dashboard.md`](../../spec/dashboard.md) és a HUD-ot leíró részek: a kompakt elrendezések, a jóváhagyás után.
 
 ## 6. Kockázatok
 
@@ -149,4 +149,4 @@ Minden lépés után: `typecheck`, `build`, `uishots`; a többjátékos képerny
 3. 1920×1080-on a felület nagyobb, mint 1366×768-on (a skála felfelé is működik).
 4. A jelenetekben nincs rögzített betűméret: minden szöveg tokent használ.
 5. Az egyjátékos és a többjátékos mód viselkedése nem változik (`simulate`, `determinism`, `nettest` zöld).
-6. **Csak ezek teljesülése után kezdődhet a [CrazyGames-terv](./crazygames-multiplayer-plan.md) végrehajtása.**
+6. **Csak ezek teljesülése után kezdődhet a [CrazyGames-terv](../crazygames-multiplayer-plan.md) végrehajtása.**

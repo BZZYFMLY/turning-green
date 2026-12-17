@@ -7,7 +7,7 @@
 > - Firebase Auth csak Google-fiókkal; Realtime Database a szobák, a parancsnapló, a chat, a profilok és a barátok számára.
 > - Ingyenes (Spark) csomag, App Check reCAPTCHA v3-mal.
 >
-> **Sorrend: ELŐBB a [reszponzív felület terve](./responsive-ui-plan.md) hajtandó végre, csak utána ez.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen, a mai felület viszont 1300×620 alatt megáll. Ennek a tervnek egyik fázisa sem kezdődhet el, amíg a reszponzív felület tervének elfogadási feltételei nem teljesülnek.
+> **Sorrend: ELŐBB a [reszponzív felület terve](./done/responsive-ui-plan.md) hajtandó végre, csak utána ez.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen, a mai felület viszont 1300×620 alatt megáll. Ennek a tervnek egyik fázisa sem kezdődhet el, amíg a reszponzív felület tervének elfogadási feltételei nem teljesülnek.
 >
 > **Alternatíva:** a 3. fejezet (belépés, szabályok, adatbázis) helyett megvizsgálandó egy Firebase nélküli backend a Cloudflare-en: Workers + Durable Objects, lásd [`crazygames-cloudflare-alternative.md`](./done/crazygames-cloudflare-alternative.md). **Ennek még utána kell járni**; addig ez a Firebase-es változat az alapterv.
 >
@@ -29,7 +29,7 @@ Egy egyjátékos résszel is rendelkező többjátékos játéknak előbb Basic 
 |---|---|---|---|
 | 1 | Külső belépés (Google, e-mail stb.) **tilos**, a vendégeknek is játszaniuk kell ([05-account](../docs/crazy-games/requirements/05-account-integration.md)) | csak Google-belépés, vendég nincs | blokkoló |
 | 2 | Full: automatikus belépés CG-fiókkal, a játékban a CG-felhasználónév és avatar | saját `név#címke` profil, Google-kép | blokkoló (Full) |
-| 3 | A szöveg legyen olvasható 821×462 és 907×510 px-es iframe-ben is ([03-gameplay](../docs/crazy-games/requirements/03-gameplay.md)) | 1300×620 alatt a játék megáll („kicsi az ablak”) | blokkoló: **előbb a [reszponzív felület terve](./responsive-ui-plan.md)** |
+| 3 | A szöveg legyen olvasható 821×462 és 907×510 px-es iframe-ben is ([03-gameplay](../docs/crazy-games/requirements/03-gameplay.md)) | 1300×620 alatt a játék megáll („kicsi az ablak”) | blokkoló: **előbb a [reszponzív felület terve](./done/responsive-ui-plan.md)** |
 | 4 | Saját teljes képernyős gomb tilos | a „kicsi az ablak” üzenet teljes képernyőt ajánl fel | blokkoló |
 | 5 | Full: szobaadat az SDK-nak, instant multiplayer, meghívás, a csapat együtt maradása a kör után, a `disableChat` beállítás | nincs | blokkoló (Full) |
 | 6 | Full: az előrehaladás a CG-fiókhoz kötve (Data modul) | helyi és Google-hoz kötött felhős mentések | blokkoló (Full) |
@@ -168,7 +168,7 @@ A CG a játékosnak felkínált **külső belépési lehetőségeket** tiltja (�
 
 ## 5. Képernyő és első indítás (L)
 
-1. **Kis ablak** (blokkoló): **nem ennek a tervnek a része.** A [reszponzív felület terve](./responsive-ui-plan.md) oldja meg, és **előbb kell végrehajtani**: központi skála, méretlépcsők, töréspontok, kompakt elrendezések, a mérethatár 800×450-re csökkentése, és a teljes képernyős ajánlat elhagyása. Ebben a tervben csak a CG-build sajátossága marad: a „kicsi az ablak” üzenetben semmilyen teljes képernyős gomb vagy tipp nincs.
+1. **Kis ablak** (blokkoló): **nem ennek a tervnek a része.** A [reszponzív felület terve](./done/responsive-ui-plan.md) oldja meg, és **előbb kell végrehajtani**: központi skála, méretlépcsők, töréspontok, kompakt elrendezések, a mérethatár 800×450-re csökkentése, és a teljes képernyős ajánlat elhagyása. Ebben a tervben csak a CG-build sajátossága marad: a „kicsi az ablak” üzenetben semmilyen teljes képernyős gomb vagy tipp nincs.
 2. **Azonnal játékba (Full):**
    - Első indításkor egy új egyjátékos játék indul a betanítással; a főmenü a pause menüből érhető el.
    - Visszatérő játékos: `FOLYTATÁS` egy kattintással.
@@ -260,7 +260,7 @@ A CG-előírás szerint a meccs végén a csapat ugyanabban a társaságban ját
 
 | Fázis | Tartalom | Igény |
 |---|---|---|
-| **Előfeltétel** | **a [reszponzív felület terve](./responsive-ui-plan.md) teljesen kész** (elfogadási feltételei teljesülnek) | (külön terv) |
+| **Előfeltétel** | **a [reszponzív felület terve](./done/responsive-ui-plan.md) teljesen kész** (elfogadási feltételei teljesülnek) | (külön terv) |
 | **0. Előkészítés** | CG Developer Portal fiók; `gameId`; a CG többjátékos demójátékának átnézése (a `game` modul oldaláról letölthető); döntések (10.) | S |
 | **1. Basic Launch** | CG-build (2.), SDK alapok (4.), a teljes képernyős tipp elhagyása a CG-buildben (5.1), Google-belépés kikapcsolva; többjátékos mód **vendégként** névtelen fiókkal (3.3, szabályok 3.5), chat a `disableChat` szerint (6.5), adatvédelmi sor (8.); reklám nincs | L |
 | **2. Full Launch: fiók** | token-cserélő (3.2), CG-név és avatar (6.6), `cg:` uid a szabályokban, Data modul a mentésekhez (7.), azonnal játékba (5.2) | L |

@@ -9,7 +9,7 @@ import { MUSIC_TRACKS, MUSIC_IDS } from '../config/music.js';
 export const SETTINGS_ROW = 38;
 /** The label column's width: the controls (and the seed line's COPY button) start this far right of the labels. */
 export const SETTINGS_LABEL_W = 190;
-/** The row height on a low window (plans/responsive-ui-plan.md: the pause menu fits 563 logical px). */
+/** The row height on a low window (plans/done/responsive-ui-plan.md: the pause menu fits 563 logical px). */
 export const SETTINGS_ROW_COMPACT = 32;
 /** The row height for a screen of the given logical height. @param {number} screenH */
 export const settingsRowFor = (screenH) => (screenH < 700 ? SETTINGS_ROW_COMPACT : SETTINGS_ROW);

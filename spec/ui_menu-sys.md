@@ -55,7 +55,7 @@ Game 3D (HUD mindig látszik)
 
 ## Felületskála
 
-**Jóváhagyva (2026-12-16, [terv](../plans/responsive-ui-plan.md)):** a felület az ablakmérettel együtt nő és zsugorodik.
+**Jóváhagyva (2026-12-16, [terv](../plans/done/responsive-ui-plan.md)):** a felület az ablakmérettel együtt nő és zsugorodik.
 
 - A skála `s = min(szélesség / 1400, magasság / 720)`, 0,72 és 1,2 közé szorítva (`game/src/ui/uiScale.js`). A Phaser logikai mérete `ablak / s`: a CrazyGames QA-keretében (821 × 418) s = 0,72 (logikai 1140 × 580), 1366 × 768-on kb. 1, Full HD-n 1,2 (logikai 1600 × 900).
 - Minden képernyőnek el kell férnie a legkisebb ablak (800 × 400) logikai méretén, 1111 × 556 pixelen ([minimális ablakméret](./main-menu.md#minimális-ablakméret)).

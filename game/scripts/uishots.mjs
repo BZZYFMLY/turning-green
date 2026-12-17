@@ -1,4 +1,4 @@
-// `npm run uishots` (plans/responsive-ui-plan.md 3.5): screenshots of the main screens at the CrazyGames sizes and an
+// `npm run uishots` (plans/done/responsive-ui-plan.md 3.5): screenshots of the main screens at the CrazyGames sizes and an
 // automatic check of every text on them (src/debug/uiAudit.js: under 11 CSS px, outside the canvas, over another text).
 //
 //   npm run uishots                          all sizes, all screens, against http://localhost:5180 (npm run dev:ai)
