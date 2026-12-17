@@ -123,14 +123,17 @@ export class ChatView {
     let bottom = area.y + area.h;
     for (let k = this.messages.length - this.scroll - 1; k >= 0; k--) {
       const m = this.messages[k];
+      // The time's own height: on a small window readableSize() makes it taller than its nominal size.
+      const time = ui.text(area.x + 26, 0, clock(m.at), { size: T.f.xs, color: T.c.dim });
       const t = ui.text(area.x + 26, 0, m.body, { size: T.f.sm, wrap: area.w - 30 });
-      const h = Math.max(22, t.height + 16);
-      if (bottom - h < area.y) { t.destroy(); break; }
+      const head = Math.max(14, Math.ceil(time.height));
+      const h = Math.max(22, head + t.height + 2);
+      if (bottom - h < area.y) { t.destroy(); time.destroy(); break; }
       const top = bottom - h;
-      t.setY(top + 14);
+      time.setY(top);
+      t.setY(top + head);
       const av = this.opt.avatar(m.uid);
       drawAvatar(ui, area.x + 10, top + 12, 9, av.color, av.photo);
-      ui.text(area.x + 26, top + 1, clock(m.at), { size: T.f.xs, color: T.c.dim });
       bottom = top - 4;
     }
     if (this.scroll) {
