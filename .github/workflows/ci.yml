@@ -66,11 +66,11 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: game/package-lock.json
-      # The Realtime Database emulator needs Java 11+.
+      # The Realtime Database emulator runs on Java; firebase-tools@latest needs Java 25 or later (2026-12-17).
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: Install game dependencies
         working-directory: game
         run: npm ci

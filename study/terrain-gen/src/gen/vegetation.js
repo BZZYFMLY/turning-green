@@ -58,7 +58,7 @@ for (const [slug, kind, names, lod1] of /** @type {const} */ ([
   ['rock-outcrop-a', 'rock', ['OutcropA'], true],
   ['rock-outcrop-b', 'rock', ['OutcropB'], true],
   ['boulder-cluster', 'rock', ['Boulders'], true],
-  // the waterside pieces (plans/map-water-decor-plan.md M7, M11): placed by the water, at its surface, facing it
+  // the waterside pieces (plans/done/map-water-decor-plan.md M7, M11): placed by the water, at its surface, facing it
   // the crops of the farm fields (fields.js): 4 × 4 m patches of rows
   ['veg-crops', 'crop', ['CropWheat', 'CropCorn', 'CropLettuce', 'CropSunflower', 'CropRapeseed', 'CropPotato'], true],
   ['jetty', 'rock', ['Jetty'], true],

@@ -113,6 +113,41 @@ A nedves gáztisztító 12 energia/percet használ, a száraz 6-ot. **Jóváhagy
 
 ## Pálya
 
+> **Terep (jóváhagyva, 2026-12-17):** a pálya valódi domborzatot kap a terepgenerálás tanulmánya ([`study/terrain-gen/`](../study/terrain-gen/README.md), [`plans/map-generation-plan.md`](../plans/map-generation-plan.md)) szerint. **A terep-integrációig** ([`plans/terrain-integration-plan.md`](../plans/terrain-integration-plan.md)) a lenti, sík pálya szabályai érvényesek; utána a [Terep](#terep) szakasz lép a helyükbe ott, ahol a kettő eltér: a dombok és hegyek modelljei, a kis díszítő foltok, a települések és az utak elhelyezése és a nagy erdők helyett a terep, a víz, a növényzet és a terepen futó úthálózat jön.
+
+### Terep
+
+A terepgenerálás tanulmányában elfogadott szabályok; a pontos értékek a `game/src/config/mapgen.js` és a `game/src/config/worldSizes.js` fájlban vannak (a tanulmány `MENTÉS` gombja írja őket).
+
+- **Szintek:** a terep cellasarkonként egész szintekből áll, **1 szint = 1 m**; a tenger szintje 0. Két sarok között a felszín lineárisan, simítva látszik.
+- **Világméret és játéktér:** a játék indításakor választható méret (`tiny` 2 km, `small` 3,5 km, `medium` 5 km, `large` 7 km a kezdőhelyek között). A játéktér egy négyzet a kezdőhelyek 3 × 3-as rácsa körül, a szélső rácshelyeken túl a kezdőhely-távolság felével. **A kamera nem hagyhatja el.** Részletes világ (szintek, települések, utak, növényzet) csak a játéktéren belül van; kívül a láthatárig durva terep-háttér látszik.
+- **Kezdőhelyek:** 8 lehetséges kezdőhely egy 3 × 3-as rácson (a középső hely üres), seedből eltolva. A **garanciazóna** 600 m, a széle szabálytalan (±200 m); legalább 400 m-ig biztosan szárazföld, sík, víz és szikla nélkül.
+- **Víz:**
+  - **tenger** a szárazföld 15–25%-án, öblökkel, félszigetekkel, szigetekkel;
+  - **folyók** a hegyekből a tengerig, mindig lefelé folynak, a felszínük sosem emelkedik; forrásuknál kis forrásbarlang áll;
+  - **tavak:** egy vízszintjük van, mindig mélyedésben ülnek, körülöttük legalább 1 m-es perem.
+- **Hegyek:** 600–800 m-es csúcsok, hosszú vonulatok hágókkal és hegycsoportok; a szárazföld kb. 15–20%-a hegyvidék. Minden kezdőhelytől 2–6 km-re (a világmérettel arányosan) van hegy, de a garanciazónát nem érinti. Ritkán fennsík, teraszos vidék és kanyon. **Sziklafal** 4 m-nél nagyobb szintugrásnál, réteges kőfalként. A **hóhatár** nyáron 650 m, havazáskor lejjebb húzódik.
+- **Tájegységek:** part, vizenyős, mező, erdővidék, száraz puszta, sziklás, havas; a terep színe, a növényzet és a települések helye ezektől függ.
+- **Települések:** a mai 10 modell; a régiójukban a legjobb, száraz, nem túl meredek helyet keresik (a part előny), alattuk a terep puha átmenettel szintbe kerül. Minden település az úthálózat része, ha szárazföldön elérhető.
+- **Úthálózat:**
+  - az utak a terepen futnak, **legfeljebb 20%-os emelkedővel** (egy szint cellánként); bevágással és töltéssel (legfeljebb 4 m), ahol kell, szerpentinnel;
+  - **híd csak folyó fölött** (völgyhíd nincs), legalább 7 m-rel a víz fölött; hossza szerint gerendahíd, rácsos acélhíd vagy függőhíd;
+  - a generált utak **alagúton** is átmehetnek a hegyek alatt (egyenesen, vízszintesen, legfeljebb 1,5 km);
+  - út nem mehet vízen, sziklafalon, településen át; a tavak partjától 40 m-re marad.
+- **Szántóföldek:** az utak mentén 200 × 100 – 500 × 200 m-es táblák termésekkel; **nem építhetők be**.
+- **Növényzet:** a szimuláció cellánként a növényzet osztályát ismeri (nincs, cserjés, ritkás, erdő, sűrű erdő); a fák, bokrok, kövek elhelyezése csak megjelenítés. Az építés szabálya a mai: 20 $ minden beépített növényzetes cella után, a sűrű erdő akadály.
+- **Vízparti díszek és hajók:** stég és világítótorony a parton (a világítótorony forgó fénye éjjel látszik); hajók a tengeren, a folyókon és a tavakon. Csak megjelenítés, a szimulációban nincsenek.
+- **Építés a terepen:**
+  - **alapszint:** a talp sarkainak átlagszintje, egészre kerekítve;
+  - **földmunka:** a talp sarkainak |sarokszint − alapszint| összege; ára **4 $ és 0,05 CO₂-pont egységenként**, a CO₂ után a napi szén-díjjal együtt, egyszer;
+  - **tiltási határ:** nem építhető, ha a talp legmagasabb és legalacsonyabb sarka közötti különbség nagyobb a talp rövidebb oldalának 20%-ánál (legalább 2, legfeljebb 12 szint);
+  - nem építhető **vízre, sziklafalra, szántóföldre, településre, útra és a játéktéren kívülre**; a ghost előre mutatja a földmunka mennyiségét, árát és CO₂-ját, illetve a tiltás okát;
+  - a szintbe hozott alap a bontás után is megmarad (a mentés része); ugyanoda újraépítve nincs újabb földmunka.
+- **Determinizmus és pályaváltozat:** a terep, a víz, a települések és az úthálózat a seedből, a világméretből és a pályaváltozatból jön, minden gépen bitre ugyanúgy. A mentés és a szoba `mapVersion` és `worldSize` mezőt kap; a sík pályás (mező nélküli) mentések nem tölthetők be, a terepes változatok mentései mindig betölthetők maradnak.
+- **Motor:** a pályát a Rust/WASM motor számolja; ha a böngésző nem tudja betölteni, a JavaScript-változat számol helyette. A kettő bitre ugyanazt adja (a tanulmány `npm run check` és `npm run check:browsers` tesztje).
+
+### Sík pálya (a terep-integrációig)
+
 - **Jóváhagyva:** a pálya négyzetrácsos és **végtelen**. Csak a látótávolságon belüli rész renderelődik; a [látótávolság a Settingsben állítható](./pause-menu.md#settings).
 - **Jóváhagyva:** egy épület több mezőt is foglalhat, és minden oldallal vagy sarokkal érintkező épület szomszédos.
 - **Jóváhagyva (2026-12-06):** két épület között legalább **1 szabad mező** kell, átlósan is; ennél közelebb a ghost piros, és a sáv kiírja: „Túl közel”. A rátétek (kotró, járművek) nem foglalnak mezőt, rájuk nem vonatkozik. A régi mentésekben egymáshoz érő épületek a helyükön maradnak.
