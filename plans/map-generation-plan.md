@@ -131,7 +131,7 @@ Egyhangú, mert:
 6. A kezdőhelyek környéke építhető, és az építés-próba ésszerű földmunkát mutat.
 7. Az önellenőrzés zöld, és a teljesítménycél teljesül.
 8. A projekt gazdája a paramétereket jóváhagyta, a `config.js` rögzítve van.
-9. Elkészült a spec vázlata (a 4.1–4.5 fejezet jóváhagyott tartalma) a `spec/buildings-and-tech-tree.md#pálya` alá, mert a `spec/` a mérvadó. Az éles bevezetés ebből dolgozik.
+9. Elkészült a spec vázlata (a 4.1–4.5 fejezet jóváhagyott tartalma) a `spec/buildings-and-tech-tree.md#pálya` alá, mert a `spec/` a mérvadó. Az éles bevezetés ebből dolgozik. **Kész (2026-12-17):** [`spec/buildings-and-tech-tree.md#terep`](../spec/buildings-and-tech-tree.md#terep).
 
 **Ha a tanulmány nem fogadható el**, a 4. fejezet módszere módosul, és a tanulmány új változata készül. Éles bevezetés csak az elfogadott változatból lesz.
 

@@ -7,6 +7,7 @@ the new map generation. Nothing in the game changes until the project owner acce
 npm install
 npm run dev      # the study page; the SAVE button writes src/gen/config.js (dev server only)
 npm run check    # self-check on 100 seeds (or: npm run check -- 20)
+npm run check:browsers   # the map of seeds 1–100 bit for bit the same in Node, Chrome, Edge and Firefox, JS = Rust
 npm run build
 ```
 
