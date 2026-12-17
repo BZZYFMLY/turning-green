@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite';
+import { appVersion } from './scripts/appVersion.mjs';
 import { fileURLToPath } from 'node:url';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { compressGlbPlugin } from './scripts/compressGlb.js';
@@ -39,6 +40,8 @@ export default defineConfig(({ mode, command }) => {
     'import.meta.env.VITE_NET_BACKEND': JSON.stringify(mode === 'cloudflare' || crazyGames ? 'cloudflare' : 'firebase'),
     // The CrazyGames SDK (src/platform/crazyGames.js) is used only in the CrazyGames package.
     'import.meta.env.VITE_PLATFORM': JSON.stringify(crazyGames ? 'crazygames' : 'web'),
+    // The version on the main menu (scripts/appVersion.mjs): the main deploy sets VITE_APP_VERSION, else "<package>-dev".
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(process.env.VITE_APP_VERSION || appVersion()),
   },
   server: { fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] } },
   // The GLBs in dist/ are meshopt-compressed copies; the sources in assets/models/ stay as authored.

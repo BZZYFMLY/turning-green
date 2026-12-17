@@ -11,6 +11,13 @@ A CrazyGames (CG) a játék egyik kiadási helye. A CG-csomag a Cloudflare-klien
 - A CG-portálra a zip **tartalmát** kell feltölteni, maga a zip nem fogadható el.
 - A szerver a CG-tokeneket csak a `CG_GAME_ID` beállításával fogadja el (GitHub, `cloudflare` környezet).
 
+## Verziószám
+
+- A főmenü jobb alsó sarkában, az adatvédelmi sor fölött látszik a verzió (`v2.6.0`), minden buildben.
+- A major.minor a `game/package.json` `version` mezője; új minor vagy major kézzel állítandó (a patch onnan újraindul).
+- A patch minden `main`-be mergeléssel eggyel nő: a `main` deploy (`deploy-cloudflare.yml`) a `game/scripts/appVersion.mjs`-sel számolja, és ugyanezt kapja a CG-csomag is. A `package.json` verzióját behozó merge a `.0`.
+- A `main`-en kívüli buildek (develop/Firebase, helyi) verziója `<package>-dev`.
+
 ## SDK-események
 
 - **Betöltés:** `loadingStart` a boot elején, `loadingStop` a végén (`main.js`).
