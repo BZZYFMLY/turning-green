@@ -1,4 +1,5 @@
-// Traffic in the study (decorations, as the game's: spec/buildings-and-tech-tree.md "Közúti forgalom", "Teherforgalom",
+// @ts-nocheck (moved from the study as it is; plans/terrain-integration-plan.md 6.)
+// Traffic on the map (decorations, as the game's: spec/buildings-and-tech-tree.md "Közúti forgalom", "Teherforgalom",
 // "Légi forgalom"), on the generated terrain: the vehicles follow the road levels, the settlement pads and the ground.
 // - Cars and buses (game/src/world/TrafficLayer.js): around the camera target on the roads between the settlements,
 //   in through the streets of every settlement on the way to its centre, out on another road; right-hand lane,
@@ -9,16 +10,12 @@
 // - Ships: the passenger ship and the container ship on the open sea only; the smaller boats on the sea, up and
 //   down the rivers wide enough for them, and round the lakes big enough for them (map-water-decor-plan.md M8–M9).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import footprints from '../../../game/src/config/footprints.js';
-import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
-import { DX, DZ, dirOf, turn, ROAD_KIND } from '../../../game/src/sim/terrain/v2/settlements.js';
-import { outletsOf } from './smoke.js';
+import footprints from '../../config/footprints.js';
+import { CELL } from '../../sim/terrain/v2/terrain.js';
+import { DX, DZ, dirOf, turn, ROAD_KIND } from '../../sim/terrain/v2/settlements.js';
+import { outletsOf } from './MapModels.js';
+import { loadGltf } from './models.js';
 
-const URLS = import.meta.glob('../../../assets/models/{car-*,bus-*,truck,tanker-truck,semi-truck,plane-*,boat-small,sailboat,sailboat-small,fishing-barge,river-boat,passenger-ship,cargo-ship}/*.glb',
-  { query: '?url', import: 'default', eager: true });
-const urlOf = (slug) => Object.entries(URLS).find(([p]) => p.endsWith(`/${slug}/${slug}.glb`))?.[1];
 
 // ---- the game's numbers (game/src/world/TrafficLayer.js, AirTrafficLayer.js) ----
 const CARS = { 'car-sedan': 3, 'car-hatchback': 3, 'car-suv': 2, 'car-pickup': 2, 'car-van': 1.5, 'bus-city': 0.6, 'bus-coach': 0.5 };
@@ -50,7 +47,7 @@ const LAKE_LENGTHS = 7, LAKE_INSIDE = 0.82;
 const RENDER = 900;
 
 const key = (i, j) => `${i},${j}`;
-const pick = (rand, entries) => { let r = rand() * entries.reduce((a, [, w]) => a + w, 0); for (const [k, w] of entries) { r -= w; if (r <= 0) return k; } return entries[0][0]; };
+const pick = (rand, entries) => { if (!entries.length) return null; let r = rand() * entries.reduce((a, [, w]) => a + w, 0); for (const [k, w] of entries) { r -= w; if (r <= 0) return k; } return entries[0][0]; };
 
 /** Driving line of a centreline (game/src/world/TrafficLayer.js drivingLine): offset to the right, corners rounded. */
 export function drivingLine(raw, lane = LANE) {
@@ -134,18 +131,26 @@ class Fleet {
 }
 
 export class TrafficLayer {
-  /** @param {THREE.Scene} scene */
-  constructor(scene) {
+  /** @param {THREE.Object3D} parent */
+  constructor(parent) {
     this.group = new THREE.Group();
-    scene.add(this.group);
-    this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    this.group.name = 'traffic';
+    parent.add(this.group);
+    this.disposed = false;
+    /** the game's industry (setIndustry): its road cells, its buildings' ports and the corner levels of its roads */
+    this.sites = null;
+    this.indCorners = null;
+    /** @type {any} the world's SmokeSystem (the exhausts and funnels), set by the owner */
+    this.smoke = null;
     /** @type {Map<string, Fleet>} */
     this.fleets = new Map();
     const caps = { ...Object.fromEntries(Object.keys(CARS).map((s) => [s, CAR_CAP])), ...Object.fromEntries(Object.keys(TRUCKS).map((s) => [s, MAX_TRUCKS])),
       ...Object.fromEntries(Object.keys(PLANES).map((s) => [s, MAX_PLANES])), ...Object.fromEntries(Object.keys(SHIPS).map((s) => [s, MAX_BOATS])) };
     for (const [slug, cap] of Object.entries(caps)) {
-      const url = urlOf(slug);
-      if (url) this.loader.loadAsync(url).then((g) => { const f = new Fleet(g.scene, this.group, cap); f.outlets = outletsOf(g.scene); this.fleets.set(slug, f); }).catch(() => {});
+      loadGltf(slug).then((g) => {
+        if (this.disposed) return;
+        const f = new Fleet(g.scene, this.group, cap); f.outlets = outletsOf(g.scene); this.fleets.set(slug, f);
+      }).catch(() => {});
     }
     this.rand = Math.random;
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1);
@@ -174,6 +179,23 @@ export class TrafficLayer {
     this.corners = new Map();
     this.streetCache = new Map();
   }
+
+  /**
+   * The game's industrial roads (sim/industry.js; the study's come in the world's paths instead): the road cells with
+   * their connection masks, the industrial buildings' road ports ({ port: { i, j, dir } } each) and the corner levels
+   * of a road cell as drawn (SettlementLayer.extraCorners).
+   * @param {Map<string, number>} roads @param {{ port: { i: number, j: number, dir: number } }[]} sites
+   * @param {(i: number, j: number) => number[] | null} corners
+   */
+  setIndustry(roads, sites, corners) {
+    this.ind = new Map(roads);
+    this.sites = sites;
+    this.indCorners = corners;
+    this.corners.clear();
+  }
+
+  /** The industrial buildings with a road port (the game's, or the study's industry). */
+  sitesNow() { return this.sites ?? this.world.industry?.sites ?? []; }
 
   // ---------- the road network ----------
   /** Takes in the roads the world got since the last frame (settlement and industrial). */
@@ -230,7 +252,7 @@ export class TrafficLayer {
     const w = this.world, i = Math.floor(x / CELL), j = Math.floor(z / CELL), k = key(i, j);
     if (this.roads.has(k) || this.ind.has(k)) {
       let c = this.corners.get(k);
-      if (!c) { c = w.settlements.roadCorners(i, j) ?? this.tunnelCorners(i, j) ?? [w.levelAt(i, j), w.levelAt(i + 1, j), w.levelAt(i, j + 1), w.levelAt(i + 1, j + 1)]; this.corners.set(k, c); }
+      if (!c) { c = (this.ind.has(k) && this.indCorners?.(i, j)) || (w.settlements.roadCorners(i, j) ?? this.tunnelCorners(i, j) ?? [w.levelAt(i, j), w.levelAt(i + 1, j), w.levelAt(i, j + 1), w.levelAt(i + 1, j + 1)]); this.corners.set(k, c); }
       const u = x / CELL - i, v = z / CELL - j;
       return (c[0] + (c[1] - c[0]) * u) * (1 - v) + (c[2] + (c[3] - c[2]) * u) * v + ROAD_Y;
     }
@@ -414,10 +436,8 @@ export class TrafficLayer {
   // ---------- trucks ----------
   /** The industrial buildings whose port is on the road network, within reach: { unit (site index), port }. */
   truckSites(target, R) {
-    const ind = this.world.industry;
-    if (!ind) return [];
     const out = [];
-    ind.sites.forEach((s, unit) => {
+    this.sitesNow().forEach((s, unit) => {
       const k = key(s.port.i, s.port.j);
       if (!this.ind.has(k) && !this.roads.has(k)) return;
       const port = this.portPoint(s);
@@ -462,17 +482,17 @@ export class TrafficLayer {
     return out.reverse();
   }
   nextTrip(v, R) {
-    const at = v.at, ind = this.world.industry;
+    const at = v.at, sites = this.sitesNow();
     let out;
     if (at.unit !== undefined) out = [{ x: at.port.x, z: at.port.z }];
     else out = [...this.route(at.s, this.streets(at.s).centre, at.port), { x: at.port.x, z: at.port.z }];
     const startKey = key(at.port.i, at.port.j);
     const { prev, order, depth } = this.search(startKey, Math.ceil((2 * R) / CELL));
-    const portCell = new Map(ind.sites.map((s, unit) => [key(s.port.i, s.port.j), unit]));
+    const portCell = new Map(sites.map((s, unit) => [key(s.port.i, s.port.j), unit]));
     const plants = [], towns = [];
     for (const k of order) {
       const d = depth.get(k), unit = portCell.get(k);
-      if (unit !== undefined && unit !== at.unit) plants.push({ k, d, unit, port: this.portPoint(ind.sites[unit]) });
+      if (unit !== undefined && unit !== at.unit) plants.push({ k, d, unit, port: this.portPoint(sites[unit]) });
       const t = this.townPorts.get(k);
       if (t && t.s.id !== at.s?.id) towns.push({ k, d, ...t });
     }
@@ -773,5 +793,16 @@ export class TrafficLayer {
     const cars = this.vehicles.filter((v) => !v.truck).length, trucks = this.vehicles.length - cars;
     const sea = this.ships.filter((v) => !v.river).length;
     return `${cars} autó, ${trucks} teherautó, ${this.planes.length} repülő, ${sea} hajó a tengeren, ${this.ships.length - sea} a folyón`;
+  }
+
+  dispose() {
+    this.disposed = true;
+    for (const v of [...(this.vehicles ?? []), ...(this.ships ?? [])]) this.unsmoke(v);
+    for (const f of this.fleets.values()) for (const m of f.meshes) {
+      m.removeFromParent(); m.dispose(); m.geometry.dispose();
+      for (const mt of Array.isArray(m.material) ? m.material : [m.material]) mt.dispose();
+    }
+    this.fleets.clear();
+    this.group.removeFromParent();
   }
 }

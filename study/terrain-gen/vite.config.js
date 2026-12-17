@@ -66,6 +66,9 @@ const ISOLATION = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-E
 export default defineConfig({
   base: './',
   plugins: [saveConfig()],
+  // one three.js: the study's own, also for the game modules it imports (game/src/world/terrain/: they would get
+  // game/node_modules/three, a second copy, whose objects the study's renderer does not fully recognise)
+  resolve: { dedupe: ['three'] },
   // the models come from the repo's assets/models/ (outside this folder)
   server: { fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] }, headers: ISOLATION },
   preview: { headers: ISOLATION },

@@ -55,6 +55,8 @@ export class SettlementLayer {
     this.roadCount = -1;
     this.lastRoadKey = '';
     this.lastExtra = -1;
+    /** @type {Map<string, any> | null} the cells of the extra roads at the last drawing (extraCorners) */
+    this.merged = null;
     this.disposed = false;
     /** @type {any} */
     this.world = null;
@@ -112,6 +114,22 @@ export class SettlementLayer {
     }
   }
 
+  /**
+   * The corner levels of a road cell touched by the extra roads (as the settlement roads' roadCorners: the cell's
+   * level averaged with its connected neighbours'), or null for any other cell. The traffic drives on them.
+   * @param {number} i @param {number} j @returns {number[] | null}
+   */
+  extraCorners(i, j) {
+    const c = this.merged?.get(`${i},${j}`);
+    if (!c) return null;
+    const sm = this.world.settlements;
+    const levelOf = (a, b) => this.merged.get(`${a},${b}`)?.level ?? sm.roadsIn(a, b, 1, 1, true)[0]?.level;
+    const side = (dir) => (c.mask & (1 << dir) ? levelOf(c.i + DX[dir], c.j + DZ[dir]) : undefined);
+    const n = side(0), e = side(1), so = side(2), w = side(3);
+    const avg = (p, q) => { let sum = c.level, k = 1; if (p !== undefined) { sum += p; k++; } if (q !== undefined) { sum += q; k++; } return sum / k; };
+    return [avg(n, w), avg(n, e), avg(so, w), avg(so, e)];
+  }
+
   /** Whether a road cell is on a bridge: its kind, as the road search set it (plan 4.6; not worked out from heights). */
   isBridge(i, j) {
     return this.world.settlements.roadKindAt(i, j) === ROAD_KIND.bridge;
@@ -138,14 +156,8 @@ export class SettlementLayer {
       }
       cells = [...byKey.values()];
     }
-    const levelOf = (i, j) => merged.get(`${i},${j}`)?.level ?? sm.roadsIn(i, j, 1, 1, true)[0]?.level;
-    const cornersOf = (c) => {
-      if (!merged.has(`${c.i},${c.j}`)) return sm.roadCorners(c.i, c.j) ?? [c.level, c.level, c.level, c.level];
-      const side = (dir) => (c.mask & (1 << dir) ? levelOf(c.i + DX[dir], c.j + DZ[dir]) : undefined);
-      const n = side(0), e = side(1), so = side(2), w = side(3);
-      const avg = (p, q) => { let sum = c.level, k = 1; if (p !== undefined) { sum += p; k++; } if (q !== undefined) { sum += q; k++; } return sum / k; };
-      return [avg(n, w), avg(n, e), avg(so, w), avg(so, e)];
-    };
+    this.merged = merged;
+    const cornersOf = (c) => this.extraCorners(c.i, c.j) ?? sm.roadCorners(c.i, c.j) ?? [c.level, c.level, c.level, c.level];
     // bridges: the deck cells (road-bridge-span), a bridge head (road-bridge-abutment) on the straight road cell at
     // each end, under and around the deck the structure its length calls for (bridgeStructure)
     const STRAIGHT = { 5: 0, 10: 1 };   // N+S, E+W masks -> the axis

@@ -222,13 +222,6 @@ export function readEmitterParams(u) {
 }
 export const isSmokeNode = (o) => o.name.startsWith('Smoke_') && o.userData?.emitter === 'smoke';
 
-/** The outlets of a model scene in its own space: { local, params } each (for instanced vehicles). */
-export function outletsOf(scene) {
-  scene.updateMatrixWorld(true);
-  const out = [];
-  scene.traverse((o) => { if (isSmokeNode(o)) out.push({ local: new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), params: readEmitterParams(o.userData) }); });
-  return out;
-}
 
 /**
  * The smoke of the study: the placed models (settlements, start and industrial buildings) smoke while they are within

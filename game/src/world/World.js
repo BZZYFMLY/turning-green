@@ -10,6 +10,7 @@
 //   TerrainSurface - the map's ground and water (terrain/: the quadtree of mesh nodes built in workers)
 //   TownLayer      - the map's settlements and roads (bridges, tunnels), the industrial roads merged in
 //   MapModels      - the placed map models' smoke and shadows
+//   MapTraffic     - cars, buses, trucks (at the industrial buildings' ports), aeroplanes and ships on the map
 //   VegLayer       - the vegetation (trees, bushes, rocks, crops, flower carpets, shore decorations), scattered per chunk
 //   Atmosphere - lights, sky, emission fog and the sun's shadow map
 // It only shows the simulation; it never changes it.
@@ -36,6 +37,7 @@ import { TerrainSurface, WATER_LIFT } from './terrain/TerrainSurface.js';
 import { SettlementLayer as TownLayer } from './terrain/SettlementLayer.js';
 import { MapModels } from './terrain/MapModels.js';
 import { VegLayer } from './terrain/VegLayer.js';
+import { TrafficLayer as MapTraffic } from './terrain/MapTraffic.js';
 import { createBuildings } from '../sim/terrain/v2/buildings.js';
 import { dirOf } from '../sim/terrain/v2/settlements.js';
 import footprints from '../config/footprints.js';
@@ -134,7 +136,14 @@ export class World {
       this.sendIndustryRoads();
     }
     this.owners = new OwnerFrames(this.root, sim, (id) => playerColor(sim, id), (i, j, w, d) => this.baseAt(i, j, w, d));
-    this.air = new AirTrafficLayer({ lib, root: this.root, heightAt: (x, z) => this.surfaceAt(x, z) });
+    // on the map the aeroplanes fly with the rest of the traffic (MapTraffic); AirTrafficLayer is the flat map's
+    this.air = this.surface ? null : new AirTrafficLayer({ lib, root: this.root, heightAt: (x, z) => this.surfaceAt(x, z) });
+    if (this.surface) {
+      this.mapTraffic = new MapTraffic(this.root);
+      this.mapTraffic.setWorld(terrain.world);
+      this.mapTraffic.smoke = this.smoke;
+      this.trafficIndustry();
+    }
 
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
@@ -154,6 +163,7 @@ export class World {
       this.units.add(e.unit);
       this.vegAdd(e.unit);
       this.vegSync();
+      this.trafficIndustry();
       for (const o of e.removedDecorations) this.decor?.remove(o);
       this.fx.burst(e.unit.size, this.units.center(e.unit.id) ?? new THREE.Vector3());
     });
@@ -164,6 +174,7 @@ export class World {
       const vb = this.vegUnits?.get(e.unit.id);
       if (vb !== undefined) { this.vegBuildings.remove(vb); this.vegUnits.delete(e.unit.id); }
       this.vegSync();
+      this.trafficIndustry();
       this.owners.removed(e.unit.id);
       if (c) this.fx.burst(e.unit.size, c);
     });
@@ -290,6 +301,20 @@ export class World {
     }
     return fresh.length;
   }
+
+  /** The industrial roads and the road ports of the industrial buildings to the traffic (the trucks drive between them). */
+  trafficIndustry() {
+    if (!this.mapTraffic) return;
+    const ind = this.sim.industry, sites = [];
+    for (const u of this.sim.units) {
+      const ports = u.host ? null : ind.ports.get(u.id);
+      if (ports?.length) sites.push({ port: ports[0] });
+    }
+    this.mapTraffic.setIndustry(ind.roads, sites, (i, j) => this.towns?.extraCorners(i, j) ?? null);
+  }
+
+  /** The aeroplanes in the air (the audio hears them pass). */
+  get planes() { return this.mapTraffic?.planes ?? this.air?.planes ?? []; }
 
   /** A building's footprint to the vegetation's registry (attachments stand on their host). */
   vegAdd(u) {
@@ -473,7 +498,8 @@ export class World {
     // Road and air traffic run on game time: they speed up with the game (1x / 2x / 5x) like the simulation.
     const gameDt = dt * this.sim.speed;
     this.traffic?.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
-    this.air.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
+    this.air?.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
+    this.mapTraffic?.update(gameDt, t, this.renderDistance);
 
     // Ground follows the camera in whole cells so the grid stays put.
     this.ground?.position.set(Math.round(t.x / CELL) * CELL, 0, Math.round(t.z / CELL) * CELL);
@@ -531,7 +557,8 @@ export class World {
     this.decor?.dispose();
     this.settlements?.dispose();
     this.traffic?.dispose();
-    this.air.dispose();
+    this.air?.dispose();
+    this.mapTraffic?.dispose();
     this.setGhost(null);
     this.smoke.dispose();
     this.fx.dispose();

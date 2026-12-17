@@ -9,7 +9,7 @@ import { SettlementLayer } from './settlementLayer.js';
 import { BeaconLayer } from './beaconLayer.js';
 import { VegLayer } from '../../../game/src/world/terrain/VegLayer.js';
 import { IndustryLayer } from './industryLayer.js';
-import { TrafficLayer } from './trafficLayer.js';
+import { TrafficLayer } from '../../../game/src/world/terrain/MapTraffic.js';
 import { SmokeLayer } from './smoke.js';
 import { GfxLayer, RENDER_METRES } from './gfx.js';
 import { CONFIG, STUDY } from './config.js';

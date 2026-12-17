@@ -226,7 +226,7 @@ export class AudioController {
 
     // Each aeroplane sounds once, PLANE_LEAD seconds before its closest point to the camera.
     const c = world.camera.position;
-    for (const v of world.air.planes) {
+    for (const v of world.planes) {
       if (this.planesHeard.has(v)) continue;
       const ahead = (c.x - v.x) * v.hx + (c.z - v.z) * v.hz;   // metres to the closest point along the flight line
       if (ahead < 0) { this.planesHeard.add(v); continue; }      // already past: stays silent

@@ -49,6 +49,14 @@ export function islandsOf(geo) {
 }
 
 
+/** The smoke outlets of a model (its Smoke_* nodes) in the model's space: for instanced copies (the traffic). @param {THREE.Object3D} scene */
+export function outletsOf(scene) {
+  scene.updateMatrixWorld(true);
+  const out = [];
+  scene.traverse((o) => { if (isSmokeNode(o)) out.push({ local: new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), params: readEmitterParams(o.userData) }); });
+  return out;
+}
+
 export class MapModels {
   /**
    * @param {THREE.Object3D} parent where the blobs go
