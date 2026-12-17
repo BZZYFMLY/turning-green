@@ -43,6 +43,7 @@ const BASE = {
   particles: 'MEDIUM',
   shadows: 'LOW',
   language: 'en',   // replaced by the browser's language in init()
+  minimap: true,    // the HUD's minimap open (ui/Minimap.js)
 };
 
 /** Starting values on a machine without graphics acceleration (spec/pause-menu.md#gyenge-gépek). */
@@ -60,6 +61,7 @@ const VALID = {
   particles: (v) => PARTICLE_LEVELS.includes(v),
   shadows: (v) => SHADOW_LEVELS.includes(v),
   language: (v) => LANGUAGE_CODES.includes(v),
+  minimap: (v) => typeof v === 'boolean',
 };
 
 class SettingsStore {

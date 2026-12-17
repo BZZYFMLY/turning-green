@@ -165,6 +165,7 @@ Minden lépés után `typecheck`, `simulate`, `determinism`, `build`; az 5. lép
 - A csempék gyorsítótárban maradnak, a mozgatáskor csak a hiányzók készülnek el; a képkockaidőt a térkép nem rontja (néhány csempe képkockánként).
 - A térkép megjelenítés; a szimulációt nem érinti.
 - **(döntés kell)** Legyen-e a minitérképen nagyítás és a tanulmány „nagy térkép” nézete (a dashboardon egy TÉRKÉP lap), vagy elég egy rögzített lépték (a játéktér egésze)?
+- **Kész (2026-12-17), rögzített léptékkel** (a projekt alapértelmezett döntése): `ui/Minimap.js`. A játéktér egésze egy 256 px-es képen (a hosszabb oldal mentén), a csempéket a nézet mesh workerei számolják (`TerrainSurface.tile`, `mapTile.js`), rájuk egyszer az utak és a települések; fölötte képkockánként a kezdőhelyek a játékosok színeivel, a saját épületek és a kamera látómezeje (a képernyő sarkainak talppontjai, a dobozra vágva: a WebGL-es Phaser 4 nem maszkol `Graphics`-t). Kattintás és húzás: a kamera odaugrik. A HUD sávja alatt bal oldalt, 160–240 px, összecsukható (a `minimap` beállítás megmarad); 800×400-ban is elfér (`uishots`). Az `uishots` HUD-képe most a `MapLoad`-on át indul (a 3. lépés óta a játék csak előkészített pályán indul).
 
 ## 13. Sorrend és függés
 

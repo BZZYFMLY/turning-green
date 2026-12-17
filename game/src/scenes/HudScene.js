@@ -16,6 +16,7 @@ import { isMultiplayer, playerColor, playerPhoto, playerCss, playerName } from '
 import { drawAvatar } from '../ui/avatar.js';
 import { copyText } from '../ui/domInput.js';
 import { ChatView, UNKNOWN_SENDER_COLOR } from '../ui/chatView.js';
+import { Minimap } from '../ui/Minimap.js';
 
 /** Height of the chat window (messages and field) in the player list. */
 const CHAT_H = 230;
@@ -71,6 +72,8 @@ export class HudScene extends Phaser.Scene {
       onChange: () => { if (this.session && !this.session.playerListOpen) this.buildPlayers(); },   // the unread count
       onError: (text) => this.toast(text, 'bad'),
     }) : null;
+    // The minimap (on the terrain's map): the playing area, the starts, the own buildings and the view.
+    this.minimap = s.world.surface ? new Minimap(this, s) : null;
     // A new language redraws everything.
     this.offSettings = settings.on((k) => { if (k === 'language') { this.needsBuild = true; this.lastHint = null; this.hint = null; this.infoLayout = null; if (this.info) this.refreshInfo(); } });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -79,6 +82,8 @@ export class HudScene extends Phaser.Scene {
       this.offSettings();
       this.chat?.destroy();
       this.chat = null;
+      this.minimap?.destroy();
+      this.minimap = null;
       // The scene object outlives the game: let go of the session (its Simulation and World) and the destroyed objects.
       this.session = null;
       this.markers = [];
@@ -139,6 +144,7 @@ export class HudScene extends Phaser.Scene {
     this.debugText = this.debug ? ui.text(12, this.scale.height - 28, '', { size: T.f.sm, color: T.c.dim }) : null;
     this.last = {};
     this.buildPlayers();
+    this.minimap?.layout(BAR_H);
   }
 
   // ---------- player list (multiplayer only) ----------
@@ -235,6 +241,7 @@ export class HudScene extends Phaser.Scene {
 
   update(time, delta) {
     if (this.needsBuild) { this.needsBuild = false; this.build(); }
+    this.minimap?.update();
     const sim = this.sim;
     const bal = sim.energyBalance();
     this.set('money', money(sim.money));

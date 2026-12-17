@@ -14,6 +14,7 @@ const en = {
   empty: 'EMPTY',
   save: (n) => `SAVE ${n}`,
   days: (n) => `${n} ${n === 1 ? 'DAY' : 'DAYS'}`,
+  minimap: { title: 'MAP' },
   seedLine: (n) => `SEED ${n}`,
   oldMapTag: 'OLD MAP: CANNOT BE LOADED',
   newGameScreen: {
@@ -482,6 +483,7 @@ const hu = {
   empty: 'ÜRES',
   save: (n) => `MENTÉS ${n}`,
   days: (n) => `${n} NAP`,
+  minimap: { title: 'TÉRKÉP' },
   seedLine: (n) => `SEED ${n}`,
   oldMapTag: 'RÉGI PÁLYA: NEM TÖLTHETŐ BE',
   newGameScreen: {

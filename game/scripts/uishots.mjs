@@ -63,8 +63,8 @@ const SCREENS = {
   }`,
   hud: `async (t, wait) => {
     await go(t, wait);
-    t.game.scene.start('Game', { state: null, slot: null, seed: 12345 });
-    for (let i = 0; i < 60 && !t.session; i++) await wait(250);
+    t.game.scene.start('MapLoad', { state: null, slot: null, seed: 12345, worldSize: 'tiny' });   // the map is prepared first
+    for (let i = 0; i < 240 && !t.session; i++) await wait(250);
     await wait(2500);
   }`,
   dash: `async (t, wait, page) => {

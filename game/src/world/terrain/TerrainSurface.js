@@ -366,6 +366,18 @@ export class TerrainSurface {
     return this.selectNodes(cam, target, R).every((w) => this.nodes.has(`${w.cells}:${w.i0}:${w.j0}`) || w.d > R * 0.5);
   }
 
+  /**
+   * A tile of the 2D map (mapTile.js) computed by a mesh worker: its pixels (TILE × TILE RGBA), or null if the world
+   * changed meanwhile. @param {number} mpp metres per pixel @param {number} tx @param {number} tz
+   * @returns {Promise<Uint8ClampedArray | null>}
+   */
+  tile(mpp, tx, tz) {
+    const key = this.worldKey;
+    return new Promise((done) => {
+      this.workers.run({ tile: true, mpp, tx, tz }, (r) => done(r.key === key && r.rgba ? r.rgba : null));
+    });
+  }
+
   dispose() {
     this.disposed = true;
     for (const n of this.nodes.values()) n.mesh.geometry.dispose();
