@@ -51,6 +51,7 @@ Két rész: balra a navigáció, jobbra a kiválasztott oldal tartalma.
 - a játéksebesség gombjai (1× / 2× / 5×, jóváhagyva 2026-12-06);
 - a szünet / lejátszás ikon;
 - **(javaslat)** egy gomb, amely az irányítópultot nyitja.
+- **Minitérkép (2026-12-17, [terep-integráció](../plans/terrain-integration-plan.md) 12.):** a HUD-sáv alatt, a bal szélen, `MAP` (`TÉRKÉP`) fejléccel, összecsukható (`▾` / `▸`; a beállítás megmarad). A teljes játékteret mutatja egy rögzített léptékben (nincs nagyítás): a tájat, a vizet, a domborzatot, az utakat és a településeket, minden játékos kezdőhelyét a színével, a saját épületeket és a kamera látómezejét. Kattintásra vagy húzásra a kamera odaugrik. Mérete az ablakhoz igazodik (160–240 logikai px), a legkisebb ablakban (800 × 400) is elfér.
 - **Jóváhagyva (2026-12-08), csak többjátékos módban:** egy kicsi, összecsukható játékoslista (szín, név, CO₂ %); egy sorra kattintva a kamera a játékos kezdőhelyére ugrik. A részletek a [Ranking](#ranking-csak-többjátékos-módban) lapon vannak. **(javaslat)** Helye a HUD-sáv alatt, a jobb szélen; alapból nyitva.
 
 ## Kamera és irányítás

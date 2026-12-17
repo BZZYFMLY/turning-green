@@ -113,7 +113,7 @@ A nedves gáztisztító 12 energia/percet használ, a száraz 6-ot. **Jóváhagy
 
 ## Pálya
 
-> **Terep (jóváhagyva, 2026-12-17):** a pálya valódi domborzatot kap a terepgenerálás tanulmánya ([`study/terrain-gen/`](../study/terrain-gen/README.md), [`plans/map-generation-plan.md`](../plans/map-generation-plan.md)) szerint. **A terep-integrációig** ([`plans/terrain-integration-plan.md`](../plans/terrain-integration-plan.md)) a lenti, sík pálya szabályai érvényesek; utána a [Terep](#terep) szakasz lép a helyükbe ott, ahol a kettő eltér: a dombok és hegyek modelljei, a kis díszítő foltok, a települések és az utak elhelyezése és a nagy erdők helyett a terep, a víz, a növényzet és a terepen futó úthálózat jön.
+> **Terep (jóváhagyva, 2026-12-17):** a pálya valódi domborzatot kap a terepgenerálás tanulmánya ([`study/terrain-gen/`](../study/terrain-gen/README.md), [`plans/map-generation-plan.md`](../plans/map-generation-plan.md)) szerint. **A terep-integráció 2026-12-17-én elkészült** ([`plans/terrain-integration-plan.md`](../plans/terrain-integration-plan.md)): a [Terep](#terep) szakasz érvényes. A lenti [sík pálya](#sík-pálya-2026-12-17-ig) szabályai ott maradnak érvényben, ahol a terep nem mond mást (az ipari utak, a mezőnkénti szabályok); a dombok és hegyek modelljei, a kis díszítő foltok, a települések és az utak régi elhelyezése és a nagy erdők helyett a terep, a víz, a növényzet és a terepen futó úthálózat jön.
 
 ### Terep
 
@@ -136,17 +136,19 @@ A terepgenerálás tanulmányában elfogadott szabályok; a pontos értékek a `
   - út nem mehet vízen, sziklafalon, településen át; a tavak partjától 40 m-re marad.
 - **Szántóföldek:** az utak mentén 200 × 100 – 500 × 200 m-es táblák termésekkel; **nem építhetők be**.
 - **Növényzet:** a szimuláció cellánként a növényzet osztályát ismeri (nincs, cserjés, ritkás, erdő, sűrű erdő); a fák, bokrok, kövek elhelyezése csak megjelenítés. Az építés szabálya a mai: 20 $ minden beépített növényzetes cella után, a sűrű erdő akadály.
-- **Vízparti díszek és hajók:** stég és világítótorony a parton (a világítótorony forgó fénye éjjel látszik); hajók a tengeren, a folyókon és a tavakon. Csak megjelenítés, a szimulációban nincsenek.
+- **Vízparti díszek és hajók:** stég és világítótorony a parton (a világítótorony forgó fénye éjjel látszik; a játékban a napszakokkal jön); hajók a tengeren, a folyókon és a tavakon. Csak megjelenítés, a szimulációban nincsenek.
+- **Forgalom (megjelenítés):** autók és buszok a települések között, teherautók az ipari épületek útkapuinál (az ipari és a települési utakon), repülők a terep és a települések fölött. A szimulációban nincsenek.
 - **Építés a terepen:**
   - **alapszint:** a talp sarkainak átlagszintje, egészre kerekítve;
   - **földmunka:** a talp sarkainak |sarokszint − alapszint| összege; ára **4 $ és 0,05 CO₂-pont egységenként**, a CO₂ után a napi szén-díjjal együtt, egyszer;
   - **tiltási határ:** nem építhető, ha a talp legmagasabb és legalacsonyabb sarka közötti különbség nagyobb a talp rövidebb oldalának 20%-ánál (legalább 2, legfeljebb 12 szint);
   - nem építhető **vízre, sziklafalra, szántóföldre, településre, útra és a játéktéren kívülre**; a ghost előre mutatja a földmunka mennyiségét, árát és CO₂-ját, illetve a tiltás okát;
   - a szintbe hozott alap a bontás után is megmarad (a mentés része); ugyanoda újraépítve nincs újabb földmunka.
-- **Determinizmus és pályaváltozat:** a terep, a víz, a települések és az úthálózat a seedből, a világméretből és a pályaváltozatból jön, minden gépen bitre ugyanúgy. A mentés és a szoba `mapVersion` és `worldSize` mezőt kap; a sík pályás (mező nélküli) mentések nem tölthetők be, a terepes változatok mentései mindig betölthetők maradnak.
+- **Determinizmus és pályaváltozat:** a terep, a víz, a települések és az úthálózat a seedből, a világméretből és a pályaváltozatból jön, minden gépen bitre ugyanúgy. A mentés és a szoba `mapVersion` és `worldSize` mezőt kap; a sík pályás (mező nélküli) mentések nem tölthetők be (a mentéslistában `RÉGI PÁLYA: NEM TÖLTHETŐ BE` jelöléssel látszanak, felülírhatók és törölhetők), a terepes változatok mentései mindig betölthetők maradnak.
+- **Előkészítés:** a pálya (a szintek, a települések és az úthálózat) minden játék előtt elkészül, folyamatjelzővel (`A PÁLYA ELKÉSZÍTÉSE`); a kész úthálózat ezen a gépen megmarad (IndexedDB), így egy újratöltés vagy visszatérés azonnali. Többjátékos módban a pálya már a lobbyban elkészül ([lobby](./new-game.md#lobby)).
 - **Motor:** a pályát a Rust/WASM motor számolja; ha a böngésző nem tudja betölteni, a JavaScript-változat számol helyette. A kettő bitre ugyanazt adja (a tanulmány `npm run check` és `npm run check:browsers` tesztje).
 
-### Sík pálya (a terep-integrációig)
+### Sík pálya (2026-12-17-ig)
 
 - **Jóváhagyva:** a pálya négyzetrácsos és **végtelen**. Csak a látótávolságon belüli rész renderelődik; a [látótávolság a Settingsben állítható](./pause-menu.md#settings).
 - **Jóváhagyva:** egy épület több mezőt is foglalhat, és minden oldallal vagy sarokkal érintkező épület szomszédos.

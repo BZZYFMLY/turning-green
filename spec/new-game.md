@@ -93,6 +93,12 @@ Belépve (két külön rész, jóváhagyva):
 - **(javaslat)** A mező alatt kis szürke szöveg: `THE SAME SEED ALWAYS GIVES THE SAME MAP.` (`UGYANAZ A SEED UGYANAZT A PÁLYÁT ADJA.`).
 - A `START` a megadott seeddel új játékot indít, ugyanúgy, mint eddig a `NEW GAME`.
 
+### Pályaméret
+
+- **(2026-12-17, [terep-integráció](../plans/terrain-integration-plan.md) 7.)** A seed mellett (a kocka után) egy gomb a pálya méretével: `MAP 5 KM` (`PÁLYA 5 KM`). Egy kattintás a következő méretre vált: 2 km, 3,5 km, 5 km, 7 km (a kezdőhelyek távolsága; [pálya](./buildings-and-tech-tree.md#terep)), majd újra a legkisebb. Az egérmutató alatt a súgósorban a méret neve és az, hogy a nagyobb pálya tovább készül.
+- Alapból 5 km; a választás az oldal bezárásáig megmarad.
+- Az egyjátékos és a többjátékos fülön is ott van; a többjátékos fülön az új szoba (és a gyors játék új szobája) ezzel a mérettel jön létre. A szobalistában a sorok a méretet is mutatják.
+
 ### A seed később is látszik
 
 **Jóváhagyva:** a futó vagy mentett játék seedje három helyen látszik:
@@ -107,7 +113,8 @@ Belépve (két külön rész, jóváhagyva):
 
 ### Helyi mentések (ezen a gépen)
 
-- **Jóváhagyva (2026-12-08):** a három mentési kártya (`SAVE 1–3`) a főmenüből ide került, változatlan szabályokkal: a böngészőben (`localStorage`) tárolódnak, a kártya a mentés napjait és **seedjét** mutatja, üresen `EMPTY` (`ÜRES`).
+- **Jóváhagyva (2026-12-08):** a három mentési kártya (`SAVE 1–3`) a főmenüből ide került, változatlan szabályokkal: a böngészőben (`localStorage`) tárolódnak, a kártya a mentés napjait és **seedjét** mutatja (2026-12-17-től a pálya méretét is), üresen `EMPTY` (`ÜRES`).
+- **Régi pálya (2026-12-17):** a sík pálya mentései (pályaváltozat nélkül) nem tölthetők be. A kártyán és a felhős lista sorában pirosan `OLD MAP: CANNOT BE LOADED` (`RÉGI PÁLYA: NEM TÖLTHETŐ BE`) áll, és kiválasztva a `CONTINUE` nem aktív; a mentés felülírható és törölhető.
 - Belépés nélkül csak ez a rész látszik. Belépve is megmarad, a felhős lista alatt.
 - A kártya kattintással kiválasztható; a kiválasztás önmagában nem csinál semmit.
 

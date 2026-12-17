@@ -133,6 +133,10 @@ A [dilemma spec](./game-dilemma.md) szerint a hatás legyen fokozatos és előre
 
 A köd erősségének felső korlátja van, hogy a pálya mindig látható maradjon.
 
+### A látóhatár köde (megvalósítva, 2026-12-17)
+
+- A terep a látótávolság szélén nem vág el élesen: a látótávolság 55%-ától a széléig lineáris köd takarja, az ég színébe hajolva ([terep-integráció](../plans/terrain-integration-plan.md) 11.). Mindig ott van, a kibocsátás ködétől függetlenül; a kettő együtt hat (`game/src/world/Atmosphere.js` `HorizonFog`).
+
 ### Kibocsátás és köd (javaslat)
 
 **Mérés.** `E5` = az utolsó 5 játéknap alatt a CO₂-számhoz hozzáadott kibocsátás összege. Mivel 1 játéknap 2 valós perc, ez a futó játékidő utolsó **10 percének** kibocsátása. A logika 120 rekeszben gyűjti (rekeszenként 1 játékóra = 5 s); így egy nap kiesése nem okoz ugrást. Szünetben nem változik. A gáztisztítók és az energiahiány miatt csökkent kibocsátás már csökkentve kerül bele.
