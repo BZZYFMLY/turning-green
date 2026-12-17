@@ -4,7 +4,7 @@
 import { DEF, TECHS } from '../../../game/src/config/buildings.js';
 import { SELLABLE } from '../../../game/src/config/products.js';
 import { isAttachment } from '../../../game/src/config/attachments.js';
-import { rng } from '../../../game/src/sim/decor.js';
+import { rng } from '../../../game/src/sim/terrain/v2/noise.js';
 
 const BUILDABLE = Object.values(DEF).filter((d) => d.kind === 'building' && !isAttachment(d.slug)).map((d) => d.slug).sort();
 const TECH_SLUGS = TECHS.map((t) => t.slug).sort();

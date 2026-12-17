@@ -5,7 +5,7 @@
 // a shower that would fall during a snowfall or while its snow is melting is left out.
 // Renderer-independent: runs in Node too. Since 2026-12-06 it is game logic too: wind turbines stand in the rain,
 // solar panels under the snow cover (Simulation.weatherNow), so it lives in sim/.
-import { rng } from './decor.js';
+import { rng } from './terrain/v2/noise.js';
 
 const DAY = 120;   // seconds per game day (BALANCE.secondsPerDay)
 

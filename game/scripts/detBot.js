@@ -7,7 +7,7 @@ import { DEF, TECHS } from '../src/config/buildings.js';
 import { SELLABLE } from '../src/config/products.js';
 import { isAttachment } from '../src/config/attachments.js';
 import { applyCommand } from '../src/sim/commands.js';
-import { rng } from '../src/sim/decor.js';
+import { rng } from '../src/sim/terrain/v2/noise.js';
 import { restore, stateHash, tickOf, TICK, TICKS_PER_DAY } from '../src/sim/replay.js';
 
 const BUILDABLE = Object.values(DEF).filter((d) => d.kind === 'building' && !isAttachment(d.slug)).map((d) => d.slug).sort();

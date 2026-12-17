@@ -14,7 +14,7 @@ export function hash3(a, b, c) {
 /** A hash as a number in [0, 1). */
 export const unit = (h) => h / 4294967296;
 
-/** Seeded PRNG (mulberry32, the same as game/src/sim/decor.js). */
+/** Seeded PRNG (mulberry32; also the weather's and the bots'). */
 export function rng(seed) {
   let a = seed >>> 0;
   return () => {

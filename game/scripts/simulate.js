@@ -1,6 +1,6 @@
 // Balance and rule checks for the renderer-independent logic (no browser needed).
 // Run: npm run simulate. Prints each scenario and fails with exit code 1 if a spec example does not hold.
-import { Simulation, newGameState, migrateState, SOLO_PLAYER, HOME_GAP } from '../src/sim/simulation.js';
+import { Simulation, newGameState, migrateState, SOLO_PLAYER } from '../src/sim/simulation.js';
 import { applyCommand } from '../src/sim/commands.js';
 import { parseSeed, randomSeed, SEED_MAX } from '../src/state/seed.js';
 import { rankingRows } from '../src/session/ranking.js';
@@ -592,6 +592,7 @@ const spotNear = (i0, j0, test, R = 160) => {
     const di = homes[a].i - homes[b].i, dj = homes[a].j - homes[b].j;
     gap = Math.min(gap, Math.sqrt(di * di + dj * dj));
   }
+  const HOME_GAP = WORLD_SIZES.medium.homeSpacing;
   check(`4 players start at least ${HOME_GAP} cells apart`, gap >= HOME_GAP, `${Math.round(gap)} cells`);
   check('the first player starts at the origin (single player is unchanged)', homes[0].i === 0 && homes[0].j === 0);
   check('every player starts with an own pumpjack and warehouse at the own home', sim.companies.every((c) =>
@@ -732,7 +733,7 @@ const spotNear = (i0, j0, test, R = 160) => {
   }
 }
 
-// 36. Eight players (MAX_PLAYERS, 2026-12-08): every two homes at least HOME_GAP apart, every start on a road.
+// 36. Eight players (MAX_PLAYERS, 2026-12-08): every two homes at least the world size's homeSpacing apart, every start on a road.
 {
   console.log('\n36. eight players');
   for (const seed of [5, 77, 424242]) {

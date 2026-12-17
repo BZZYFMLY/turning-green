@@ -210,7 +210,7 @@ export class Company {
       this.p.money -= chk.total;
       const p = { id: sim.state.nextId++, slug, i: chk.host.p.i, j: chk.host.p.j, paid: chk.total, host: chk.host.id, slot: chk.slot.id, owner: this.id };
       const u = sim.addUnit(p);
-      sim.emit('build', { unit: u, removedDecorations: [], player: this.id });
+      sim.emit('build', { unit: u, player: this.id });
       return { ok: true, unit: u };
     }
     const r = [1, 2, 3].includes(opts.r) ? opts.r : 0;
@@ -230,7 +230,7 @@ export class Company {
     if (def.branch === 'clean') this.p.cleanBuilt++;
     const u = sim.addUnit(p);
     sim.industry.append(p);   // the newest building: only its own roads are routed
-    sim.emit('build', { unit: u, removedDecorations: [], player: this.id });
+    sim.emit('build', { unit: u, player: this.id });
     return { ok: true, unit: u };
   }
 

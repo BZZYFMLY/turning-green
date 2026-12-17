@@ -73,8 +73,8 @@ export const BUILDINGS = [
   B('lake', { kind: 'decoration', category: 'Decoration', tier: 0 }),
   B('tree-field', { kind: 'decoration', category: 'Decoration', tier: 0 }),
   B('bush-field', { kind: 'decoration', category: 'Decoration', tier: 0 }),
-  // Big forests (100 / 200 m) and road traffic: decorations too, placed and moved by the settlement map
-  // (spec/buildings-and-tech-tree.md#települések-és-utak), not scattered by the DecorMap.
+  // Big forests (100 / 200 m): decorations of the flat map (the terrain's woods are its vegetation,
+  // world/terrain/VegLayer.js); kept as entries of the wiki and the model library.
   B('forest-100', { kind: 'decoration', category: 'Decoration', tier: 0 }),
   B('forest-200', { kind: 'decoration', category: 'Decoration', tier: 0 }),
   // Hills (500 m) and mountains (1 000 m): placed by the settlement map too, one per 2 000 m block.

@@ -3,10 +3,6 @@
 // services) and owns one play session's scene, camera, ground, smoke and particle extras,
 // the placement ghost and picking, and puts together three parts it owns:
 //   UnitViews  - the placed buildings (instanced or animated), their smoke outlets and blob shadows
-//   DecorLayer - decorations around the camera, full models near and stand-ins far
-//   SettlementLayer - villages, towns, cities, big forests and the road tiles between them, chimney smoke near the camera
-//   TrafficLayer - cars and buses driving between the settlements near the camera
-//   AirTrafficLayer - aeroplanes crossing the view 45 m above the ground (climbing over the cities)
 //   TerrainSurface - the map's ground and water (terrain/: the quadtree of mesh nodes built in workers)
 //   TownLayer      - the map's settlements and roads (bridges, tunnels), the industrial roads merged in
 //   MapModels      - the placed map models' smoke and shadows
@@ -21,14 +17,10 @@ import { OwnerFrames } from './OwnerFrames.js';
 import { playerColor } from '../ui/players.js';
 import { CameraRig } from './CameraRig.js';
 import { UnitViews } from './UnitViews.js';
-import { DecorLayer } from './DecorLayer.js';
-import { SettlementLayer } from './SettlementLayer.js';
-import { TrafficLayer } from './TrafficLayer.js';
-import { AirTrafficLayer } from './AirTrafficLayer.js';
 import { Atmosphere } from './Atmosphere.js';
 import { SmokeSystem } from '../fx/SmokeSystem.js';
 import { WorldEffects } from '../fx/WorldEffects.js';
-import { addSnow, snowUniform } from './snow.js';
+import { snowUniform } from './snow.js';
 import { isAttachment } from '../config/attachments.js';
 import { PendingBuilds } from './PendingBuilds.js';
 import { uiScale } from '../ui/uiScale.js';
@@ -82,7 +74,7 @@ export class World {
     this.camera = new THREE.PerspectiveCamera(settings.get('fov'), 1, 1, 1000);
     this.rig = new CameraRig(this.camera, (x, z) => this.roofAt(x, z));
     this.atmosphere = new Atmosphere(this.scene, this.renderer, sim.fogLevel());
-    /** the map's terrain (null on the flat test map: a flat ground plane instead) */
+    /** the map's terrain (null without a generated map: the scripts' flat test map, which has no view) */
     const terrain = /** @type {any} */ (sim.terrain);
     this.surface = terrain?.world ? new TerrainSurface(this.scene, terrain) : null;
     if (this.surface) {
@@ -90,7 +82,7 @@ export class World {
       /** pads already sent to the mesh workers (sim.state.pads only grows) */
       this.padsSent = 0;
       this.sendPads();
-    } else this.makeGround();
+    }
 
     this.root = new THREE.Group();
     this.scene.add(this.root);
@@ -106,11 +98,6 @@ export class World {
 
     this.units = new UnitViews({ lib, scene: this.scene, root: this.root, smoke: this.smoke, fx: this.fx, onChanged: () => this.atmosphere.invalidateShadow(),
       baseAt: (i, j, w, d) => this.baseAt(i, j, w, d) });
-    // (the flat map's layers; the terrain's come in step 4 of plans/terrain-integration-plan.md)
-    const flatMap = !!/** @type {any} */ (sim).settlements;
-    this.decor = flatMap ? new DecorLayer({ lib, sim, root: this.root, fx: this.fx }) : null;
-    this.settlements = flatMap ? new SettlementLayer({ lib, sim, root: this.root, smoke: this.smoke }) : null;
-    this.traffic = flatMap ? new TrafficLayer({ lib, sim, root: this.root }) : null;
     if (this.surface) {
       this.towns = new TownLayer(this.root);
       this.towns.setWorld(terrain.world);
@@ -136,8 +123,6 @@ export class World {
       this.sendIndustryRoads();
     }
     this.owners = new OwnerFrames(this.root, sim, (id) => playerColor(sim, id), (i, j, w, d) => this.baseAt(i, j, w, d));
-    // on the map the aeroplanes fly with the rest of the traffic (MapTraffic); AirTrafficLayer is the flat map's
-    this.air = this.surface ? null : new AirTrafficLayer({ lib, root: this.root, heightAt: (x, z) => this.surfaceAt(x, z) });
     if (this.surface) {
       this.mapTraffic = new MapTraffic(this.root);
       this.mapTraffic.setWorld(terrain.world);
@@ -164,7 +149,6 @@ export class World {
       this.vegAdd(e.unit);
       this.vegSync();
       this.trafficIndustry();
-      for (const o of e.removedDecorations) this.decor?.remove(o);
       this.fx.burst(e.unit.size, this.units.center(e.unit.id) ?? new THREE.Vector3());
     });
     const offDestroy = sim.on('destroy', (e) => {
@@ -183,30 +167,11 @@ export class World {
     this.applySettings();
     this.offSettings = settings.on((k) => { if (WORLD_SETTINGS.has(k)) this.applySettings(); });
     this.resize(innerWidth / uiScale(), innerHeight / uiScale());
-    this.settlements?.sync(this.rig.target, this.renderDistance, true);
-    this.decor?.sync(this.rig.target, this.renderDistance, true);
     this.smoke.prewarm(6, {});
     this.canvas.style.display = 'block';
   }
 
   // ---------- setup ----------
-  makeGround() {
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const g = c.getContext('2d');
-    g.fillStyle = '#7fa35a'; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = 'rgba(40,60,30,0.35)'; g.fillRect(0, 0, 64, 2); g.fillRect(0, 0, 2, 64);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 4;
-    this.groundTex = tex;
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), addSnow(new THREE.MeshLambertMaterial({ map: tex })));
-    this.ground.rotation.x = -Math.PI / 2;
-    this.ground.receiveShadow = true;
-    this.scene.add(this.ground);
-  }
-
   applySettings() {
     const R = RENDER_METRES[settings.get('renderDistance')];
     this.renderDistance = R;
@@ -214,22 +179,12 @@ export class World {
     this.camera.fov = settings.get('fov');
     this.camera.updateProjectionMatrix();
     this.rig.sensitivity = settings.get('sensitivity');
-    // An even number of cells: the grid lines of the ground texture then fall on the cell borders of the buildings
-    // (an odd count shifted the grid by half a cell, e.g. at MEDIUM: 219 cells).
-    let cells = Math.ceil((R * 2.6) / CELL);
-    cells += cells % 2;
-    const size = cells * CELL;
-    if (this.ground) {
-      this.ground.scale.set(size, size, 1);
-      this.groundTex.repeat.set(size / CELL, size / CELL);
-    }
     const p = settings.get('particles');
     this.smoke.setQuality(p, WorldEffects.smokeCap(p, PARTICLE_CAP[p]));
     this.fx.setQuality(p, PARTICLE_CAP[p]);
     const sh = settings.get('shadows');
     this.atmosphere.setShadows(sh);
     this.units.setShadows(sh);
-    this.decor?.sync(this.rig.target, R);   // reloads only if the render distance changed
     if (this.towns) this.towns.radius = { settlements: R * 1.15, roads: R * 1.15 };
     if (this.veg) {
       // the vegetation's quality by the render distance (NEAR is the setting of the weak machines)
@@ -237,7 +192,6 @@ export class World {
       this.veg.setViewDistance(R);
     }
     this.mapModels?.setShadows(sh);
-    this.settlements?.sync(this.rig.target, R);
   }
 
   /**
@@ -314,7 +268,7 @@ export class World {
   }
 
   /** The aeroplanes in the air (the audio hears them pass). */
-  get planes() { return this.mapTraffic?.planes ?? this.air?.planes ?? []; }
+  get planes() { return this.mapTraffic?.planes ?? []; }
 
   /** A building's footprint to the vegetation's registry (attachments stand on their host). */
   vegAdd(u) {
@@ -493,16 +447,10 @@ export class World {
     this.projScreen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const t = this.rig.target;
-    this.settlements?.sync(t, this.renderDistance);
-    this.decor?.sync(t, this.renderDistance);
     // Road and air traffic run on game time: they speed up with the game (1x / 2x / 5x) like the simulation.
     const gameDt = dt * this.sim.speed;
-    this.traffic?.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
-    this.air?.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
     this.mapTraffic?.update(gameDt, t, this.renderDistance);
 
-    // Ground follows the camera in whole cells so the grid stays put.
-    this.ground?.position.set(Math.round(t.x / CELL) * CELL, 0, Math.round(t.z / CELL) * CELL);
     this.surface?.update(this.camera.position, t, this.renderDistance);
     this.towns?.update(t);
     this.mapModels?.update(t, this.renderDistance);
@@ -534,8 +482,6 @@ export class World {
     });
 
     this.units.updateBounds();
-    this.decor?.updateBounds();
-    this.settlements?.updateBounds();
   }
 
   render() {
@@ -554,10 +500,6 @@ export class World {
     this.units.dispose();
     this.pending.dispose();
     this.owners.dispose();
-    this.decor?.dispose();
-    this.settlements?.dispose();
-    this.traffic?.dispose();
-    this.air?.dispose();
     this.mapTraffic?.dispose();
     this.setGhost(null);
     this.smoke.dispose();
@@ -567,11 +509,6 @@ export class World {
     this.veg?.dispose();
     this.towns?.dispose();
     this.surface?.dispose();
-    if (this.ground) {
-      this.ground.geometry.dispose();
-      /** @type {THREE.Material} */ (this.ground.material).dispose();
-      this.groundTex.dispose();
-    }
     // The renderer (and its WebGL context) stays for the next session; only this session's cached lists go.
     this.renderer.renderLists.dispose();
     this.canvas.style.display = 'none';

@@ -32,13 +32,11 @@ export const SOLO_PLAYER = 'p1';
 /** At most this many players share a map (spec/multiplayer.md). */
 export const MAX_PLAYERS = 8;
 /** Minimum distance between two players' homes, in cells (spec/multiplayer.md#kezdés-és-hely-a-pályán). */
-/** Least distance between two players' homes, in cells (BALANCE.homeSpacing). */
-export const HOME_GAP = BALANCE.homeSpacing;
 
 /**
  * Events of the Simulation (subscribe with `sim.on(name, fn)`). Every player's actions are sent; the player id is
  * in `player` (the screens show the viewer's own and draw everyone's buildings).
- *   build    { unit, removedDecorations, player }   a building or attachment was placed
+ *   build    { unit, player }   a building or attachment was placed
  *   destroy  { unit, refund, player }               a unit was removed
  *   unlock   { slug, player }                       a technology was unlocked
  *   sell     { product, sold, income, player }      (sellAll sends one per product sold)
@@ -97,7 +95,7 @@ export { CO2_BUDGET };
 const PLAYER_KEYS = ['money', 'stock', 'co2', 'unlocked', 'reserves', 'fogBuckets', 'fogIndex', 'fogAcc', 'cleanBuilt', 'carbonFees'];
 
 /**
- * Homes of the players on a 3 × 3 grid of the world size's spacing (config/worldSizes.js; medium: BALANCE.homeSpacing):
+ * Homes of the players on a 3 × 3 grid of the world size's spacing (config/worldSizes.js):
  * the first at the origin, players 2–3 on the first square's neighbouring corners, player 4 on the far corner (2, 2),
  * players 5–8 on the rest of the ring; the middle place (1, 1) stays empty (spec/multiplayer.md#kezdés-és-hely-a-pályán).
  * Each is moved by up to the size's jitter per axis from the seed. The map generator makes the same places
