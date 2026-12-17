@@ -2,6 +2,7 @@
 // BLOCK), the requests sent (CANCEL), the friends with their state (REMOVE / BLOCK) and the blocked players
 // (UNBLOCK), in one scrolling list.
 // Opened from the account corner (main menu, new game screen).
+// The CrazyGames package: the CrazyGames friends (cgFriends/, net/friends.js), no name#tag requests; BLOCK stays.
 import { Ui, T } from './Ui.js';
 import { S } from '../strings.js';
 import { textField } from './domInput.js';
@@ -10,6 +11,7 @@ import { drawAvatar } from './avatar.js';
 import { PLAYER_COLORS } from '../config/players.js';
 import { followFriends } from '../net/friends.js';
 import { starHandle } from '../net/profanity.js';
+import { crazyGamesBuild } from '../platform/crazyGames.js';
 
 const ROW = 48;
 const HEAD = 34;
@@ -37,7 +39,8 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
   };
   scene.input.on('wheel', onWheel);
 
-  const handle = (p) => (p ? starHandle(`${p.name}#${p.tag}`) : F.unknown);
+  /** A friend's name: name#tag, or the CrazyGames username of a CrazyGames friend not yet in the game. */
+  const handle = (p, cg = null) => (p ? starHandle(`${p.name}#${p.tag}`) : cg ? starHandle(cg) : F.unknown);
   /** Runs a friends action; errors and results go to the message line. */
   const act = async (fn, done = '') => {
     if (busy || !view.net) return;
@@ -70,18 +73,25 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
     const m = ui.modal(Math.min(780, W - 40), Math.min(660, H - 40), { title: F.title });
     ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', close, { style: 'plain', size: T.f.lg });
     let y = m.y + 64;
-    ui.text(m.x + 24, y, F.addLabel, { size: T.f.sm, bold: true, color: T.c.accent });
-    y += 22;
-    const fw = m.w - 48 - 160;
-    if (!field) {
-      field = textField(m.x + 24, y, fw, 44, { size: T.f.l, maxLength: 21, onInput: () => field?.setInvalid(false), onEnter: send });
-      field.el.placeholder = F.placeholder;
+    if (crazyGamesBuild) {
+      ui.text(m.x + 24, y, F.crazyNote, { size: T.f.sm, color: T.c.dim, wrap: m.w - 48 });
+      y += 40;
+      if (message) ui.text(m.x + 24, y, message, { size: T.f.sm, color: bad ? T.c.bad : T.c.good, wrap: m.w - 48 });
+      y += 30;
+    } else {
+      ui.text(m.x + 24, y, F.addLabel, { size: T.f.sm, bold: true, color: T.c.accent });
+      y += 22;
+      const fw = m.w - 48 - 160;
+      if (!field) {
+        field = textField(m.x + 24, y, fw, 44, { size: T.f.l, maxLength: 21, onInput: () => field?.setInvalid(false), onEnter: send });
+        field.el.placeholder = F.placeholder;
+      }
+      field.setInvalid(bad && !!message);
+      ui.button(m.x + m.w - 24 - 148, y, 148, 44, F.send, send, { style: 'filled', size: T.f.ml, enabled: !busy && !!view.net });
+      y += 52;
+      if (message) ui.text(m.x + 24, y, message, { size: T.f.sm, color: bad ? T.c.bad : T.c.good, wrap: m.w - 48 });
+      y += 30;
     }
-    field.setInvalid(bad && !!message);
-    ui.button(m.x + m.w - 24 - 148, y, 148, 44, F.send, send, { style: 'filled', size: T.f.ml, enabled: !busy && !!view.net });
-    y += 52;
-    if (message) ui.text(m.x + 24, y, message, { size: T.f.sm, color: bad ? T.c.bad : T.c.good, wrap: m.w - 48 });
-    y += 30;
 
     // The list: requests received and sent, friends, blocked players.
     const lx = m.x + 24, lw = m.w - 48, ly = y, lh = m.y + m.h - 20 - y;
@@ -92,13 +102,13 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
     /** @type {{ h: number, draw: (y: number) => void }[]} */
     const rows = [];
     const header = (text) => rows.push({ h: HEAD, draw: (ry) => ui.text(lx + 14, ry + 10, text, { size: T.f.sm, bold: true, color: T.c.accent }) });
-    const person = (p, sub, subColor, buttons) => rows.push({
+    const person = (p, sub, subColor, buttons, cg = null) => rows.push({
       h: ROW,
       draw: (ry) => {
         ui.rect(lx + 6, ry, lw - 12, ROW - 4, T.panel2, 1, { radius: 6 });
         const color = p ? PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0] : 0x556677;
         drawAvatar(ui, lx + 30, ry + (ROW - 4) / 2, 15, color, p?.photo);
-        ui.text(lx + 54, ry + (sub ? 5 : 13), handle(p), { size: T.f.ml, bold: true, color: `#${color.toString(16).padStart(6, '0')}` });
+        ui.text(lx + 54, ry + (sub ? 5 : 13), handle(p, cg), { size: T.f.ml, bold: true, color: `#${color.toString(16).padStart(6, '0')}` });
         if (sub) ui.text(lx + 54, ry + 25, sub, { size: T.f.s, bold: true, color: subColor });
         let bx = lx + lw - 12;
         for (const [label, onClick, style] of buttons.slice().reverse()) {
@@ -107,7 +117,7 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
         }
       },
     });
-    if (d.requests.length) {
+    if (d.requests.length && !crazyGamesBuild) {
       header(F.requests(d.requests.length));
       for (const r of d.requests) {
         person(r.profile, '', T.c.dim, [
@@ -117,17 +127,19 @@ export function openFriends(scene, { onClose = () => {} } = {}) {
         ]);
       }
     }
-    if (d.sent.length) {
+    if (d.sent.length && !crazyGamesBuild) {
       header(F.sentList(d.sent.length));
       for (const r of d.sent) person(r.profile, F.pending, T.c.dim, [[F.cancel, () => act((m2, net) => m2.cancelFriendRequest(net, r.uid)), 'outline']]);
     }
     header(F.list(d.friends.length));
-    if (!d.friends.length) rows.push({ h: 52, draw: (ry) => ui.text(lx + 14, ry + 4, F.none, { size: T.f.sm, color: T.c.dim, wrap: lw - 28 }) });
+    if (!d.friends.length) rows.push({ h: 52, draw: (ry) => ui.text(lx + 14, ry + 4, crazyGamesBuild ? F.crazyNone : F.none, { size: T.f.sm, color: T.c.dim, wrap: lw - 28 }) });
     for (const f of d.friends) {
-      person(f.profile, F.states[f.state], STATE_COLOR[f.state], [
-        [F.remove, () => confirmDialog(scene, F.confirmRemove(handle(f.profile)), () => act((m2, net) => m2.removeFriend(net, f.uid))), 'outline'],
-        [F.block, () => confirmDialog(scene, F.confirmBlock(handle(f.profile)), () => act((m2, net) => m2.blockPlayer(net, f.uid))), 'danger'],
-      ]);
+      // A CrazyGames friend (only that) cannot be removed here: the friendship is on CrazyGames.
+      const name = handle(f.profile, f.cg);
+      person(f.profile, f.cg !== null && !f.own ? `${F.states[f.state]} · ${F.crazyFriend}` : F.states[f.state], STATE_COLOR[f.state], [
+        ...(f.own ? [[F.remove, () => confirmDialog(scene, F.confirmRemove(name), () => act((m2, net) => m2.removeFriend(net, f.uid))), 'outline']] : []),
+        [F.block, () => confirmDialog(scene, F.confirmBlock(name), () => act((m2, net) => m2.blockPlayer(net, f.uid))), 'danger'],
+      ], f.cg);
     }
     if (d.blocked.length) {
       header(F.blocked(d.blocked.length));

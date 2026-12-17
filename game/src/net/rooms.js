@@ -16,7 +16,7 @@
 //   publicRooms/{code}         = { creator, seed, createdAt, name, creatorName, maxPlayers, running? }   the list of public rooms:
 //                                  lobbies (also full ones: watched) and, since 2026-12-17, running games (running: true, to
 //                                  watch); an entry goes when the room turns private, the creator closes it or the room is deleted
-//   slots/{0..9}               = room code: at most MAX_ROOMS rooms at a time (2026-12-08). Read one by one: the
+//   slots/{0..MAX_ROOMS-1}     = room code: at most MAX_ROOMS rooms at a time (2026-12-08). Read one by one: the
 //                                  rules hide the slot of a live private room, so its code stays secret (2026-12-12).
 //                                  A room takes a free slot when it is created (meta.slot); a slot is free when
 //                                  it is empty or its room is empty (isEmptyRoom). An empty room is deleted: by the last player leaving it,
@@ -44,8 +44,12 @@ export class RoomError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
 
-/** Most rooms at a time (slots/0..MAX_ROOMS-1); database.rules.json allows the same slots. */
-export const MAX_ROOMS = 10;
+/**
+ * Most rooms at a time (slots/0..MAX_ROOMS-1); database.rules.json allows the same slots. Firebase (Spark: 100
+ * connections at a time) 10; the Cloudflare server (the CrazyGames package, the project owner's decision of
+ * 2026-12-17) 20: the rules allow slots 10..19 only to a Cloudflare token (auth.token.server).
+ */
+export const MAX_ROOMS = /** @type {any} */ (import.meta).env?.VITE_NET_BACKEND === 'cloudflare' ? 20 : 10;
 /** A running game nobody is in is empty this long after its start (the players' browsers open it meanwhile). */
 export const EMPTY_GRACE_MS = 30000;
 /** A lobby not started for this long is abandoned (its creator's tab died before it could leave). */

@@ -170,6 +170,11 @@ check(nameProblem('kurva') === 'profane' && nameProblem('Fuck3r') === 'profane' 
   check(vulgar.every((w) => starProfanity(w) !== w), 'chat filter: vulgar English and Hungarian forms are starred');
   check(plain.every((w) => starProfanity(w) === w && !isProfane(w)), 'chat filter: ordinary words that contain a stem are left alone');
   check(starProfanity('ez egy k u r v a jó játék') === 'ez egy * * * * * jó játék', 'chat filter: letters written apart are starred together');
+  // The whole-word list (net/badWords.js, from CrazyGames' list): whole words only, ordinary words and the game's
+  // own texts pass.
+  check(['pain in the ass', 'you are an a$$', 'horny', 'scumbag', 'anal sex', 'whitey'].every(isProfane), "chat filter: CrazyGames' list, whole words");
+  check(['assassin', 'class', 'the horde is coming', 'annál', 'a 4 fős szoba', 'szénigény', 'ugyanígy', 'hátránya', 'analysis'].every((w) => !isProfane(w)), "chat filter: CrazyGames' list does not catch parts of words");
+  check(isProfane('nigger') && isProfane('tranny'), 'chat filter: the stems still catch slurs');
 }
 check(nameProblem('ab') === 'short' && nameProblem('a.b.c') === 'chars', 'too short or invalid characters are refused');
 let noProfileRoom = null;
@@ -439,6 +444,33 @@ check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only 
   check(got?.length === 0, 'C removes (declines) the invite');
   offInv();
   await removeFriend(a.conn, c.conn.uid);
+}
+// CrazyGames friends (cgFriends/, the CrazyGames package): listed by the account itself, they let the friend see the
+// state and invite without a friend request; a block ends both. Firebase has no CrazyGames accounts: a Google
+// account cannot write the list.
+if (cloudflare) {
+  const ref = (cl, path) => D.ref(cl.conn.db, path);
+  check(await refusedRead(() => D.set(ref(a, `cgFriends/${b.conn.uid}`), { [a.conn.uid]: 'A' })), "nobody writes another's CrazyGames friends");
+  check(await refusedRead(() => D.set(ref(c, `cgFriends/${c.conn.uid}/${c.conn.uid}`), 'C')), 'oneself is no CrazyGames friend');
+  check(await refusedRead(() => D.set(ref(c, `cgFriends/${c.conn.uid}/bad`), 'x')), 'a CrazyGames friend needs an account id');
+  await D.set(ref(c, `cgFriends/${c.conn.uid}`), { [a.conn.uid]: 'A' });
+  check(!(await refusedRead(() => D.get(ref(a, `status/${c.conn.uid}`)))), "a CrazyGames friend sees the player's state");
+  check(await refusedRead(() => D.get(ref(b, `status/${c.conn.uid}`))), 'others do not');
+  await sendInvite(a.conn, c.conn.uid, code);
+  check((await D.get(ref(c, `invites/${c.conn.uid}/${a.conn.uid}`))).val()?.code === code, 'a CrazyGames friend can invite without a friend request');
+  let strangerInvite = true;
+  try { await sendInvite(b.conn, c.conn.uid, code); } catch { strangerInvite = false; }
+  check(!strangerInvite, 'a stranger still cannot invite');
+  await removeInvite(c.conn, a.conn.uid);
+  await D.set(ref(c, `blocks/${c.conn.uid}/${a.conn.uid}`), true);
+  check(await refusedRead(() => D.get(ref(a, `status/${c.conn.uid}`))), 'a blocked CrazyGames friend no longer sees the state');
+  let blockedInvite = true;
+  try { await sendInvite(a.conn, c.conn.uid, code); } catch { blockedInvite = false; }
+  check(!blockedInvite, 'nor invites');
+  await D.set(ref(c, `blocks/${c.conn.uid}/${a.conn.uid}`), null);
+  await D.set(ref(c, `cgFriends/${c.conn.uid}`), null);
+} else {
+  check(await refusedRead(() => D.set(D.ref(a.conn.db, `cgFriends/${a.conn.uid}`), { [b.conn.uid]: 'B' })), 'a Google account has no CrazyGames friends');
 }
 // Lobby (phase 6): room name and size, READY, removing a player, at least 2 players, quick game, links.
 {
@@ -731,6 +763,10 @@ for (const x of extra) {
   await leaveRoom(c.conn, x, true, m.slot);
 }
 check((await sweepRooms(c.conn)).length === MAX_ROOMS - 1, 'the deleted lobbies free their slots');
+// The Cloudflare server has 20 slots (CrazyGames), Firebase 10: the rules allow slots 10..19 only to a Cloudflare token.
+if (cloudflare) check(!(await refusedRead(() => D.get(D.ref(c.conn.db, 'slots/15')))), 'the Cloudflare server has slots 10..19');
+else check(await refusedRead(() => D.get(D.ref(c.conn.db, 'slots/15'))), 'Firebase has 10 slots only');
+check(await refusedRead(() => D.get(D.ref(c.conn.db, 'slots/20'))), 'no slot 20');
 
 // PLAY AGAIN TOGETHER (2026-12-17): the first player creates the next lobby and writes its code once; the others join it.
 check(await refusedRead(() => D.set(D.ref(c.conn.db, `rooms/${code}/next`), 'ABCDEF')), 'someone outside the room cannot set the next lobby');

@@ -99,6 +99,35 @@ export function setPlaying(on) {
   tell(on ? 'gameplayStart' : 'gameplayStop');
 }
 
+let context = '';
+/**
+ * What the player is doing, attached to the feedback players send about the game (docs/crazy-games/sdk/04-game.md
+ * #game-context), so a report can be reproduced; null clears it (left the game). Repeated values are ignored.
+ * @param {Record<string, string | number | boolean> | null} ctx
+ */
+export function gameContext(ctx) {
+  const json = ctx ? JSON.stringify(ctx) : '';
+  if (json === context || !sdk?.game) return;
+  context = json;
+  try { if (ctx) sdk.game.setGameContext(ctx); else sdk.game.clearGameContext(); } catch { /* an older SDK */ }
+}
+
+/**
+ * The device CrazyGames reports (systemInfo.device.type: desktop, tablet or mobile; docs/crazy-games/sdk/05-user.md
+ * #system-info), '' when unknown. The CrazyGames package decides the mobile notice by this, not by the user agent.
+ */
+export function crazyDevice() {
+  try { return String(sdk?.user?.systemInfo?.device?.type ?? ''); } catch { return ''; }
+}
+
+/**
+ * A downloaded copy in the CrazyGames app, maybe without internet (docs/crazy-games/sdk/04-game.md#offline-mode):
+ * the multiplayer and every network feature are hidden (net/config.js firebaseConfigured).
+ */
+export function offlineMode() {
+  try { return sdk?.game?.isOfflineMode === true; } catch { return false; }
+}
+
 /** The boot's loading time (optional in the SDK, it measures loading times). @param {boolean} on */
 export const setLoading = (on) => tell(on ? 'loadingStart' : 'loadingStop');
 
@@ -222,6 +251,31 @@ export async function submitWin() {
     sdk.user.submitScore({ encryptedScore: await encryptScore(1, key), score: 1 });
   } catch (e) {
     console.warn('[crazygames] the score was not submitted:', e?.message ?? e);
+  }
+}
+
+/**
+ * The signed-in CrazyGames account's friends (docs/crazy-games/sdk/05-user.md#get-friends), all pages (50 a page,
+ * at most 500 friends; one call every 250 ms). null for a guest, outside CrazyGames or on an error.
+ * @returns {Promise<{ id: string, username: string, picture: string }[] | null>}
+ */
+export async function crazyFriends() {
+  if (!sdk?.user?.listFriends) return null;
+  /** @type {{ id: string, username: string, picture: string }[]} */
+  const out = [];
+  try {
+    for (let page = 1; page <= 10; page++) {
+      if (page > 1) await new Promise((r) => setTimeout(r, 300));
+      const res = await sdk.user.listFriends({ page, size: 50 });
+      for (const f of res?.friends ?? []) {
+        if (typeof f?.id === 'string') out.push({ id: f.id, username: String(f.username ?? ''), picture: String(f.profilePictureUrl ?? '') });
+      }
+      if (!res?.hasMore) break;
+    }
+    return out;
+  } catch (e) {
+    if (e?.code !== 'userNotAuthenticated') console.warn('[crazygames] the friends were not listed:', e?.code ?? e?.message ?? e);
+    return null;
   }
 }
 

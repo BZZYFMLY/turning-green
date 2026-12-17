@@ -58,7 +58,7 @@ export function openInvitePicker(scene, conn, code, { inRoom, onClose = () => {}
       const p = f.profile;
       const color = p ? PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0] : 0x556677;
       drawAvatar(ui, lx + 30, ry + (ROW - 6) / 2, 15, color, p?.photo);
-      ui.text(lx + 54, ry + 5, p ? starHandle(`${p.name}#${p.tag}`) : S.friends.unknown, { size: T.f.ml, bold: true, color: `#${color.toString(16).padStart(6, '0')}` });
+      ui.text(lx + 54, ry + 5, p ? starHandle(`${p.name}#${p.tag}`) : f.cg ? starHandle(f.cg) : S.friends.unknown, { size: T.f.ml, bold: true, color: `#${color.toString(16).padStart(6, '0')}` });
       ui.text(lx + 54, ry + 25, S.friends.states[f.state], { size: T.f.s, bold: true, color: STATE_COLOR[f.state] });
       const inside = here.has(f.uid);
       const label = inside ? I.inRoom : invited.has(f.uid) ? I.invited : I.invite;

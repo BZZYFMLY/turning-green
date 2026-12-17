@@ -23,10 +23,23 @@ import { PauseScene } from './scenes/PauseScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
 import { MatchEndScene } from './scenes/MatchEndScene.js';
 import { InviteScene } from './scenes/InviteScene.js';
-import { loadCrazyGames, followMuteSetting, setLoading, onCrazyJoinRoom } from './platform/crazyGames.js';
+import { loadCrazyGames, followMuteSetting, setLoading, onCrazyJoinRoom, crazyGamesBuild, crazyDevice, platformLocale } from './platform/crazyGames.js';
 
 // The CrazyGames package: the SDK first, its data module keeps the settings and saves (platform/crazyGames.js).
 await loadCrazyGames();
+// The CrazyGames package: phones and tablets by CrazyGames' device type (the user agent test of index.html only when
+// the SDK does not tell): the mobile notice, and the game does not start.
+if (crazyGamesBuild) {
+  const device = crazyDevice();
+  if (device ? device !== 'desktop' : /** @type {any} */ (window).__tgMobileUa) {
+    if (/^hu/i.test(platformLocale())) document.querySelector('#mobile p').textContent = 'EZ A JÁTÉK CSAK ASZTALI SZÁMÍTÓGÉPEN MŰKÖDIK.';
+    document.getElementById('loading')?.remove();
+    document.getElementById('root')?.remove();
+    document.getElementById('small')?.remove();
+    document.getElementById('mobile').style.display = 'flex';
+    await new Promise(() => {});   // nothing else starts
+  }
+}
 setLoading(true);
 
 services.root = document.getElementById('root');

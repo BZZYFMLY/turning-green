@@ -32,7 +32,9 @@ function bytesToB64url(bytes) {
 const authFor = (uid, extra = {}) => ({
   uid,
   provider: extra.provider,
-  token: { firebase: { sign_in_provider: extra.provider === 'guest' ? 'anonymous' : extra.provider }, ...extra },
+  // server: tells the rules this is the Cloudflare server (a Firebase token has no such claim): 20 room slots
+  // instead of 10 (src/net/rooms.js MAX_ROOMS).
+  token: { firebase: { sign_in_provider: extra.provider === 'guest' ? 'anonymous' : extra.provider }, server: 'cloudflare', ...extra },
 });
 
 // ---------- guests ----------

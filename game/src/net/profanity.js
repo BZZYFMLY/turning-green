@@ -11,7 +11,11 @@
 // - a WHOLE stem is short or common inside ordinary words, so it counts only as a whole word with one of its endings
 //   ("seggfej" and "seggben" but not "egység"; "tits" but not "title");
 // - letters written apart are read together: "k u r v a", "f.u.c.k" (three or more single letters in a row).
+// - a whole-word list (net/badWords.js, from CrazyGames' list, 2026-12-17; every build): whole words only;
+// - "ass" is read before a repeated letter is dropped (normalised it would be "as").
 // Names of peoples and mild words are not on the lists: they would block ordinary sentences.
+
+import { BAD_WORDS } from './badWords.js';
 
 const ascii = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -34,7 +38,7 @@ const WHOLE = /** @type {Record<string, string[]>} */ ({
   cum: ['', 's', 'ming'],
   spic: ['', 's'],
   piss: ['', 'ed', 'es', 'ing', 'er'],
-  fos: ['', 'om', 'od', 'sa', 'os', 't', 'ul', 'ik'],
+  fos: ['om', 'od', 'sa', 'os', 't', 'ul', 'ik'],
   pöcs: ['', 'öm', 'öd', 'e', 'ök'],
   // Inside words these are ordinary too often ("gimnázium", "Ignazio"; "szoprán", "szoba"), so only whole words.
   nazi: ['', 's', 'k', 'kat', 'zmus', 'zmust', 'sta', 'sták'],
@@ -58,6 +62,8 @@ const ALLOWED = [
   'therapist', 'pedometer', 'torpedo', 'encyclopedia', 'shiitake', 'scunthorpe', 'fukar', 'snigger', 'penistone', 'night', 'nigel', 'nigeria', 'speedo', 'swank',
   // wood ("fa") compounds, music, places and technical words
   'faszerkezet', 'faszerszám', 'faszállít', 'faszobor', 'faszobr', 'faszék', 'faszekrény', 'basszus', 'basszista', 'pinakotéka',
+  // nigg (normalised "nig"), tranny ("trany"): Hungarian words
+  'nigény', 'ugyanígy', 'aránya', 'iránya', 'hátránya',
   'tiszar', 'wankel', 'babcock', 'stopcock', 'cockney', 'retardant', 'pedolog',
 ].map(ascii);
 
@@ -87,6 +93,7 @@ function allowedAt(w, at, len) {
 /** A normalised word (letters only) is vulgar. @param {string} w */
 function vulgarWord(w) {
   if (!w) return false;
+  if (BAD_WORDS.has(w)) return true;
   for (const { stem, ends } of WHOLE_N) if (w.startsWith(stem) && ends.has(w.slice(stem.length))) return true;
   for (const s of STEMS_N) {
     for (let at = w.indexOf(s); at >= 0; at = w.indexOf(s, at + 1)) if (!allowedAt(w, at, s.length)) return true;
@@ -111,10 +118,14 @@ function wordsOf(text) {
   return out;
 }
 
+/** "ass", "asses" (read before a repeated letter is dropped: normalised they are "as", "ases"). @param {string} text */
+const rawVulgar = (text) => ascii(String(text).toLowerCase()).replace(/[0134578@$!€]/g, (ch) => SWAPS[ch] ?? ch)
+  .split(/[^a-z]+/).some((w) => /^as{2,}(es|ez)?$/.test(w));
+
 /** The text contains a vulgar word (a name: up to 4 words written together count too, "Kur Va"). @param {string} text */
 export function isProfane(text) {
   const words = wordsOf(text);
-  return words.some(vulgarWord) || (words.length > 1 && words.length <= 4 && vulgarWord(words.join('')));
+  return rawVulgar(text) || words.some(vulgarWord) || (words.length > 1 && words.length <= 4 && vulgarWord(words.join('')));
 }
 
 /**
@@ -137,7 +148,7 @@ export function starProfanity(text) {
   const tokens = [...s.matchAll(/\S+/g)].map((m) => ({ at: /** @type {number} */ (m.index), text: m[0] }));
   /** @type {Set<number>} */
   const bad = new Set();
-  tokens.forEach((t, k) => { if (wordsOf(t.text).some(vulgarWord)) bad.add(k); });
+  tokens.forEach((t, k) => { if (rawVulgar(t.text) || wordsOf(t.text).some(vulgarWord)) bad.add(k); });
   // Single letters separated by spaces: "k u r v a".
   for (let k = 0; k < tokens.length;) {
     let end = k;

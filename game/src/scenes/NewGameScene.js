@@ -112,7 +112,7 @@ export class NewGameScene extends Phaser.Scene {
     this.requests = 0;
     this.friendsDlg = null;
     this.offFriends = firebaseConfigured() ? followFriends((v) => {
-      const n = v.data?.requests.length ?? 0;
+      const n = crazyGamesBuild ? 0 : v.data?.requests.length ?? 0;
       if (n !== this.requests) { this.requests = n; this.needsBuild = true; }
     }) : null;
     this.offCloud = firebaseConfigured() ? followCloudSaves((v) => {

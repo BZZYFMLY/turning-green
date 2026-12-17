@@ -14,7 +14,7 @@ import { setRoster } from '../ui/players.js';
 
 const DRAG_THRESHOLD = 6;
 
-import { setPlaying, reportRoom, reportLeftRoom } from '../platform/crazyGames.js';
+import { setPlaying, reportRoom, reportLeftRoom, gameContext } from '../platform/crazyGames.js';
 export class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
@@ -109,6 +109,8 @@ export class GameScene extends Phaser.Scene {
     this.keys = kb.addKeys('W,A,S,D,Q,E,UP,DOWN,LEFT,RIGHT,SHIFT');
     kb.addCapture('TAB');
     kb.on('keydown-ESC', () => this.session.escape());
+    // P: the pause menu too (on CrazyGames Esc leaves the full screen first).
+    kb.on('keydown-P', () => { if (this.session.sim.ended) return; if (this.session.isOpen('Pause')) this.session.closePause(); else this.session.openPause(); });
     kb.on('keydown-TAB', () => { if (!this.session.menuPaused && !this.sim.ended) this.session.toggleDashboard(); });
     // R turns the building being placed clockwise, Shift+R back.
     kb.on('keydown-R', (e) => { if (this.placement.active) this.placement.rotate(e.shiftKey ? -1 : 1); });
@@ -148,6 +150,8 @@ export class GameScene extends Phaser.Scene {
     const running = this.session.running;
     // CrazyGames measures the playing time: a game screen without the pause menu over it.
     setPlaying(!this.session.isOpen('Pause'));
+    // CrazyGames: what the player is doing, for the feedback players send (changes once a game day at most).
+    gameContext({ mode: this.net ? (this.net.spectator ? 'spectator' : 'multiplayer') : 'single', ...(this.net ? { room: this.net.code, players: this.net.order.length } : {}), day: this.sim.day, seed: this.sim.state.seed });
     // Multiplayer: the room's clock and command log drive the game (LedgerDriver), menus do not stop it.
     if (this.session.net) /** @type {any} */ (this.session.driver).update();
     else if (running) this.sim.advance(dt);
@@ -171,6 +175,7 @@ export class GameScene extends Phaser.Scene {
 
   cleanup() {
     setPlaying(false);
+    gameContext(null);
     if (this.net) reportLeftRoom();
     this.session.dispose();
     this.session = null;

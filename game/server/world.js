@@ -1,6 +1,6 @@
 // @ts-check
 // The World Durable Object: the whole data tree of the Cloudflare build (plans/dual-deploy-plan.md, 2.). The game
-// allows at most MAX_ROOMS rooms at a time (src/net/rooms.js), so one object serves everyone; it keeps the tree in
+// allows at most MAX_ROOMS rooms at a time (src/net/rooms.js: 20 here), so one object serves everyone; it keeps the tree in
 // memory, stores it in its SQLite database and checks every read and write against database.rules.json
 // (server/rules.js), as Firebase does. Presence (status/, rooms/*/online) lives only in memory, tied to the
 // connections that wrote it, so the WebSockets do not hibernate: the object stays in memory while anyone is connected
