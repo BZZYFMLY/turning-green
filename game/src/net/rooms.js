@@ -11,6 +11,8 @@
 //     rules hold the room's size (2026-12-12); a seat whose holder is no longer in the room is free again
 //   rooms/{code}/kicked/{uid}  = true: the creator sent the player away; the player cannot join again
 //   rooms/{code}/online/{uid}  = true while the player's browser is in the running game (removed on disconnect)
+//   rooms/{code}/next          = the code of the lobby the players of a finished game play on in (PLAY AGAIN TOGETHER,
+//                                  2026-12-17): written once, by a player of the room who created that lobby
 //   publicRooms/{code}         = { creator, seed, createdAt, name, creatorName, maxPlayers }   the list of open public rooms: only lobbies; an entry
 //                                  goes when the game starts, the room turns private or the creator closes it
 //   slots/{0..9}               = room code: at most MAX_ROOMS rooms at a time (2026-12-08). Read one by one: the
@@ -29,6 +31,7 @@ import { fullName } from './profile.js';
 import { isProfane } from './profanity.js';
 
 import { randomCode, parseCode, CODE_LENGTH, roomLink } from './roomLink.js';
+import { randomSeed } from '../state/seed.js';
 
 export { parseCode, CODE_LENGTH, roomLink };
 
@@ -202,10 +205,11 @@ export async function createRoom(net, settings) {
 }
 
 /**
- * Joins a room that is still a lobby, public or private. A running game is entered again only by one of its players,
- * and only the game the player's profile remembers (rememberGame), as long as the room exists.
+ * Joins a room that is still a lobby, public or private. A running game is entered again by one of its players, as
+ * long as the room exists; anybody else watches it as a spectator (2026-12-17, spec/multiplayer.md#nézőmód): reads
+ * the room, writes nothing, takes no seat.
  * @param {import('./connection.js').Connection} net @param {string} code
- * @returns {Promise<any>} null: in the lobby; the room's meta: a running game to return to (returnToGame)
+ * @returns {Promise<{ meta: any, spectator: boolean } | null>} null: in the lobby; else a running game to enter
  */
 export async function joinRoom(net, code) {
   const { D, db, uid } = net;
@@ -219,11 +223,58 @@ export async function joinRoom(net, code) {
     if (Number.isInteger(players[uid].seat)) mySeats.set(code, players[uid].seat);
     return null;
   }
-  if (meta.state === 'running' && rememberedGame(net) === code && Array.isArray(meta.order) && meta.order.includes(uid)) return meta;
+  if (meta.state === 'running' && Array.isArray(meta.order)) return { meta, spectator: !meta.order.includes(uid) };
   if (meta.state !== 'lobby') throw new RoomError('started');
   if (Object.keys(players).length >= roomSize(meta)) throw new RoomError('full');
   await takeSeat(net, code, playerEntry(net), meta);
   return null;
+}
+
+// ---------- PLAY AGAIN TOGETHER (2026-12-17, spec/multiplayer.md#a-játék-vége-új-játék-együtt) ----------
+
+/**
+ * After the end of a game: the first player who asks creates a new lobby (the old room's name, size and visibility,
+ * a new random seed) and writes its code to rooms/{old}/next; everybody after joins that lobby. Two players asking at
+ * once: the rules keep the first code, the other deletes its own lobby and joins that one.
+ * @param {import('./connection.js').Connection} net @param {string} code the finished game's room
+ * @returns {Promise<string>} the lobby's code
+ */
+export async function playAgain(net, code) {
+  const { D, db } = net;
+  const nextRef = D.ref(db, `rooms/${code}/next`);
+  const joinNext = async (next) => {
+    if (await joinRoom(net, next)) throw new RoomError('started');
+    return next;
+  };
+  const existing = (await withTimeout(D.get(nextRef))).val();
+  if (typeof existing === 'string') return joinNext(existing);
+  const meta = (await withTimeout(D.get(D.ref(db, `rooms/${code}/meta`)))).val();
+  if (!meta) throw new RoomError('noRoom');
+  const fresh = await createRoom(net, {
+    seed: randomSeed(), visibility: meta.visibility === 'public' ? 'public' : 'private',
+    name: String(meta.name ?? '').trim() || 'Turnin\' Green', maxPlayers: roomSize(meta),
+  });
+  try {
+    await withTimeout(D.set(nextRef, fresh));
+    return fresh;
+  } catch (e) {
+    if (String(e?.message).includes('timeout')) throw e;
+    // Another player was first: this lobby goes, the players meet in that one.
+    const slot = (await D.get(D.ref(db, `rooms/${fresh}/meta/slot`)).catch(() => null))?.val();
+    await leaveRoom(net, fresh, true, slot);
+    const winner = (await withTimeout(D.get(nextRef))).val();
+    if (typeof winner !== 'string') throw new RoomError('failed');
+    return joinNext(winner);
+  }
+}
+
+/**
+ * Follows the lobby the players of a finished game play on in (rooms/{code}/next).
+ * @param {(next: string | null) => void} onChange @returns {() => void} stops following
+ */
+export function watchNext(net, code, onChange) {
+  const { D, db } = net;
+  return D.onValue(D.ref(db, `rooms/${code}/next`), (s) => { const v = s.val(); onChange(typeof v === 'string' ? v : null); });
 }
 
 // ---------- returning to a running game ----------
@@ -377,8 +428,7 @@ export async function quickGame(net, fresh) {
   const oldest = Object.entries(list).sort(([, a], [, b]) => Number(a?.createdAt) - Number(b?.createdAt)).map(([code]) => code);
   for (const code of oldest) {
     try {
-      const running = await joinRoom(net, code);
-      if (!running) return code;
+      if (!(await joinRoom(net, code))) return code;
     } catch { /* full, started or gone meanwhile: the next one */ }
   }
   return createRoom(net, { ...fresh, visibility: 'public', maxPlayers: QUICK_PLAYERS });

@@ -19,6 +19,8 @@
 // simulation already at the checkpoint's tick and reads only the log entries after it.
 // An entry that arrives (on time) after its tick already ran here, or one that the server refused after it ran here, means this browser no longer matches the others: onStale(tick) restarts the game from the latest valid
 // checkpoint before that tick (or the seed) and replays the log from there.
+// A spectator (game.spectator: entered a running game it is not a player of, 2026-12-17) runs the same log but writes
+// nothing: no commands, votes, day hashes, checkpoints or online mark (the rules refuse them anyway).
 import { parseCommand } from '../sim/commands.js';
 import { runLog, tickOf, canonicalJson, hash53, TICK, TICKS_PER_DAY } from '../sim/replay.js';
 import { markOnline, leaveGame } from '../net/rooms.js';
@@ -54,7 +56,8 @@ const decode = (cmd) => (cmd && typeof cmd === 'object' ? Object.fromEntries(Obj
 /**
  * @typedef {{ code: string, seed: number, order: string[], startAt: number, conn: import('../net/connection.js').Connection,
  *   checkpoint?: import('../net/checkpoints.js').Checkpoint | null, notice?: string, restoredDay?: number,
- *   roster?: import('../ui/players.js').Roster | null }} NetGame
+ *   roster?: import('../ui/players.js').Roster | null, spectator?: boolean }} NetGame
+ *   spectator: this browser watches the game without being one of its players
  *   roster: the room's players with their names and colours (rooms/{code}/players);
  *   checkpoint: the game starts from this state instead of the seed; notice: a HUD message once the game is open;
  *   restoredDay: the last day this browser restored to the majority's state (no second restore for it)
@@ -80,6 +83,8 @@ export class LedgerDriver {
     this.game = game;
     this.net = game.conn;
     this.hooks = hooks;
+    /** watches only: writes nothing to the room */
+    this.spectator = !!game.spectator;
     /** @type {(import('../sim/replay.js').LogEntry & { key: string, at?: number, used?: boolean })[]} sorted by tick, then key; used: it counted when it ran */
     this.log = [];
     this.keys = new Set();
@@ -135,8 +140,8 @@ export class LedgerDriver {
     this.offs = [
       D.onChildAdded(logQuery, (s) => this.add(s.key, s.val())),
       D.onChildRemoved(logQuery, gone),
-      // This browser is in the room (an empty room is deleted, net/rooms.js isEmptyRoom).
-      markOnline(this.net, game.code),
+      // This browser is in the room (an empty room is deleted, net/rooms.js isEmptyRoom); a spectator does not count.
+      this.spectator ? () => {} : markOnline(this.net, game.code),
       D.onValue(D.ref(db, `rooms/${game.code}/online`), (s) => {
         this.online = new Set(Object.keys(s.val() ?? {}));
         this.onlineKnown = true;
@@ -219,7 +224,7 @@ export class LedgerDriver {
     const mine = ballots[this.net.uid];
     return {
       tick: o.tick, players: o.players, n: Number(vote?.n) || 1, yes, no, mine: mine ? !!mine.yes : null,
-      endsAt: Number(vote?.at) + OUT_VOTE_MS, canVote: !this.sim.me.out && !mine,
+      endsAt: Number(vote?.at) + OUT_VOTE_MS, canVote: !this.spectator && !this.sim.me.out && !mine,
     };
   }
 
@@ -271,6 +276,7 @@ export class LedgerDriver {
    * @param {'speed' | 'pause'} kind @param {number | boolean} value @returns {import('../sim/commands.js').CommandResult}
    */
   propose(kind, value) {
+    if (this.spectator) return { ok: false, reason: 'spectator' };
     if (this.sim.me.out) return { ok: false, reason: 'out' };
     if (!this.ready || this.sending) return { ok: false, reason: 'voteBusy' };
     const now = this.net.serverNow();
@@ -290,7 +296,7 @@ export class LedgerDriver {
   /** This player's ballot on the open vote. @param {boolean} yes */
   vote(yes) {
     const open = this.openVote;
-    if (!open || open.mine !== null || this.sim.me.out || this.sending) return;
+    if (!open || open.mine !== null || this.spectator || this.sim.me.out || this.sending) return;
     this.sending = true;
     castBallot(this.net, this.game.code, open.k, yes)
       .catch(() => {})
@@ -319,6 +325,7 @@ export class LedgerDriver {
     if (!c) return { ok: false, reason: 'invalidCommand' };
     if (c.type === 'setSpeed') return this.propose('speed', c.speed);
     if (c.type === 'togglePause') return this.propose('pause', !this.clock.paused);
+    if (this.spectator) return { ok: false, reason: 'spectator' };
     if (this.sim.me.out) return { ok: false, reason: 'out' };
     const { D } = this.net;
     const tick = Math.max(this.clockTick, tickOf(this.sim)) + delayTicks(this.clock);
@@ -381,7 +388,7 @@ export class LedgerDriver {
 
   /** Opens the vote after an elimination (once; another browser may be first). @param {{ tick: number, players: string[] }} halt */
   openOutVote(halt) {
-    if (this.outsSent.has(halt.tick)) return;
+    if (this.spectator || this.outsSent.has(halt.tick)) return;
     this.outsSent.add(halt.tick);
     proposeOut(this.net, this.game.code, halt.tick, { players: halt.players, n: this.voters() }).catch(() => {});
   }
@@ -397,8 +404,9 @@ export class LedgerDriver {
     const tick = tickOf(this.sim);
     const order = this.game.order;
     const ref = D.ref(db, `rooms/${this.game.code}/hashes/${day}`);
-    // Already written (a replay after a restart): the rules refuse it, the first vote stays.
-    D.set(D.child(ref, uid), { h: mine, m: medianMoney(this.sim) }).catch(() => {});
+    // Already written (a replay after a restart): the rules refuse it, the first vote stays. A spectator only reads
+    // the players' votes (and restores the valid state if its own differs).
+    if (!this.spectator) D.set(D.child(ref, uid), { h: mine, m: medianMoney(this.sim) }).catch(() => {});
     /** @type {Record<string, any>} */
     let votes = {};
     let timedOut = false, uploading = false, reported = false;
@@ -415,7 +423,7 @@ export class LedgerDriver {
         this.hooks.onDesync?.(day, verdict.hash);
         return;
       }
-      if (!uploading) {
+      if (!uploading && !this.spectator) {
         uploading = true;
         // The first player (in the room's order) with the valid hash uploads; the next one a little later if needed.
         const rank = order.filter((id) => votes[id]?.h === verdict.hash).indexOf(uid);
@@ -445,7 +453,7 @@ export class LedgerDriver {
   /** Leaves the game for good (quit to the main menu): the room is deleted if nobody is in it any more. */
   leave() {
     this.dispose();
-    return leaveGame(this.net, this.game.code);
+    return this.spectator ? Promise.resolve() : leaveGame(this.net, this.game.code);
   }
 
   dispose() {

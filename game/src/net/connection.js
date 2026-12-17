@@ -10,6 +10,9 @@
 // tabs can be two test accounts. The account's profile (net/profile.js) is followed live: name#tag, colour and the
 // running game it can return to (private/{uid}/game, readable by the player only).
 import { firebaseConfig, useEmulator, appCheckSiteKey, cloudflareBackend } from './config.js';
+import { crazyGamesBuild } from '../platform/crazyGames.js';
+import { nameFromCrazyGames, saveProfile, CG_NAME_MAX } from './profile.js';
+import { PLAYER_COLORS } from '../config/players.js';
 
 /**
  * @typedef {{ name: string, tag: string, color: number, photo?: string }} Profile
@@ -26,7 +29,10 @@ import { firebaseConfig, useEmulator, appCheckSiteKey, cloudflareBackend } from 
  *   D: the Realtime Database functions (ref, set, onValue, …); serverNow: the server's clock in ms;
  *   profile: the signed-in player's profile as it is now (null: not chosen yet); game: the room code of the running
  *   game the player can return to (net/rooms.js rememberGame), or null
- * @typedef {{ ready: boolean, uid: string | null, guest: boolean, photo: string | null, profile: Profile | null, profileKnown: boolean }} AccountState
+ * @typedef {{ ready: boolean, uid: string | null, guest: boolean, photo: string | null, profile: Profile | null, profileKnown: boolean,
+ *   crazyName: string | null, autoNaming: boolean }} AccountState
+ *   crazyName: the CrazyGames package: the player name the game gives (the CrazyGames username, or Guest for a
+ *   guest; it cannot be changed in the game); autoNaming: that name is being looked up or saved (the name window waits)
  *   ready: the sign-in state is known; guest: a guest account (not Google / CrazyGames); profileKnown: the profile of
  *   the signed-in account has been read
  */
@@ -60,7 +66,7 @@ export function withTimeout(promise, ms = 6000) {
 }
 
 /** @type {AccountState} */
-const state = { ready: false, uid: null, guest: false, photo: null, profile: null, profileKnown: false };
+const state = { ready: false, uid: null, guest: false, photo: null, profile: null, profileKnown: false, crazyName: null, autoNaming: false };
 
 /** Set when the player signs out: no guest account is made for them automatically in this browser. */
 const SIGNED_OUT_KEY = 'tg-signed-out';
@@ -164,8 +170,22 @@ async function open() {
     state.photo = null;
     state.profile = null;
     state.profileKnown = !user;
+    // The CrazyGames package: nobody chooses a name (spec/crazygames.md#fiók-mentés). A CrazyGames account's name is
+    // its CrazyGames username, a guest's is GUEST_NAME (with its #tag).
+    state.crazyName = null;
+    state.autoNaming = crazyGamesBuild && !!user;
     notify();
     if (!user) return;
+    if (state.autoNaming) {
+      const uid = user.uid;
+      const crazy = /** @type {any} */ (user).provider === 'crazygames';
+      /** @type {Promise<string | null>} */ ((crazy ? /** @type {any} */ (A).crazyGamesUsername() : Promise.resolve(null)).catch(() => null)).then((username) => {
+        if (state.uid !== uid) return;
+        state.crazyName = crazy ? nameFromCrazyGames(username) ?? PLAYER_NAME : GUEST_NAME;
+        notify();
+        syncCrazyName(D, db, uid);
+      });
+    }
     const photoOf = tokenPhoto(user);
     photoOf.then((photo) => { if (state.uid === user.uid && state.photo !== photo) { state.photo = photo; notify(); } });
     /** The picture value the profile was last told (written once per value, so a refused write does not repeat). */
@@ -183,6 +203,7 @@ async function open() {
       if (typeof old === 'string') D.update(D.ref(db), { [`private/${user.uid}/game`]: old, [`profiles/${user.uid}/game`]: null }).catch(() => {});
       state.profile = parseProfile(s.val());
       state.profileKnown = true;
+      syncCrazyName(D, db, user.uid);
       // The profile keeps the Google picture up to date, so friends see it too.
       const profile = state.profile;
       photoOf.then((photo) => {
@@ -195,6 +216,33 @@ async function open() {
     offPresence = followPresence(D, db, user.uid, () => Date.now() + offset);
   });
   return { A, D, auth, db, serverNow: () => Date.now() + offset };
+}
+
+/**
+ * The CrazyGames package: keeps the profile's name equal to the CrazyGames username, or GUEST_NAME for a guest (a new
+ * account gets its profile with a random colour; a changed username is followed). Once the profile and the username are both known; a failed
+ * write lets the player choose a name (autoNaming off).
+ */
+let crazySyncing = false;
+/** The CrazyGames package: a guest's name, and a CrazyGames account's if its username cannot be a name. */
+const GUEST_NAME = 'Guest';
+const PLAYER_NAME = 'Player';
+function syncCrazyName(D, db, uid) {
+  const name = state.crazyName;
+  if (!crazyGamesBuild || !name || !state.profileKnown || state.uid !== uid || crazySyncing) return;
+  if (state.profile?.name === name) {
+    if (state.autoNaming) { state.autoNaming = false; notify(); }
+    return;
+  }
+  crazySyncing = true;
+  const profile = state.profile;
+  const color = profile?.color ?? Math.floor(Math.random() * PLAYER_COLORS.length);
+  saveProfile({ D, db, uid, profile, photo: null }, { name, color, max: CG_NAME_MAX })
+    .catch((e) => { console.warn('[profile] the CrazyGames name was not saved:', e?.message || e); })
+    .finally(() => {
+      crazySyncing = false;
+      if (state.uid === uid && state.autoNaming) { state.autoNaming = false; notify(); }
+    });
 }
 
 /** A stored profile, or null if it has the wrong shape. @param {any} v @returns {Profile | null} */

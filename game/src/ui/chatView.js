@@ -21,8 +21,9 @@ const clock = (at) => { const d = new Date(at); return `${String(d.getHours()).p
 /**
  * @typedef {{ x: number, y: number, w: number, h: number }} Box
  * @typedef {{ depth?: number, avatar: (uid: string) => { color: number, photo: string | null }, me: string,
- *   onChange?: () => void, onError?: (text: string) => void }} ChatOptions
- *   onChange: new messages arrived (e.g. to redraw an unread count); onError: a message to show the player
+ *   onChange?: () => void, onError?: (text: string) => void, readOnly?: boolean }} ChatOptions
+ *   onChange: new messages arrived (e.g. to redraw an unread count); onError: a message to show the player;
+ *   readOnly: a spectator reads the room's chat but cannot write in it (the rules refuse it)
  */
 
 export class ChatView {
@@ -94,7 +95,7 @@ export class ChatView {
     this.box = box;
     if (!box) { this.ui.clear(); return; }
     this.markRead();
-    if (this.disabled) { this.draw(); return; }
+    if (this.disabled || this.opt.readOnly) { this.draw(); return; }
     this.field = textField(box.x, box.y + box.h - CHAT_FIELD_H, box.w, CHAT_FIELD_H, {
       value: text, size: T.f.sm, maxLength: CHAT_MAX, onEnter: () => this.send(),
     });
@@ -116,6 +117,9 @@ export class ChatView {
     const area = { x: box.x, y: box.y, w: box.w, h: box.h - CHAT_FIELD_H - 6 };
     // Wheel up shows older messages, down newer ones.
     ui.zone(area.x, area.y, area.w, area.h).on('wheel', (_p, _dx, dy) => this.scrollBy(dy < 0 ? 1 : -1));
+    if (this.opt.readOnly && !this.disabled) {
+      ui.text(area.x + area.w / 2, box.y + box.h - CHAT_FIELD_H / 2, S.chat.readOnly, { size: T.f.xs, color: T.c.dim, origin: [0.5, 0.5], wrap: area.w, align: 'center' });
+    }
     if (this.disabled || !this.messages.length) {
       ui.text(area.x + area.w / 2, area.y + area.h / 2, this.disabled ? S.chat.disabled : S.chat.empty, { size: T.f.sm, color: T.c.dim, origin: [0.5, 0.5] });
       return;

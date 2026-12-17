@@ -31,9 +31,12 @@ export class GameScene extends Phaser.Scene {
     const net = this.net;
     // Multiplayer: from the room's seed, or from a checkpoint (returning to the game, restoring the majority's state).
     const sim = net
-      ? new Simulation(net.checkpoint ? JSON.parse(net.checkpoint.state) : newGameState(net.seed, net.order), { viewer: net.conn.uid })
+      // A spectator sees the game from the first player's company (it has none of its own).
+      ? new Simulation(net.checkpoint ? JSON.parse(net.checkpoint.state) : newGameState(net.seed, net.order), { viewer: net.spectator ? net.order[0] : net.conn.uid })
       : new Simulation(this.initState ?? newGameState(this.seed));
-    if (net) { rememberGame(net.conn, net.code); setPresence('game'); reportRoom(net.code, false); }   // a running match: no joining   // the player can return to the game from any browser (net/rooms.js)
+    // The player can return to the game from any browser (net/rooms.js). CrazyGames: a running game can be joined, as
+    // a spectator (2026-12-17).
+    if (net) { if (!net.spectator) rememberGame(net.conn, net.code); setPresence('game'); reportRoom(net.code, true); }
     setRoster(net ? net.order : null, net?.roster ?? null);   // the players' names and colours (ui/players.js)
     const world = new World(services.worldRenderer, services.lib, sim);
     world.resize(this.scale.width, this.scale.height);
