@@ -16,7 +16,7 @@ import { CONFIG, STUDY } from './config.js';
 import { biomeOf } from '../../../game/src/sim/terrain/v2/biome.js';
 import { TerrainView } from './view3d.js';
 import { MapView } from './map2d.js';
-import { BIOME_COLOR, BIOME_LABEL, HOME_COLORS } from './colors.js';
+import { BIOME_COLOR, BIOME_LABEL, HOME_COLORS } from '../../../game/src/world/terrain/colors.js';
 import { ROAD_KIND } from '../../../game/src/sim/terrain/v2/settlements.js';
 import { buildProbe } from '../../../game/src/sim/terrain/v2/buildProbe.js';
 import { tunnelCandidates, tunnelsOf } from './tunnelStats.js';

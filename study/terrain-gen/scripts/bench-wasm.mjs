@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createTerrain } from '../../../game/src/sim/terrain/v2/terrain.js';
 import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';
 import { initWasmSync, wasmRoadAdd, wasmNodeArrays } from '../../../game/src/sim/terrain/v2/wasm.js';
-import { computeTileArrays } from '../src/mapTile.js';
+import { computeTileArrays } from '../../../game/src/world/terrain/mapTile.js';
 import { createVegetation, CHUNK } from '../../../game/src/sim/terrain/v2/vegetation.js';
 import { CONFIG } from '../src/config.js';
 

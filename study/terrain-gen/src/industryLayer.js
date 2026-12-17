@@ -3,7 +3,7 @@
 // industrial roads (spec "Ipari utak"): a few per frame into the road network (drawn and graded like the settlement
 // roads), and each home's network on to the nearest settlement road once the routed roads reach it.
 import * as THREE from 'three';
-import { centred, placeCopy } from './modelFit.js';
+import { centred, placeCopy } from '../../../game/src/world/terrain/modelFit.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';

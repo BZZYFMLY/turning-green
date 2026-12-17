@@ -3,13 +3,13 @@
 // farther away they are larger with the same vertex count, so the vertex budget stays flat however far one looks.
 // Vertical skirts hide the cracks between nodes of different sizes. Presentation only: it reads game/src/sim/terrain/v2/.
 import * as THREE from 'three';
-import { centred, placeCopy } from './modelFit.js';
+import { centred, placeCopy } from '../../../game/src/world/terrain/modelFit.js';
 import { CameraRig } from './cameraRig.js';
 import footprints from '../../../game/src/config/footprints.js';
 import { CELL, lakeReach } from '../../../game/src/sim/terrain/v2/terrain.js';
-import { HOME_COLORS } from './colors.js';
+import { HOME_COLORS } from '../../../game/src/world/terrain/colors.js';
 import { STUDY } from './config.js';
-import { QUADS, nodeIndex } from './meshBuild.js';
+import { QUADS, nodeIndex } from '../../../game/src/world/terrain/meshBuild.js';
 import { pool } from './workerPool.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';

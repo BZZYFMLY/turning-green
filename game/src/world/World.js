@@ -7,6 +7,7 @@
 //   SettlementLayer - villages, towns, cities, big forests and the road tiles between them, chimney smoke near the camera
 //   TrafficLayer - cars and buses driving between the settlements near the camera
 //   AirTrafficLayer - aeroplanes crossing the view 45 m above the ground (climbing over the cities)
+//   TerrainSurface - the map's ground and water (terrain/: the quadtree of mesh nodes built in workers)
 //   Atmosphere - lights, sky, emission fog and the sun's shadow map
 // It only shows the simulation; it never changes it.
 import * as THREE from 'three';
@@ -28,6 +29,7 @@ import { isAttachment } from '../config/attachments.js';
 import { PendingBuilds } from './PendingBuilds.js';
 import { uiScale } from '../ui/uiScale.js';
 import { settings, PARTICLE_CAP, RENDER_METRES } from '../state/settingsStore.js';
+import { TerrainSurface, WATER_LIFT } from './terrain/TerrainSurface.js';
 
 /** Settings the world follows; the others (volumes, language) do not touch it. */
 const WORLD_SETTINGS = new Set(['renderDistance', 'fov', 'sensitivity', 'particles', 'shadows']);
@@ -69,7 +71,15 @@ export class World {
     this.camera = new THREE.PerspectiveCamera(settings.get('fov'), 1, 1, 1000);
     this.rig = new CameraRig(this.camera, (x, z) => this.roofAt(x, z));
     this.atmosphere = new Atmosphere(this.scene, this.renderer, sim.fogLevel());
-    this.makeGround();
+    /** the map's terrain (null on the flat test map: a flat ground plane instead) */
+    const terrain = /** @type {any} */ (sim.terrain);
+    this.surface = terrain?.world ? new TerrainSurface(this.scene, terrain) : null;
+    if (this.surface) {
+      this.surface.onNode = () => this.atmosphere.invalidateShadow();
+      /** pads already sent to the mesh workers (sim.state.pads only grows) */
+      this.padsSent = 0;
+      this.sendPads();
+    } else this.makeGround();
 
     this.root = new THREE.Group();
     this.scene.add(this.root);
@@ -83,18 +93,20 @@ export class World {
     this.fx = new WorldEffects(this.scene, () => this.rig.target, () => this.camera.position,
       () => sim.weatherNow);
 
-    this.units = new UnitViews({ lib, scene: this.scene, root: this.root, smoke: this.smoke, fx: this.fx, onChanged: () => this.atmosphere.invalidateShadow() });
+    this.units = new UnitViews({ lib, scene: this.scene, root: this.root, smoke: this.smoke, fx: this.fx, onChanged: () => this.atmosphere.invalidateShadow(),
+      baseAt: (i, j, w, d) => this.baseAt(i, j, w, d) });
     // (the flat map's layers; the terrain's come in step 4 of plans/terrain-integration-plan.md)
     const flatMap = !!/** @type {any} */ (sim).settlements;
     this.decor = flatMap ? new DecorLayer({ lib, sim, root: this.root, fx: this.fx }) : null;
     this.settlements = flatMap ? new SettlementLayer({ lib, sim, root: this.root, smoke: this.smoke }) : null;
     this.traffic = flatMap ? new TrafficLayer({ lib, sim, root: this.root }) : null;
-    this.owners = new OwnerFrames(this.root, sim, (id) => playerColor(sim, id));
+    this.owners = new OwnerFrames(this.root, sim, (id) => playerColor(sim, id), (i, j, w, d) => this.baseAt(i, j, w, d));
     this.air = new AirTrafficLayer({ lib, root: this.root, heightAt: (x, z) => this.surfaceAt(x, z) });
 
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this.hitPoint = new THREE.Vector3();
     this.frustum = new THREE.Frustum();
     this.projScreen = new THREE.Matrix4();
 
@@ -103,6 +115,7 @@ export class World {
 
     for (const u of sim.units) this.units.add(u);
     const offBuild = sim.on('build', (e) => {
+      this.sendPads();
       this.units.add(e.unit);
       for (const o of e.removedDecorations) this.decor?.remove(o);
       this.fx.burst(e.unit.size, this.units.center(e.unit.id) ?? new THREE.Vector3());
@@ -154,8 +167,10 @@ export class World {
     let cells = Math.ceil((R * 2.6) / CELL);
     cells += cells % 2;
     const size = cells * CELL;
-    this.ground.scale.set(size, size, 1);
-    this.groundTex.repeat.set(size / CELL, size / CELL);
+    if (this.ground) {
+      this.ground.scale.set(size, size, 1);
+      this.groundTex.repeat.set(size / CELL, size / CELL);
+    }
     const p = settings.get('particles');
     this.smoke.setQuality(p, WorldEffects.smokeCap(p, PARTICLE_CAP[p]));
     this.fx.setQuality(p, PARTICLE_CAP[p]);
@@ -177,7 +192,35 @@ export class World {
   }
 
   /** Centres the camera on a point given in cells (a unit's centre). */
-  lookAt(cell) { this.rig.target.set(cell.x * CELL, 0, cell.z * CELL); }
+  lookAt(cell) {
+    this.rig.target.set(cell.x * CELL, 0, cell.z * CELL);
+    this.keepTarget();
+  }
+
+  /**
+   * The camera's target stays on the ground and inside the playing area (the world is endless, the playing area is not;
+   * the study's view3d.js keepInRange): dragging along the edge slides.
+   */
+  keepTarget() {
+    const tgt = this.rig.target, A = /** @type {any} */ (this.sim.terrain)?.area;
+    if (this.surface && A) {
+      tgt.x = Math.min(A.i1 * CELL, Math.max(A.i0 * CELL, tgt.x));
+      tgt.z = Math.min(A.j1 * CELL, Math.max(A.j0 * CELL, tgt.z));
+    }
+    tgt.y = this.surfaceAt(tgt.x, tgt.z);
+  }
+
+  /** The new levelled pads of the game state to the terrain's mesh workers (the ground under them drawn at their base). */
+  sendPads() {
+    if (!this.surface) return;
+    const pads = this.sim.state.pads ?? [];
+    if (pads.length <= this.padsSent) return;
+    this.surface.addPads(pads.slice(this.padsSent).map(([i, j, w, d, base]) => ({ i, j, w, d, base })));
+    this.padsSent = pads.length;
+  }
+
+  /** The height a footprint stands on: its levelled base on the terrain (sim/terrain/ground.js), 0 on the flat map. */
+  baseAt(i, j, w, d) { return this.surface ? this.sim.ground.probe(i, j, w, d).base : 0; }
 
   /** Cell under the camera's target point (shown on the HUD). */
   get cameraCell() { return { x: Math.floor(this.rig.target.x / CELL), z: Math.floor(this.rig.target.z / CELL) }; }
@@ -185,8 +228,16 @@ export class World {
   /** Where an attachment stands on its host (see UnitViews.slotPose). */
   slotPose(host, slot, slug) { return this.units.slotPose(host, slot, slug); }
 
-  /** The ground's height at a world point (step 4 of plans/terrain-integration-plan.md: the terrain; until then flat). */
-  surfaceAt(x, z) { return 0; }
+  /**
+   * The ground's height at a world point: the corner levels with the pads on them (bilinear across the cell), or the
+   * water's surface over it; 0 on the flat map.
+   */
+  surfaceAt(x, z) {
+    if (!this.surface) return 0;
+    const g = this.sim.ground, fi = x / CELL, fj = z / CELL, i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+    const h = (g.levelAt(i, j) * (1 - u) + g.levelAt(i + 1, j) * u) * (1 - v) + (g.levelAt(i, j + 1) * (1 - u) + g.levelAt(i + 1, j + 1) * u) * v;
+    return Math.max(h, WATER_LIFT);
+  }
 
   /** Roof height under a world point (buildings and vehicles only). */
   roofAt(x, z) {
@@ -235,7 +286,7 @@ export class World {
     this.ghost.rotation.y = yawOf(r);
     const s = footprintOf(this.ghostSlug, r);
     const c = footprintCenter(i, j, s.w, s.d);
-    this.ghost.position.set(c.x, 0, c.z);
+    this.ghost.position.set(c.x, this.baseAt(i, j, s.w, s.d), c.z);
     this.ghost.visible = true;
     this.ghostMat.color.setHex(state === 'bad' ? 0xff5a5a : state === 'warn' ? 0xffc857 : 0x7cf29c);
   }
@@ -247,13 +298,18 @@ export class World {
   poseAt(slug, i, j, r = 0) {
     const s = footprintOf(slug, r);
     const c = footprintCenter(i, j, s.w, s.d);
-    return { pos: new THREE.Vector3(c.x, 0, c.z), rot: yawOf(r) };
+    return { pos: new THREE.Vector3(c.x, this.baseAt(i, j, s.w, s.d), c.z), rot: yawOf(r) };
   }
 
   // ---------- picking ----------
-  /** Ground point under normalised device coordinates, or null. */
+  /** Ground point under normalised device coordinates (the terrain's nodes, else the plane of the target), or null. */
   groundAt(ndcX, ndcY) {
     this.raycaster.setFromCamera(this.ndc.set(ndcX, ndcY), this.camera);
+    if (this.surface) {
+      const hit = this.raycaster.intersectObjects(this.surface.pickTargets, false)[0];
+      if (hit) return hit.point.clone();
+    }
+    this.groundPlane.constant = -this.rig.target.y;
     const p = new THREE.Vector3();
     return this.raycaster.ray.intersectPlane(this.groundPlane, p) ? p : null;
   }
@@ -310,6 +366,7 @@ export class World {
   /** @param {number} dt seconds @param {{ running: boolean }} opts */
   update(dt, { running }) {
     this.frame++;
+    this.keepTarget();
     this.rig.update();
     this.camera.updateMatrixWorld();
     this.projScreen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
@@ -323,7 +380,8 @@ export class World {
     this.air.update(gameDt, { running, target: t, renderDistance: this.renderDistance });
 
     // Ground follows the camera in whole cells so the grid stays put.
-    this.ground.position.set(Math.round(t.x / CELL) * CELL, 0, Math.round(t.z / CELL) * CELL);
+    this.ground?.position.set(Math.round(t.x / CELL) * CELL, 0, Math.round(t.z / CELL) * CELL);
+    this.surface?.update(this.camera.position, t, this.renderDistance);
 
     const view = { frustum: this.frustum, camPos: this.camera.position, farDistance: this.renderDistance };
     this.pending.update();
@@ -376,9 +434,12 @@ export class World {
     this.smoke.dispose();
     this.fx.dispose();
     this.atmosphere.dispose();
-    this.ground.geometry.dispose();
-    this.ground.material.dispose();
-    this.groundTex.dispose();
+    this.surface?.dispose();
+    if (this.ground) {
+      this.ground.geometry.dispose();
+      /** @type {THREE.Material} */ (this.ground.material).dispose();
+      this.groundTex.dispose();
+    }
     // The renderer (and its WebGL context) stays for the next session; only this session's cached lists go.
     this.renderer.renderLists.dispose();
     this.canvas.style.display = 'none';

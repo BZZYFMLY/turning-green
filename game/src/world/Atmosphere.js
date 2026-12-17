@@ -11,6 +11,37 @@ const FLASH_SKY = new THREE.Color(0xdde4f0);   // the sky lit by a lightning str
 const SUN_INTENSITY = 2;
 const HEMI_INTENSITY = 1.5;
 const FOG_TIME_CONSTANT = 3;   // seconds (javaslat)
+/** The horizon fog starts at this share of the render distance (plans/terrain-integration-plan.md 11., as the study). */
+export const HORIZON_START = 0.55;
+
+/**
+ * Two fogs at once (plans/terrain-integration-plan.md 11.): the horizon's linear fog (HORIZON_START·R → R, always: the
+ * world melts into the sky towards the edge of the render distance, so its edge never shows) and the emission fog
+ * (exponential, its density from the pollution). Three.js knows one fog per scene and uploads either near/far (Fog)
+ * or the density (FogExp2), so this is a linear Fog whose `near` carries the render distance and whose `far` carries
+ * the emission fog's density; the shared fog chunk below takes the larger cover of the two. Every built-in material
+ * (and any shader with the fog chunks) gets it.
+ */
+class HorizonFog extends THREE.Fog {
+  constructor(color) { super(color, 1000, 0.001); }
+  /** the render distance R (m) */
+  get horizon() { return this.near; }
+  set horizon(r) { this.near = r; }
+  /** the emission fog's density (as FogExp2.density) */
+  get density() { return this.far; }
+  set density(d) { this.far = d; }
+}
+THREE.ShaderChunk.fog_fragment = /* glsl */`
+#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    // HorizonFog: fogNear = the render distance, fogFar = the emission fog's density
+    float fogFactor = max( smoothstep( ${HORIZON_START.toFixed(2)} * fogNear, fogNear, vFogDepth ), 1.0 - exp( - fogFar * fogFar * vFogDepth * vFogDepth ) );
+  #endif
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif
+`;
 
 export class Atmosphere {
   /** @param {THREE.Scene} scene @param {THREE.WebGLRenderer} renderer @param {number} fogLevel starting fog (0..1) */
@@ -23,7 +54,7 @@ export class Atmosphere {
     /** The sky colour (also the scene background). */
     this.background = SKY.clone();
     scene.background = this.background;
-    this.fog = new THREE.FogExp2(SKY.getHex(), 0.001);
+    this.fog = new HorizonFog(SKY.getHex());
     scene.fog = this.fog;
 
     this.hemi = new THREE.HemisphereLight(0xdff1ff, 0x59606b, HEMI_INTENSITY);
@@ -82,9 +113,12 @@ export class Atmosphere {
     // At full fog the render-distance edge is at most 85% covered and the camera target at least 70% visible.
     const max = Math.min(1.377 / R, 0.597 / Math.max(D, 1));
     const fog = this.fog;
+    fog.horizon = R;
     fog.density = base + f * Math.max(0, max - base);
     fog.color.copy(SKY).lerp(SMOG, f * 0.85);
     this.background.copy(this.tmpSky.copy(SKY).lerp(HAZE, f * 0.5)).lerp(fog.color, 0.35);
+    // the horizon melts into the sky: the fog has the sky's colour (no line where the land ends)
+    fog.color.lerp(this.background, 0.6);
     // Rain or snow (extras) darkens the light a little on top of the emission fog.
     if (wd) this.background.lerp(WEATHER_SKY, wd * 2);
     this.sun.intensity = SUN_INTENSITY * (1 - 0.3 * f) * (1 - wd);

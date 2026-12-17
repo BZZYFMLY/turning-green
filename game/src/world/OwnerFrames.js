@@ -14,8 +14,10 @@ export class OwnerFrames {
    * @param {THREE.Group} root
    * @param {import('../sim/simulation.js').Simulation} sim
    * @param {(id: string) => number} colorOf player id -> 0xRRGGBB
+   * @param {(i: number, j: number, w: number, d: number) => number} [baseAt] the height a footprint stands on
    */
-  constructor(root, sim, colorOf) {
+  constructor(root, sim, colorOf, baseAt = () => 0) {
+    this.baseAt = baseAt;
     this.root = root;
     this.sim = sim;
     this.colorOf = colorOf;
@@ -46,6 +48,7 @@ export class OwnerFrames {
     const quad = (x0, z0, x1, z1) => pos.push(x0, LIFT, z0, x0, LIFT, z1, x1, LIFT, z0, x1, LIFT, z0, x0, LIFT, z1, x1, LIFT, z1);
     const s = u.size;
     const c = footprintCenter(u.p.i, u.p.j, s.w, s.d);
+    this.mesh.position.y = this.baseAt(u.p.i, u.p.j, s.w, s.d);
     const hx = (s.w * CELL) / 2, hz = (s.d * CELL) / 2;
     const x0 = c.x - hx, x1 = c.x + hx, z0 = c.z - hz, z1 = c.z + hz;
     quad(x0, z0, x1, z0 + WIDTH);                    // north

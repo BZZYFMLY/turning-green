@@ -4,7 +4,7 @@
 // page stays responsive. Presentation only.
 import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
 import { BIOMES } from '../../../game/src/sim/terrain/v2/biome.js';
-import { TILE } from './mapTile.js';
+import { TILE } from '../../../game/src/world/terrain/mapTile.js';
 import { pool } from './workerPool.js';
 
 const IN_FLIGHT = 6;       // tile requests waiting in the view workers at most
@@ -12,7 +12,7 @@ const MAX_TILES = 600;     // tiles kept (about 130 kB each)
 const MAX_LEVEL = 10;      // the zoom ladder: 10 m … 577 m per pixel, steps of 1.5
 const mppOf = (level) => 10 * 1.5 ** level;
 const tileKey = (level, tx, tz) => `${level},${tx},${tz}`;
-import { BIOME_COLOR, HOME_COLORS } from './colors.js';
+import { BIOME_COLOR, HOME_COLORS } from '../../../game/src/world/terrain/colors.js';
 
 export class MapView {
   /**

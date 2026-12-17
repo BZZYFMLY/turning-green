@@ -47,7 +47,8 @@ export class GameScene extends Phaser.Scene {
     this.world = world;
     /** @type {GameSession} the running session; null once this scene shut down */
     this.session = new GameSession(this.scene, sim, world, () => this.ndc(this.input.activePointer), net);
-    if (net) world.lookAt({ x: sim.me.p.home.i, z: sim.me.p.home.j });
+    // the camera starts over the own home (on the terrain the homes are the generator's, not the origin)
+    world.lookAt({ x: sim.me.p.home.i + 2, z: sim.me.p.home.j });
     this.frame = 0;
     this.hoverAt = null;   // last pointer position not yet checked for the owner frame (multiplayer)
 

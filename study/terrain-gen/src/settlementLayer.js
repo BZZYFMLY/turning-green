@@ -4,11 +4,11 @@
 // four corner levels at its position (no new model needed, 4.3). Roads are routed for the whole playing area in workers
 // (routeWorker.js). Presentation only: the layout comes from game/src/sim/terrain/v2/settlements.js.
 import * as THREE from 'three';
-import { centred, placeCopy } from './modelFit.js';
+import { centred, placeCopy } from '../../../game/src/world/terrain/modelFit.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
-import { gradeAt } from './meshBuild.js';
+import { gradeAt } from '../../../game/src/world/terrain/meshBuild.js';
 import { ROAD_TILE, ROAD_KIND, DX, DZ, dirOf, turn } from '../../../game/src/sim/terrain/v2/settlements.js';
 
 const URLS = import.meta.glob('../../../assets/models/{village,town,city,road}-*/*.glb', { query: '?url', import: 'default', eager: true });

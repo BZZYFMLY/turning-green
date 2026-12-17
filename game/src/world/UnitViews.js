@@ -25,7 +25,8 @@ export class UnitViews {
   /**
    * @param {{ lib: import('../assets/ModelLibrary.js').ModelLibrary, scene: THREE.Scene, root: THREE.Group,
    *   smoke: import('../fx/SmokeSystem.js').SmokeSystem, fx: import('../fx/WorldEffects.js').WorldEffects,
-   *   onChanged: () => void }} ctx onChanged: the ground changed (shadow map redraw)
+   *   onChanged: () => void, baseAt: (i: number, j: number, w: number, d: number) => number }} ctx onChanged: the ground
+   *   changed (shadow map redraw); baseAt: the height a footprint stands on (its levelled base on the terrain)
    */
   constructor(ctx) {
     this.ctx = ctx;
@@ -82,7 +83,7 @@ export class UnitViews {
     // The place is given in the unturned host's space: it turns with the host.
     const yaw = yawOf(host.rot);
     const off = new THREE.Vector3(slot.x, 0, z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
-    return { pos: new THREE.Vector3(hc.x + off.x, 0, hc.z + off.z), rot: (slot.rot ?? 0) + yaw };
+    return { pos: new THREE.Vector3(hc.x + off.x, this.ctx.baseAt(host.p.i, host.p.j, hs.w, hs.d), hc.z + off.z), rot: (slot.rot ?? 0) + yaw };
   }
 
   center(id) { return this.views.get(id)?.center ?? null; }
@@ -95,7 +96,7 @@ export class UnitViews {
     const size = u.size;
     const c = footprintCenter(u.p.i, u.p.j, size.w, size.d);
     /** @type {UnitView} */
-    const view = { unit: u, center: new THREE.Vector3(c.x, 0, c.z), rot: yawOf(u.rot), emitters: [], flares: [], obj: null, mixer: null, acc: 0 };
+    const view = { unit: u, center: new THREE.Vector3(c.x, this.ctx.baseAt(u.p.i, u.p.j, size.w, size.d), c.z), rot: yawOf(u.rot), emitters: [], flares: [], obj: null, mixer: null, acc: 0 };
     // An excavator or vehicle stands on its place on the host building.
     const slot = u.host && (HOST_SLOTS[u.host.slug] ?? []).find((s) => s.id === u.p.slot);
     if (slot) { const pose = this.slotPose(u.host, slot, u.slug); view.center.copy(pose.pos); view.rot = pose.rot; }
@@ -119,7 +120,7 @@ export class UnitViews {
       });
     } else {
       const q = new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, view.rot);
-      const m = new THREE.Matrix4().compose(new THREE.Vector3(view.center.x, 0, view.center.z), q, new THREE.Vector3(1, 1, 1));
+      const m = new THREE.Matrix4().compose(view.center.clone(), q, new THREE.Vector3(1, 1, 1));
       this.batchFor(u.slug).add(u.id, m);
       for (const e of proto.emitters) {
         const p = e.local.clone().applyQuaternion(q).add(view.center);
@@ -128,7 +129,7 @@ export class UnitViews {
       }
     }
     if (!slot) {   // attachments sit inside the host's soft shadow
-      const blob = new THREE.Matrix4().compose(new THREE.Vector3(view.center.x, 0.05, view.center.z), new THREE.Quaternion(),
+      const blob = new THREE.Matrix4().compose(new THREE.Vector3(view.center.x, view.center.y + 0.05, view.center.z), new THREE.Quaternion(),
         new THREE.Vector3(size.w * CELL * 1.3, 1, size.d * CELL * 1.3));
       this.blobs.add(u.id, blob);
     }

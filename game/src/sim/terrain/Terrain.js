@@ -16,7 +16,8 @@ export { CELL, CLIFF_LEVELS, MAP_VERSION };
 export class Terrain {
   /**
    * @param {import('./map.js').World} world a routed world (map.js routeAll or installLinks)
-   * @param {{ size: import('./map.js').WorldSize, engine: import('./map.js').Engine }} info
+   * @param {{ size: import('./map.js').WorldSize, engine: import('./map.js').Engine, links?: import('./map.js').LinkEntry[] }} info
+   *   links: the installed links (the view's mesh workers build the same world from them)
    */
   constructor(world, info) {
     this.world = world;
@@ -30,6 +31,8 @@ export class Terrain {
     /** the homes' places (the generator's, in metres and cells) */
     this.homes = world.homes.map((h) => ({ x: h.x, z: h.z, i: Math.floor(h.x / CELL), j: Math.floor(h.z / CELL) }));
     this.veg = createVegetation(world);
+    /** @type {import('./map.js').LinkEntry[] | null} */
+    this.links = info.links ?? null;
   }
 
   /** The corner level (whole metres; the sea is 0). */

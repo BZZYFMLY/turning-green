@@ -5,8 +5,8 @@
 import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';
 import { initWasm } from '../../../game/src/sim/terrain/v2/wasm.js';
 import wasmUrl from '../../../game/src/sim/terrain/v2/terrain.wasm?url';
-import { buildNodeArrays, flattenPads } from './meshBuild.js';
-import { computeTileArrays } from './mapTile.js';
+import { buildNodeArrays, flattenPads } from '../../../game/src/world/terrain/meshBuild.js';
+import { computeTileArrays } from '../../../game/src/world/terrain/mapTile.js';
 
 let world = null, key = '';
 /** the placed buildings' footprints and base levels (flattenPads), as the page sends them */

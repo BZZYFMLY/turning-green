@@ -72,7 +72,7 @@ async function build(seed, size, report) {
     world = installLinks(createMapWorld(seed, size, engine), links);
   }
   report({ phase: 'world', done: 1, total: 1 });
-  return new Terrain(world, { size, engine });
+  return new Terrain(world, { size, engine, links });
 }
 
 const frame = () => new Promise((r) => setTimeout(r, 0));
