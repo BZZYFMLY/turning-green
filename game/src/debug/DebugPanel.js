@@ -5,6 +5,7 @@ import { TECHS } from '../config/buildings.js';
 import { newGameState } from '../sim/simulation.js';
 import { randomSeed } from '../state/seed.js';
 import { nameOf } from '../strings.js';
+import { startGame } from '../scenes/MapLoadScene.js';
 
 const CSS = `
 #tg-debug { position: fixed; left: 12px; bottom: 12px; z-index: 50; width: 270px; background: #b3261e; color: #fff;
@@ -114,7 +115,7 @@ function startPlayers(game, getSession, n) {
   else {
     const from = game.scene.getScenes(true).find((s) => s.sys.settings.key !== 'Boot');
     if (!from) return;
-    from.scene.start('Game', { state, slot: null });
+    startGame(from, { state, slot: null });
   }
   // The new session exists after the Game scene was created: wait for it, then build for the others.
   const old = running;

@@ -25,6 +25,7 @@ import { openInvitePicker } from '../ui/invitePicker.js';
 import { ChatView, UNKNOWN_SENDER_COLOR } from '../ui/chatView.js';
 import { reportRoom, reportLeftRoom } from '../platform/crazyGames.js';
 import { starProfanity, starHandle } from '../net/profanity.js';
+import { startGame } from './MapLoadScene.js';
 
 /** The buttons on the right (public/private, invite a friend, start) share one column and width. */
 const BTN_W = 240;
@@ -138,7 +139,7 @@ export class LobbyScene extends Phaser.Scene {
         this.offDisconnect = null;
         // Not one of the game's players (a spectator of the lobby, or left out): watches the game.
         const spectator = !meta.order.includes(this.conn.uid);
-        this.scene.start('Game', { net: { conn: this.conn, code: this.code, seed: meta.seed, order: meta.order, startAt: meta.startAt, roster: playersSnap.val(), spectator } });
+        startGame(this, { net: { conn: this.conn, code: this.code, seed: meta.seed, order: meta.order, startAt: meta.startAt, roster: playersSnap.val(), spectator } });
       })
       .catch(() => { this.entering = false; });
   }

@@ -13,6 +13,7 @@ import { drawAccountCorner, signInMessage, signOutQuietly } from '../ui/accountC
 import { openFriends } from '../ui/friendsDialog.js';
 import { followFriends } from '../net/friends.js';
 import { crazyGamesBuild } from '../platform/crazyGames.js';
+import { startGame } from './MapLoadScene.js';
 
 export class MainMenuScene extends Phaser.Scene {
   constructor() { super('MainMenu'); }
@@ -74,7 +75,7 @@ export class MainMenuScene extends Phaser.Scene {
 
     // QUICK PLAY (spec/main-menu.md#gombok): a single-player game on a random seed at once. Filled with the title
     // colour, small arrow that animates on hover.
-    const ng = ui.button(left, by, bw, btnH, labels[0], () => this.scene.start('Game', { state: null, slot: null, seed: randomSeed() }), { style: 'filled', size: T.f.lg });
+    const ng = ui.button(left, by, bw, btnH, labels[0], () => startGame(this, { state: null, slot: null, seed: randomSeed() }), { style: 'filled', size: T.f.lg });
     leftLabel(ng);
     const arrowX = left + 24 + ng.label.width + 22;
     const arrow = ui.text(arrowX, by + btnH / 2, '>', { size: T.f.xxl, bold: true, color: T.c.dark, origin: [0.5, 0.5] });

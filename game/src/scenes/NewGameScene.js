@@ -31,6 +31,7 @@ import { PLAYER_COLORS } from '../config/players.js';
 import { drawAccountCorner, signInMessage, signOutQuietly, signInLabel } from '../ui/accountCorner.js';
 import { openFriends } from '../ui/friendsDialog.js';
 import { followFriends } from '../net/friends.js';
+import { startGame } from './MapLoadScene.js';
 
 
 export class NewGameScene extends Phaser.Scene {
@@ -760,7 +761,7 @@ export class NewGameScene extends Phaser.Scene {
       D.get(D.ref(db, `rooms/${code}/players`)).then((s) => s.val()).catch(() => null),
     ]);
     if (!this.sys.isActive()) return;
-    this.scene.start('Game', { net: { conn, code, seed: meta.seed, order: meta.order, startAt: meta.startAt, checkpoint, roster: players, spectator } });
+    startGame(this, { net: { conn, code, seed: meta.seed, order: meta.order, startAt: meta.startAt, checkpoint, roster: players, spectator } });
   }
 
   /** Valid seed: dim hint, START enabled; invalid: red border, explanation, START disabled. */
@@ -774,7 +775,7 @@ export class NewGameScene extends Phaser.Scene {
   start() {
     const seed = parseSeed(this.seedText);
     if (seed === null) return;
-    this.scene.start('Game', { state: null, slot: null, seed });
+    startGame(this, { state: null, slot: null, seed });
   }
 
   continueGame() {
@@ -782,7 +783,7 @@ export class NewGameScene extends Phaser.Scene {
     try {
       const state = loadSlot(this.selected);
       if (!state) return;
-      this.scene.start('Game', { state, slot: this.selected });
+      startGame(this, { state, slot: this.selected });
     } catch (e) {
       this.error = S.menu.loadFailed(this.selected, e.message);
       this.needsBuild = true;
@@ -799,7 +800,7 @@ export class NewGameScene extends Phaser.Scene {
     try {
       const { loadCloudSave } = await import('../net/cloudSaves.js');
       const state = await loadCloudSave(this.cloud.net, id);
-      if (this.sys.isActive()) this.scene.start('Game', { state, slot: null });
+      if (this.sys.isActive()) startGame(this, { state, slot: null });
     } catch (e) {
       this.error = e?.code ? S.cloud.errors[e.code] ?? S.cloud.errors.failed : S.cloud.loadFailed(c.name, e?.message ?? '');
     } finally {

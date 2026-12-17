@@ -16,6 +16,7 @@ import { NewGameScene } from './scenes/NewGameScene.js';
 import { LobbyScene } from './scenes/LobbyScene.js';
 import { WikiScene } from './scenes/WikiScene.js';
 import { TutorialScene } from './scenes/TutorialScene.js';
+import { MapLoadScene } from './scenes/MapLoadScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { HudScene } from './scenes/HudScene.js';
 import { DashboardScene } from './scenes/DashboardScene.js';
@@ -55,7 +56,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
   input: { mouse: { preventDefaultWheel: true } },
   disableContextMenu: true,
-  scene: [BootScene, MainMenuScene, NewGameScene, LobbyScene, WikiScene, TutorialScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene, MatchEndScene, InviteScene],
+  scene: [BootScene, MainMenuScene, NewGameScene, LobbyScene, WikiScene, TutorialScene, MapLoadScene, GameScene, HudScene, DashboardScene, PauseScene, GameOverScene, MatchEndScene, InviteScene],
 });
 
 followMuteSetting(game);

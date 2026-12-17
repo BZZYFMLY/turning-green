@@ -235,6 +235,7 @@ const en = {
   },
   branch: { fossil: 'fossil', clean: 'clean', nuclear: 'nuclear' },
   boot: { sounds: 'Loading sounds and icons', models: (d, t, s) => `Loading models ${d} / ${t}  (${s})`, failed: (m) => `Loading failed: ${m}` },
+  mapLoad: { title: 'PREPARING THE MAP', engine: 'Starting the terrain generator', cache: 'Looking for the map on this computer', roads: (d, t) => `Building the road network ${Math.min(100, Math.round(100 * d / Math.max(1, t)))}%`, world: 'Laying out the landscape', failed: (m) => `The map could not be prepared: ${m}`, back: 'BACK' },
   menu: { loadFailed: (n, m) => `SAVE ${n} could not be loaded: ${m}` },
   hud: {
     money: 'MONEY', energy: 'ENERGY', co2: (p) => `CO₂ (${p}% = GAME OVER)`, day: 'DAY', storage: 'STORAGE', camera: 'CAMERA', paused: 'PAUSED',
@@ -691,6 +692,7 @@ const hu = {
   },
   branch: { fossil: 'fosszilis', clean: 'tiszta', nuclear: 'nukleáris' },
   boot: { sounds: 'Hangok és ikonok betöltése', models: (d, t, s) => `Modellek betöltése ${d} / ${t}  (${s})`, failed: (m) => `A betöltés nem sikerült: ${m}` },
+  mapLoad: { title: 'A PÁLYA ELKÉSZÍTÉSE', engine: 'A terepgenerátor indítása', cache: 'A pálya keresése ezen a gépen', roads: (d, t) => `Az úthálózat építése ${Math.min(100, Math.round(100 * d / Math.max(1, t)))}%`, world: 'A táj elrendezése', failed: (m) => `A pálya nem készült el: ${m}`, back: 'VISSZA' },
   menu: { loadFailed: (n, m) => `A(z) ${n}. mentés nem tölthető be: ${m}` },
   hud: {
     money: 'PÉNZ', energy: 'ENERGIA', co2: (p) => `CO₂ (${p}% = VÉGE)`, day: 'NAP', storage: 'RAKTÁR', camera: 'KAMERA', paused: 'SZÜNET',

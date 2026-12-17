@@ -7,6 +7,8 @@
 //  3. Restoring a checkpoint (the state as canonical JSON text) and continuing the log must give the same hashes as running on.
 //  4. The terrain generator (src/sim/terrain/v2/): the Rust / WASM engine and the JavaScript fallback give the same
 //     map on fixed seeds (the full comparison, settlements and roads too: study/terrain-gen `npm run check`).
+//  5. The routed map (src/sim/terrain/map.js): the same map hash with 1, 2 and 4 route workers, with and without the
+//     shared queue, from the cached form, and with both engines.
 // The final hashes are printed: the browser study (study/multiplayer-ledger/) must print the single-player one.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -16,6 +18,7 @@ import { runLog, restore, stateHash, canonicalJson, hash53, TICKS_PER_DAY } from
 import { playBot } from './detBot.js';
 import { initWasmSync } from '../src/sim/terrain/v2/wasm.js';
 import { worldHash } from '../src/sim/terrain/v2/worldHash.js';
+import { buildMapSync, mapHash, installLinks, createMapWorld, routeInParts, unpackLinks, packLinks, exportLinks } from '../src/sim/terrain/map.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 let failed = 0;
@@ -113,6 +116,27 @@ for (const size of ['tiny', 'medium']) {
       js.all === wasm.all ? `map hash ${js.all}, ${js.nRivers} rivers`
         : Object.keys(js).filter((k) => js[k] !== wasm[k] && k !== 'engine').join(', ') + ' differ');
   }
+}
+
+// ---------- 6. the routed map: the same network however many workers route it (plans/terrain-integration-plan.md 3.7) ----------
+// The browser routes in 1–4 workers, with or without a shared queue, and the links arrive in any order; the game lays
+// them in the order of their ids (sim/terrain/map.js installLinks). Every way must give the same map hash.
+console.log('\nrouted map (sim/terrain/map.js)');
+for (const seed of [1, 4242]) {
+  const t0 = Date.now();
+  const ref = buildMapSync(seed, 'tiny', 'wasm'), refHash = mapHash(ref);
+  check(`seed ${seed} tiny: the network is routed`, refHash.links > 0 && refHash.roadCells > 0, `${refHash.links} links, ${refHash.roadCells} road cells, ${Date.now() - t0} ms`);
+  for (const [parts, queued] of [[1, false], [2, false], [4, false], [2, true], [4, true]]) {
+    const h = mapHash(installLinks(createMapWorld(seed, 'tiny', 'wasm'), routeInParts(seed, 'tiny', 'wasm', parts, queued)));
+    check(`seed ${seed} tiny: ${parts} worker${parts > 1 ? 's' : ''}${queued ? ' with the shared queue' : ''}: the same map`, h.hash === refHash.hash, `${h.hash} / ${refHash.hash}`);
+  }
+  const round = mapHash(installLinks(createMapWorld(seed, 'tiny', 'wasm'), unpackLinks(structuredClone(packLinks(exportLinks(ref))))));
+  check(`seed ${seed} tiny: the cached form gives the same map`, round.hash === refHash.hash);
+  if (seed === 1) {
+    const js = mapHash(buildMapSync(seed, 'tiny', 'js'));
+    check(`seed ${seed} tiny: JS = WASM, the routed map`, js.hash === refHash.hash, `${js.hash} / ${refHash.hash}`);
+  }
+  console.log(`     map hash: ${refHash.hash}  (seed ${seed}, tiny)`);
 }
 
 if (failed) { console.log(`\n${failed} check(s) failed`); process.exit(1); }
