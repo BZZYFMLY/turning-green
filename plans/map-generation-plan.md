@@ -115,6 +115,7 @@ Egyhangú, mert:
 - sziklafal-cellán nincs épület, út vagy díszítés;
 - a `src/gen/` átmegy a `game/scripts/determinism.js` szabályellenőrzésén (nincs tiltott matematika);
 - a szintek és a vízmaszk hash-e **Node-ban és böngészőben** (Chrome, Firefox) azonos, 100 seedre. Két Node-futás összevetése nem elég, mert ugyanaz a motor mindig ugyanazt adja.
+  **Állapot (2026-12-17):** `npm run check:browsers` (`study/terrain-gen/scripts/browserHash.mjs`): a szintek, a víz, a kezdőhelyek, a tavak és a folyók hash-e az 1–100. seedre, JS és Rust motorral. Node 24, Chrome 158 és Edge 159: mind a 400 eredmény azonos. **Firefoxon még nem futott** (nincs telepítve ezen a gépen); a szkript magától lefut rajta, ha telepítve van.
 
 ### 3.3 Grafika és teljesítmény
 
