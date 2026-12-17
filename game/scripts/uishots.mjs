@@ -21,7 +21,8 @@ import { tmpdir } from 'node:os';
 const arg = (name, def) => { const k = process.argv.indexOf(`--${name}`); return k > 0 ? process.argv[k + 1] : def; };
 const URL_BASE = arg('url', 'http://localhost:5180');
 // The CrazyGames desktop sizes (docs/crazy-games/requirements/03-gameplay.md) and the QA tool's frame.
-const ALL_SIZES = ['821x418', '821x462', '907x510', '1077x606', '1216x684', '1280x720', '1366x768', '1536x864', '1920x1080'];
+// 800x400: the size gate (index.html), the smallest window the game runs in.
+const ALL_SIZES = ['800x400', '821x418', '821x462', '907x510', '1077x606', '1216x684', '1280x720', '1366x768', '1536x864', '1920x1080'];
 const SIZES = arg('sizes', ALL_SIZES.join(',')).split(',').map((s) => s.split('x').map(Number));
 const ONLY = arg('screens', '') ? arg('screens', '').split(',') : null;
 const OUT = join(import.meta.dirname, '..', '..', 'study', 'responsive-ui');
@@ -122,12 +123,21 @@ const MP_SCREENS = {
     t.game.scene.start('MainMenu'); await wait(1000);
     t.game.scene.getScene('MainMenu').openFriends(); await wait(2000);
   }`,
+  // The new game screen signed in: the cloud saves above the local cards (CrazyGames accounts see this too).
+  'mp-newgame': `async (t, wait) => {
+    t.game.scene.getScene('MainMenu').friendsDlg?.close(); await wait(200);
+    t.game.scene.stop('MainMenu'); await wait(150);
+    t.game.scene.start('NewGame'); await wait(1500);
+  }`,
+  'mp-newgame-multi': `async (t, wait) => {
+    const ng = t.game.scene.getScene('NewGame'); ng.tab = 'multi'; ng.needsBuild = true; await wait(1500);
+  }`,
   'mp-lobby': `async (t, wait) => {
     const { R, Ch, me, others, until } = window.__mp;
-    t.game.scene.getScene('MainMenu').friendsDlg?.close(); await wait(200);
+    t.game.scene.stop('NewGame');
     const code = await R.createRoom(me, { seed: 4242, visibility: 'private', name: 'UI test room', maxPlayers: 8 });
     window.__mp.code = code;
-    t.game.scene.stop('MainMenu'); await wait(150);
+    t.game.scene.stop('MainMenu'); t.game.scene.stop('NewGame'); await wait(150);
     t.game.scene.start('Lobby', { conn: me, code }); await wait(800);
     await R.joinRoom(others.b, code);
     await R.setReady(others.b, code, 4242, true);
@@ -184,7 +194,7 @@ const MP_CLEANUP = `(async () => {
 const MP = process.argv.includes('--mp');
 Object.assign(SCREENS, MP_SCREENS);
 const ORDER = ['menu', 'menu-settings', 'newgame', 'tutorial', 'wiki', 'lobby', 'hud', 'dash', 'pause', 'save', 'info', 'gameover', 'gameover-load',
-  ...(MP ? ['mp-friends', 'mp-lobby', 'mp-picker', 'mp-invite', 'mp-hud', 'mp-dash', 'mp-out', 'mp-result'] : [])];
+  ...(MP ? ['mp-friends', 'mp-newgame', 'mp-newgame-multi', 'mp-lobby', 'mp-picker', 'mp-invite', 'mp-hud', 'mp-dash', 'mp-out', 'mp-result'] : [])];
 
 // ---- a minimal DevTools-protocol client ----
 async function connect() {

@@ -56,6 +56,17 @@ export function loadCrazyGames() {
 export const crazyGames = () => sdk;
 
 /**
+ * The player's language as CrazyGames tells it (systemInfo.locale, e.g. "en-US"; docs/crazy-games/sdk/05-user.md),
+ * or null outside the CrazyGames package. The requirements (docs/crazy-games/requirements/03-gameplay.md) ask the
+ * game to follow it, with English when it is missing, instead of the browser's language.
+ * @returns {string | null}
+ */
+export function platformLocale() {
+  if (!crazyGamesBuild) return null;
+  try { return String(sdk?.user?.systemInfo?.locale ?? '') || ''; } catch { return ''; }
+}
+
+/**
  * Where the saves and settings are kept: CrazyGames' data module on CrazyGames, else this browser's localStorage.
  * Both have the localStorage API; the data module throws when full (1 MB) or disabled, which the stores handle as a
  * refused write. @returns {Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>}
@@ -68,6 +79,12 @@ export function storage() {
 function tell(event) {
   try { sdk?.game?.[event]?.(); } catch { /* the SDK's own problem: the game goes on */ }
 }
+
+/**
+ * CrazyGames' celebration (confetti on the site; docs/crazy-games/sdk/04-game.md, "Happy time"). Called when the
+ * player unlocks a technology (decision 2026-12-17). Nothing outside the CrazyGames package.
+ */
+export const happytime = () => tell('happytime');
 
 let playing = false;
 /** The player is playing (a game screen without a menu over it) or not; repeated calls are ignored. @param {boolean} on */

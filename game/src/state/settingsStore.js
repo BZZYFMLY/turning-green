@@ -1,13 +1,21 @@
 // @ts-check
 // Device-level settings in localStorage (not per save). Spec: spec/pause-menu.md#settings.
-import { storage } from '../platform/crazyGames.js';
+import { storage, platformLocale } from '../platform/crazyGames.js';
 import { MUSIC_IDS } from '../config/music.js';
 const KEY = 'turning-green:settings';
 
 /** Supported UI languages (texts in src/i18n/texts.js). */
 export const LANGUAGE_CODES = ['en', 'hu'];
-/** The browser's preferred supported language, English otherwise. */
+/**
+ * The browser's preferred supported language, English otherwise. In the CrazyGames package the platform's locale
+ * decides instead of the browser (decision 2026-12-17): English when it is missing or not supported.
+ */
 export function browserLanguage() {
+  const cg = platformLocale();
+  if (cg !== null) {
+    const code = cg.toLowerCase().split('-')[0];
+    return LANGUAGE_CODES.includes(code) ? code : 'en';
+  }
   const prefs = typeof navigator === 'undefined' ? [] : (navigator.languages?.length ? navigator.languages : [navigator.language]);
   for (const l of prefs) {
     const code = String(l ?? '').toLowerCase().split('-')[0];

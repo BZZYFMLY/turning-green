@@ -21,8 +21,8 @@ A CG minden beküldött játékot kézzel néz át. Ezek a leggyakoribb elutasí
 - [ ] **Mobilon kipróbálva és működik, vagy „desktop only”-nak jelölve.**
   - Android Chrome-on a kompatibilitási próba átment ([`cloudflare-vs-firebase-test-results.md`](./done/cloudflare-vs-firebase-test-results.md)), de végig mobilon még nem játszottunk.
   - A 821×462-es iframe-méretről a [`responsive-ui-plan.md`](./done/responsive-ui-plan.md) szól.
-  - Döntés kell: mobil támogatás, vagy „desktop only”.
-- [ ] **Az alapértelmezett nyelv angol.**
+  - Döntés (2026-12-17): **desktop only**; a portálon a „supports mobile” üresen marad.
+- [ ] **Az alapértelmezett nyelv angol.** Döntés (2026-12-17): a CG-csomag a CG `systemInfo.locale` szerint indul, angol tartalékkal (kódban kész, új buildben ellenőrizni).
   - Ma a játék a böngésző nyelvét követi, és angolra esik vissza, ha a nyelv nem támogatott (`settingsStore.js`).
   - Magyar böngészőben tehát magyarul indul. Döntés kell: a CG-csomag mindig angolul induljon?
 - [ ] **Az első perc után világos, mi a teendő; kevés olvasás vagy útmutató kell hozzá.**
@@ -32,8 +32,8 @@ A CG minden beküldött játékot kézzel néz át. Ezek a leggyakoribb elutasí
 
 ## 2. Az integráció beállításai a CG-portálon és a GitHubon
 
-- [ ] `CG_GAME_ID` (környezet: `cloudflare`). Enélkül a szerver nem fogadja el a CG-tokeneket.
-- [ ] `CLOUDFLARE_API_TOKEN` (környezet: `cloudflare`). Enélkül a `main` nem tud deployolni.
+- [x] `CG_GAME_ID` (környezet: `cloudflare`; beállítva, 2026-12-17-én ellenőrizve). Enélkül a szerver nem fogadja el a CG-tokeneket.
+- [x] `CLOUDFLARE_API_TOKEN` (környezet: `cloudflare`; beállítva, a `main` deployjai sikeresek). Enélkül a `main` nem tud deployolni.
 - [x] `CLOUDFLARE_ACCOUNT_ID`, `CF_AUTH_SECRET`, `CF_SERVER_URL` beállítva (2026-12-16).
 - [ ] A CG-portálon a „Does your game save progress?” kérdésre a válasz: **„Yes, using the Data Module from the CrazyGames SDK”**. Ha nem ez van kiválasztva, a Data modul hibát dob.
 - [ ] Game options a CG-portálon:
@@ -81,3 +81,30 @@ A QA eszköz: a CG-portál előnézete `qaTool=true` paraméterrel. Jobb oldalt 
 - [ ] `Show Account Link Prompt`, `Get User`, `Submit leaderboard score`, `Track Order`, bannerek, `Request Rewarded Ad`: nem használjuk. Basic launchban a reklám nem is megengedett. Ellenőrizni, hogy a midgame-reklám hívása basic launchban ne fusson le, vagy a CG ott ne tekintse hibának.
 - [ ] A QA „No external login options” pontja: a CG-buildben ne legyen Google- vagy e-mailes belépés (csak CG-fiók és vendég).
 - [ ] A „Continue” gombbal kell beküldeni a buildet QA-ra („This build has not been sent to QA”).
+
+## 5. QA-futás a `491f4d70` builddel (2026-12-17) és döntések
+
+A build a `main` #28-ból készült. A QA eszközt Claude nézte át a projekt gazdájának böngészőjében.
+
+**Zöld (automatikusan észlelve):** Loading Start/Stop (a korábban hiányzó `Loading Stop` megjön), Gameplay Start/Stop, Invite Link, Update multiplayer room, Room join listener, Mute audio support, Get User Token, Auth Listener, Get Item. Az Instant Multiplayer működik: újraindításkor magától privát szoba nyílt, a CG „Invite friends” gombja aktív lett. Figyelmeztetés nincs. Betöltési méret 12 MB (összesen 28,8 MB).
+
+**Talált hibák (javítva a kódban, 2026-12-17; új build kell):**
+- A játék magyarul indult, pedig a CG `en-US` nyelvet adott: a böngésző nyelvét követte (`state/settingsStore.js`, `platform/crazyGames.js` `platformLocale`).
+- Kb. 801 × 409-es keretben, CG-fiókkal: az ÚJ JÁTÉK képernyőn a VISSZA és a FOLYTATÁS a mentéskártyákra, a TÖBBJÁTÉKOS fülön a VISSZA a GYORS JÁTÉK gombra csúszott. Alacsony ablakra tömörebb térközök (`NewGameScene.js`); az `uishots` 800 × 400-on és belépett fiókkal (`mp-newgame`, `mp-newgame-multi`) is ellenőrzi.
+- Nem volt adatvédelmi tájékoztató: a főmenü alján egy sor, a link a `privacy.html`-re visz (adatkezelő: Viktor Bozzay).
+
+**Mérés:** a betöltési idő 62,5 s lett, mert a CG az első `gameplayStart`-ig méri, és ebbe a menüben töltött idő is beleszámít; maga a betöltés kb. 8 s. **Döntés (2026-12-17): a főmenü marad**, az új játékos nem kerül azonnal játékba.
+
+**Nem hívott SDK-függvények (nem kötelezők Basic Launchban):** a `showAuthPrompt` és a `getUser` megvan a kódban (a CG-belépés gombja hívja, ha a játékos nincs belépve); az Account Link Prompt és az Xsolla-token nálunk nem kell (nincs saját fiókrendszer, nincs vásárlás); a ranglista (`submitScore`) csak meghívott játékoknak érhető el; a `Happytime` és a `Game completion` nincs hívva.
+
+**A QA-űrlap (Basic, „QA Results”):** önbevallós lista nyilatkozattal. Nem lett beküldve, mert három pontra „No” lett volna a válasz: Gameplay requirements (nyelv, átfedések), Terms/Privacy, és „Game retains friends in a lobby at end of round”. Az első kettő javítva; új build után a beküldés **2026-12-21 előtt**, mert a CG 2026-12-21 és 2027-01-10 között nem fogad új beküldést.
+
+**Döntések (2026-12-17, a projekt gazdája):**
+- nyelv: a CG `systemInfo.locale` szerint, angol tartalékkal;
+- mobil: desktop only;
+- első indítás: a főmenü marad;
+- Happytime: **minden technológia feloldásakor** (kódban kész, 2026-12-17: `GameSession` → `platform/crazyGames.js` `happytime`; csak a saját feloldás, visszajátszáskor nem);
+- a meccs vége: **ÚJ JÁTÉK EGYÜTT** gomb, mindenki ugyanabba az új lobbyba kerül (Full Launch, még nincs a kódban);
+- futó meccsbe csatlakozás: **nézőmód** (Full Launch, még nincs a kódban);
+- a beküldést Claude végzi a QA-űrlap kitöltésével, a nyilatkozat előtt a válaszokat a projekt gazdája jóváhagyja.
+

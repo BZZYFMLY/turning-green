@@ -3,7 +3,7 @@ import { Ui, T } from './Ui.js';
 import { S } from '../strings.js';
 import { SLOTS, slotInfo, saveSlot, removeSlot } from '../state/saveStore.js';
 import { textField } from './domInput.js';
-import { drawCloudList } from './cloudList.js';
+import { drawCloudList, cloudListHeight } from './cloudList.js';
 import { followCloudSaves, MAX_CLOUD_SAVES, SAVE_NAME_MAX } from '../net/cloudSaves.js';
 import { firebaseConfigured } from '../net/config.js';
 
@@ -17,10 +17,12 @@ export function drawSaveCards(ui, x, y, w, h, selected, onSelect) {
     const cwRounded = Math.round(cw);
     const sel = selected === slot;
     ui.rect(cx, y, cwRounded, h, sel ? T.panel3 : T.panel2, 0.95, { stroke: sel ? 3 : 1, strokeColor: sel ? T.accent : T.line, radius: 8 });
-    const mid = Math.round(cx + cwRounded / 2), cy = Math.round(y + h / 2) - (info?.seed != null ? 10 : 0);
+    // A short card (a low window with cloud saves) leaves out the seed line.
+    const seedLine = info?.seed != null && h >= 90;
+    const mid = Math.round(cx + cwRounded / 2), cy = Math.round(y + h / 2) - (seedLine ? 10 : 0);
     ui.text(mid, cy - 14, S.save(slot), { size: T.f.xl, bold: true, origin: [0.5, 0.5] });
     ui.text(mid, cy + 16, info ? S.days(info.days) : S.empty, { size: T.f.ml, bold: !!info, color: info ? '#ffffff' : T.c.dim, origin: [0.5, 0.5] });
-    if (info?.seed != null) ui.text(mid, cy + 40, S.seedLine(info.seed), { size: T.f.s, color: T.c.dim, origin: [0.5, 0.5] });
+    if (seedLine) ui.text(mid, cy + 40, S.seedLine(info.seed), { size: T.f.s, color: T.c.dim, origin: [0.5, 0.5] });
     ui.zone(cx, y, cwRounded, h).on('pointerup', () => onSelect(slot));
   });
 }
@@ -102,7 +104,8 @@ export function saveDialog(scene, getState, { onSaved = () => {}, onClose = () =
   function build() {
     ui.clear();
     const signedIn = !!cloud.uid;
-    const cloudH = signedIn ? 340 : 0;
+    // The cloud part fits the window: 340 when there is room, at least one cloud row on a low window (800 × 400).
+    const cloudH = signedIn ? Math.max(cloudListHeight(1) + 102, Math.min(340, scene.scale.height - 40 - 330)) : 0;
     const m = ui.modal(signedIn ? 760 : 720, 330 + cloudH, { title: S.createSave });
     ui.button(m.x + m.w - 46, m.y + 14, 32, 32, 'X', () => { close(); onClose(); }, { style: 'plain', size: T.f.lg });
     let y = m.y + 70;

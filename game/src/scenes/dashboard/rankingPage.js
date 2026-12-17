@@ -20,12 +20,17 @@ export function buildRankingPage(ui, R, ctx) {
   // Columns: fixed ones, the seven chains share the rest of the width.
   const fixed = { rank: 28, player: 150, money: 100, co2: 62, income: 96, spec: 92, status: 128, go: 44 };
   const fixedW = Object.values(fixed).reduce((a, b) => a + b, 0);
-  const chainW = Math.max(44, Math.floor((R.w - fixedW) / CHAINS.length));
+  // A narrow page (a small window, plans/done/responsive-ui-plan.md 3.2) leaves out the chain columns, the least
+  // important ones: below 44 px each their headers run into each other and the last columns leave the page.
+  const chains = R.w - fixedW >= CHAINS.length * 44 ? CHAINS : [];
+  const chainW = chains.length ? Math.floor((R.w - fixedW) / CHAINS.length) : 0;
+  // Without them, the freed width goes to the three columns with long headers.
+  if (!chains.length) { const add = Math.max(0, Math.floor((R.w - fixedW) / 3)); fixed.income += add; fixed.spec += add; fixed.status += add; }
   const cols = [];
   let x = R.x;
   const col = (key, w) => { cols.push({ key, x, w }); x += w; };
   col('rank', fixed.rank); col('player', fixed.player); col('money', fixed.money);
-  for (const k of CHAINS) col(k, chainW);
+  for (const k of chains) col(k, chainW);
   col('co2', fixed.co2); col('income', fixed.income); col('spec', fixed.spec); col('status', fixed.status); col('go', fixed.go);
   const at = Object.fromEntries(cols.map((c) => [c.key, c]));
 
@@ -58,7 +63,7 @@ export function buildRankingPage(ui, R, ctx) {
     while (name.width > nameW && name.text.length > 2) name.setText(name.text.slice(0, -2) + '…');
     if (mine) ui.text(at.player.x + 26, mid + 10, `(${S.players.you})`, { size: T.f.xs, bold: true, color: T.c.accent, origin: [0, 0.5] });
     const cell = { money: t('money', { bold: true }), co2: t('co2', { bold: true }), income: t('income'), spec: t('spec', { size: T.f.sm }), status: t('status', { size: T.f.s, bold: true }) };
-    for (const ch of CHAINS) cell[ch] = t(ch);
+    for (const ch of chains) cell[ch] = t(ch);
     ui.iconButton(at.go.x + 4, y + (rowH - 36) / 2, 36, 'goto', () => session.jumpToHome(r.id));
     return { id: r.id, cell };
   });
@@ -70,7 +75,7 @@ export function buildRankingPage(ui, R, ctx) {
       const { cell } = cells[k];
       const dim = r.out ? T.c.dim : null;
       cell.money.setText(money(r.money)).setColor(dim ?? T.c.text);
-      for (const ch of CHAINS) cell[ch].setText(String(r.chains[ch])).setColor(dim ?? (r.chains[ch] ? T.c.text : T.c.dim));
+      for (const ch of chains) cell[ch].setText(String(r.chains[ch])).setColor(dim ?? (r.chains[ch] ? T.c.text : T.c.dim));
       cell.co2.setText(`${r.co2.toFixed(1)}%`).setColor(dim ?? (r.co2 >= BALANCE.co2Warn ? T.c.bad : r.co2 >= BALANCE.co2Warn - 5 ? T.c.warn : T.c.text));
       cell.income.setText(r.income === null || r.out ? '–' : money(r.income)).setColor(dim ?? T.c.text);
       cell.spec.setText(r.spec ? K.branches[r.spec] : '–').setColor(dim ?? T.c.text);

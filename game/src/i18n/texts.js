@@ -5,6 +5,8 @@ const en = {
   languageName: 'ENGLISH',
   title: ["TURNIN'", 'GREEN'],
   quickPlay: 'QUICK PLAY',
+  // The privacy notice under the main menu (docs/crazy-games/requirements/02-technical.md, User Consent).
+  privacy: { note: 'Online play stores your player name, friends and chat.', link: 'Privacy Policy' },
   newGame: 'NEW GAME',
   continue: 'CONTINUE',
   settings: 'SETTINGS',
@@ -443,6 +445,7 @@ const hu = {
   languageName: 'MAGYAR',
   title: ["TURNIN'", 'GREEN'],
   quickPlay: 'GYORS JÁTÉK',
+  privacy: { note: 'Az online játék tárolja a játékosnevedet, a barátaidat és a chatet.', link: 'Adatvédelmi tájékoztató' },
   newGame: 'ÚJ JÁTÉK',
   continue: 'FOLYTATÁS',
   settings: 'BEÁLLÍTÁSOK',

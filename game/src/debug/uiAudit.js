@@ -40,6 +40,12 @@ export function uiAudit(game) {
       const px = parseFloat(String(t.style.fontSize)) * Math.abs(t.scaleY) * s;
       if (px < MIN_TEXT_CSS - 0.05) issues.push({ kind: 'size', text: label, css: Math.round(px * 10) / 10 });
       if (t.mask) continue;
+      // A cropped text (a scrolled list clips its rows, ui/tutorialView.js clipY) shows only its crop rectangle.
+      if (t.isCropped && t._crop) {
+        const res = t.style.resolution || 1;
+        b.y += (t._crop.y / res) * Math.abs(t.scaleY);
+        b.height = (t._crop.height / res) * Math.abs(t.scaleY);
+      }
       if (b.x < -EDGE || b.y < -EDGE || b.right > W + EDGE || b.bottom > H + EDGE) {
         issues.push({ kind: 'outside', text: label, box: [b.x, b.y, b.right, b.bottom].map(Math.round), canvas: [W, H] });
       }

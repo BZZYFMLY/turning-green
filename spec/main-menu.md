@@ -69,13 +69,18 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 - **(javaslat)** Az ablak szélessége önmagában nem számít: a keskenyre húzott asztali böngészőablak és az érintőképernyős laptop (egér vagy touchpad az elsődleges) nem mobil.
 - **Jóváhagyva:** a táblagép is mobilnak számít.
 
+## Adatvédelmi tájékoztató
+
+- **Jóváhagyva (2026-12-17):** a főmenü jobb alsó sarkában egy halvány, nem blokkoló sor: `Online play stores your player name, friends and chat.` (magyarul `Az online játék tárolja a játékosnevedet, a barátaidat és a chatet.`), mellette a `Privacy Policy ↗` (`Adatvédelmi tájékoztató ↗`) link, amely új lapon nyitja meg a `privacy.html` oldalt (`game/public/privacy.html`, angolul és magyarul). A CrazyGames ezt kéri, ha a játék a SDK eseményein túl személyes adatot tárol ([02-technical](../docs/crazy-games/requirements/02-technical.md), User Consent).
+- Az oldal az adatkezelőt (Viktor Bozzay), az elérhetőséget, a tárolt adatokat, a tárolás helyét (CrazyGames-változat: Cloudflare, webes változat: Firebase) és a fiók törlését írja le. Ha a tárolt adatok köre változik, az oldalt is frissíteni kell.
+
 ## Minimális ablakméret
 
 - **Jóváhagyva (2026-12-16, korábban 1300 × 620):** a játékhoz legalább **800 × 400 CSS-pixeles** böngészőablak kell. Így a CrazyGames legkisebb keretében is játszható (a QA eszközben 821 × 418), nem csak teljes képernyőn ([reszponzív felület](./ui_menu-sys.md#felületskála)). Ennél keskenyebb vagy alacsonyabb ablakban a mobil képernyőhöz hasonló tájékoztató takarja a játékot: `TURNIN' GREEN` cím, alatta `THIS GAME NEEDS A WINDOW AT LEAST 800 PX WIDE AND 400 PX HIGH.` (magyarul `A JÁTÉKHOZ LEGALÁBB 800 PX SZÉLES ÉS 400 PX MAGAS ABLAK KELL.`), és a jelenlegi méret.
 - **Jóváhagyva:** a tájékoztató a teljes képernyős nézetet javasolja (F11), és `FULL SCREEN` (`TELJES KÉPERNYŐ`) gombbal teljes képernyőre vált. Ha a böngésző nem tud teljes képernyőre váltani, vagy már az, a gomb nem látszik, és a szöveg az ablak kinagyítását vagy a böngésző kicsinyítését (Ctrl −) javasolja.
 - **Jóváhagyva:** a feltétel folyamatosan érvényes: ha játék közben lesz túl kicsi az ablak, a tájékoztató megjelenik, és a játék megáll; ha újra elég nagy, eltűnik, és a játék onnan folytatódik.
 - A mobil képernyő elsőbbséget élvez: mobil eszközön csak az jelenik meg.
-- A szöveg nyelve a beállításokban választott nyelv, ha még nincs ilyen, a böngészőé.
+- A szöveg nyelve a beállításokban választott nyelv, ha még nincs ilyen, a böngészőé (a CrazyGames-csomagban a CrazyGames nyelve, lásd a [beállításokat](./pause-menu.md#settings)).
 
 ## Elfogadási feltételek
 
@@ -85,3 +90,4 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 4. Asztali gépen legalább 800 × 400 pixeles ablakban a főmenü jelenik meg; kisebb ablakban a [minimális ablakméret](#minimális-ablakméret) tájékoztatója, teljes képernyő gombbal, és a játék áll, amíg az ablak kicsi.
 5. A `WIKI` gomb megnyitja az asset-wikit, onnan vissza lehet térni a főmenübe.
 6. A `TUTORIAL` gomb megnyitja az [útmutatót](./tutorial.md), onnan vissza lehet térni a főmenübe.
+7. A főmenü alján az adatvédelmi sor látszik, a link új lapon nyitja meg a `privacy.html` oldalt.

@@ -144,6 +144,7 @@ A jelölő mindig arra mutat, amerre az épület van, vagyis amerre a kamerát m
  3  ● Csaba#7781   $12 450     3    1    0    0     0    0    2    20,0%   –             –           kiesett (42. nap) [↗]
 ```
 
+- **Keskeny lap (2026-12-17):** ha a hét termeléslánc oszlopa nem fér el oszloponként legalább 44 logikai px-en (kis ablak, például 800 × 400), a láncoszlopok elmaradnak; a többi oszlop marad ([reszponzív felület](../plans/done/responsive-ui-plan.md), 3.2).
 - **Sorrend (jóváhagyva):** a pillanatnyi pénz szerint csökkenő sorrendben; egyenlőségnél a több túlélt nap dönt. Ugyanez a szabály rangsorol a játék végén ([többjátékos mód](./multiplayer.md#kiesés-és-a-játék-vége)). A saját sor kiemelt.
 - **Oszlopok (jóváhagyva):**
   - helyezés, a játékos színe és neve;
