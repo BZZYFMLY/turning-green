@@ -459,7 +459,7 @@ export function canStart(meta, players) {
 /**
  * QUICK GAME: joins the public lobby that has waited longest and has a free place; if there is none, creates a
  * public room of QUICK_PLAYERS with a random seed. @param {import('./connection.js').Connection} net
- * @param {{ name: string, seed: number }} fresh the settings of a new room
+ * @param {{ name: string, seed: number, worldSize?: import('../config/worldSizes.js').WorldSize }} fresh the settings of a new room
  * @returns {Promise<string>} the room code (its lobby)
  */
 export async function quickGame(net, fresh) {

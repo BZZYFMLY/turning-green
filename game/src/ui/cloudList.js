@@ -11,7 +11,8 @@ const GAP = 6;
 const when = (t) => new Date(t).toLocaleString(settings.get('language') === 'hu' ? 'hu-HU' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 
 /** The second line of a row. @param {import('../net/cloudSaves.js').CloudSave} s */
-export const cloudLine = (s) => [S.days(s.day), `$${s.money.toLocaleString('en-US')}`, `CO₂ ${s.co2.toFixed(1)}%`, s.seed !== null ? S.seedLine(s.seed) : null, s.savedAt ? when(s.savedAt) : null]
+export const cloudLine = (s) => [s.mapVersion === null ? S.oldMapTag : null, S.days(s.day), `$${s.money.toLocaleString('en-US')}`, `CO₂ ${s.co2.toFixed(1)}%`,
+  s.seed !== null ? S.seedLine(s.seed) : null, s.worldSize ? S.worldSizeKm[s.worldSize] : null, s.savedAt ? when(s.savedAt) : null]
   .filter(Boolean).join(' · ');
 
 /** Height of a list showing `rows` rows (with its header). */

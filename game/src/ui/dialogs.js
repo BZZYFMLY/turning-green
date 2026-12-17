@@ -21,8 +21,12 @@ export function drawSaveCards(ui, x, y, w, h, selected, onSelect) {
     const seedLine = info?.seed != null && h >= 90;
     const mid = Math.round(cx + cwRounded / 2), cy = Math.round(y + h / 2) - (seedLine ? 10 : 0);
     ui.text(mid, cy - 14, S.save(slot), { size: T.f.xl, bold: true, origin: [0.5, 0.5] });
-    ui.text(mid, cy + 16, info ? S.days(info.days) : S.empty, { size: T.f.ml, bold: !!info, color: info ? '#ffffff' : T.c.dim, origin: [0.5, 0.5] });
-    if (seedLine) ui.text(mid, cy + 40, S.seedLine(info.seed), { size: T.f.s, color: T.c.dim, origin: [0.5, 0.5] });
+    ui.text(mid, cy + 16, info ? S.days(info.days) : S.empty, { size: T.f.ml, bold: !!info, color: info ? (info.oldMap ? T.c.dim : '#ffffff') : T.c.dim, origin: [0.5, 0.5] });
+    // a save of the old, flat map cannot be loaded: marked (it can be overwritten)
+    if (seedLine) {
+      const line = info.oldMap ? S.oldMapTag : [S.seedLine(info.seed), S.worldSizeKm[info.worldSize]].filter(Boolean).join(' · ');
+      ui.text(mid, cy + 40, line, { size: T.f.s, bold: info.oldMap, color: info.oldMap ? T.c.bad : T.c.dim, origin: [0.5, 0.5] });
+    }
     ui.zone(cx, y, cwRounded, h).on('pointerup', () => onSelect(slot));
   });
 }

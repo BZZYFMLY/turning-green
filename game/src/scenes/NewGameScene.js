@@ -31,8 +31,12 @@ import { PLAYER_COLORS } from '../config/players.js';
 import { drawAccountCorner, signInMessage, signOutQuietly, signInLabel } from '../ui/accountCorner.js';
 import { openFriends } from '../ui/friendsDialog.js';
 import { followFriends } from '../net/friends.js';
+import { WORLD_SIZES, DEFAULT_WORLD_SIZE } from '../config/worldSizes.js';
 import { startGame } from './MapLoadScene.js';
 
+
+/** The map size chosen last (while the page is open): a new game screen starts with it. */
+let lastWorldSize = /** @type {import('../config/worldSizes.js').WorldSize} */ (DEFAULT_WORLD_SIZE);
 
 export class NewGameScene extends Phaser.Scene {
   constructor() { super('NewGame'); }
@@ -81,6 +85,8 @@ export class NewGameScene extends Phaser.Scene {
       this.scrollRooms(Math.sign(dy));
     });
     this.seedText = String(randomSeed());
+    /** the map's size for a new game or room (spec/new-game.md#pályaméret), kept while the page is open */
+    this.worldSize = lastWorldSize;
     this.selected = null;
     this.error = '';
     this.field = null;
@@ -337,7 +343,8 @@ export class NewGameScene extends Phaser.Scene {
     // Seed: whole number, random by default, the dice draws a new one (spec/new-game.md#seed).
     ui.text(left, y, this.tab === 'multi' ? N.roomSeed : N.seed, { size: T.f.ml, bold: true, color: T.c.accent });
     y += 28;
-    const fieldW = 280, rowH = 50;
+    // the multiplayer column is narrower: a shorter seed field leaves room for the map size
+    const fieldW = this.tab === 'multi' ? 200 : 280, rowH = 50;
     this.field = textField(left, y, fieldW, rowH, {
       value: this.seedText, size: T.f.xl, inputMode: 'numeric', maxLength: 16,
       onInput: (v) => { this.seedText = v; this.refreshSeed(); },
@@ -346,6 +353,13 @@ export class NewGameScene extends Phaser.Scene {
     if (hadFocus) this.field.el.focus();
     const dice = ui.button(left + fieldW + 12, y, rowH, rowH, '🎲', () => { this.seedText = String(randomSeed()); this.field.value = this.seedText; this.refreshSeed(); }, { style: 'outline', size: T.f.xxl });
     dice.zone.on('pointerover', () => this.hint?.setText(N.reroll).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
+    // The map's size (plans/terrain-integration-plan.md 7.): one button, a click takes the next size.
+    const sizeBtn = ui.button(left + fieldW + rowH + 24, y, 150, rowH, N.mapSize(S.worldSizeKm[this.worldSize]), () => {
+      const sizes = /** @type {import('../config/worldSizes.js').WorldSize[]} */ (Object.keys(WORLD_SIZES));
+      this.worldSize = lastWorldSize = sizes[(sizes.indexOf(this.worldSize) + 1) % sizes.length];
+      this.needsBuild = true;
+    }, { style: 'outline', size: T.f.m });
+    sizeBtn.zone.on('pointerover', () => this.hint?.setText(N.mapSizeHint(S.worldSizes[this.worldSize])).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
     if (this.tab === 'multi') {
       this.hint = ui.text(left, y + rowH + 10, '', { size: T.f.sm });
       this.buildMulti(left, y, contentW, H, codeFocus, nameFocus, low);
@@ -388,7 +402,9 @@ export class NewGameScene extends Phaser.Scene {
       if (low) ui.text(left + 196, bottom + 4, this.error, { size: T.f.m, color: T.c.bad, wrap: contentW - 196 - 216 });
       else ui.text(left, bottom - 30, this.error, { size: T.f.m, color: T.c.bad, wrap: contentW - 240 });
     }
-    const canContinue = !this.loadingSave && ((this.selected !== null && !!slotInfo(this.selected)) || this.cloudSel !== null);
+    // a save of the old, flat map cannot be loaded (it is marked on its card / row)
+    const cloudOld = this.cloudSel !== null && this.cloud.saves?.find((c) => c.id === this.cloudSel)?.mapVersion === null;
+    const canContinue = !this.loadingSave && ((this.selected !== null && !!slotInfo(this.selected) && !slotInfo(this.selected)?.oldMap) || (this.cloudSel !== null && !cloudOld));
     ui.button(right - 200, bottom, 200, 50, this.loadingSave ? S.cloud.loading : S.continue, () => this.continueGame(), { style: 'outline', size: T.f.lg, enabled: canContinue });
 
     ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: T.f.lg });
@@ -626,7 +642,7 @@ export class NewGameScene extends Phaser.Scene {
       };
       fit(ui.text(r.x + 22, y + 7, room.name ? starProfanity(room.name) : room.code, { size: T.f.l, bold: true }));
       const by = room.creatorName ? `${starHandle(room.creatorName)} · ` : '';
-      fit(ui.text(r.x + 22, y + 31, `${by}${room.code} · ${S.seedInfo(room.seed)} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: T.f.s, color: T.c.dim }));
+      fit(ui.text(r.x + 22, y + 31, `${by}${room.code} · ${S.seedInfo(room.seed)} · ${S.worldSizeKm[room.worldSize] ?? ''} · ${N.ago(Math.max(0, Math.floor((now - room.createdAt) / 60000)))}`, { size: T.f.s, color: T.c.dim }));
       // A running game or a full lobby can be watched (spec/multiplayer.md#nézőmód); a lobby with a free seat joined.
       // A full lobby says FULL; a watch-only room's button carries an eye.
       const full = !room.running && room.players >= room.maxPlayers;
@@ -714,7 +730,7 @@ export class NewGameScene extends Phaser.Scene {
     }
     this.withConnection(async (conn) => {
       const { createRoom } = await import('../net/rooms.js');
-      const code = await createRoom(conn, { seed, visibility: this.visibility, name, maxPlayers: this.roomSize });
+      const code = await createRoom(conn, { seed, visibility: this.visibility, name, maxPlayers: this.roomSize, worldSize: this.worldSize });
       this.scene.start('Lobby', { conn, code });
     });
   }
@@ -723,7 +739,7 @@ export class NewGameScene extends Phaser.Scene {
   quickGame() {
     this.withConnection(async (conn) => {
       const { quickGame } = await import('../net/rooms.js');
-      const code = await quickGame(conn, { name: this.defaultRoomName() || 'Turnin\' Green', seed: randomSeed() });
+      const code = await quickGame(conn, { name: this.defaultRoomName() || 'Turnin\' Green', seed: randomSeed(), worldSize: this.worldSize });
       this.scene.start('Lobby', { conn, code });
     });
   }
@@ -775,7 +791,7 @@ export class NewGameScene extends Phaser.Scene {
   start() {
     const seed = parseSeed(this.seedText);
     if (seed === null) return;
-    startGame(this, { state: null, slot: null, seed });
+    startGame(this, { state: null, slot: null, seed, worldSize: this.worldSize });
   }
 
   continueGame() {

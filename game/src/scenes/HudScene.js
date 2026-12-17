@@ -381,6 +381,9 @@ export class HudScene extends Phaser.Scene {
     if (info) {
       text += ` · ${money(info.price)}`;
       if (info.fine) text += ` ${S.hud.fine(money(info.fine))}`;
+      // levelling the ground under it (spec "Építés a terepen"): its price with the day's carbon fee
+      const ew = info.earthwork;
+      if (ew && ew.cost + ew.fee >= 0.5) text += ` ${S.hud.earthwork(money(ew.cost + ew.fee))}`;
       if (!info.ok) text += ` · ${reasonText(info.reason)}`;
       else if (info.warning) text += ` · ${reasonText(info.warning)}`;
     }

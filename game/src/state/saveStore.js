@@ -9,10 +9,17 @@ import { storage } from '../platform/crazyGames.js';
 export const SLOTS = [1, 2, 3];
 const key = (slot) => `turning-green:save:${slot}`;
 
-/** @returns {{ slot: number, days: number, seed: number | null } | null} summary of a slot, null if empty or unreadable */
+/**
+ * Summary of a slot, null if empty or unreadable. oldMap: a save of the flat map (no mapVersion), which cannot be
+ * loaded (plans/terrain-integration-plan.md 7.); it can be overwritten.
+ * @returns {{ slot: number, days: number, seed: number | null, worldSize: string | null, oldMap: boolean } | null}
+ */
 export function slotInfo(slot) {
   const s = readRaw(slot);
-  return s ? { slot, days: Math.floor((s.elapsed ?? 0) / BALANCE.secondsPerDay), seed: Number.isInteger(s.seed) ? s.seed : null } : null;
+  return s ? {
+    slot, days: Math.floor((s.elapsed ?? 0) / BALANCE.secondsPerDay), seed: Number.isInteger(s.seed) ? s.seed : null,
+    worldSize: typeof s.worldSize === 'string' ? s.worldSize : null, oldMap: s.mapVersion === undefined,
+  } : null;
 }
 
 function readRaw(slot) {
