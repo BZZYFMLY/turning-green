@@ -10,6 +10,7 @@
 // - Ships: the passenger ship and the container ship on the open sea only; the smaller boats on the sea, up and
 //   down the rivers wide enough for them, and round the lakes big enough for them (map-water-decor-plan.md M8–M9).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import footprints from '../../config/footprints.js';
 import { CELL } from '../../sim/terrain/v2/terrain.js';
 import { DX, DZ, dirOf, turn, ROAD_KIND } from '../../sim/terrain/v2/settlements.js';
@@ -96,26 +97,66 @@ function fadeMaterial(src) {
   return m;
 }
 
-/** One instanced mesh per mesh of a model, with a per-instance fade (game/src/world/fleet.js). */
+/**
+ * The meshes of a model merged where they can be: the opaque, untextured ones of the same surface (emission, roughness,
+ * metalness, side) into one geometry, each mesh's colour in its vertex colours. A truck of a hundred parts then draws
+ * in a few calls instead of a hundred (plans/terrain-integration-plan.md 10. step 6). The others stay as they are.
+ * @param {THREE.Object3D} scene @returns {{ geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[] }[]}
+ */
+function mergedParts(scene) {
+  scene.updateMatrixWorld(true);
+  const groups = new Map(), parts = [];
+  scene.traverse((o) => {
+    const mesh = /** @type {THREE.Mesh} */ (o);
+    if (!mesh.isMesh) return;
+    const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+    const m = /** @type {any} */ (mesh.material);
+    if (Array.isArray(m) || m.map || m.transparent || !m.isMeshStandardMaterial || !g.attributes.normal) { parts.push({ geometry: g, material: m }); return; }
+    const key = `${m.emissive.getHex()}|${Math.round(m.roughness * 4)}|${Math.round(m.metalness * 4)}|${m.side}`;
+    let e = groups.get(key);
+    if (!e) groups.set(key, (e = { material: m, list: [] }));
+    const flat = g.index ? g.toNonIndexed() : g;
+    const n = flat.attributes.position.count, col = new Float32Array(n * 3), vc = m.vertexColors ? flat.attributes.color : null;
+    for (let k = 0; k < n; k++) {
+      col[k * 3] = m.color.r * (vc ? vc.getX(k) : 1);
+      col[k * 3 + 1] = m.color.g * (vc ? vc.getY(k) : 1);
+      col[k * 3 + 2] = m.color.b * (vc ? vc.getZ(k) : 1);
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', flat.attributes.position);
+    out.setAttribute('normal', flat.attributes.normal);
+    out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    e.list.push(out);
+  });
+  for (const e of groups.values()) {
+    const geometry = e.list.length === 1 ? e.list[0] : mergeGeometries(e.list);
+    if (!geometry) continue;
+    const material = e.material.clone();
+    material.color.setRGB(1, 1, 1);
+    material.vertexColors = true;
+    parts.push({ geometry, material });
+  }
+  return parts;
+}
+
+/** One instanced mesh per (merged) part of a model, with a per-instance fade (game/src/world/fleet.js). */
 class Fleet {
   constructor(scene, parent, cap) {
     this.cap = cap;
     this.fade = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
     this.fade.setUsage(THREE.DynamicDrawUsage);
     this.meshes = [];
-    scene.updateMatrixWorld(true);
-    scene.traverse((o) => {
-      if (!o.isMesh) return;
-      const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    for (const { geometry: g, material } of mergedParts(scene)) {
       g.setAttribute('aFade', this.fade);
-      const mat = Array.isArray(o.material) ? o.material.map(fadeMaterial) : fadeMaterial(o.material);
+      const mat = Array.isArray(material) ? material.map(fadeMaterial) : fadeMaterial(material);
       const mesh = new THREE.InstancedMesh(g, mat, cap);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.count = 0;
+      mesh.visible = false;
       parent.add(mesh);
       this.meshes.push(mesh);
-    });
+    }
     this.used = 0;
   }
   begin() { this.used = 0; }
@@ -125,8 +166,10 @@ class Fleet {
     this.fade.setX(this.used++, fade);
   }
   end() {
-    for (const mesh of this.meshes) { mesh.count = this.used; mesh.instanceMatrix.needsUpdate = true; }
-    this.fade.needsUpdate = true;
+    // an empty fleet is not drawn at all (three.js would still set up every one of its meshes: most of the traffic's
+    // draw calls and a third of a slow machine's frame, plans/terrain-integration-plan.md 10. step 6)
+    for (const mesh of this.meshes) { mesh.count = this.used; mesh.visible = this.used > 0; if (this.used) mesh.instanceMatrix.needsUpdate = true; }
+    if (this.used) this.fade.needsUpdate = true;
   }
 }
 
