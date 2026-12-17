@@ -17,7 +17,7 @@
 > - a földmunka ára: 4 $ és 0,05 CO₂-pont egységenként, a CO₂ után egyszeri szén-díjjal (4.3);
 > - növényzet: 50+ elemes készlet, a seedből szórva, 3 lépcsős LOD; a mai foltmodellek forrásként és mintaként szolgálnak; az építés szabálya nem változik (4.4, 6.4);
 > - a tenger aránya 15–25%; a hóhatár évszakfüggő (4.5);
-> - a stég, a hajók és a világítótorony (régi M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./map-water-decor-plan.md);
+> - a stég, a hajók és a világítótorony (régi M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./done/map-water-decor-plan.md);
 > - **világméret és játéktér** (4.7): négy méret (tiny, small, medium, large) állítja a kezdőhelyek távolságát; a kamera egy négyzetes játéktéren belül marad; részletes világ (szintek, települések, utak, növényzet) csak a játéktéren belül készül, kívül csak durva háttér.
 >
 > **Beépítés a játékba:** a 7–9. fejezet részletes végrehajtási terve: [`terrain-integration-plan.md`](./terrain-integration-plan.md) (2026-12-16; a köd és a minitérkép is ott van).
@@ -380,7 +380,7 @@ Ezekhez nem kell Blender-modell; a tanulmányban készülnek, és innen kerülne
 
 ### 6.2 Víz és part
 
-A stég, a hajók és a világítótorony (M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./map-water-decor-plan.md) (döntés, 2026-12-14). Az azonosítók nem változtak.
+A stég, a hajók és a világítótorony (M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./done/map-water-decor-plan.md) (döntés, 2026-12-14). Az azonosítók nem változtak.
 
 **M5. `reeds`: nádas (15 × 15 m)**
 - Prompt: *„Készíts egy 15 × 15 m-es nádas foltot a bush-field mintájára: sekély, sáros víz a közepén (z 0,22, áttetsző, mint a `lake`), körülötte sűrű nád- és sáscsomók (1,5–2,5 m), néhány gyékény, a szélén a terep színe. Szögletes low-poly, a csomók instance-szerűen ismételve. A folt szabálytalan, a szélei elvékonyodnak, hogy a parton egymás mellé téve se látszódjon négyzetesnek.”*
@@ -481,7 +481,7 @@ A tanulmány megjelenítő kódja (terepháló, víz, rézsű, útelemek hajlít
 | Lépés | Tartalom | Igény |
 |---|---|---|
 | **1. Tanulmány** | `study/terrain-gen/`: generátor, 3D- és 2D-nézet, hangolás, mérések, önellenőrzés, helyettesítő dobozok | L (2–3 hét) |
-| 1b. Modellek | M1–M3, M5–M6, M12–M13 és a 11 növényzeti család (6.4), a 6.5 sorrendjében, a tanulmányba illesztve (M7–M11: [külön terv](./map-water-decor-plan.md)) | L (párhuzamosan) |
+| 1b. Modellek | M1–M3, M5–M6, M12–M13 és a 11 növényzeti család (6.4), a 6.5 sorrendjében, a tanulmányba illesztve (M7–M11: [külön terv](./done/map-water-decor-plan.md)) | L (párhuzamosan) |
 | **Döntési pont** | **a projekt gazdája elfogadja a tanulmányt (3.4)**; e nélkül nincs tovább | – |
 | 2. Megjelenítés a játékban | terepháló, víz, kamera, kijelölés, elemek a terepen (7.) | L |
 | 3. Szimuláció | `Terrain` réteg, építés lejtőn, utak, települések, `mapVersion`, tesztek (8.) | L |

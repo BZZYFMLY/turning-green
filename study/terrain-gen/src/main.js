@@ -6,6 +6,7 @@ import { createSharedLevels } from './gen/sharedLevels.js';
 import { initWasm } from './gen/wasm.js';
 import wasmUrl from './wasm/terrain.wasm?url';
 import { SettlementLayer } from './settlementLayer.js';
+import { BeaconLayer } from './beaconLayer.js';
 import { VegLayer } from './vegLayer.js';
 import { IndustryLayer } from './industryLayer.js';
 import { TrafficLayer } from './trafficLayer.js';
@@ -81,6 +82,7 @@ showTab(document.querySelector(`.tab[data-tab="${ui.tab}"]`) ? ui.tab : 'map');
 {
   const put = (id, v) => { const el = /** @type {HTMLInputElement} */ ($(id)); if (v === undefined) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v); };
   put('seed', STUDY.seed); put('size', STUDY.size); put('winter', STUDY.winter); $('winterOut').textContent = String(STUDY.winter ?? 0);
+  put('night', STUDY.night); $('nightOut').textContent = String(STUDY.night ?? 0);
   for (const id of ['viewDist', 'fov', 'particles', 'shadows', 'gameRenderer']) if (localStorage.getItem(`terrain-gen.${id}`) === null) put(id, STUDY[id]);
 }
 showPanel(ui.panel);
@@ -95,6 +97,9 @@ if (import.meta.env.DEV) /** @type {any} */ (window).__view = view;   // for deb
 const settlementLayer = new SettlementLayer(view.scene);
 if (import.meta.env.DEV) /** @type {any} */ (window).__layer = settlementLayer;
 const vegLayer = new VegLayer(view.scene);
+// the lighthouses' turning light at night (beaconLayer.js)
+const beaconLayer = new BeaconLayer(view.scene);
+beaconLayer.load();
 if (import.meta.env.DEV) /** @type {any} */ (window).__veg = vegLayer;
 // the industrial buildings' roads go into the road network like the settlement roads: drawn, graded, no vegetation
 const industryLayer = new IndustryLayer(view.scene, (link) => {
@@ -112,7 +117,7 @@ const smokeLayer = new SmokeLayer(view.scene);
 const gfx = new GfxLayer(view, smokeLayer);
 const placed = { track: (o) => { smokeLayer.track(o); gfx.track(o); } };
 settlementLayer.smoke = placed; view.smoke = placed; industryLayer.smoke = placed; trafficLayer.smoke = smokeLayer.sys;
-if (import.meta.env.DEV) /** @type {any} */ (window).__traffic = trafficLayer;
+if (import.meta.env.DEV) Object.assign(/** @type {any} */ (window), { __traffic: trafficLayer, __beacon: beaconLayer, __veg: vegLayer, __view: view });
 let lastFrame = performance.now();
 view.onFrame = (target) => {
   const now = performance.now(), dt = (now - lastFrame) / 1000;
@@ -124,6 +129,8 @@ view.onFrame = (target) => {
   gfx.update(target, trafficLayer);
   fpsMeter(dt);
   vegLayer.update(view.camera.position);
+  beaconLayer.setLighthouses(vegLayer.lighthouseList ?? []);
+  beaconLayer.update(dt);
 };
 settlementLayer.onRoad = (i0, j0, i1, j1, link) => { view.addRoads([link], [i0, j0, i1, j1]); vegLayer.invalidate(i0, j0, i1, j1); };
 const map = new MapView($('map'), (p) => { view.focus(p.x, p.z); pick(p); }, showStats);
@@ -229,6 +236,9 @@ $('renderPreset').addEventListener('change', () => {
   el.dispatchEvent(new Event('input'));
   /** @type {HTMLSelectElement} */ ($('renderPreset')).value = v;
 });
+const setNight = () => { const n = Number($('night').value); $('nightOut').textContent = String(n); view.setNight(n); beaconLayer.setNight(n); };
+$('night').addEventListener('input', setNight);
+setNight();
 $('winter').addEventListener('input', () => { $('winterOut').textContent = $('winter').value; view.setWinter(Number($('winter').value)); vegLayer.setWinter(Number($('winter').value)); });
 // the vegetation quality: part of the settings (cfg.vegQuality), saved with them by MENTÉS
 $('vegq').addEventListener('change', () => { cfg.vegQuality = $('vegq').value; vegLayer.setQuality(/** @type {any} */ (cfg.vegQuality)); });
@@ -236,7 +246,7 @@ $('save').addEventListener('click', async () => {
   try {
     // every setting of the panel: the generator's (CONFIG, the game's copy too) and the study's own view and graphics
     const val = (id) => /** @type {HTMLInputElement} */ ($(id)).value;
-    const study = { seed: Number(val('seed')) | 0, size: val('size'), winter: Number(val('winter')), viewDist: Number(val('viewDist')),
+    const study = { seed: Number(val('seed')) | 0, size: val('size'), winter: Number(val('winter')), night: Number(val('night')), viewDist: Number(val('viewDist')),
       fov: Number(val('fov')), particles: val('particles'), shadows: val('shadows'), gameRenderer: /** @type {HTMLInputElement} */ ($('gameRenderer')).checked ? 1 : 0 };
     const res = await fetch('/__save-config', { method: 'POST', body: JSON.stringify({ cfg, study }) });
     $('saveMsg').textContent = res.ok ? 'Mentve: src/gen/config.js (generátor + a tanulmány nézete) és game/src/config/mapgen.js (generátor).' : `Hiba: ${await res.text()}`;

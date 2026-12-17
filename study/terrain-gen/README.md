@@ -209,7 +209,7 @@ npm run build
     `rock-outcrop-a` / `-b` on the rocky mountain sides, `boulder-cluster` at the foot of the walls and on rocky
     ground; at most one a cell, none within 3 cells of a road or a settlement, placed 0.3 m low (their ground level,
     K6).
-  - Waterside pieces (plans/map-water-decor-plan.md): a `jetty` (with its rowboat) on low flat land 2–3 cells from a
+  - Waterside pieces (plans/done/map-water-decor-plan.md): a `jetty` (with its rowboat) on low flat land 2–3 cells from a
     lake or the sea, built out over the water at its surface and turned to it; a `lighthouse` on the sea's shore.
   - Farm fields (`gen/fields.js`, decision 2026-12-14): rectangles of 200 × 100 to 500 × 200 m beside the roads, their
     long side along the road (its direction: the main axis of the road cells around an anchor, snapped to 0°, 45°,
@@ -291,3 +291,8 @@ npm run build
 3. Rust: the whole generation runs in Rust on the Rust engine (since 2026-12-15 the homes and the added mountain
    groups too; JavaScript does not compute them again); JavaScript keeps the reference of every part and the page
    (three.js, the workers, the registry of the buildings, the traffic).
+- Waterside decor ([`plans/done/map-water-decor-plan.md`](../../plans/done/map-water-decor-plan.md)): the small boats
+  also sail round the lakes big enough for them (radius at least 7 boat lengths; they keep inside the shore and turn
+  about when boxed in; `trafficLayer.js spawnLakeBoat`). The lighthouses' light piece (`Beacon_Light`) is drawn lit and
+  two beams sweep round it, a turn in 10 s, brighter as the **Napszak** slider (Pálya tab; 0 day, 1 night) darkens the
+  scene (`beaconLayer.js`; no light source, as spec/lighting-shadows-particles.md asks for the night).

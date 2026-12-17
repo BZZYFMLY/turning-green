@@ -2,6 +2,10 @@
 
 > **Állapot:** javaslat, 2026-12-16, nincs jóváhagyva. Ág: `feature/terrain-generation`. A [pályagenerálási terv](./map-generation-plan.md) 7–9. fejezetének (megjelenítés, szimuláció, mentések, többjátékos mód) részletes végrehajtási terve a mai kód felmérése alapján. Két új elem a projekt gazdájának kérésére (2026-12-16): a **látóhatár köde** a tanulmányból (11.) és a **minitérkép** a bal felső sarokban (12.).
 >
+> **Döntések (a projekt gazdája, 2026-12-17):**
+> - **A tanulmány minden funkciója bekerül a játékba:** terep, víz (tenger, tavak, folyók, források), települések, úthálózat hidakkal és alagutakkal, ipari utak, szántóföldek, növényzet, vízparti díszek (stég, világítótorony forgó fénnyel), forgalom (autók, teherautók, repülők, hajók a tengeren, a folyókon és a tavakon), füst, árnyékfoltok. Ami a tanulmányban elkészül, az a játékban is megjelenik.
+> - **A játékba csak a Rust/WASM motor kerül** (`study/terrain-wasm/`, `terrain.wasm`). A JavaScript-generátor (`study/terrain-gen/src/gen/`) **referencia marad** a tanulmányban: az `npm run check` minden változtatás után bitre összeveti a kettőt, de a játék nem futtatja.
+>
 > **Előfeltétel:** a tanulmány elfogadása ([`map-generation-plan.md` 3.4](./map-generation-plan.md#34-a-tanulmány-elfogadási-feltételei-a-projekt-gazdája-dönti-el)). A köd és a minitérkép ettől függetlenül, előre is bekerülhet (13.).
 >
 > A **(döntés kell)** jelölésű pontokról a projekt gazdája dönt. Munkaigény: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
@@ -13,7 +17,7 @@
 | Kell-e **szimulációs** változás? | **Igen, ez a munka nagy része.** A pálya ma a szimuláció része (`sim/settlements.js`, `sim/decor.js`, `sim/industry.js`, `homesFor`, `canPlace`), és mind a terepre épül át (3.). |
 | Kell-e **backend** változás? | **Csak szabályváltozás**, szerveroldali logika nem. A szoba-, a nyilvános szoba- és a mentéslista-csomópontban `$other: false` áll, így az új `worldSize` és `mapVersion` mezőt a `database.rules.json` engedélyezi. Ezt a fájlt a Firebase és a Cloudflare-szerver (`game/server/rules.js`) is kiértékeli, ezért egy változtatás mindkettőre érvényes (5.). |
 | Kell-e a **szerveren** pályát generálni? | **Nem.** A pálya a seedből, a méretből és a pályaváltozatból minden kliensen bitre azonosan jön létre (a tanulmány generátora determinisztikus, a JS és a Rust ugyanazt adja). A szerver ma is csak parancsokat, hash-eket és ellenőrzőpontokat tárol. |
-| Mi lassú? | Az úthálózat előre számolása a játéktérre: közepes méretnél 4–8 s (Rust / JS, 4 workerrel), Chromebookon ennek többszöröse. Ezért a pálya **betöltéskor, workerekben** készül, és a gépen gyorsítótárba kerül (4.). |
+| Mi lassú? | Az úthálózat előre számolása a játéktérre: közepes méretnél kb. 4 s a Rust/WASM motorral, 4 workerrel (a JS-referenciával 7–8 s), Chromebookon ennek többszöröse. Ezért a pálya **betöltéskor, workerekben** készül, és a gépen gyorsítótárba kerül (4.). |
 
 ## 2. Kiindulópont (a felmérés)
 
@@ -31,9 +35,11 @@
 
 ## 3. Szimuláció (`game/src/sim/`) (L)
 
-1. **A generátor átköltözik** a `study/terrain-gen/src/gen/` mappából a `game/src/sim/terrain/v2/` alá, változtatás nélkül. A tanulmány ezután innen importál, hogy ne legyen két példány.
-   - A `homes.js` másolata megszűnik: a `homesFor(seed, n, worldSize)` a játékban marad, a generátor azt hívja.
-   - A Rust/WASM motor a `game/src/sim/terrain/v2/wasm/` alá kerül, a `study/terrain-wasm/` a forrása marad.
+1. **A motor: csak Rust/WASM** (döntés, 2026-12-17). A játékba a `terrain.wasm` és a vékony JS-illesztője (a tanulmány `src/gen/wasm.js`-e) kerül, a `game/src/sim/terrain/v2/` alá; a forrás a `study/terrain-wasm/` marad.
+   - A JS-generátor (`study/terrain-gen/src/gen/`) a tanulmányban marad **referenciaként**; a játék nem importálja. Az `npm run check` a WASM-ot minden futáskor bitre összeveti vele, így a generátor szabálya (csak `+ − × /`, `floor`, `sqrt`, egész műveletek) a Rustra is érvényes.
+   - A szimuláció tesztjei (`simulate`, `determinism`) Node-ban ugyanazt a `.wasm`-ot töltik be.
+   - A `homesFor(seed, n, worldSize)` a játékban marad; a Rust-motor ugyanazt a képletet használja, a `check` összeveti őket.
+   - Ha a WASM nem tölthető be (nagyon régi böngésző), a játék érthető üzenettel jelzi, hogy nem indítható; JS-tartalék nincs.
 2. **`Terrain` réteg:** egy osztály a szimuláció és a világ számára: `levelAt`, `heightAt`, `cellSlope`, `waterAt`, `cliffAt`, `biomeAt`, `vegAt`, `roadAt` (fajtával és saját szinttel), `settlementAt`, `fieldAt`, `inPlayArea`.
 3. **A régi pályarétegek cseréje:**
    - `SettlementMap` → a generátor települései és úthálózata (a játéktérre egyszer, előre, 4.);
@@ -54,7 +60,7 @@
 ## 4. A pálya előkészítése és a betöltés (M)
 
 - A szintek, a települések és az úthálózat a játéktérre **a játék indulása előtt** készülnek, workerekben (a tanulmány `routeWorker.js`-e és `workerPool.js`-e), folyamatjelzővel a betöltőképernyőn.
-- **Motor:** Rust/WASM, ha betölthető; különben JS. A kettő ugyanazt adja.
+- **Motor:** csak Rust/WASM (3.1); a workerek is a `.wasm`-ot töltik be.
 - **Gyorsítótár:** a kész pálya (szintblokkok, utak, települések) az IndexedDB-be kerül, kulcsa `seed + worldSize + mapVersion`, így egy mentés újratöltése vagy egy újracsatlakozás azonnali. A gyorsítótár csak gyorsít; ha hiányzik vagy sérült, a pálya újra elkészül.
 - **Közös várólista (`SharedArrayBuffer`)** csak akkor, ha az oldal elszigetelt (COOP/COEP). A CrazyGames iframe-jében és a GitHub Pages-en ez nem biztos, ezért ott a workerek régiónként osztoznak (a tanulmányban ez a `?noshare`-rel azonos út, kb. 1,5× lassabb).
 - **Többjátékos mód:** a pálya már **a lobbyban** elkészül, amint a seed és a méret ismert (ha a létrehozó változtat rajtuk, újrakezdődik). A játékos „kész” jelzése addig nem kapcsolható be, így az indításkor (`startAt`, legfeljebb 15 mp) mindenkinél kész a pálya.
@@ -86,6 +92,8 @@ A szerveroldali kód nem változik: a Cloudflare-szerver ugyanazt a `database.ru
 - **Épületek, járművek, repülők** a terep magasságán; a talaj a talp alatt szintbe hozva (`flattenPads`).
 - **Csomagméret:** a növényzet GLB-i és a WASM növelik a CG-csomagot (ma 21,6 MB, a határ 50 MB). A növényzet a betöltés után, lustán töltődhet.
 
+- **Vízparti díszek és hajók** ([`done/map-water-decor-plan.md`](./done/map-water-decor-plan.md)): a stég és a világítótorony a növényzet szórásával kerül a partra; a világítótorony forgó fénye éjjel látszik (a napszakok bevezetésével, [`lighting-shadows-particles.md`](../spec/lighting-shadows-particles.md)); a hajók a forgalom részeként a tengeren, a folyókon és a tavakon (a tanulmány `trafficLayer.js`-e). Ezek csak a megjelenítés részei, a szimulációban nincsenek.
+
 ## 7. Felület (S–M)
 
 - **Új játék képernyő és lobby:** világméret-választó (`TINY` / `SMALL` / `MEDIUM` / `LARGE`) a seed mellett; a szobalistában a méret is látszik.
@@ -105,7 +113,7 @@ A szerveroldali kód nem változik: a Cloudflare-szerver ugyanazt a `database.ru
 |---|---|
 | Az úthálózat függ a workerek számától vagy sorrendjétől → többjátékos szétcsúszás | új teszt (3.7); a napi hash-ek a pálya-hash-t is tartalmazzák |
 | Lassú betöltés gyenge gépen | gyorsítótár, előkészítés a lobbyban, a `large` korlátozása (4.) |
-| A Rust és a JS eltér egy ritka seeden | a betöltés a pálya-hash-t összeveti a szoba első ellenőrzőpontjával; eltéréskor a JS a mérvadó |
+| A Rust és a JS-referencia eltér egy seeden | a játékban csak a Rust fut, így a játékosok között nincs eltérés; a tanulmány `check`-je és a `determinism` rögzített seedjei jelzik, ha a kettő szétválik, és a hibát a kiadás előtt javítani kell |
 | Régi kliens új szobában | szabály: belépéskor egyező `mapVersion` (5.) |
 | Csomagméret és memória (Chromebook, 4 GB) | lusta növényzet, LOD, a látótávolság alapértéke mobilon és gyenge gépen kisebb |
 
@@ -114,7 +122,7 @@ A szerveroldali kód nem változik: a Cloudflare-szerver ugyanazt a `database.ru
 | Lépés | Tartalom | Igény |
 |---|---|---|
 | 0 | köd és minitérkép a mai pályán (11–12.), a terep nélkül is hasznosak | M |
-| 1 | a generátor átköltözik (`sim/terrain/v2/`), a tanulmány innen importál; `determinism` és `check` zöld | M |
+| 1 | a WASM-motor és illesztője a játékba (`sim/terrain/v2/`); a JS a tanulmányban marad referenciaként; `determinism` és `check` zöld | M |
 | 2 | `Terrain` réteg, előkészítés workerekben, gyorsítótár, betöltőképernyő (3.2, 4.) | M |
 | 3 | szimuláció: települések, utak, növényzet-osztályok, építés lejtőn, `mapVersion`, mentések (3.3–3.6) | L |
 | 4 | megjelenítés: terep, víz, utak, hidak, növényzet, kamera, kijelölés (6.) | L |

@@ -6,8 +6,8 @@
 // - Trucks, tankers and semi-trucks: at the road ports of the industrial buildings (gen/industry.js), from building
 //   to building over the industrial and the settlement roads; the truck and the semi-truck sometimes to a settlement.
 // - Aeroplanes: straight crossings, 45 m above the ground (and over the settlements), as the game's AirTrafficLayer.
-// - Ships: the passenger ship and the container ship on the open sea only; the smaller boats on the sea and up and
-//   down the rivers wide enough for them.
+// - Ships: the passenger ship and the container ship on the open sea only; the smaller boats on the sea, up and
+//   down the rivers wide enough for them, and round the lakes big enough for them (map-water-decor-plan.md M8–M9).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -44,6 +44,8 @@ const SHIPS = {
   'fishing-barge': { w: 1, speed: 3.5, len: 12, river: 7 },
 };
 const MAX_BIG_SHIPS = 2, MAX_BOATS = 7, SEA_Y = 0.35;
+/** A lake takes a boat when its radius is at least this many boat lengths; a boat keeps this far inside the shore (lakeS). */
+const LAKE_LENGTHS = 7, LAKE_INSIDE = 0.82;
 /** metres: how far the road traffic lives around the target; the ships and aeroplanes a bit farther */
 const RENDER = 900;
 
@@ -544,13 +546,17 @@ export class TrafficLayer {
     const w = this.world;
     return w.heightAt(x, z) < -depth && !(w.riverSurfaceAt?.(x, z) > 0);
   }
-  /** Room for a ship heading (hx, hz): sea ahead over its look-ahead, and to both sides. */
+  /** Water a ship may sail on: its own lake (well inside the shore), or the open sea. */
+  waterAt(v, x, z, depth) {
+    return v.lake ? this.world.lakeS(v.lake, x, z) < LAKE_INSIDE : this.seaAt(x, z, depth);
+  }
+  /** Room for a ship heading (hx, hz): water ahead over its look-ahead, and to both sides. */
   seaFree(v, hx, hz) {
     const S = SHIPS[v.slug], depth = S.sea ? 5 : 1.2, look = S.len * (S.sea ? 3 : 4), side = S.len * (S.sea ? 0.6 : 0.8);
     for (const d of [S.len * 0.6, look * 0.5, look]) {
       const x = v.x + hx * d, z = v.z + hz * d;
-      if (!this.seaAt(x, z, depth)) return false;
-      if (d === look && (!this.seaAt(x - hz * side, z + hx * side, depth) || !this.seaAt(x + hz * side, z - hx * side, depth))) return false;
+      if (!this.waterAt(v, x, z, depth)) return false;
+      if (d === look && (!this.waterAt(v, x - hz * side, z + hx * side, depth) || !this.waterAt(v, x + hz * side, z - hx * side, depth))) return false;
     }
     return true;
   }
@@ -560,8 +566,12 @@ export class TrafficLayer {
     const slug = pick(this.rand, list.map(([s, S]) => [s, S.w]));
     if (!slug) return;
     const S = SHIPS[slug];
-    // small boats: a river half the time (when one wide enough flows through the reach)
-    if (!S.sea && this.rand() < 0.5 && this.spawnRiverBoat(slug, target, R)) return;
+    // small boats: a lake or a river two times in three (when one big enough is in reach), else the sea
+    if (!S.sea) {
+      const r = this.rand();
+      if (r < 0.33 && this.spawnLakeBoat(slug, target, R)) return;
+      if (r >= 0.33 && r < 0.66 && this.spawnRiverBoat(slug, target, R)) return;
+    }
     for (let tries = 0; tries < 30; tries++) {
       const a = this.rand() * Math.PI * 2, r = Math.sqrt(this.rand()) * R * 0.9;
       const x = target.x + Math.cos(a) * r, z = target.z + Math.sin(a) * r;
@@ -572,6 +582,32 @@ export class TrafficLayer {
       this.ships.push(v);
       return;
     }
+  }
+  /** A boat on a lake in reach that is big enough for it, sailing round it (it turns away from the shore). */
+  spawnLakeBoat(slug, target, R) {
+    const S = SHIPS[slug], w = this.world;
+    if (!w.lakesIn || !w.lakeS) return false;
+    const lakes = w.lakesIn(target.x - R, target.z - R, target.x + R, target.z + R)
+      .filter((l) => l.r >= S.len * LAKE_LENGTHS && Math.hypot(l.x - target.x, l.z - target.z) < R * 0.9 + l.r);
+    if (!lakes.length) return false;
+    const l = lakes[Math.floor(this.rand() * lakes.length)];
+    for (let tries = 0; tries < 20; tries++) {
+      const a = this.rand() * Math.PI * 2, r = Math.sqrt(this.rand()) * l.r * 0.6;
+      const x = l.x + Math.cos(a) * r, z = l.z + Math.sin(a) * r, h = this.rand() * Math.PI * 2;
+      const v = { slug, lake: l, x, z, hx: Math.sin(h), hz: Math.cos(h), want: h, head: h, speed: S.speed * (0.6 + this.rand() * 0.3), fade: 0, fadeDir: 1, y: l.surface + SEA_Y, bob: this.rand() * 10 };
+      if (w.lakeS(l, x, z) >= LAKE_INSIDE || Math.hypot(x - target.x, z - target.z) > R * 0.9) continue;
+      if (this.ships.some((o) => Math.hypot(o.x - x, o.z - z) < S.len * 4)) continue;
+      // a heading with room ahead (a small lake: any free one)
+      let ok = this.seaFree(v, v.hx, v.hz);
+      for (let d = 30; d < 360 && !ok; d += 30) {
+        const hd = h + d * Math.PI / 180;
+        if (this.seaFree(v, Math.sin(hd), Math.cos(hd))) { v.want = v.head = hd; v.hx = Math.sin(hd); v.hz = Math.cos(hd); ok = true; }
+      }
+      if (!ok) continue;
+      this.ships.push(v);
+      return true;
+    }
+    return false;
   }
   spawnRiverBoat(slug, target, R) {
     const S = SHIPS[slug], w = this.world;
@@ -651,7 +687,8 @@ export class TrafficLayer {
               const h = v.head + sg * d * Math.PI / 180;
               if (this.seaFree(v, Math.sin(h), Math.cos(h))) { v.want = h; found = true; break; }
             }
-            if (!found) v.fadeDir = -1;
+            if (!found && !v.lake) v.fadeDir = -1;
+            if (!found && v.lake) v.want = v.head + Math.PI;   // boxed in on a lake: about turn
           }
         }
         const rate = (S.sea ? 3 : 12) * Math.PI / 180;
@@ -661,7 +698,7 @@ export class TrafficLayer {
         v.hx = Math.sin(v.head); v.hz = Math.cos(v.head);
         const slow = Math.abs(dh) > 0.3 ? 0.6 : 1;
         v.x += v.hx * v.speed * slow * dt; v.z += v.hz * v.speed * slow * dt;
-        v.y = SEA_Y;
+        v.y = v.lake ? v.lake.surface + SEA_Y : SEA_Y;
       }
       if (Math.hypot(v.x - target.x, v.z - target.z) > R * 1.1) v.fadeDir = -1;
     }
