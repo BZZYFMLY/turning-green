@@ -93,7 +93,7 @@ export class HudScene extends Phaser.Scene {
     ui.rect(0, 0, W, BAR_H, T.navy, 0.88);
     ui.blocker(0, 0, W, BAR_H);
     const H = S.hud;
-    // A narrow window (plans/responsive-ui-plan.md): narrower buttons, no [Tab] on DASHBOARD, no CAMERA field.
+    // A narrow window (plans/done/responsive-ui-plan.md): narrower buttons, no [Tab] on DASHBOARD, no CAMERA field.
     const narrow = W < 1200;
     const cells = [[H.money, 'money'], [H.energy, 'energy'], [H.co2(BALANCE.co2Lethal), 'co2'], [H.day, 'day'], [H.weather, 'weather'],
       [H.storage, 'storage'], ...(narrow ? [] : [[H.camera, 'camera']])];

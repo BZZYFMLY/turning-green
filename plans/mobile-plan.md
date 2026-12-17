@@ -1,6 +1,6 @@
 # Terv: mobilos játék (a reszponzív felület második lépése)
 
-> **Állapot:** 2026-12-16. **Jóváhagyva az irány: lesz mobilos, érintéses vezérlés** ([`spec/main-menu.md`](../spec/main-menu.md#mobil-eszközök)). A részletek javaslatok. Az első lépés, a [reszponzív felület](./responsive-ui-plan.md) asztali gépen kész: a felület 800×400 CSS px-től Full HD-ig skálázódik. A **(döntés kell)** jelölésű pontokról a projekt gazdája dönt, mielőtt a specbe kerülnek.
+> **Állapot:** 2026-12-16. **Jóváhagyva az irány: lesz mobilos, érintéses vezérlés** ([`spec/main-menu.md`](../spec/main-menu.md#mobil-eszközök)). A részletek javaslatok. Az első lépés, a [reszponzív felület](./done/responsive-ui-plan.md) asztali gépen kész: a felület 800×400 CSS px-től Full HD-ig skálázódik. A **(döntés kell)** jelölésű pontokról a projekt gazdája dönt, mielőtt a specbe kerülnek.
 >
 > Munkaigény-jelölés: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
 

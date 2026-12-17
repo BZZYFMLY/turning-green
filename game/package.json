@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/mp.mjs",
+    "qa:model": "node scripts/glbQa.mjs",
     "dev:game": "vite --host",
     "dev:ai": "vite --port 5180 --bypass-lock",
     "emulators": "node scripts/emulators.mjs",

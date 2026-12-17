@@ -613,5 +613,13 @@ export class VegLayer {
     });
     for (const l of this.meshes) for (const m of l) if (m) m.instanceMatrix.needsUpdate = true;
     this.drawn = drawn;
+    // the lighthouses within the far step, nearest first (their turning light: beaconLayer.js)
+    const lh = [];
+    for (const c of chunks) for (let k = 0; k < c.n; k++) {
+      if (VEG_VARIANTS[c.v[k]].name !== 'Lighthouse') continue;
+      const dx = c.m[k * 16 + 12] - tx, dz = c.m[k * 16 + 14] - tz, d2 = dx * dx + dz * dz;
+      if (d2 < f2) lh.push({ d2, m: c.m.subarray(k * 16, k * 16 + 16) });
+    }
+    this.lighthouseList = lh.sort((a, b) => a.d2 - b.d2).map((o) => o.m);
   }
 }

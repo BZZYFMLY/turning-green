@@ -155,7 +155,7 @@ export class LobbyScene extends Phaser.Scene {
     ui.rect(chatX - 12, chatTop - 40, chatW + 24, chatBottom - chatTop + 52, T.navy, 0.85, { radius: 10 });
     ui.text(chatX, chatTop - 30, S.chat.title, { size: T.f.ml, bold: true, color: T.c.accent });
 
-    // A low window (plans/responsive-ui-plan.md): smaller title and code, seed and visibility on one line,
+    // A low window (plans/done/responsive-ui-plan.md): smaller title and code, seed and visibility on one line,
     // players in two columns, LEAVE and START/READY on one bottom row.
     const compact = H < 700;
     const bottomY = H - Math.max(32, Math.round(H * 0.06)) - 50;

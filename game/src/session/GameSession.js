@@ -17,6 +17,7 @@ import { S, reasonText } from '../strings.js';
 import { latestCheckpoint, awaitCheckpoint } from '../net/checkpoints.js';
 import { forgetGame } from '../net/rooms.js';
 import { playerName } from '../ui/players.js';
+import { happytime } from '../platform/crazyGames.js';
 
 /**
  * "Accepted: 5× speed (3 yes, 1 no)" for the result of a speed or pause vote.
@@ -107,7 +108,12 @@ export class GameSession extends Phaser.Events.EventEmitter {
         this.scenes.launch('MatchEnd', { session: this, mode: 'out' });
       });
     });
-    this.offSim = () => { offDestroy(); offShutdown(); offGameOver(); offOut(); };
+    // CrazyGames: the site celebrates this player's every technology unlock (not the others', not a replay).
+    const offUnlock = sim.on('unlock', (e) => {
+      if (e.player !== sim.viewer || /** @type {any} */ (this.driver)?.catchingUp) return;
+      happytime();
+    });
+    this.offSim = () => { offDestroy(); offShutdown(); offGameOver(); offOut(); offUnlock(); };
   }
 
   /** @param {boolean} v */

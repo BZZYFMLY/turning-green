@@ -302,10 +302,13 @@ export class NewGameScene extends Phaser.Scene {
     const contentW = Math.min(W - left * 2, 980);
     const right = left + contentW;
 
-    let y = Math.max(40, Math.round(H * 0.08));
+    // A low window (the CrazyGames frame, 800 × 400 at the smallest scale: about 1110 × 556 logical px) gets tighter
+    // gaps, so the signed-in tab (cloud saves above the local cards) and the multiplayer column fit above BACK.
+    const low = H < 640;
+    let y = low ? 24 : Math.max(40, Math.round(H * 0.08));
     ui.text(left, y, N.title, { size: T.f.hero, bold: true, color: T.c.accent });
     this.buildAccount(right, y + 6);
-    y += 90;
+    y += low ? 80 : 90;
 
     // Tabs (only with Firebase): SINGLE PLAYER | MULTIPLAYER.
     if (firebaseConfigured()) {
@@ -337,7 +340,7 @@ export class NewGameScene extends Phaser.Scene {
     dice.zone.on('pointerover', () => this.hint?.setText(N.reroll).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
     if (this.tab === 'multi') {
       this.hint = ui.text(left, y + rowH + 10, '', { size: T.f.sm });
-      this.buildMulti(left, y, contentW, H, codeFocus, nameFocus);
+      this.buildMulti(left, y, contentW, H, codeFocus, nameFocus, low);
       this.refreshSeed();
       return;
     }
@@ -346,17 +349,21 @@ export class NewGameScene extends Phaser.Scene {
     this.refreshSeed();
 
     // Cloud saves (signed in), the saves of this computer and CONTINUE (spec/new-game.md#mentések).
-    y += rowH + 64;
+    y += rowH + (low ? 34 : 64);
     const g = ui.graphics();
     g.lineStyle(2, T.accent, 1);
     g.lineBetween(left, y, right, y);
-    y += 28;
+    y += low ? 16 : 28;
     const bottom = H - Math.max(32, Math.round(H * 0.06)) - 50;
+    // The error line: above the bottom row, or (low window) between BACK and CONTINUE.
+    const errorRoom = low ? 10 : 30;
+    const labelGap = low ? 26 : 32;
     const cloud = !!this.cloud.uid;
     let cardH = Math.max(110, Math.min(150, H - y - 150));
     if (cloud) {
-      cardH = 96;
-      const listH = Math.max(cloudListHeight(1), Math.min(cloudListHeight(5), bottom - 30 - y - (32 + cardH)));
+      // The local cards shrink first (to 64), then the cloud list keeps at least one row.
+      cardH = Math.max(64, Math.min(96, bottom - errorRoom - y - cloudListHeight(1) - 8 - labelGap));
+      const listH = Math.max(cloudListHeight(1), Math.min(cloudListHeight(5), bottom - errorRoom - y - 8 - labelGap - cardH));
       drawCloudList(ui, left, y, contentW, listH, this.cloud, {
         selected: this.cloudSel,
         onSelect: (id) => { this.cloudSel = id; this.selected = null; this.error = ''; this.needsBuild = true; },
@@ -367,9 +374,12 @@ export class NewGameScene extends Phaser.Scene {
       y += listH + 8;
     }
     ui.text(left, y, N.saves, { size: T.f.ml, bold: true, color: T.c.accent });
-    y += 32;
+    y += labelGap;
     drawSaveCards(ui, left, y, contentW, cardH, this.selected, (slot) => { this.selected = slot; this.cloudSel = null; this.error = ''; this.needsBuild = true; });
-    if (this.error) ui.text(left, bottom - 30, this.error, { size: T.f.m, color: T.c.bad, wrap: contentW - 240 });
+    if (this.error) {
+      if (low) ui.text(left + 196, bottom + 4, this.error, { size: T.f.m, color: T.c.bad, wrap: contentW - 196 - 216 });
+      else ui.text(left, bottom - 30, this.error, { size: T.f.m, color: T.c.bad, wrap: contentW - 240 });
+    }
     const canContinue = !this.loadingSave && ((this.selected !== null && !!slotInfo(this.selected)) || this.cloudSel !== null);
     ui.button(right - 200, bottom, 200, 50, this.loadingSave ? S.cloud.loading : S.continue, () => this.continueGame(), { style: 'outline', size: T.f.lg, enabled: canContinue });
 
@@ -481,46 +491,53 @@ export class NewGameScene extends Phaser.Scene {
    * MULTIPLAYER tab, two columns. Left (under the seed row): public / private, CREATE ROOM, join by code, the status
    * line. Right: the open public rooms (buildRoomList).
    */
-  buildMulti(left, seedY, contentW, H, codeFocus, nameFocus) {
+  buildMulti(left, seedY, contentW, H, codeFocus, nameFocus, low = false) {
     const ui = this.ui;
     const N = S.newGameScreen;
     const colW = Math.min(440, Math.round(contentW * 0.46));
     const bottom = H - Math.max(32, Math.round(H * 0.06)) - 50;
-    let y = seedY + 50 + 40;
+    const label = low ? 22 : 26;
+    let y = seedY + 50 + (low ? 34 : 40);
 
     // Name of the new room (the player's name by default).
     ui.text(left, y, N.roomName, { size: T.f.ml, bold: true, color: T.c.accent });
-    y += 26;
+    y += label;
     this.nameRoomField = textField(left, y, colW, 44, {
       value: this.roomName || this.defaultRoomName(), size: T.f.l, maxLength: ROOM_NAME_MAX,
       onInput: (v) => { this.roomName = v; this.nameRoomField?.setInvalid(false); },
       onEnter: () => this.createRoom(),
     });
     if (nameFocus) this.nameRoomField.el.focus();
-    y += 56;
+    y += low ? 50 : 56;
 
     // Place count (2–8) and visibility of the new room, side by side.
     const sizeW = 150, visX = left + sizeW + 24, vw = Math.round((colW - sizeW - 24 - 8) / 2);
     ui.text(left, y, N.roomSize, { size: T.f.ml, bold: true, color: T.c.accent });
     ui.text(visX, y, N.visibility, { size: T.f.ml, bold: true, color: T.c.accent });
-    y += 26;
+    y += label;
     ui.button(left, y, 40, 40, '−', () => { this.roomSize = Math.max(MIN_PLAYERS, this.roomSize - 1); this.needsBuild = true; }, { style: 'outline', size: T.f.lg, enabled: this.roomSize > MIN_PLAYERS });
     ui.text(left + 75, y + 20, String(this.roomSize), { size: T.f.xxl, bold: true }).setOrigin(0.5);
     ui.button(left + 110, y, 40, 40, '+', () => { this.roomSize = Math.min(MAX_PLAYERS, this.roomSize + 1); this.needsBuild = true; }, { style: 'outline', size: T.f.lg, enabled: this.roomSize < MAX_PLAYERS });
-    [['public', N.public], ['private', N.private]].forEach(([key, label], k) => {
-      ui.button(visX + k * (vw + 8), y, vw, 40, label, () => { this.visibility = /** @type {any} */ (key); this.needsBuild = true; },
+    const visHint = this.visibility === 'public' ? N.publicHint : N.privateHint;
+    [['public', N.public], ['private', N.private]].forEach(([key, text], k) => {
+      const b = ui.button(visX + k * (vw + 8), y, vw, 40, text, () => { this.visibility = /** @type {any} */ (key); this.needsBuild = true; },
         { style: this.visibility === key ? 'filled' : 'outline', size: T.f.sm });
+      // A low window has no room for the visibility note under the buttons: it shows in the hint line on hover.
+      if (low) b.zone.on('pointerover', () => this.hint?.setText(key === 'public' ? N.publicHint : N.privateHint).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
     });
-    y += 46;
-    ui.text(left, y, this.visibility === 'public' ? N.publicHint : N.privateHint, { size: T.f.s, color: T.c.dim, wrap: colW });
-    y += 32;
+    if (low) y += 52;
+    else {
+      y += 46;
+      ui.text(left, y, visHint, { size: T.f.s, color: T.c.dim, wrap: colW });
+      y += 32;
+    }
 
     // QUICK GAME, then CREATE ROOM beside it.
     const quickW = Math.round(colW * 0.4);
     const quick = ui.button(left, y, quickW, 50, N.quick, () => this.quickGame(), { style: 'outline', size: T.f.ml, enabled: !this.busy });
     this.startBtn = ui.button(left + quickW + 10, y, colW - quickW - 10, 50, `${N.createRoom}  >`, () => this.createRoom(), { style: 'filled', size: T.f.l });
     quick.zone.on('pointerover', () => this.hint?.setText(N.quickHint).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
-    y += 70;
+    y += low ? 58 : 70;
 
     // Errors of creating or joining.
     if (this.busy) ui.text(left, y, N.connecting, { size: T.f.m, color: T.c.dim });
@@ -552,7 +569,8 @@ export class NewGameScene extends Phaser.Scene {
     this.buildRoomList();
     this.watchRooms();
 
-    if (useEmulator) ui.text(left, bottom - 34, N.emulator, { size: T.f.xs, color: T.c.dim, wrap: colW });
+    // The local-test note (emulator builds only) needs a tall window: otherwise it runs into BACK.
+    if (useEmulator && H >= 760) ui.text(left, bottom - 34, N.emulator, { size: T.f.xs, color: T.c.dim, wrap: colW });
     ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: T.f.lg });
   }
 

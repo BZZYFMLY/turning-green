@@ -16,7 +16,7 @@ export const T = {
   bad: 0xff6b6b,
   warn: 0xffc857,
   /**
-   * Font size steps (plans/responsive-ui-plan.md 3.1, 7.4): every text in the scenes uses one of these, in logical
+   * Font size steps (plans/done/responsive-ui-plan.md 3.1, 7.4): every text in the scenes uses one of these, in logical
    * pixels. On a small window readableSize() raises the small ones so that none is under 11 CSS px.
    */
   f: { xs: 11, s: 12, sm: 13, m: 14, ml: 15, l: 16, lg: 18, xl: 20, xxl: 22, h2: 28, h1: 36, display: 40, hero: 44 },

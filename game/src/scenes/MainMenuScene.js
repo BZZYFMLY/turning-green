@@ -108,6 +108,15 @@ export class MainMenuScene extends Phaser.Scene {
       });
     }
 
+    // The privacy notice (not blocking): a line at the bottom, the link opens privacy.html in a new tab.
+    const py = H - Math.max(16, Math.round(H * 0.03)) - 18;
+    // Bottom right, beside the button column (on a low window the column reaches the bottom).
+    const link = ui.text(W - left, py, `${S.privacy.link} ↗`, { size: T.f.s, bold: true, color: T.c.accent });
+    link.setX(W - left - link.width);
+    const note = ui.text(link.x - 10, py, S.privacy.note, { size: T.f.s, color: T.c.dim });
+    note.setX(link.x - 10 - note.width);
+    ui.zone(link.x, link.y, link.width, link.height).on('pointerup', () => window.open('./privacy.html', '_blank', 'noopener'));
+
     if (this.settingsOpen) this.buildSettingsModal();
   }
 

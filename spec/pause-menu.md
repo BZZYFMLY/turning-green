@@ -36,7 +36,7 @@ Felül a beállítások ([Settings](#settings)), alattuk két gomb: `CREATE SAVE
 | `SHADOWS` | választó: az [árnyékok](#árnyékok) minősége |
 
 - A főmenü `SETTINGS` ablaka ugyanezeket a beállításokat mutatja, lásd [Főmenü](./main-menu.md#gombok).
-- **Nyelv (jóváhagyva, 2026-12-05):** angol és magyar. Az alapérték a böngésző nyelve (magyar böngészőben magyar, minden más esetben angol); a játékos választása eszközszinten tárolódik, és felülírja a böngésző nyelvét. A váltás azonnal érvényes minden képernyőn. A szövegek egyetlen JavaScript-objektumban vannak (`game/src/i18n/texts.js`).
+- **Nyelv (jóváhagyva, 2026-12-05):** angol és magyar. Az alapérték a böngésző nyelve (magyar böngészőben magyar, minden más esetben angol); a játékos választása eszközszinten tárolódik, és felülírja a böngésző nyelvét. **A CrazyGames-csomagban (jóváhagyva, 2026-12-17)** a böngésző helyett a CrazyGames nyelve az alapérték (SDK `systemInfo.locale`; ha hiányzik vagy nem támogatott, angol), ahogy a CrazyGames előírja ([03-gameplay](../docs/crazy-games/requirements/03-gameplay.md)). A váltás azonnal érvényes minden képernyőn. A szövegek egyetlen JavaScript-objektumban vannak (`game/src/i18n/texts.js`).
 - **Jóváhagyva:** a játék mindig kitölti a teljes böngészőablakot, átméretezéskor is. Külön felbontásbeállítás nincs.
 
 ### Füst és részecskék
@@ -126,5 +126,5 @@ Megerősítő ablak kérdezi meg, hogy elmented-e a játékállást. **(javaslat
 5. Grafikus gyorsítás nélküli böngészőben, mentett beállítás nélkül a játék `LOW` részecske-fokozaton, árnyék nélkül indul.
 6. Az effektek hangereje a zenétől külön állítható.
 7. Egyjátékos módban a `QUIT TO MAIN MENU` mindig rákérdez a mentésre; `THANKS, NAH` után a főmenü jelenik meg. Többjátékos módban nincs `CREATE SAVE` gomb, és a `QUIT TO MAIN MENU` csak azt kérdezi, hogy a játékos biztosan kilép-e; `CANCEL` után a pause menü marad, `LEAVE` után a főmenü jelenik meg.
-8. A nyelv a beállításokban angolra és magyarra váltható, azonnal minden képernyőn; mentett választás nélkül a böngésző nyelve az alapérték.
+8. A nyelv a beállításokban angolra és magyarra váltható, azonnal minden képernyőn; mentett választás nélkül a böngésző nyelve az alapérték (a CrazyGames-csomagban a CrazyGames nyelve, angol tartalékkal).
 9. A pause menüben a futó játék seedje látszik, és a másolás gomb a vágólapra teszi.

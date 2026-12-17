@@ -1,5 +1,5 @@
 """
-Waterside decor kit (plans/map-water-decor-plan.md M7-M11): the jetty, the boats and the lighthouse. This one file
+Waterside decor kit (plans/done/map-water-decor-plan.md M7-M11): the jetty, the boats and the lighthouse. This one file
 builds every model; only the SLUG line differs between the copies in assets/models/<slug>/scripts/<slug>.py:
     jetty        M7  a 15 m long, 2 m wide timber jetty from the shore (-Y) into the water: the first 3 m on the
                      ground, the rest on piles, the deck 0.6 m above the water (z 0.22); a 4 m rowboat moored at its

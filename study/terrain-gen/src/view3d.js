@@ -53,7 +53,8 @@ export class TerrainView {
     this.controls = new CameraRig(this.camera, this.renderer.domElement,
       (x, z) => (this.t ? this.t.heightAt(x, z) : 0), (x, z) => (this.t ? this.roofAt(x, z) : 0));
 
-    this.scene.add(new THREE.HemisphereLight(0xdfeaff, 0x4a5240, 1.25));
+    this.hemi = new THREE.HemisphereLight(0xdfeaff, 0x4a5240, 1.25);
+    this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight(0xfff3df, 2.1);
     sun.position.set(-0.6, 1, 0.45);
     this.scene.add(sun);
@@ -271,6 +272,20 @@ export class TerrainView {
         this.springs.add(o);
       }
     });
+  }
+
+  /**
+   * The time of day for the study (0 = day, 1 = night): the light dims and the sky and the fog turn dark blue, so the
+   * lit things (the lighthouses' beams) can be judged. The game's day–night cycle is
+   * spec/lighting-shadows-particles.md (Napszakok); this is only a preview of the night end of it.
+   * @param {number} n
+   */
+  setNight(n) {
+    this.hemi.intensity = 1.25 * (1 - 0.78 * n);
+    this.sun.intensity = 2.1 * (1 - 0.92 * n);
+    const sky = new THREE.Color(SKY).lerp(new THREE.Color(0x0b1626), n);
+    /** @type {THREE.Color} */ (this.scene.background).copy(sky);
+    /** @type {THREE.Fog} */ (this.scene.fog).color.copy(sky);
   }
 
   /** @param {number} w 0 = summer, 1 = full snow cover */
