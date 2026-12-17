@@ -4,7 +4,8 @@
 //   - on CrazyGames, signed in there: the CrazyGames account (its user token, docs/crazy-games/sdk/05-user.md);
 //   - otherwise a guest: an identity the server signs, kept in this browser's localStorage.
 // "Signing in" on CrazyGames opens its own sign-in prompt; elsewhere it makes (or brings back) the guest identity.
-// The player chooses a name#tag in the profile screen in both cases, as on Firebase.
+// The player chooses a name#tag in the profile screen, as on Firebase; with a CrazyGames account the name is the
+// CrazyGames username (crazyGamesUsername, net/connection.js; 2026-12-17).
 import { getDatabase } from './database.js';
 import { loadCrazyGames, crazyGamesBuild } from '../../platform/crazyGames.js';
 
@@ -98,6 +99,17 @@ function refreshCrazyGames(sdk, uid) {
     const t = await crazyGamesToken(sdk);
     if (t && t.uid === uid && auth.currentUser?.uid === uid) setToken(t.token);
   }, CG_REFRESH_MS);
+}
+
+/**
+ * The CrazyGames username of the signed-in CrazyGames account (asked every start, as CrazyGames requires: it can
+ * change), or null (a guest, not on CrazyGames). @returns {Promise<string | null>}
+ */
+export async function crazyGamesUsername() {
+  if (auth.currentUser?.provider !== 'crazygames') return null;
+  const sdk = await crazyGames();
+  const user = await sdk?.user?.getUser?.().catch(() => null);
+  return typeof user?.username === 'string' ? user.username : null;
 }
 
 // ---------- guests ----------
@@ -218,9 +230,18 @@ export const reauthenticateWithPopup = async () => {};
  */
 export async function deleteUser() {
   storage()?.removeItem(GUEST_KEY);
-  await signOut();
-  if (crazyGamesBuild) {
-    storage()?.removeItem(SIGNED_OUT_KEY);
+  if (!crazyGamesBuild) { await signOut(); return; }
+  // The CrazyGames package: no signed-out state at all (no SIGNED_OUT_KEY); the identity is dropped for a moment so
+  // every listener starts over, then the CrazyGames account (or a new guest) signs in at once. A first attempt that
+  // ends as a guest although CrazyGames has an account (its token not ready yet) is tried once more.
+  const wasCrazy = auth.currentUser?.provider === 'crazygames';
+  if (refresher) clearInterval(refresher);
+  refresher = null;
+  storage()?.removeItem(SIGNED_OUT_KEY);
+  become(null, null);
+  await signInNow().catch((e) => console.warn('[auth] sign-in failed:', e?.code || e));
+  if (wasCrazy && auth.currentUser?.provider !== 'crazygames') {
+    await new Promise((r) => setTimeout(r, 1500));
     await signInNow().catch((e) => console.warn('[auth] sign-in failed:', e?.code || e));
   }
 }

@@ -60,7 +60,7 @@ export class HudScene extends Phaser.Scene {
     s.on('select', onSelect).on('deselect', onDeselect).on('toast', onToast).on('tracked', onTracked);
     // Room chat (multiplayer): the same conversation as in the lobby, under the player list.
     this.chat = s.net ? new ChatView(this, s.net.conn, s.net.code, {
-      depth: 36, me: s.sim.viewer,
+      depth: 36, me: s.net.conn.uid, readOnly: s.spectator,
       avatar: (uid) => (this.sim.companies.some((c) => c.id === uid)
         ? { color: playerColor(this.sim, uid), photo: playerPhoto(uid) }
         : { color: UNKNOWN_SENDER_COLOR, photo: null }),
@@ -530,10 +530,10 @@ export class HudScene extends Phaser.Scene {
     if (out) { this.drawOutVote(drv, out); return; }
     /** @type {import('../session/LedgerDriver.js').OpenVote | null} */
     const open = drv?.openVote ?? null;
-    if (!open && drv && this.sim.me.out && !this.sim.ended) { this.drawSpectator(); return; }
+    if (!open && drv && (this.sim.me.out || this.session.spectator) && !this.sim.ended) { this.drawSpectator(); return; }
     if (!open) { if (this.voteKey !== null) { this.voteKey = null; this.voteUi.clear(); } return; }
     const left = Math.max(0, Math.ceil((open.endsAt - this.session.net.conn.serverNow()) / 1000));
-    const canVote = open.mine === null && !this.sim.me.out;
+    const canVote = open.mine === null && !this.sim.me.out && !this.session.spectator;
     const key = `${open.k}|${open.yes}|${open.no}|${open.mine}|${left}|${canVote}|${this.scale.width}|${S.hud.paused}`;
     if (key === this.voteKey) return;
     this.voteKey = key;
@@ -585,13 +585,15 @@ export class HudScene extends Phaser.Scene {
 
   /** A strip for a player who is out and watches the others. */
   drawSpectator() {
-    const key = `spectator|${this.scale.width}|${S.outs.spectator}`;
+    // A player who is out, or a spectator who came into the running game (it sees the first player's company).
+    const label = this.session.spectator ? S.outs.watching(playerName(this.sim, this.sim.viewer)) : S.outs.spectator;
+    const key = `spectator|${this.scale.width}|${label}`;
     if (key === this.voteKey) return;
     this.voteKey = key;
     const ui = this.voteUi;
     ui.clear();
     const W = this.scale.width;
-    const t = ui.text(W / 2, BAR_H + 84, S.outs.spectator, { size: T.f.m, bold: true, color: T.c.warn, origin: [0.5, 0] });
+    const t = ui.text(W / 2, BAR_H + 84, label, { size: T.f.m, bold: true, color: T.c.warn, origin: [0.5, 0] });
     ui.rect(W / 2 - t.width / 2 - 14, BAR_H + 76, t.width + 28, t.height + 16, T.navy, 0.9, { radius: 6 }).setDepth(54);   // under the text (layer 55)
   }
 

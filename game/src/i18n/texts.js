@@ -93,7 +93,15 @@ const en = {
     deleted: 'Your account and all of its data were deleted.',
     deletePopup: 'The confirmation window was closed: nothing was deleted.',
     deleteFailed: 'The account could not be deleted. Try again.',
+    // The CrazyGames package: the account is CrazyGames'; only the game's data goes, the player stays signed in.
+    crazy: {
+      deleteAccount: 'DELETE GAME DATA', deleteTitle: 'DELETE YOUR GAME DATA?',
+      deleteNote: 'Your player profile, friends, friend requests, invites, blocks, cloud saves and online state in this game are deleted. You leave a running multiplayer game. This cannot be undone.\n\nYour CrazyGames account stays: the game signs you in with it again at once.',
+      deleted: 'Your game data was deleted. You are signed in again with your CrazyGames account.',
+    },
     profileHint: '3–16 characters: letters, digits, space, _ or -. A number tag (#1234) is added, so the name does not have to be unique.',
+    crazyNameHint: 'Your name is your CrazyGames username, so your friends recognise you. Change it on CrazyGames.',
+    crazyGuestHint: 'Guests play as Guest. Sign in with CrazyGames to play under your CrazyGames username.',
     nameErrors: {
       short: 'At least 3 characters.', long: 'At most 16 characters.', chars: 'Only Latin letters (accented too), digits, single spaces, _ and -.',
       profane: 'This name cannot be used.', taken: 'Could not find a free tag for this name. Try another name.',
@@ -180,14 +188,14 @@ const en = {
     tooClose: 'Too close: leave 1 free cell between buildings',
     settlement: 'A village, town, forest or road is in the way',
     noEnergySurplus: 'Not enough energy: the production surplus or 5 minutes of stored energy must cover it',
-    notOwner: 'This building belongs to another player', out: 'You are out of the game',
+    notOwner: 'This building belongs to another player', out: 'You are out of the game', spectator: 'You are a spectator: you cannot build, sell or vote',
     late: 'The command reached the server too late: it was not carried out',
     voteBusy: 'A vote is already running: wait until it ends', voteSame: 'The game already runs at this speed',
     offline: 'No connection to the server: the command was not sent', invalidCommand: 'Invalid command',
   },
   chat: {
     title: 'ROOM CHAT', placeholder: 'Message to the room… (Enter)', empty: 'No messages yet', disabled: 'The chat is turned off in the CrazyGames settings', unread: (n) => `${n} new`,
-    tooFast: 'One message a second', refused: 'The message was not sent',
+    tooFast: 'One message a second', refused: 'The message was not sent', readOnly: 'Spectators can read the chat but not write in it',
   },
   votes: {
     speed: (who, v) => `${who} proposes ${v}× speed`, pause: (who) => `${who} proposes to pause the game`,
@@ -206,6 +214,7 @@ const en = {
     waiting: 'The game stands until the vote ends.',
     continued: (yes, no) => `The game goes on (${yes} continue, ${no} end).`,
     spectator: 'SPECTATOR · you are out: you can chat and watch the others',
+    watching: (who) => `SPECTATOR · the game was already running: you see it from ${who}'s company`,
   },
   matchEnd: {
     outTitle: 'YOU ARE OUT', spectate: 'WATCH AS SPECTATOR', quit: 'QUIT TO MAIN MENU',
@@ -214,6 +223,7 @@ const en = {
     resultTitle: 'GAME OVER', endedByVote: 'The players voted to end the game.', endedLastOne: 'Only one player is left in the race.', soldAll: 'Every building was sold for half its price; the money includes it.',
     checking: 'checking the day votes…', disputed: 'DISPUTED: the valid state of a day was decided by the tie rule',
     columns: ['#', 'PLAYER', 'MONEY', 'DAYS', 'CO₂', ''], out: 'OUT', in: 'IN', close: 'CLOSE', menu: 'MAIN MENU',
+    playAgain: 'PLAY AGAIN TOGETHER', joinNext: 'JOIN THE NEW LOBBY', nextOpen: 'A new lobby is waiting for this game\'s players.',
   },
   net: {
     desync: (day) => `Your game differs from the others' at the end of day ${day} (desync).`,
@@ -532,7 +542,14 @@ const hu = {
     deleted: 'A fiókod és minden adata törlődött.',
     deletePopup: 'A megerősítő ablak bezárult: semmi sem törlődött.',
     deleteFailed: 'A fiókot nem sikerült törölni. Próbáld újra.',
+    crazy: {
+      deleteAccount: 'JÁTÉKADATOK TÖRLÉSE', deleteTitle: 'TÖRLÖD A JÁTÉKADATAIDAT?',
+      deleteNote: 'Törlődik a játékbeli profilod, a barátaid, a barátkérések, a meghívók, a tiltások, a felhős mentéseid és az online állapotod. Egy futó többjátékos játékból kilépsz. Ez nem vonható vissza.\n\nA CrazyGames-fiókod megmarad: a játék azonnal újra beléptet vele.',
+      deleted: 'A játékadataid törlődtek. A CrazyGames-fiókoddal újra be vagy lépve.',
+    },
     profileHint: '3–16 karakter: betű, számjegy, szóköz, _ vagy -. A név mögé számcímke kerül (#1234), így nem kell egyedinek lennie.',
+    crazyNameHint: 'A neved a CrazyGames-felhasználóneved, így a barátaid felismernek. A CrazyGames-en változtathatod meg.',
+    crazyGuestHint: 'Vendégként a neved Guest. Lépj be a CrazyGames-fiókoddal, hogy a CrazyGames-felhasználóneveden játssz.',
     nameErrors: {
       short: 'Legalább 3 karakter.', long: 'Legfeljebb 16 karakter.', chars: 'Csak latin betű (ékezetes is), számjegy, egyes szóköz, _ és - lehet benne.',
       profane: 'Ez a név nem használható.', taken: 'Ehhez a névhez nem találtam szabad címkét. Próbálj másik nevet.',
@@ -619,14 +636,14 @@ const hu = {
     tooClose: 'Túl közel: hagyj 1 szabad cellát az épületek között',
     settlement: 'Település, erdő vagy út van útban',
     noEnergySurplus: 'Kevés az energia: a termelési többletnek vagy 5 percnyi tárolt energiának kell fedeznie',
-    notOwner: 'Ez az épület egy másik játékosé', out: 'Kiestél a játékból',
+    notOwner: 'Ez az épület egy másik játékosé', out: 'Kiestél a játékból', spectator: 'Nézőként nem építhetsz, nem adhatsz el és nem szavazhatsz',
     late: 'A parancs túl későn ért a szerverre, ezért nem hajtódott végre',
     voteBusy: 'Már fut egy szavazás: várd meg a végét', voteSame: 'A játék már ezzel a sebességgel megy',
     offline: 'Nincs kapcsolat a szerverrel: a parancs nem ment el', invalidCommand: 'Érvénytelen parancs',
   },
   chat: {
     title: 'SZOBACHAT', placeholder: 'Üzenet a szobának… (Enter)', empty: 'Még nincs üzenet', disabled: 'A chat ki van kapcsolva a CrazyGames beállításaiban', unread: (n) => `${n} új`,
-    tooFast: 'Másodpercenként egy üzenet', refused: 'Az üzenet nem ment el',
+    tooFast: 'Másodpercenként egy üzenet', refused: 'Az üzenet nem ment el', readOnly: 'Nézőként olvashatod a chatet, de nem írhatsz',
   },
   votes: {
     speed: (who, v) => `${who} javasolja: ${v}× sebesség`, pause: (who) => `${who} javasolja: szünet`,
@@ -645,6 +662,7 @@ const hu = {
     waiting: 'A játék áll, amíg a szavazás véget nem ér.',
     continued: (yes, no) => `A játék folytatódik (${yes} folytatás, ${no} befejezés).`,
     spectator: 'MEGFIGYELŐ · kiestél: chatelhetsz és nézheted a többieket',
+    watching: (who) => `NÉZŐ · a játék már futott: ${who} cégét látod`,
   },
   matchEnd: {
     outTitle: 'KIESTÉL', spectate: 'MEGFIGYELŐKÉNT MARADOK', quit: 'KILÉPÉS A FŐMENÜBE',
@@ -653,6 +671,7 @@ const hu = {
     resultTitle: 'VÉGE A JÁTÉKNAK', endedByVote: 'A játékosok a játék befejezésére szavaztak.', endedLastOne: 'Csak egy játékos maradt versenyben.', soldAll: 'Minden épületet eladtunk a vételára feléért; a pénz ezt már tartalmazza.',
     checking: 'a napi szavazatok ellenőrzése…', disputed: 'VITATOTT: egy nap érvényes állapotáról a döntetlen-szabály döntött',
     columns: ['#', 'JÁTÉKOS', 'PÉNZ', 'NAPOK', 'CO₂', ''], out: 'KIESETT', in: 'BENT', close: 'BEZÁRÁS', menu: 'FŐMENÜ',
+    playAgain: 'ÚJ JÁTÉK EGYÜTT', joinNext: 'BE AZ ÚJ LOBBYBA', nextOpen: 'Új lobby várja a játék játékosait.',
   },
   net: {
     desync: (day) => `A játékod a(z) ${day}. nap végén eltér a többiekétől (deszinkron).`,

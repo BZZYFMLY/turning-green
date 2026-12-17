@@ -50,6 +50,7 @@ Kapcsolódó specek: [Főmenü](./main-menu.md) · [Menürendszer](./ui_menu-sys
     - A sarokban a neve mellett `KILÉPÉS` helyett `BELÉPÉS GOOGLE-LEL` áll; a Cloudflare- és CrazyGames-változatban `BELÉPÉS CRAZYGAMES-SZEL`.
     - Kilépés után: `BELÉPÉS …` és `JÁTÉK VENDÉGKÉNT`, a többjátékos fülön is.
   - **Névválasztó ablak:** `JÁTÉKOSNEVED`, névmező, rövid szabály, a 8 szín, `MENTÉS` (és `MÉGSE`, ha már van név). Az első belépéskor magától nyílik, és nem zárható be, amíg nincs név. Hibák: túl rövid, túl hosszú, nem engedett karakter, trágár név, nincs szabad címke, mentési hiba.
+  - **CrazyGames-csomag (2026-12-17):** nincs névválasztás. A nevet a játék adja: CG-fiókkal a CG-felhasználónév (a pontot `_` helyettesíti, legfeljebb 20 karakter), vendégnek `Guest`, mindkettő a szokásos `#címkével`. Az ablakban a név nem szerkeszthető, csak a szín. A CG-név változását a játék minden indításkor átveszi ([CrazyGames-csomag](./crazygames.md#fiók-mentés)). A Firebase-változatban a névválasztás változatlan.
 
 ## Egyjátékos fül
 

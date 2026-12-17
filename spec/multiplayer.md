@@ -101,8 +101,27 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - **Megállás:** ha egy cég eléri a 20%-ot, és legalább két játékos marad versenyben, a játék minden böngészőben **ugyanannál a ticknél** megáll (a szimuláció maga áll meg, nem az óra). Az első böngésző, amely odaér, megnyitja a szavazást: `rooms/{kód}/outs/{tick} = { by, players: { uid: true }, n, at }`, a szavazatok `outBallots/{tick}/{uid} = { yes, at }` (igen = `FOLYTATÁS`). `n` a versenyben lévő, a játékban jelen lévő játékosok száma. Az óra a kiesés tickjénél áll, amíg a szavazás el nem dől (`session/timeline.js`).
 - **Szavazóablak** a HUD-sáv alatt, minden más szavazás előtt: `X kiesett. Folytatjátok a játékot?`, az eddigi szavazatok, a hátralévő idő, és a versenyben lévőknek `BEFEJEZÉS` / `FOLYTATÁS`. **30 mp**; a hiányzó szavazat folytatás; egyenlőségnél vége. `FOLYTATÁS`: a döntés után 1,5 mp-cel a játék megy tovább (üzenet: `A játék folytatódik…`). `BEFEJEZÉS`: a játék a kiesés tickjénél véget ér.
 - **Kiesett játékos (megfigyelő):** `KIESTÉL` ablak (a CO₂-határ, a túlélt napok, a megfigyelő mód magyarázata), `KILÉPÉS A FŐMENÜBE` vagy `MEGFIGYELŐKÉNT MARADOK`. Utána a HUD-on `MEGFIGYELŐ · kiestél: chatelhetsz és nézheted a többieket`. Nem építhet, nem adhat el, nem javasolhat és nem szavazhat (`Kiestél a játékból`); az épületei leálltak. A többiek üzenetet kapnak: `X kiesett: a CO₂-ja elérte a határt.`
-- **Eredménytábla** (`VÉGE A JÁTÉKNAK`) mindenkinél, ha egy játékos maradt, vagy a játékosok a befejezésre szavaztak: helyezés, név, pénz, túlélt napok, CO₂ %, `BENT` / `KIESETT`; sorrend a pénz, egyenlőségnél a túlélt napok. Felette az ok (`Csak egy játékos maradt versenyben.` / `A játékosok a játék befejezésére szavaztak.`), és `VITATOTT…`, ha bármelyik nap érvényes állapotáról a két játékos vagy a döntetlen szabálya döntött (a napi szavazatokból számolva, mindenkinél ugyanúgy). `BEZÁRÁS` (a térkép és a chat marad) és `FŐMENÜ`.
+- **Eredménytábla** (`VÉGE A JÁTÉKNAK`) mindenkinél, ha egy játékos maradt, vagy a játékosok a befejezésre szavaztak: helyezés, név, pénz, túlélt napok, CO₂ %, `BENT` / `KIESETT`; sorrend a pénz, egyenlőségnél a túlélt napok. Felette az ok (`Csak egy játékos maradt versenyben.` / `A játékosok a játék befejezésére szavaztak.`), és `VITATOTT…`, ha bármelyik nap érvényes állapotáról a két játékos vagy a döntetlen szabálya döntött (a napi szavazatokból számolva, mindenkinél ugyanúgy). `BEZÁRÁS` (a térkép és a chat marad), `FŐMENÜ` és (a játékosoknak) `ÚJ JÁTÉK EGYÜTT` ([lent](#a-játék-vége-új-játék-együtt)).
 - Aki a kiesés előtti állapotot egy ellenőrzőpontból vagy a naplóból játssza újra (újratöltés, visszaállás), ugyanott áll meg, és a meglévő szavazás szerint megy tovább; a régi kiesésről nem kap újra ablakot.
+
+### Nézőmód
+
+**Jóváhagyva és megvalósítva (2026-12-17), a Firebase- és a Cloudflare/CrazyGames-változatban is** (a CrazyGames ajánlása: [06-multiplayer](../docs/crazy-games/requirements/06-multiplayer.md#guidelines-for-online-with-friends)):
+- Futó játékba bárki beléphet kóddal, szobalinkkel, meghívóval vagy a CrazyGames felületéről. Aki nem játékosa a játéknak, **nézőként** lép be; a játék játékosai továbbra is játékosként térnek vissza (a megjegyzett játék nélkül is, kóddal).
+- A néző a legutóbbi érvényes ellenőrzőpontból (vagy a seedből) indul, és a naplóból utoléri a szobát, mint a visszatérő játékos. Az első játékos cégét látja. A HUD-on: `NÉZŐ · a játék már futott: X cégét látod`.
+- Nem ír semmit a szobába: nem épít, nem ad el, nem javasol és nem szavaz (`Nézőként nem építhetsz, nem adhatsz el és nem szavazhatsz`), nem jelöli magát online-nak (így a szoba törlésébe sem számít bele), nem ír napi hash-t és ellenőrzőpontot, és nem foglal helyet a szobában. Ha a saját állapota eltér az érvényestől, visszaáll rá, mint a játékosok.
+- A szobachatet olvashatja, de nem írhat bele (`Nézőként olvashatod a chatet, de nem írhatsz`).
+- A szabályok ugyanezt őrzik: a napló, a szavazások, az online jelölés és a chat írása csak a szoba játékosainak megengedett. A nézők száma nincs korlátozva.
+- A futó játékot a CrazyGames-nek csatlakozhatónak jelenti (`isJoinable`), így a barátok a CG felületéről is beléphetnek nézőként.
+
+### A játék vége: új játék együtt
+
+**Jóváhagyva és megvalósítva (2026-12-17), mindkét változatban** (CrazyGames-előírás körökre osztott játékokhoz):
+- Az eredménytáblán a játékosoknak (a nézőknek nem) `ÚJ JÁTÉK EGYÜTT` gomb. Aki elsőként megnyomja, új lobbyt nyit a régi szoba nevével, létszámával és láthatóságával, új véletlen seeddel, és a kódját beírja a régi szobába: `rooms/{régi}/next = ÚJKÓD`.
+- A többiek eredménytábláján ekkor megjelenik: `Új lobby várja a játék játékosait.`, a gomb felirata `BE AZ ÚJ LOBBYBA`; megnyomva ugyanabba a lobbyba kerülnek. Ha ketten egyszerre nyomják meg, a szabályok az elsőt tartják meg, a másik a saját lobbyját törli, és az elsőbe lép.
+- A gomb után a játékos elhagyja a véget ért játékot (a profil elfelejti), és a lobbyba kerül, ahol a szokásos módon indul az új játék.
+- Szabály: a `next` csak egyszer írható, csak a régi szoba játékosa írhatja, és csak egy olyan lobby kódjával, amelyet ő hozott létre. A régi szoba a `next`-tel együtt törlődik, amikor mindenki kilépett.
+- Ha mind a 10 szobahely foglalt, a gomb a `Mind a 10 szoba foglalt…` hibát adja (a véget ért szoba is foglal egy helyet, amíg valaki bent van).
 
 ## Közös parancsnapló és hitelesség
 
@@ -164,12 +183,15 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 ### CrazyGames: szoba, meghívás, azonnali játék (jóváhagyva, 2026-12-16)
 
 Csak a CrazyGames-csomagban (docs/crazy-games/requirements/06-multiplayer.md); a Firebase- és a Cloudflare-változat webes buildjében ezek nem futnak, ott a `?room=KÓD` link marad.
-- **Szobaállapot:** a lobbyban a játék jelenti a CG-nek a szobát (`roomId` = szobakód) és azt, hogy csatlakozható-e (amíg van szabad hely); a meghívási paraméter a szobakód (`room`). A futó játék nem csatlakozható. Kilépéskor a játék jelzi, hogy a játékos elhagyta a szobát.
+- **Szobaállapot:** a lobbyban a játék jelenti a CG-nek a szobát (`roomId` = szobakód) és azt, hogy csatlakozható-e (amíg van szabad hely); a meghívási paraméter a szobakód (`room`). **A futó játék 2026-12-17-től csatlakozható**, [nézőként](#nézőmód). Kilépéskor a játék jelzi, hogy a játékos elhagyta a szobát.
 - **Meghívólink:** a lobby `LINK MÁSOLÁSA` gombja és az e-mailes meghívó a CG meghívólinkjét adja.
 - **Indítás meghívóból:** ha a CG meghívóval indítja a játékot, a játék a többjátékos fülre ugrik, és a belépés után a szobába lép.
 - **Azonnali többjátékos mód:** ha a CG így indítja (`isInstantMultiplayer`), a játék a belépés után egy új, privát szobát nyit alapbeállításokkal; a játékos azonnal meghívható.
 - **Csatlakozás a CG felületéről játék közben:** a menükből a játék azonnal átlép a barát szobájába. Futó játékból vagy a saját lobbyjából előbb rákérdez (a meghívóablak, ugyanazokkal a figyelmeztetésekkel, mint egy barát meghívójánál).
 - **Chat:** ha a CG beállításai kikapcsolják (`disableChat`), a szobachat nem tölt be üzenetet, nem küld, csak kiírja, hogy ki van kapcsolva.
+- **Csatlakozás futó játékba és a játék vége:** [nézőmód](#nézőmód) és [új játék együtt](#a-játék-vége-új-játék-együtt), mindkét változatban.
+- **Játékosnév:** a CG-csomagban a nevet a játék adja (a CG-felhasználónév, vendégnek `Guest`), lásd [CrazyGames-csomag](./crazygames.md#fiók-mentés).
+- A CG-csomag többi viselkedése (SDK-események, nyelv, reklám, fiók): [CrazyGames-csomag](./crazygames.md).
 
 ### Visszatérés egy futó játékba
 
@@ -209,6 +231,7 @@ Csak a CrazyGames-csomagban (docs/crazy-games/requirements/06-multiplayer.md); a
   4. Végül a belépési (Firebase Auth) fiók. A képernyő kijelentkezett állapotba vált: `A fiókod és minden adata törlődött.`
 - **Ami marad:** más játékos tiltása erről a fiókról (a másik játékos adata, csak az azonosító van benne), és a még élő szobák naplója, chatje, hash-ei, játékoslistája; ezek a szobával együtt törlődnek, amikor mindenki kilépett.
 - Közvetlen üzenet nincs, így azt nem kell törölni.
+- **CrazyGames-csomag (2026-12-17):** a fiók a CrazyGames-é, ezért a gomb `JÁTÉKADATOK TÖRLÉSE`, a megerősítő ablak `TÖRLÖD A JÁTÉKADATAIDAT?`. Ugyanazok az adatok törlődnek, Google-megerősítés nincs. Utána a játék kijelentkezett állapot nélkül, azonnal újra belépteti a játékost a CG-fiókjával (a vendéget új vendégként), és a CG-névvel új profilt kap: `A játékadataid törlődtek. A CrazyGames-fiókoddal újra be vagy lépve.` A Firebase-változatban a `FIÓK TÖRLÉSE` és a névválasztás változatlan.
 
 ## Üzemeltetés: költség és kapcsolatok
 
@@ -262,3 +285,5 @@ Csak a CrazyGames-csomagban (docs/crazy-games/requirements/06-multiplayer.md); a
 7. Az `npm run nettest` futó emulátor mellett zöld: más nevében és a szobán kívülről írt parancsot a szerver elutasítja, a múltba írt parancsot minden böngésző kihagyja; a két kliens ugyanannál a ticknél ugyanazt a hash-t adja; egy elrontott kliens a létrehozó ellenőrzőpontjára áll vissza; ellenőrzőpontot felülírni, más hash-sel vagy a szobán kívülről írni nem lehet; a visszatérő kliens az ellenőrzőpontból indulva ugyanazt a hash-t adja.
 8. Négy és nyolc játékosnál bármely két kezdőhely legalább `homeSpacing` mezőre van egymástól, és minden kezdőhelynek van útja egy településhez (`npm run simulate`).
 9. A 11. szoba létrehozását a szerver elutasítja; a lobbyt elhagyó létrehozó és a játékot utolsóként elhagyó játékos után a szoba törlődik, a helye felszabadul (`npm run nettest`).
+10. Futó játékba kívülről belépő néző hely és online jelölés nélkül olvassa a játékot; parancsot, szavazást, napi hash-t nem ír (`npm run nettest` és `npm run nettest:cf`).
+11. Az `ÚJ JÁTÉK EGYÜTT` után a szoba két játékosa ugyanabba az új lobbyba kerül; a `next` csak egyszer és csak a szoba játékosától írható (`npm run nettest` és `npm run nettest:cf`).

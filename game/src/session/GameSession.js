@@ -15,7 +15,7 @@ import { LocalDriver } from './LocalDriver.js';
 import { LedgerDriver } from './LedgerDriver.js';
 import { S, reasonText } from '../strings.js';
 import { latestCheckpoint, awaitCheckpoint } from '../net/checkpoints.js';
-import { forgetGame } from '../net/rooms.js';
+import { forgetGame, playAgain, RoomError } from '../net/rooms.js';
 import { playerName } from '../ui/players.js';
 import { happytime } from '../platform/crazyGames.js';
 
@@ -49,6 +49,8 @@ export class GameSession extends Phaser.Events.EventEmitter {
     this.placement = new PlacementController(this, pointerNdc);
     /** the room of a multiplayer game, or null */
     this.net = net;
+    /** multiplayer: watching a running game without being one of its players (spec/multiplayer.md#nézőmód) */
+    this.spectator = !!net?.spectator;
     /** Applies the player's commands: at once in single player (LocalDriver); in multiplayer through the room's log. */
     this.driver = net
       ? new LedgerDriver(sim, net, {
@@ -83,7 +85,7 @@ export class GameSession extends Phaser.Events.EventEmitter {
     });
     // Lethal CO2 ends the game (spec/game-dilemma.md): everything stops and the GAME OVER window opens.
     // Energy rule: when the stored energy runs out, the switched-off consumers are announced on the HUD.
-    const offShutdown = sim.on('shutdown', (e) => { if (e.player === sim.viewer) this.emit('toast', S.hud.shutdown(e.units.length), 'bad', 7000); });
+    const offShutdown = sim.on('shutdown', (e) => { if (e.player === sim.viewer && !this.spectator) this.emit('toast', S.hud.shutdown(e.units.length), 'bad', 7000); });
     const offGameOver = sim.on('gameover', (e) => {
       this.placement.stop();
       this.toggleDashboard(false);
@@ -101,7 +103,7 @@ export class GameSession extends Phaser.Events.EventEmitter {
     // game ends with it (one player left). A replay of an old elimination (catching up) shows nothing.
     const offOut = sim.on('out', (e) => {
       if (!this.net || /** @type {any} */ (this.driver).catchingUp) return;
-      if (e.player !== sim.viewer) { this.emit('toast', S.outs.someone(playerName(sim, e.player)), 'bad', 5000); return; }
+      if (e.player !== sim.viewer || this.spectator) { this.emit('toast', S.outs.someone(playerName(sim, e.player)), 'bad', 5000); return; }
       queueMicrotask(() => {
         if (this.disposed || sim.ended) return;
         this.placement.stop();
@@ -110,7 +112,7 @@ export class GameSession extends Phaser.Events.EventEmitter {
     });
     // CrazyGames: the site celebrates this player's every technology unlock (not the others', not a replay).
     const offUnlock = sim.on('unlock', (e) => {
-      if (e.player !== sim.viewer || /** @type {any} */ (this.driver)?.catchingUp) return;
+      if (e.player !== sim.viewer || this.spectator || /** @type {any} */ (this.driver)?.catchingUp) return;
       happytime();
     });
     this.offSim = () => { offDestroy(); offShutdown(); offGameOver(); offOut(); offUnlock(); };
@@ -277,6 +279,29 @@ export class GameSession extends Phaser.Events.EventEmitter {
     }
     this.stopOverlays();
     this.scenes.start('MainMenu');
+  }
+
+  /**
+   * PLAY AGAIN TOGETHER after the end of a game: into the lobby of the room's players (net/rooms.js playAgain; the
+   * first one creates it). The finished game is left and forgotten. @returns {Promise<void>}
+   */
+  async playAgain() {
+    const net = this.net;
+    if (!net || this.spectator || this.joiningNext) return;
+    this.joiningNext = true;
+    try {
+      const code = await playAgain(net.conn, net.code);
+      if (this.disposed) return;
+      forgetGame(net.conn);
+      /** @type {any} */ (this.driver).leave().catch(() => {});
+      this.stopOverlays();
+      this.scenes.start('Lobby', { conn: net.conn, code });
+    } catch (e) {
+      const errors = /** @type {Record<string, any>} */ (S.newGameScreen.errors);
+      this.emit('toast', e instanceof RoomError ? errors[e.code] ?? errors.failed : errors.failed, 'bad', 5000);
+    } finally {
+      this.joiningNext = false;
+    }
   }
 
   stopOverlays() { for (const k of OVERLAYS) this.scenes.stop(k); }

@@ -25,7 +25,8 @@ import { MAX_PLAYERS } from '../sim/simulation.js';
 import { MIN_PLAYERS, ROOM_NAME_MAX, roomNameProblem } from '../net/rooms.js';
 import { starProfanity, starHandle } from '../net/profanity.js';
 import { watchAccount, accountState } from '../net/connection.js';
-import { nameProblem, NAME_MAX } from '../net/profile.js';
+import { crazyGamesBuild } from '../platform/crazyGames.js';
+import { nameProblem, NAME_MAX, CG_NAME_MAX } from '../net/profile.js';
 import { PLAYER_COLORS } from '../config/players.js';
 import { drawAccountCorner, signInMessage, signOutQuietly, signInLabel } from '../ui/accountCorner.js';
 import { openFriends } from '../ui/friendsDialog.js';
@@ -164,7 +165,8 @@ export class NewGameScene extends Phaser.Scene {
       this.deleteAsk = false;
     }
     // The first sign-in: the player chooses a name before anything else (not while the account is being deleted).
-    if (a.uid && a.profileKnown && !a.profile && !this.profileOpen && !this.deleting) this.openProfile();
+    // CrazyGames account (CrazyGames package): the name is its username, saved without asking (net/connection.js).
+    if (a.uid && a.profileKnown && !a.profile && !a.autoNaming && !this.profileOpen && !this.deleting) this.openProfile();
     if (this.editProfile && a.profile && !this.profileOpen) { this.editProfile = false; this.openProfile(); }
     this.joinPending();
     this.needsBuild = true;
@@ -229,6 +231,8 @@ export class NewGameScene extends Phaser.Scene {
       this.deletedNote = A.deleted;
       await deleteAccount();
       if (!this.account.uid) { this.netError = A.deleted; this.deletedNote = null; }
+      // CrazyGames: the player is signed in again at once (net/cf/auth.js deleteUser).
+      if (crazyGamesBuild) { this.netError = A.crazy.deleted; this.deletedNote = null; }
       this.profileOpen = false;
       this.deleteAsk = false;
     } catch (e) {
@@ -251,14 +255,17 @@ export class NewGameScene extends Phaser.Scene {
   async saveProfile() {
     if (this.profileBusy) return;
     const A = S.account;
-    const problem = nameProblem(this.profileName);
+    // CrazyGames package: the name is given (the CrazyGames username or Guest), only the colour is chosen here.
+    const crazy = this.account.crazyName;
+    if (crazy) this.profileName = crazy;
+    const problem = nameProblem(this.profileName, crazy ? CG_NAME_MAX : undefined);
     if (problem) { this.profileError = A.nameErrors[problem]; this.nameField?.setInvalid(true); this.needsBuild = true; return; }
     this.profileBusy = true;
     this.profileError = '';
     this.needsBuild = true;
     try {
       const [{ connect }, { saveProfile }] = await Promise.all([import('../net/connection.js'), import('../net/profile.js')]);
-      await saveProfile(await connect(), { name: this.profileName, color: this.profileColor });
+      await saveProfile(await connect(), { name: this.profileName, color: this.profileColor, max: crazy ? CG_NAME_MAX : undefined });
       this.profileOpen = false;
     } catch (e) {
       this.profileError = e?.message === 'taken' ? A.nameErrors.taken : A.nameErrors.failed;
@@ -429,13 +436,17 @@ export class NewGameScene extends Phaser.Scene {
       ui.button(left, y, 360, 56, this.authBusy ? A.signingIn : `${signInLabel()}  >`, () => this.signIn(), { style: 'filled', size: T.f.lg, enabled: !this.authBusy });
       ui.button(left + 380, y, 260, 56, A.guest, () => this.signIn(true), { style: 'outline', size: T.f.lg, enabled: !this.authBusy });
       y += 76;
+    } else if (this.account.autoNaming) {
+      // CrazyGames package: the name is being given (net/connection.js), nothing to choose.
+      ui.text(left, y, '…', { size: T.f.lg, bold: true });
+      y += 44;
     } else {
       ui.text(left, y, S.newGameScreen.errors.noProfile, { size: T.f.lg, bold: true, wrap: contentW });
       y += 44;
       ui.button(left, y, 360, 50, `${A.profileTitle}  >`, () => this.openProfile(), { style: 'filled', size: T.f.l });
       y += 70;
     }
-    if (this.netError) ui.text(left, y, this.netError, { size: T.f.m, color: this.netError === this.linkNote || this.netError === S.account.deleted ? T.c.accent : T.c.bad, wrap: contentW });
+    if (this.netError) ui.text(left, y, this.netError, { size: T.f.m, color: this.netError === this.linkNote || this.netError === S.account.deleted || this.netError === S.account.crazy.deleted ? T.c.accent : T.c.bad, wrap: contentW });
     if (useEmulator) ui.text(left, bottom - 34, S.newGameScreen.emulator, { size: T.f.s, color: T.c.dim, wrap: contentW });
     ui.button(left, bottom, 180, 50, S.back, () => this.back(), { style: 'outline', size: T.f.lg });
   }
@@ -450,14 +461,20 @@ export class NewGameScene extends Phaser.Scene {
     const A = S.account;
     if (this.deleteAsk) { this.buildDeleteAsk(); return; }
     const m = ui.modal(560, this.account.profile ? 430 : 380, { title: A.profileTitle });
-    this.nameField = textField(m.x + 24, m.y + 64, m.w - 48, 50, {
-      value: this.profileName, size: T.f.xxl, maxLength: NAME_MAX,
-      onInput: (v) => { this.profileName = v; this.nameField?.setInvalid(false); },
-      onEnter: () => this.saveProfile(),
-    });
-    if (this.profileError) this.nameField.setInvalid(true);
-    this.nameField.el.focus();
-    ui.text(m.x + 24, m.y + 126, A.profileHint, { size: T.f.s, color: T.c.dim, wrap: m.w - 48 });
+    const crazy = this.account.crazyName;
+    if (crazy) {
+      // CrazyGames package: the given name, not editable here (spec/crazygames.md#fiók-mentés).
+      ui.text(m.x + 24, m.y + 89, crazy, { size: T.f.xxl, bold: true, origin: [0, 0.5] });
+    } else {
+      this.nameField = textField(m.x + 24, m.y + 64, m.w - 48, 50, {
+        value: this.profileName, size: T.f.xxl, maxLength: NAME_MAX,
+        onInput: (v) => { this.profileName = v; this.nameField?.setInvalid(false); },
+        onEnter: () => this.saveProfile(),
+      });
+      if (this.profileError) this.nameField.setInvalid(true);
+      this.nameField.el.focus();
+    }
+    ui.text(m.x + 24, m.y + 126, crazy ? (this.account.guest ? A.crazyGuestHint : A.crazyNameHint) : A.profileHint, { size: T.f.s, color: T.c.dim, wrap: m.w - 48 });
     ui.text(m.x + 24, m.y + 180, A.color, { size: T.f.m, bold: true, color: T.c.accent });
     const g = ui.graphics();
     PLAYER_COLORS.forEach((c, k) => {
@@ -469,7 +486,7 @@ export class NewGameScene extends Phaser.Scene {
     });
     if (this.profileError) ui.text(m.x + 24, m.y + 268, this.profileError, { size: T.f.m, color: T.c.bad, wrap: m.w - 48 });
     // The account and all of its data can be deleted (spec/multiplayer.md#adatvédelem-fiók-törlése).
-    if (this.account.profile) ui.button(m.x + 24, m.y + 300, 220, 36, A.deleteAccount, () => { this.deleteAsk = true; this.profileError = ''; this.needsBuild = true; }, { style: 'danger', size: T.f.sm, enabled: !this.profileBusy });
+    if (this.account.profile) ui.button(m.x + 24, m.y + 300, crazyGamesBuild ? 260 : 220, 36, crazyGamesBuild ? A.crazy.deleteAccount : A.deleteAccount, () => { this.deleteAsk = true; this.profileError = ''; this.needsBuild = true; }, { style: 'danger', size: T.f.sm, enabled: !this.profileBusy });
     const bw = (m.w - 64) / 2, by = m.y + m.h - 66;
     if (this.account.profile) ui.button(m.x + 24, by, bw, 44, S.cancel, () => this.closeProfile(), { style: 'outline', enabled: !this.profileBusy });
     ui.button(m.x + 40 + bw, by, bw, 44, this.profileBusy ? '…' : A.save, () => this.saveProfile(), { style: 'filled', enabled: !this.profileBusy });
@@ -479,8 +496,9 @@ export class NewGameScene extends Phaser.Scene {
   buildDeleteAsk() {
     const ui = this.profileUi;
     const A = S.account;
-    const m = ui.modal(560, 300, { title: A.deleteTitle });
-    ui.text(m.x + 24, m.y + 64, A.deleteNote, { size: T.f.m, wrap: m.w - 48 });
+    const C = crazyGamesBuild ? A.crazy : A;
+    const m = ui.modal(560, 300, { title: C.deleteTitle });
+    ui.text(m.x + 24, m.y + 64, C.deleteNote, { size: T.f.m, wrap: m.w - 48 });
     if (this.profileError) ui.text(m.x + 24, m.y + 186, this.profileError, { size: T.f.m, color: T.c.bad, wrap: m.w - 48 });
     const bw = (m.w - 64) / 2, by = m.y + m.h - 66;
     ui.button(m.x + 24, by, bw, 44, S.cancel, () => this.closeProfile(), { style: 'outline', enabled: !this.deleting });
@@ -704,7 +722,7 @@ export class NewGameScene extends Phaser.Scene {
     if (!code) { this.codeField?.setInvalid(true); this.netError = S.newGameScreen.errors.badCode; this.needsBuild = true; return; }
     this.withConnection(async (conn) => {
       const running = await joinRoom(conn, code);
-      if (running) await this.enterRunning(conn, code, running);
+      if (running) await this.enterRunning(conn, code, running.meta, running.spectator);
       else this.scene.start('Lobby', { conn, code });
     });
   }
@@ -719,8 +737,9 @@ export class NewGameScene extends Phaser.Scene {
   /**
    * Opens a running game of the room from its latest valid checkpoint (or the seed); the log does the rest.
    * @param {import('../net/connection.js').Connection} conn @param {string} code @param {any} meta
+   * @param {boolean} [spectator] not one of its players: only watches (spec/multiplayer.md#nézőmód)
    */
-  async enterRunning(conn, code, meta) {
+  async enterRunning(conn, code, meta, spectator = false) {
     const { latestCheckpoint } = await import('../net/checkpoints.js');
     const { D, db } = conn;
     const [checkpoint, players] = await Promise.all([
@@ -728,7 +747,7 @@ export class NewGameScene extends Phaser.Scene {
       D.get(D.ref(db, `rooms/${code}/players`)).then((s) => s.val()).catch(() => null),
     ]);
     if (!this.sys.isActive()) return;
-    this.scene.start('Game', { net: { conn, code, seed: meta.seed, order: meta.order, startAt: meta.startAt, checkpoint, roster: players } });
+    this.scene.start('Game', { net: { conn, code, seed: meta.seed, order: meta.order, startAt: meta.startAt, checkpoint, roster: players, spectator } });
   }
 
   /** Valid seed: dim hint, START enabled; invalid: red border, explanation, START disabled. */

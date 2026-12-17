@@ -59,7 +59,7 @@ Látványterv: [Base44 előnézet](https://app.base44.com/apps/6b117293e7aaa7a2f
 
 ## Mobil eszközök
 
-**Jóváhagyva (2026-12-16): a játék mobilon is játszható lesz, érintéses vezérléssel** (telefon és táblagép; kamera, kijelölés, építés, görgetés érintéssel). A megvalósítás terve: [`plans/mobile-plan.md`](../plans/mobile-plan.md); a részletek (tájolás, HUD-mezők, egy vagy két koppintásos építés, 20 MB-os mobil kezdőlap) ott dőlnek el, és utána kerülnek ide. A CrazyGames-buildben a mobil módot a CG eszközfelismerése (`systemInfo`) kapcsolja, nem az érintés észlelése.
+**Jóváhagyva (2026-12-16): a játék mobilon is játszható lesz, érintéses vezérléssel** (telefon és táblagép; kamera, kijelölés, építés, görgetés érintéssel). A megvalósítás terve: [`plans/mobile-plan.md`](../plans/mobile-plan.md); a részletek (tájolás, HUD-mezők, egy vagy két koppintásos építés, 20 MB-os mobil kezdőlap) ott dőlnek el, és utána kerülnek ide. A CrazyGames-buildben a mobil módot a CG eszközfelismerése (`systemInfo`) kapcsolja, nem az érintés észlelése. **A CrazyGames-beküldés (döntés 2026-12-17) addig „desktop only”** ([CrazyGames-csomag](./crazygames.md#képernyő-és-eszközök)).
 
 **Amíg a mobil mód nem készül el**, a lenti tájékoztató képernyő marad érvényben: a játék **csak asztali számítógépen** működik. Mobil eszközön egyetlen képernyő jelenik meg, amely ezt közli; a játék nem töltődik be, a főmenü sem érhető el.
 

@@ -14,6 +14,7 @@ import { playerName, playerCss } from '../ui/players.js';
 import { decideDay } from '../session/consensus.js';
 
 import { midgameAd } from '../platform/crazyGames.js';
+import { watchNext } from '../net/rooms.js';
 export class MatchEndScene extends Phaser.Scene {
   constructor() { super('MatchEnd'); }
 
@@ -38,7 +39,15 @@ export class MatchEndScene extends Phaser.Scene {
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
     this.input.keyboard.on('keydown-ESC', () => this.close());
     if (this.mode === 'result') this.checkDisputed();
+    // PLAY AGAIN TOGETHER: whether another player already opened the lobby of the next game.
+    /** @type {string | null} */
+    this.next = null;
+    const net = this.session.net;
+    this.offNext = this.mode === 'result' && net && !this.session.spectator
+      ? watchNext(net.conn, net.code, (next) => { this.next = next; this.needsBuild = true; })
+      : () => {};
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.offNext();
       this.offLang();
       this.scale.off('resize', this.onResize);
       this.session = null;
@@ -78,7 +87,8 @@ export class MatchEndScene extends Phaser.Scene {
     const W = this.scale.width;
     const rowH = 38;
     const w = Math.min(860, W - 40);
-    const m = ui.modal(w, 236 + rows.length * rowH, { dim: 0.6 });
+    const again = !this.session.spectator;
+    const m = ui.modal(w, 236 + rows.length * rowH + (again ? 30 : 0), { dim: 0.6 });
     ui.text(m.x + m.w / 2, m.y + 44, M.resultTitle, { size: T.f.h1, bold: true, color: T.c.accent, origin: [0.5, 0.5] });
     const why = this.byVote ? M.endedByVote : M.endedLastOne;
     const disputed = this.disputed === null ? M.checking : this.disputed ? M.disputed : '';
@@ -101,9 +111,15 @@ export class MatchEndScene extends Phaser.Scene {
       ui.text(cols[5], y, r.out ? M.out : M.in, { size: T.f.m, bold: true, color: r.out ? T.c.bad : T.c.good });
       y += rowH;
     });
-    const bw = 220;
-    ui.button(m.x + 24, m.y + m.h - 70, bw, 46, M.close, () => this.close(), { style: 'outline', size: T.f.ml });
-    ui.button(m.x + m.w - 24 - bw, m.y + m.h - 70, bw, 46, M.menu, () => this.session?.quitToMenu(), { style: 'filled', size: T.f.ml });
+    // CLOSE, MAIN MENU and (players only) PLAY AGAIN TOGETHER: the same group in a new lobby
+    // (spec/multiplayer.md#a-játék-vége-új-játék-együtt).
+    if (again && this.next) ui.text(m.x + m.w / 2, m.y + m.h - 92, M.nextOpen, { size: T.f.sm, color: T.c.good, origin: [0.5, 0.5] });
+    const n = again ? 3 : 2, gap = 16;
+    const bw = Math.min(240, (m.w - 48 - gap * (n - 1)) / n);
+    const bx = (k) => m.x + 24 + k * (bw + gap);
+    ui.button(bx(0), m.y + m.h - 70, bw, 46, M.close, () => this.close(), { style: 'outline', size: T.f.ml });
+    ui.button(bx(1), m.y + m.h - 70, bw, 46, M.menu, () => this.session?.quitToMenu(), { style: 'outline', size: T.f.ml });
+    if (again) ui.button(bx(2), m.y + m.h - 70, m.x + m.w - 24 - bx(2), 46, this.next ? M.joinNext : M.playAgain, () => this.session?.playAgain(), { style: 'filled', size: T.f.ml });
   }
 
   /** Whether any day's valid state was decided by the two-player or the tie rule (the same in every browser). */

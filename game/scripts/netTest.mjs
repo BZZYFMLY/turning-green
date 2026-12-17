@@ -19,13 +19,14 @@ import { VOTE_GAP_MS, buildTimeline, tickAt, OUT_VOTE_MS, APPLY_MS } from '../sr
 import { proposeOut, castOutBallot } from '../src/net/votes.js';
 import { sendChat, watchChat } from '../src/net/chat.js';
 import { starProfanity, isProfane } from '../src/net/profanity.js';
+import { playAgain } from '../src/net/rooms.js';
 import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS, setReady, isReady, canStart, kickPlayer, quickGame, roomNameProblem, QUICK_PLAYERS, leaveOnDisconnect } from '../src/net/rooms.js';
 import { parseCode, roomLink } from '../src/net/roomLink.js';
 import { runLog, tickOf, stateHash, canonicalJson, hash53, TICKS_PER_DAY } from '../src/sim/replay.js';
 import { decideDay } from '../src/session/consensus.js';
 import { awaitCheckpoint, latestCheckpoint } from '../src/net/checkpoints.js';
 import { rememberGame, forgetGame } from '../src/net/rooms.js';
-import { saveProfile, nameProblem, handleKey } from '../src/net/profile.js';
+import { saveProfile, nameProblem, handleKey, nameFromCrazyGames, CG_NAME_MAX } from '../src/net/profile.js';
 import { rosterColors } from '../src/ui/players.js';
 import { safePhoto, PRESENCE_TTL_MS } from '../src/net/connection.js';
 import { sendInvite, removeInvite, watchInvites } from '../src/net/invites.js';
@@ -188,6 +189,12 @@ try { await D.set(D.ref(c.conn.db, `profiles/${c.conn.uid}`), { name: 'Zed', tag
 check(!unhandled, 'a profile needs its own name#tag entry');
 const renamed = await saveProfile(c.conn, { name: 'Cecília', color: 2 });
 check(renamed.name === 'Cecília' && (await D.get(D.ref(a.conn.db, `handles/${handleKey('Cili', renamed.tag)}`))).val() === null, 'renaming frees the old name#tag');
+// CrazyGames usernames (the CrazyGames package, 2026-12-17): 6–20 characters, the period becomes "_"; the rules take 20.
+check(nameFromCrazyGames('SingingCheese.TLNU') === 'SingingCheese_TLNU' && nameFromCrazyGames('ab') === null, 'a CrazyGames username becomes a player name');
+const cgName = await saveProfile(c.conn, { name: 'Abcdefghij_klmnopqrs', color: 2, max: CG_NAME_MAX });
+check(cgName.name.length === 20, 'a 20-character CrazyGames name is saved');
+check(await refusedRead(() => saveProfile(c.conn, { name: 'Abcdefghij_klmnopqrst', color: 2, max: 21 })), 'a name over 20 characters is refused by the rules');
+await saveProfile(c.conn, { name: 'Cecília', color: 2 });
 // Guests (decisions 2026-12-16): Firebase's anonymous accounts and the Cloudflare server's guests choose a name and
 // play in rooms, but have no friends, invites or cloud saves; a client that is not signed in cannot do anything.
 {
@@ -489,9 +496,10 @@ const meta = (await D.get(D.ref(a.conn.db, `rooms/${code}/meta`))).val();
 check(meta.state === 'running' && typeof meta.startAt === 'number', 'room started with a server start time');
 check(await waitFor(() => !listed.includes(code)), 'a started room leaves the list');
 offList();
-let late = null;
-try { await joinRoom(c.conn, code); } catch (e) { late = e; }
-check(late instanceof RoomError && late.code === 'started', 'joining after the start is refused');
+// After the start an outsider can only watch (spectator mode, 2026-12-17): no seat, no player entry.
+const late = await joinRoom(c.conn, code);
+check(late?.spectator === true && late.meta.state === 'running', 'joining after the start makes a spectator');
+check(!(await D.get(D.ref(c.conn.db, `rooms/${code}/players/${c.conn.uid}`))).val(), 'a spectator takes no place in the room');
 
 const game = (conn) => ({ conn, code, seed: meta.seed, order: meta.order, startAt: meta.startAt });
 const rejected = { a: [], b: [] };
@@ -599,17 +607,24 @@ check(await waitFor(() => desync.b.length === before + 1, 8000), "A's later vote
 // reading only the log after it.
 await forgetGame(b.conn);
 await waitFor(() => !b.conn.game);
-let notRemembered = null;
-try { await joinRoom(b.conn, code); } catch (e) { notRemembered = e; }
-check(notRemembered?.code === 'started', 'a game the profile no longer remembers (it ended) cannot be entered again');
+const notRemembered = await joinRoom(b.conn, code);
+check(notRemembered?.spectator === false, 'a player of the game enters it as a player, also with the code');
 await rememberGame(b.conn, code);
 check(await waitFor(() => b.conn.game === code), "the running game is remembered in the player's private node");
 check(await refusedRead(() => D.get(D.ref(c.conn.db, `private/${b.conn.uid}/game`))) && !(await D.get(D.ref(c.conn.db, `profiles/${b.conn.uid}`))).val()?.game, "nobody else can see which game the player is in");
 const back = await joinRoom(b.conn, code);
-check(back?.state === 'running', 'the remembered game can be entered again');
-let stranger = null;
-try { await joinRoom(c.conn, code); } catch (e) { stranger = e; }
-check(stranger?.code === 'started', 'someone who is not a player of the game cannot enter it');
+check(back?.meta.state === 'running' && !back.spectator, 'the remembered game can be entered again');
+const stranger = await joinRoom(c.conn, code);
+check(stranger?.spectator === true, 'someone who is not a player of the game enters it as a spectator');
+// The spectator runs the same log but writes nothing: no commands, no online mark, no day hash.
+const drvSpec = new LedgerDriver(new Simulation(newGameState(meta.seed, meta.order), { viewer: meta.order[0] }), { ...game(c.conn), spectator: true }, {});
+await waitFor(() => drvSpec.ready, 3000);
+check(drvSpec.ready && drvSpec.submit({ type: 'sell', product: 'oil', amount: 1 }).reason === 'spectator' && drvSpec.propose('pause', true).reason === 'spectator', 'a spectator reads the game but cannot give commands or propose votes');
+drvSpec.dayHash(9999);
+await sleep(500);
+check(!(await D.get(D.ref(c.conn.db, `rooms/${code}/online/${c.conn.uid}`))).val() && !(await D.get(D.ref(c.conn.db, `rooms/${code}/hashes/9999/${c.conn.uid}`))).val(), 'a spectator is not marked online and writes no day hash');
+check(await refusedRead(() => D.set(D.ref(c.conn.db, `rooms/${code}/online/${c.conn.uid}`), true)), 'the rules refuse the online mark of a spectator');
+drvSpec.dispose();
 await forgetGame(b.conn);
 const simBack = new Simulation(JSON.parse(latest?.state ?? canonicalJson(simA.state)), { viewer: b.conn.uid });
 const drvBack = new LedgerDriver(simBack, game(b.conn), {});
@@ -709,6 +724,20 @@ for (const x of extra) {
   await leaveRoom(c.conn, x, true, m.slot);
 }
 check((await sweepRooms(c.conn)).length === MAX_ROOMS - 1, 'the deleted lobbies free their slots');
+
+// PLAY AGAIN TOGETHER (2026-12-17): the first player creates the next lobby and writes its code once; the others join it.
+check(await refusedRead(() => D.set(D.ref(c.conn.db, `rooms/${code}/next`), 'ABCDEF')), 'someone outside the room cannot set the next lobby');
+const nextA = await playAgain(a.conn, code);
+check(typeof nextA === 'string' && (await D.get(D.ref(a.conn.db, `rooms/${code}/next`))).val() === nextA, 'the first player creates the next lobby');
+const nextMeta = (await D.get(D.ref(a.conn.db, `rooms/${nextA}/meta`))).val();
+check(nextMeta?.state === 'lobby' && nextMeta.name === meta.name && nextMeta.maxPlayers === meta.maxPlayers, 'the next lobby has the old room\'s name and size');
+const nextB = await playAgain(b.conn, code);
+check(nextB === nextA && !!(await D.get(D.ref(b.conn.db, `rooms/${nextA}/players/${b.conn.uid}`))).val(), 'the second player joins the same lobby');
+const otherLobby = await createRoom(b.conn, { seed: 5, visibility: 'private', name: 'Test room' });
+check(await refusedRead(() => D.set(D.ref(b.conn.db, `rooms/${code}/next`), otherLobby)), 'the next lobby is written only once');
+await leaveRoom(b.conn, otherLobby, true, (await D.get(D.ref(b.conn.db, `rooms/${otherLobby}/meta`))).val().slot);
+await leaveRoom(a.conn, nextA, true, nextMeta.slot);
+check((await sweepRooms(c.conn)).length === MAX_ROOMS - 1, 'the next lobby frees its slot when closed');
 
 // A running game is deleted once nobody is in it: not while a player is in, not by an outsider.
 drvLate.dispose();

@@ -88,7 +88,7 @@
               ".validate": "newData.val() === now"
             },
             "name": {
-              ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 21 && newData.val() === root.child('profiles').child($uid).child('name').val() + '#' + root.child('profiles').child($uid).child('tag').val()"
+              ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 25 && newData.val() === root.child('profiles').child($uid).child('name').val() + '#' + root.child('profiles').child($uid).child('tag').val()"
             },
             "color": {
               ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 7"
@@ -222,6 +222,10 @@
             ".validate": "newData.val() === true"
           }
         },
+        "next": {
+          ".write": "auth != null && !data.exists() && root.child('rooms').child($room).child('meta/state').val() === 'running' && root.child('rooms').child($room).child('players').child(auth.uid).exists()",
+          ".validate": "newData.isString() && newData.val().matches(/^[A-HJKMNP-Z2-9]{6}$/) && root.child('rooms').child(newData.val()).child('meta/creator').val() === auth.uid && root.child('rooms').child(newData.val()).child('meta/state').val() === 'lobby'"
+        },
         "chat": {
           ".indexOn": [
             "at"
@@ -323,7 +327,7 @@
         ".write": "auth != null && auth.uid === $uid && (newData.exists() || !data.hasChildren(['name', 'tag']) || !newData.parent().parent().child('handles').child(data.child('name').val().toLowerCase() + '_' + data.child('tag').val()).exists())",
         ".validate": "newData.hasChildren(['name', 'tag', 'color']) && newData.parent().parent().child('handles').child(newData.child('name').val().toLowerCase() + '_' + newData.child('tag').val()).val() === $uid && (!data.hasChildren(['name', 'tag']) || data.child('name').val().toLowerCase() + '_' + data.child('tag').val() === newData.child('name').val().toLowerCase() + '_' + newData.child('tag').val() || !newData.parent().parent().child('handles').child(data.child('name').val().toLowerCase() + '_' + data.child('tag').val()).exists())",
         "name": {
-          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 16 && newData.val().matches(/^[-_ 0-9A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+$/) && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ') && !newData.val().contains('  ') && !newData.val().matches(/(fuck|kurv|geci|nigg|picsa|whore|bitch|ribanc|hitler|k[oö]cs[oö]g)/i)"
+          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 20 && newData.val().matches(/^[-_ 0-9A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+$/) && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ') && !newData.val().contains('  ') && !newData.val().matches(/(fuck|kurv|geci|nigg|picsa|whore|bitch|ribanc|hitler|k[oö]cs[oö]g)/i)"
         },
         "tag": {
           ".validate": "newData.isString() && newData.val().matches(/^[0-9][0-9][0-9][0-9]$/)"
