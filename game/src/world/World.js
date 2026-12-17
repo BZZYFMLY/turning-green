@@ -10,6 +10,7 @@
 //   TerrainSurface - the map's ground and water (terrain/: the quadtree of mesh nodes built in workers)
 //   TownLayer      - the map's settlements and roads (bridges, tunnels), the industrial roads merged in
 //   MapModels      - the placed map models' smoke and shadows
+//   VegLayer       - the vegetation (trees, bushes, rocks, crops, flower carpets, shore decorations), scattered per chunk
 //   Atmosphere - lights, sky, emission fog and the sun's shadow map
 // It only shows the simulation; it never changes it.
 import * as THREE from 'three';
@@ -34,6 +35,8 @@ import { settings, PARTICLE_CAP, RENDER_METRES } from '../state/settingsStore.js
 import { TerrainSurface, WATER_LIFT } from './terrain/TerrainSurface.js';
 import { SettlementLayer as TownLayer } from './terrain/SettlementLayer.js';
 import { MapModels } from './terrain/MapModels.js';
+import { VegLayer } from './terrain/VegLayer.js';
+import { createBuildings } from '../sim/terrain/v2/buildings.js';
 import { dirOf } from '../sim/terrain/v2/settlements.js';
 import footprints from '../config/footprints.js';
 
@@ -113,6 +116,19 @@ export class World {
       this.mapModels = new MapModels(this.root, this.smoke, this.units.blobMat.map);
       this.mapModels.onChanged = () => this.atmosphere.invalidateShadow();
       this.towns.smoke = this.mapModels;
+      // The vegetation keeps off the buildings, the cleared ground and the industrial roads. It reads them from the
+      // world's building registry, which the simulation's vegetation classes read too (Terrain.vegAt: the building
+      // fines, dense forest): so the drawing gets a world of its own that differs only in that registry, and the
+      // simulation's never changes.
+      this.vegBuildings = createBuildings();
+      this.veg = new VegLayer(this.root);
+      this.veg.setWorld(Object.create(terrain.world, { buildings: { value: this.vegBuildings } }));
+      /** @type {Map<number, number>} unit id -> its entry in vegBuildings */
+      this.vegUnits = new Map();
+      /** entries of the cleared rectangles and the industrial roads */
+      this.vegCleared = 0;
+      /** @type {number[]} */
+      this.vegRoads = [];
       /** industrial links already sent to the mesh workers (their ground graded to them) */
       this.linksSent = new Set();
       this.sendIndustryRoads();
@@ -130,11 +146,14 @@ export class World {
     this.ghost = null;
     this.ghostSlug = null;
 
-    for (const u of sim.units) this.units.add(u);
+    for (const u of sim.units) { this.units.add(u); this.vegAdd(u); }
+    this.vegSync();
     const offBuild = sim.on('build', (e) => {
       this.sendPads();
       this.sendIndustryRoads();
       this.units.add(e.unit);
+      this.vegAdd(e.unit);
+      this.vegSync();
       for (const o of e.removedDecorations) this.decor?.remove(o);
       this.fx.burst(e.unit.size, this.units.center(e.unit.id) ?? new THREE.Vector3());
     });
@@ -142,6 +161,9 @@ export class World {
       const c = this.units.center(e.unit.id);
       this.units.remove(e.unit);
       this.sendIndustryRoads();
+      const vb = this.vegUnits?.get(e.unit.id);
+      if (vb !== undefined) { this.vegBuildings.remove(vb); this.vegUnits.delete(e.unit.id); }
+      this.vegSync();
       this.owners.removed(e.unit.id);
       if (c) this.fx.burst(e.unit.size, c);
     });
@@ -198,6 +220,11 @@ export class World {
     this.units.setShadows(sh);
     this.decor?.sync(this.rig.target, R);   // reloads only if the render distance changed
     if (this.towns) this.towns.radius = { settlements: R * 1.15, roads: R * 1.15 };
+    if (this.veg) {
+      // the vegetation's quality by the render distance (NEAR is the setting of the weak machines)
+      this.veg.setQuality(R <= RENDER_METRES.NEAR ? 'low' : R <= RENDER_METRES.MEDIUM ? 'medium' : 'high');
+      this.veg.setViewDistance(R);
+    }
     this.mapModels?.setShadows(sh);
     this.settlements?.sync(this.rig.target, R);
   }
@@ -262,6 +289,28 @@ export class World {
       this.surface?.addRoads([link], [i0 - 3, j0 - 3, i1 + 4, j1 + 4]);
     }
     return fresh.length;
+  }
+
+  /** A building's footprint to the vegetation's registry (attachments stand on their host). */
+  vegAdd(u) {
+    if (!this.vegBuildings || u.host || this.vegUnits.has(u.id)) return;
+    this.vegUnits.set(u.id, this.vegBuildings.add(u.slug, u.p.i, u.p.j, u.size.w, u.size.d));
+  }
+
+  /** The cleared rectangles (state.cleared, only grows) and the industrial roads with a cell of bank each side, to the vegetation's registry. */
+  vegSync() {
+    if (!this.vegBuildings) return;
+    const cleared = this.sim.state.cleared ?? [];
+    for (; this.vegCleared < cleared.length; this.vegCleared++) {
+      const [i, j, w, d] = cleared[this.vegCleared];
+      this.vegBuildings.add('cleared', i, j, w, d);
+    }
+    for (const id of this.vegRoads) this.vegBuildings.remove(id);
+    this.vegRoads = [];
+    for (const k of this.sim.industry.roads.keys()) {
+      const [i, j] = k.split(',').map(Number);
+      this.vegRoads.push(this.vegBuildings.add('road', i - 1, j - 1, 3, 3));
+    }
   }
 
   /** The height a footprint stands on: its levelled base on the terrain (sim/terrain/ground.js), 0 on the flat map. */
@@ -431,6 +480,10 @@ export class World {
     this.surface?.update(this.camera.position, t, this.renderDistance);
     this.towns?.update(t);
     this.mapModels?.update(t, this.renderDistance);
+    if (this.veg) {
+      this.veg.setWinter(this.fx.snowCover);
+      this.veg.update(this.camera.position);
+    }
 
     const view = { frustum: this.frustum, camPos: this.camera.position, farDistance: this.renderDistance };
     this.pending.update();
@@ -484,6 +537,7 @@ export class World {
     this.fx.dispose();
     this.atmosphere.dispose();
     this.mapModels?.dispose();
+    this.veg?.dispose();
     this.towns?.dispose();
     this.surface?.dispose();
     if (this.ground) {

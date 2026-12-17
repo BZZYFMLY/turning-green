@@ -8,16 +8,13 @@
 // the broadleaf trees are leafless and the ground cover is gone. The chunks are generated a few per frame, nearest
 // first, and their instance matrices are kept, so moving the camera only copies arrays.
 // Presentation only (three.js): what grows where is decided in game/src/sim/terrain/v2/vegetation.js, from the seed.
+// (Moved from the study, which imports it from here; plans/terrain-integration-plan.md 6.)
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { CELL } from '../../../game/src/sim/terrain/v2/terrain.js';
-import { createVegetation, VEG_VARIANTS, CHUNK, bloomAt, BLOOM } from '../../../game/src/sim/terrain/v2/vegetation.js';
-import { CROPS, inside as inField, local as fieldLocal, bounds as fieldBounds } from '../../../game/src/sim/terrain/v2/fields.js';
+import { loadGltf } from './models.js';
+import { CELL } from '../../sim/terrain/v2/terrain.js';
+import { createVegetation, VEG_VARIANTS, CHUNK, bloomAt, BLOOM } from '../../sim/terrain/v2/vegetation.js';
+import { CROPS, inside as inField, local as fieldLocal, bounds as fieldBounds } from '../../sim/terrain/v2/fields.js';
 
-const URLS = import.meta.glob(['../../../assets/models/veg-*/*.glb', '../../../assets/models/{reeds,shore-rocks,rock-outcrop-a,rock-outcrop-b,boulder-cluster,jetty,lighthouse}/*.glb'],
-  { query: '?url', import: 'default', eager: true });
-const urlOf = (slug) => Object.entries(URLS).find(([p]) => p.endsWith(`/${slug}/${slug}.glb`))?.[1];
 
 /** the quality levels: distances in metres, keep: the share of the elements drawn */
 export const VEG_QUALITY = {
@@ -183,10 +180,12 @@ const NONE_IN = -1e9, NONE_OUT = 1e9;
 const SNOW = { value: 0 };
 
 export class VegLayer {
-  /** @param {THREE.Scene} scene */
-  constructor(scene) {
+  /** @param {THREE.Object3D} parent */
+  constructor(parent) {
     this.group = new THREE.Group();
-    scene.add(this.group);
+    this.group.name = 'vegetation';
+    parent.add(this.group);
+    this.disposed = false;
     this.enabled = true;
     this.winter = false;
     // the fading of each step (shared by its materials)
@@ -194,7 +193,7 @@ export class VegLayer {
     this.canopyMat = dithered(new THREE.MeshLambertMaterial({ vertexColors: true }), this.fade[2]);
     // the canopy's crowns (tile): a unit blob and a unit cone (base at -1, tip at 1), non-indexed, smooth normals
     const tpl = (geo) => {
-      const g = geo.toNonIndexed(), P = g.getAttribute('position').array, N = new Float32Array(P.length);
+      const g = geo.index ? geo.toNonIndexed() : geo, P = g.getAttribute('position').array, N = new Float32Array(P.length);
       for (let q = 0; q < P.length; q += 3) { const l = Math.hypot(P[q], P[q + 1], P[q + 2]) || 1; N[q] = P[q] / l; N[q + 1] = P[q + 1] / l; N[q + 2] = P[q + 2] / l; }
       if (geo.type === 'ConeGeometry') for (let q = 0; q < P.length; q += 3) { const l = Math.hypot(P[q], 0.5, P[q + 2]) || 1; N[q] = P[q] / l; N[q + 1] = 0.5 / l; N[q + 2] = P[q + 2] / l; }
       g.dispose();
@@ -355,9 +354,9 @@ export class VegLayer {
   }
 
   async load() {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const slugs = [...new Set(VEG_VARIANTS.map((v) => v.slug))];
-    const scenes = Object.fromEntries(await Promise.all(slugs.map(async (s) => [s, (await loader.loadAsync(urlOf(s))).scene])));
+    const scenes = Object.fromEntries(await Promise.all(slugs.map(async (s) => [s, (await loadGltf(s)).scene])));
+    if (this.disposed) return;
     /** @type {Map<THREE.Material, THREE.Material[]>} one material per family and step */
     const mats = new Map();
     const matOf = (m, lod) => {
@@ -386,18 +385,27 @@ export class VegLayer {
     this.loaded = true;
   }
 
-  /** @param {import('../../../game/src/sim/terrain/v2/world.js').World} world */
+  /** @param {import('../../sim/terrain/v2/world.js').World} world */
   setWorld(world) {
     this.world = world;
     // a building put up or demolished: its chunks are scattered again (nothing in it; after a demolition the plants
     // come back)
-    world.buildings?.onChange((b) => { if (this.world === world) this.invalidate(b.i, b.j, b.i + b.w - 1, b.j + b.d - 1); });
+    // (only the chunks: the farm fields come from the roads, not from the buildings)
+    world.buildings?.onChange((b) => { if (this.world === world) this.invalidateCells(b.i, b.j, b.i + b.w - 1, b.j + b.d - 1); });
     this.veg = createVegetation(world);
     for (const k of [...this.chunks.keys()]) this.drop(k);
     for (const t of this.tiles.values()) if (t.mesh) { t.mesh.removeFromParent(); t.mesh.geometry.dispose(); }
     this.tiles.clear();
     this.lastKey = '';
     for (const l of this.meshes) for (const m of l) if (m) m.count = 0;
+  }
+
+  /** The chunks over a cell box are scattered again (a building put up or demolished: nothing grows in it). */
+  invalidateCells(i0, j0, i1, j1) {
+    for (let cx = Math.floor((i0 - 1) / CHUNK); cx <= Math.floor((i1 + 1) / CHUNK); cx++)
+      for (let cz = Math.floor((j0 - 1) / CHUNK); cz <= Math.floor((j1 + 1) / CHUNK); cz++)
+        if (this.stale(`${cx},${cz}`)) this.lastKey = '';
+    this.dropTiles(i0, j0, i1, j1);
   }
 
   /** A road was added in a cell box: its chunks are scattered again (no tree on the road or its banks). */
@@ -621,5 +629,16 @@ export class VegLayer {
       if (d2 < f2) lh.push({ d2, m: c.m.subarray(k * 16, k * 16 + 16) });
     }
     this.lighthouseList = lh.sort((a, b) => a.d2 - b.d2).map((o) => o.m);
+  }
+
+  dispose() {
+    this.disposed = true;
+    for (const k of [...this.chunks.keys()]) this.drop(k);
+    for (const t of this.tiles.values()) if (t.mesh) t.mesh.geometry.dispose();
+    this.tiles.clear();
+    const mats = new Set([this.canopyMat, this.carpetMat, this.fieldMat]);
+    for (const l of this.meshes) for (const m of l) if (m) { mats.add(/** @type {THREE.Material} */ (m.material)); m.dispose(); }
+    for (const m of mats) m.dispose();
+    this.group.removeFromParent();
   }
 }

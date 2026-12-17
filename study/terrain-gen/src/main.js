@@ -7,7 +7,7 @@ import { initWasm } from '../../../game/src/sim/terrain/v2/wasm.js';
 import wasmUrl from '../../../game/src/sim/terrain/v2/terrain.wasm?url';
 import { SettlementLayer } from './settlementLayer.js';
 import { BeaconLayer } from './beaconLayer.js';
-import { VegLayer } from './vegLayer.js';
+import { VegLayer } from '../../../game/src/world/terrain/VegLayer.js';
 import { IndustryLayer } from './industryLayer.js';
 import { TrafficLayer } from './trafficLayer.js';
 import { SmokeLayer } from './smoke.js';

@@ -1,7 +1,7 @@
 // The lighthouses' turning light (plans/done/map-water-decor-plan.md M11): the model's own light piece (Beacon_Light)
 // drawn lit, and two beams sweeping round it, brighter the darker it is (the panel's "Napszak" slider). No light
 // source: spec/lighting-shadows-particles.md allows emissive materials and cheap glows at night, no dynamic light
-// per building. The lighthouses come from the vegetation layer (vegLayer.js lighthouses()), one instance each.
+// per building. The lighthouses come from the vegetation layer (game/src/world/terrain/VegLayer.js lighthouseList), one instance each.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
