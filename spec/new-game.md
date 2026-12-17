@@ -247,7 +247,9 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
   - **Adatok és szabályok:** `invites/{címzett}/{küldő} = { code, at }`. Csak barát küldheti, és csak egy olyan szobába, amelynek ő maga játékosa, és amely még lobby állapotú. A 10 percnél régebbi meghívó nem jelenik meg (a címzett törli).
 - **Szobachat (2026-12-11):** a lobby jobb oldalán `SZOBACHAT` oszlop; ugyanaz a beszélgetés folytatódik a játékban ([többjátékos spec](./multiplayer.md#közösség)). A lobby tartalma legfeljebb 680 px széles, így a `BARÁT MEGHÍVÁSA` és a `JÁTÉK INDÍTÁSA` gomb közelebb van a többi elemhez. A jobb oldali gombok (`LEGYEN PRIVÁT` / `LEGYEN NYILVÁNOS`, `BARÁT MEGHÍVÁSA`, `JÁTÉK INDÍTÁSA` / `KÉSZ VAGYOK`) egy oszlopban, egyforma szélesek (240 px; a projekt gazdájának kérésére).
 - **`KÉSZ` és kirúgás (megvalósítva, 2026-12-11):**
-  - A létrehozón kívül mindenkinél `KÉSZ VAGYOK` / `MÉGSEM` gomb; a játékoslistában a nevek mellett `KÉSZ` (zöld) vagy `VÁR` (`players/{uid}/ready = seed`, a szoba seedje).
+  - A létrehozón kívül mindenkinél `KÉSZ VAGYOK` / `MÉGSEM` gomb; a játékoslistában a nevek mellett `KÉSZ` (zöld) vagy `VÁR` (`players/{uid}/ready = "seed:pályaméret"`, a szoba seedje és pályamérete; 2026-12-17-ig csak a seed).
+  - **A pálya a lobbyban készül (2026-12-17, [terep-integráció](../plans/terrain-integration-plan.md) 4.):** amint a szoba seedje és pályamérete ismert, minden böngésző elkészíti a pályát (a gyorsítótárból azonnal); addig az állapotsorban `A pálya készül… n%`, a `KÉSZ VAGYOK` és a `JÁTÉK INDÍTÁSA` nem aktív. Így az indításkor mindenkinél kész a pálya.
+  - **Pályaváltozat (2026-12-17):** a szoba és a játékosok bejegyzése a pálya változatát (`mapVersion`) is tárolja; más változatú (régi vagy újabb) játék nem léphet be a szobába (`Ez a szoba a játék egy régebbi változatáé…`), és a szobalistában sem látszik.
   - A létrehozó a többiek sorában `KIRÚG` gombot lát. A kirúgott játékos `A létrehozó kirúgott a szobából.` üzenettel a fülre kerül, és nem csatlakozhat újra (`rooms/{kód}/kicked/{uid}`).
   - A létszám a szoba létrehozásakor dől el (`meta.maxPlayers`, 2–8); a `BARÁT MEGHÍVÁSA` addig látszik, amíg van szabad hely.
 
@@ -264,7 +266,7 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 
 - Játékoslista: szín, név, a létrehozó jelölése, `KÉSZ` / `VÁR` állapot; üres helyen `INVITE FRIEND` (`BARÁT MEGHÍVÁSA`).
 - A meghívókód és a meghívó link másolható.
-- A seed látszik, de a lobbyban **nem módosítható** (a projekt gazdájának döntése, 2026-12-11, megerősítve 2026-12-12; korábban a létrehozó itt is módosíthatta volna). A `KÉSZ` jelzés a szoba seedjére szól.
+- A seed látszik, de a lobbyban **nem módosítható** (a projekt gazdájának döntése, 2026-12-11, megerősítve 2026-12-12; korábban a létrehozó itt is módosíthatta volna). A pályaméret (2026-12-17) a seed mellett látszik (`SEED: 4242 · KÖZEPES PÁLYA (5 KM)`), és a seedhez hasonlóan a szoba létrehozásakor dől el. A `KÉSZ` jelzés a szoba seedjére és pályaméretére szól.
 - Szobachat a [többjátékos spec](./multiplayer.md#közösség) szabályaival (trágárságszűrő, 200 karakter, 1 üzenet/mp).
 - Az `INDÍTÁS` csak a létrehozónál látszik, és csak akkor aktív, ha legalább 2 játékos van, és mindenki `KÉSZ`.
 - **Jóváhagyva (2026-12-12):** a létrehozó kirúghat egy játékost a lobbyból (a játék indulása előtt); a kirúgott játékos nem léphet vissza ebbe a szobába.

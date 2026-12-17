@@ -31,6 +31,12 @@
         "running": {
           ".validate": "newData.val() === true"
         },
+        "worldSize": {
+          ".validate": "newData.isString() && newData.val() === newData.parent().parent().parent().child('rooms').child($room).child('meta/worldSize').val()"
+        },
+        "mapVersion": {
+          ".validate": "newData.isNumber() && newData.val() === newData.parent().parent().parent().child('rooms').child($room).child('meta/mapVersion').val()"
+        },
         "$other": {
           ".validate": false
         }
@@ -42,7 +48,7 @@
         ".write": "auth != null && !newData.exists() && ((!data.child('meta').exists() || data.child('meta/state').val() === 'closed' || (data.child('meta/state').val() === 'lobby' && (!data.child('players').exists() || data.child('meta/createdAt').val() < now - 3600000)) || (data.child('meta/state').val() === 'running' && !data.child('online').exists() && data.child('meta/startAt').val() < now - 30000)) || (data.child('meta/creator').val() === auth.uid && data.child('meta/state').val() === 'lobby'))",
         "meta": {
           ".write": "auth != null && ((!data.exists() && newData.child('creator').val() === auth.uid) || (data.child('creator').val() === auth.uid && data.child('state').val() === 'lobby' && newData.exists()))",
-          ".validate": "newData.hasChildren(['creator', 'seed', 'visibility', 'state', 'createdAt', 'slot']) && (data.exists() || (newData.hasChildren(['name', 'maxPlayers']) && newData.parent().parent().parent().child('slots').child(newData.child('slot').val()).val() === $room))",
+          ".validate": "newData.hasChildren(['creator', 'seed', 'visibility', 'state', 'createdAt', 'slot']) && (data.exists() || (newData.hasChildren(['name', 'maxPlayers']) && newData.parent().parent().parent().child('slots').child(newData.child('slot').val()).val() === $room)) && (!newData.hasChild('mapVersion') || newData.hasChild('worldSize'))",
           "creator": {
             ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
           },
@@ -76,6 +82,12 @@
           "maxPlayers": {
             ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 2 && newData.val() <= 8 && (!data.exists() || newData.val() === data.val())"
           },
+          "worldSize": {
+            ".validate": "(newData.val() === 'tiny' || newData.val() === 'small' || newData.val() === 'medium' || newData.val() === 'large') && (!data.exists() || newData.val() === data.val() || data.parent().child('state').val() === 'lobby')"
+          },
+          "mapVersion": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && (!data.exists() || newData.val() === data.val())"
+          },
           "$other": {
             ".validate": false
           }
@@ -83,7 +95,7 @@
         "players": {
           "$uid": {
             ".write": "auth != null && root.child('rooms').child($room).child('meta/state').val() === 'lobby' && ((auth.uid === $uid && (data.exists() || !root.child('rooms').child($room).child('kicked').child($uid).exists())) || (!newData.exists() && root.child('rooms').child($room).child('meta/creator').val() === auth.uid))",
-            ".validate": "newData.hasChildren(['joinedAt', 'name', 'color']) && (data.exists() || (newData.hasChild('seat') && newData.parent().parent().child('seats').child('' + newData.child('seat').val()).val() === $uid))",
+            ".validate": "newData.hasChildren(['joinedAt', 'name', 'color']) && (data.exists() || (newData.hasChild('seat') && newData.parent().parent().child('seats').child('' + newData.child('seat').val()).val() === $uid)) && (data.exists() || !root.child('rooms').child($room).child('meta/mapVersion').exists() || newData.child('mapVersion').val() === root.child('rooms').child($room).child('meta/mapVersion').val())",
             "seat": {
               ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 7 && (!data.exists() || newData.val() === data.val())"
             },
@@ -100,7 +112,10 @@
               ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().matches(/^https:\\/\\/[a-z0-9-]+\\.googleusercontent\\.com\\//) || newData.val().matches(/^https:\\/\\/images\\.crazygames\\.com\\//)) && newData.val() === auth.token.picture"
             },
             "ready": {
-              ".validate": "newData.isNumber() && newData.val() === root.child('rooms').child($room).child('meta/seed').val()"
+              ".validate": "(newData.isNumber() && newData.val() === root.child('rooms').child($room).child('meta/seed').val() && !root.child('rooms').child($room).child('meta/mapVersion').exists()) || (newData.isString() && newData.val() === '' + root.child('rooms').child($room).child('meta/seed').val() + ':' + root.child('rooms').child($room).child('meta/worldSize').val())"
+            },
+            "mapVersion": {
+              ".validate": "newData.isNumber() && newData.val() === root.child('rooms').child($room).child('meta/mapVersion').val() && (!data.exists() || newData.val() === data.val())"
             },
             "$other": {
               ".validate": false
@@ -388,6 +403,12 @@
           },
           "savedAt": {
             ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "worldSize": {
+            ".validate": "(newData.val() === 'tiny' || newData.val() === 'small' || newData.val() === 'medium' || newData.val() === 'large')"
+          },
+          "mapVersion": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1"
           },
           "$other": {
             ".validate": false

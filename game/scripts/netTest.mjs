@@ -11,7 +11,7 @@ import { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymo
 const cloudflare = process.env.NET_BACKEND === 'cloudflare' || process.argv.includes('--cloudflare');
 const CF_SERVER = process.env.CF_SERVER ?? 'http://localhost:5173';
 const D = /** @type {typeof import('firebase/database')} */ (cloudflare ? await import('../src/net/cf/database.js') : await import('firebase/database'));
-import { Simulation, newGameState } from '../src/sim/simulation.js';
+import { Simulation, newGameState, MAP_VERSION } from '../src/sim/simulation.js';
 import { BALANCE } from '../src/config/balance.js';
 import { LedgerDriver } from '../src/session/LedgerDriver.js';
 import { proposeVote, castBallot } from '../src/net/votes.js';
@@ -20,7 +20,7 @@ import { proposeOut, castOutBallot } from '../src/net/votes.js';
 import { sendChat, watchChat } from '../src/net/chat.js';
 import { starProfanity, isProfane } from '../src/net/profanity.js';
 import { playAgain } from '../src/net/rooms.js';
-import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS, setReady, isReady, canStart, kickPlayer, quickGame, roomNameProblem, QUICK_PLAYERS, leaveOnDisconnect } from '../src/net/rooms.js';
+import { createRoom, joinRoom, startRoom, playerOrder, RoomError, watchPublicRooms, leaveRoom, setVisibility, sweepRooms, MAX_ROOMS, EMPTY_GRACE_MS, setReady, setWorldSize, isReady, canStart, kickPlayer, quickGame, roomNameProblem, QUICK_PLAYERS, leaveOnDisconnect } from '../src/net/rooms.js';
 import { parseCode, roomLink } from '../src/net/roomLink.js';
 import { runLog, tickOf, stateHash, canonicalJson, hash53, TICKS_PER_DAY } from '../src/sim/replay.js';
 import { decideDay } from '../src/session/consensus.js';
@@ -331,6 +331,7 @@ if (cloudflare) {
   const offList = watchCloudSaves(a.conn, (l) => { list = l; });
   const waitList = async (cond) => { for (let t = 0; t < 3000 && !(list && cond(list)); t += 50) await sleep(50); return !!(list && cond(list)); };
   check(await waitList((l) => l.length === 1 && l[0].name === 'Első játék' && l[0].seed === 424242 && l[0].savedAt > 0), 'the list shows the name, seed and time');
+  check(list?.[0]?.mapVersion === MAP_VERSION && list?.[0]?.worldSize === solo.state.worldSize, 'the list shows the map version and the world size');
   let foreign = true;
   try { await D.get(D.ref(b.conn.db, `saveStates/${a.conn.uid}/${id}`)); } catch { foreign = false; }
   check(!foreign, "nobody can read another player's cloud save");
@@ -396,7 +397,7 @@ check(!forgedEntry, "nobody can list someone else's private room");
 await joinRoom(b.conn, priv);
 const privPlayers = (await D.get(D.ref(c.conn.db, `rooms/${priv}/players`))).val();
 check(!!privPlayers?.[b.conn.uid], 'a private room can be joined with its code');
-await setVisibility(c.conn, priv, 'public', { seed: 7, name: 'Test room', maxPlayers: 8 });
+await setVisibility(c.conn, priv, 'public', (await D.get(D.ref(c.conn.db, `rooms/${priv}/meta`))).val());
 check(await waitFor(() => listed.includes(priv)), 'a room turned public appears in the list');
 await leaveRoom(c.conn, priv, true);
 check(await waitFor(() => !listed.includes(priv)), 'a room closed by its creator leaves the list');
@@ -483,14 +484,44 @@ if (cloudflare) {
   check(m0.name === 'Test room' && m0.maxPlayers === 8 && entry0?.name === 'Test room' && entry0?.creatorName === `Anna#${pa.tag}`, 'the room and its list entry have a name, a size and the creator');
   check(roomNameProblem('  ') === 'empty' && roomNameProblem('x'.repeat(25)) === 'long' && roomNameProblem('kurva szoba') === 'profane' && roomNameProblem('Zöld völgy') === null, 'room names: empty, too long and vulgar ones are refused');
   check(parseCode(new URL(roomLink(code), 'https://x.test/').searchParams.get('room') ?? '') === code, 'the room link carries the code');
-  await setReady(b.conn, code, m0.seed, true);
+  check(m0.mapVersion === MAP_VERSION && m0.worldSize === 'medium' && entry0?.mapVersion === MAP_VERSION && entry0?.worldSize === 'medium',
+    'the room and its list entry carry the map version and the world size');
+  await setReady(b.conn, code, m0, true);
   let p = (await D.get(ref(a.conn, 'players'))).val();
+  check(p[b.conn.uid]?.mapVersion === MAP_VERSION, 'a player joins with the map version');
   check(isReady(m0, p[b.conn.uid]) && canStart(m0, p), 'B is READY: the creator can start');
   let wrongReady = true;
-  try { await D.set(ref(b.conn, `players/${b.conn.uid}/ready`), m0.seed + 1); } catch { wrongReady = false; }
+  try { await D.set(ref(b.conn, `players/${b.conn.uid}/ready`), `${m0.seed + 1}:${m0.worldSize}`); } catch { wrongReady = false; }
   check(!wrongReady, 'READY only for the current seed');
-  const m1 = m0;
-  await setReady(b.conn, code, m1.seed, true);
+  let oldReady = true;
+  try { await D.set(ref(b.conn, `players/${b.conn.uid}/ready`), m0.seed); } catch { oldReady = false; }
+  check(!oldReady, 'READY as a bare seed (an old client) is refused in a room with a map version');
+  // The creator changes the world size: B's READY no longer counts, then B says READY again for the new map.
+  let otherSize = true;
+  try { await setWorldSize(b.conn, code, 'tiny', m0); } catch { otherSize = false; }
+  check(!otherSize, 'only the creator changes the world size');
+  let badSize = true;
+  try { await D.set(ref(a.conn, 'meta/worldSize'), 'huge'); } catch { badSize = false; }
+  check(!badSize, 'an unknown world size is refused');
+  let newVersion = true;
+  try { await D.set(ref(a.conn, 'meta/mapVersion'), MAP_VERSION + 1); } catch { newVersion = false; }
+  check(!newVersion, 'the map version cannot change');
+  await setWorldSize(a.conn, code, 'tiny', m0);
+  const mTiny = (await D.get(ref(a.conn, 'meta'))).val();
+  p = (await D.get(ref(a.conn, 'players'))).val();
+  check(mTiny.worldSize === 'tiny' && (await D.get(D.ref(a.conn.db, `publicRooms/${code}/worldSize`))).val() === 'tiny', 'the creator changes the world size (also in the list)');
+  check(!isReady(mTiny, p[b.conn.uid]) && !canStart(mTiny, p), 'a new world size takes READY back');
+  await setReady(b.conn, code, mTiny, true);
+  await setWorldSize(a.conn, code, 'medium', mTiny);
+  const m1 = (await D.get(ref(a.conn, 'meta'))).val();
+  await setReady(b.conn, code, m1, true);
+  // A client of another map generation (no or another mapVersion) cannot join the room.
+  let oldJoin = true;
+  try { await D.update(D.ref(c.conn.db, `rooms/${code}`), { [`players/${c.conn.uid}`]: { joinedAt: D.serverTimestamp(), name: `${c.conn.profile.name}#${c.conn.profile.tag}`, color: 2, seat: 7 }, 'seats/7': c.conn.uid }); } catch { oldJoin = false; }
+  check(!oldJoin, 'a player without the map version (an old client) cannot join a new room');
+  let wrongVersion = true;
+  try { await D.update(D.ref(c.conn.db, `rooms/${code}`), { [`players/${c.conn.uid}`]: { joinedAt: D.serverTimestamp(), name: `${c.conn.profile.name}#${c.conn.profile.tag}`, color: 2, seat: 7, mapVersion: MAP_VERSION + 1 }, 'seats/7': c.conn.uid }); } catch { wrongVersion = false; }
+  check(!wrongVersion, 'a player of another map version cannot join');
   // A small room: two places, removing a player, one player cannot start.
   const small = await createRoom(c.conn, { seed: 3, visibility: 'private', name: 'Kicsi', maxPlayers: 2 });
   await joinRoom(a.conn, small);

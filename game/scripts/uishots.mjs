@@ -55,10 +55,10 @@ const SCREENS = {
     host.children.removeAll(true);
     const f = Object.create(host);
     const ids = 'abcdefgh'.split('');
-    Object.assign(f, { conn: { uid: 'a', guest: false }, code: 'K7Q2MX', isCreator: true, left: false, starting: false, switching: false, error: '',
+    Object.assign(f, { conn: { uid: 'a', guest: false }, code: 'K7Q2MX', isCreator: true, left: false, starting: false, switching: false, error: '', mapReady: true, mapError: '',
       chat: { layout() {} },
-      meta: { state: 'lobby', creator: 'a', seed: 123456789, visibility: 'public', name: 'Test room', size: 8, order: ids },
-      players: Object.fromEntries(ids.map((k, i) => [k, { name: 'Player_' + k.toUpperCase() + '_longname', ready: i % 2 === 0 }])) });
+      meta: { state: 'lobby', creator: 'a', seed: 123456789, worldSize: 'large', visibility: 'public', name: 'Test room', size: 8, order: ids },
+      players: Object.fromEntries(ids.map((k, i) => [k, { name: 'Player_' + k.toUpperCase() + '_longname', ready: i % 2 === 0 ? '123456789:large' : null }])) });
     f.ui = new Ui(f); LobbyScene.prototype.build.call(f); await wait(300);
   }`,
   hud: `async (t, wait) => {
@@ -140,7 +140,7 @@ const MP_SCREENS = {
     t.game.scene.stop('MainMenu'); t.game.scene.stop('NewGame'); await wait(150);
     t.game.scene.start('Lobby', { conn: me, code }); await wait(800);
     await R.joinRoom(others.b, code);
-    await R.setReady(others.b, code, 4242, true);
+    await R.setReady(others.b, code, { seed: 4242, worldSize: 'medium' }, true);
     await Ch.sendChat(others.b, code, 'Szia! Kezdhetjuk?');
     await Ch.sendChat(me, code, 'Mindjart, meg varunk egy kicsit.');
     const lobby = t.game.scene.getScene('Lobby');

@@ -6,6 +6,8 @@
 // the room between public (in the list of open rooms) and private (code only) and remove a player. The others say READY; START needs 2 players and everyone READY (spec/new-game.md#lobby).
 // A full lobby can be watched (spec/multiplayer.md#nézőmód, 2026-12-17): the spectator sees the players and reads the
 // chat, writes nothing and takes no seat; JOIN AS PLAYER when a seat frees up; at START it watches the game.
+// The room's map (its seed and world size) is prepared here, while the players wait (plans/terrain-integration-plan.md
+// 4.): READY and START wait for it, so at START every browser has it and the game opens at once.
 import Phaser from 'phaser';
 import { Ui, T, clipText } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
@@ -26,6 +28,7 @@ import { ChatView, UNKNOWN_SENDER_COLOR } from '../ui/chatView.js';
 import { reportRoom, reportLeftRoom } from '../platform/crazyGames.js';
 import { starProfanity, starHandle } from '../net/profanity.js';
 import { startGame } from './MapLoadScene.js';
+import { prepareMap } from '../map/prepareMap.js';
 
 /** The buttons on the right (public/private, invite a friend, start) share one column and width. */
 const BTN_W = 240;
@@ -53,6 +56,11 @@ export class LobbyScene extends Phaser.Scene {
     this.startWrite = null;
     this.left = false;
     this.needsBuild = true;
+    /** the map being prepared ("seed:size"), whether it is ready, its progress (0..1) and its error */
+    this.mapFor = null;
+    this.mapReady = false;
+    this.mapValue = 0;
+    this.mapError = '';
     this.onResize = () => { this.needsBuild = true; };
     this.scale.on('resize', this.onResize);
     this.offLang = settings.on((k) => { if (k === 'language') this.needsBuild = true; });
@@ -103,6 +111,7 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
     if (meta.state === 'running') { this.enterGame(); return; }
+    this.prepare(meta);
     if (this.watching) { this.needsBuild = true; return; }
     // The creator removed this player: back to the tab with a notice.
     if (meta.state === 'lobby' && !players?.[this.conn.uid] && meta.creator !== this.conn.uid) {
@@ -117,6 +126,32 @@ export class LobbyScene extends Phaser.Scene {
     // CrazyGames' Join / Invite: friends may join while a seat is free.
     reportRoom(this.code, Object.keys(players ?? {}).length < roomSize(meta));
     this.needsBuild = true;
+  }
+
+  /** Prepares the room's map (again when the creator changes the seed or the size). @param {any} meta */
+  prepare(meta) {
+    const key = `${meta.seed}:${meta.worldSize}`;
+    if (key === this.mapFor) return;
+    this.mapFor = key;
+    this.mapReady = false;
+    this.mapValue = 0;
+    this.mapError = '';
+    let shown = -1;
+    prepareMap(meta.seed, meta.worldSize, (p) => {
+      if (this.mapFor !== key || !this.sys.isActive()) return;
+      this.mapValue = p.phase === 'roads' ? 0.05 + 0.85 * (p.done / Math.max(1, p.total)) : p.phase === 'world' ? 0.95 : 0.03;
+      const pct = Math.floor(this.mapValue * 100);
+      if (pct !== shown) { shown = pct; this.needsBuild = true; }
+    }).then(() => {
+      if (this.mapFor !== key) return;
+      this.mapReady = true;
+      this.needsBuild = true;
+    }, (e) => {
+      console.error(e);
+      if (this.mapFor !== key) return;
+      this.mapError = S.mapLoad.failed(e?.message ?? String(e));
+      this.needsBuild = true;
+    });
   }
 
   /**
@@ -139,7 +174,7 @@ export class LobbyScene extends Phaser.Scene {
         this.offDisconnect = null;
         // Not one of the game's players (a spectator of the lobby, or left out): watches the game.
         const spectator = !meta.order.includes(this.conn.uid);
-        startGame(this, { net: { conn: this.conn, code: this.code, seed: meta.seed, order: meta.order, startAt: meta.startAt, roster: playersSnap.val(), spectator } });
+        startGame(this, { net: { conn: this.conn, code: this.code, seed: meta.seed, worldSize: meta.worldSize, order: meta.order, startAt: meta.startAt, roster: playersSnap.val(), spectator } });
       })
       .catch(() => { this.entering = false; });
   }
@@ -195,7 +230,7 @@ export class LobbyScene extends Phaser.Scene {
     y += compact ? 50 : 60;
 
     // The seed (set when the room was created).
-    const seed = this.meta ? ui.text(left, y, S.seedInfo(this.meta.seed), { size: T.f.m, color: T.c.dim }) : null;
+    const seed = this.meta ? ui.text(left, y, `${S.seedInfo(this.meta.seed)}  ·  ${S.worldSizes[this.meta.worldSize] ?? this.meta.worldSize}`, { size: T.f.m, color: T.c.dim }) : null;
     if (!compact) y += 30;
     // Public (listed) or private (code only); the creator switches it.
     const isPublic = this.meta?.visibility === 'public';
@@ -253,9 +288,11 @@ export class LobbyScene extends Phaser.Scene {
     if (footer) y = Math.max(y, bottomY + 8);
 
     // START for the creator (2 players, everyone READY); READY for the others.
-    const startable = canStart(this.meta, this.players);
+    const startable = canStart(this.meta, this.players) && this.mapReady;
     const status = { size: footer ? T.f.sm : T.f.ml, wrap: statusW };
     if (this.error) ui.text(statusX, y, this.error, { ...status, color: T.c.bad });
+    else if (this.mapError) ui.text(statusX, y, this.mapError, { ...status, color: T.c.bad });
+    else if (this.meta && !this.mapReady) ui.text(statusX, y, L.preparing(Math.floor(this.mapValue * 100)), { ...status, color: T.c.dim });
     else if (this.watching) ui.text(statusX, y, L.watching, { ...status, color: T.c.dim });
     else if (this.isCreator && !startable) ui.text(statusX, y, order.length < MIN_PLAYERS ? L.needTwo : L.needReady, { ...status, color: T.c.dim });
     else if (this.meta && !this.isCreator) ui.text(statusX, y, L.waiting, { ...status, color: T.c.dim });
@@ -266,7 +303,7 @@ export class LobbyScene extends Phaser.Scene {
       ui.button(right - BTN_W, y - 8, BTN_W, 50, `${L.start}  >`, () => this.start(), { style: 'filled', size: T.f.lg, enabled: !this.starting && startable });
     } else if (lobby && this.meta) {
       const me = isReady(this.meta, this.players?.[this.conn.uid]);
-      ui.button(right - BTN_W, y - 8, BTN_W, 50, me ? L.notReady : L.ready, () => this.toggleReady(), { style: me ? 'outline' : 'filled', size: T.f.l, enabled: !this.switching });
+      ui.button(right - BTN_W, y - 8, BTN_W, 50, me ? L.notReady : L.ready, () => this.toggleReady(), { style: me ? 'outline' : 'filled', size: T.f.l, enabled: !this.switching && (me || this.mapReady) });
     }
 
     ui.button(left, bottomY, 180, 50, L.leave, () => this.leave(), { style: 'outline', size: T.f.lg });
@@ -318,7 +355,9 @@ export class LobbyScene extends Phaser.Scene {
   toggleReady() {
     if (this.isCreator || !this.meta) return;
     const ready = isReady(this.meta, this.players?.[this.conn.uid]);
-    this.write(() => setReady(this.conn, this.code, this.meta.seed, !ready));
+    if (!ready && !this.mapReady) return;   // READY only with the room's map prepared
+    const meta = this.meta;
+    this.write(() => setReady(this.conn, this.code, meta, !ready));
   }
 
   /** @param {string} who */
@@ -328,7 +367,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   start() {
-    if (!this.isCreator || this.starting || !canStart(this.meta, this.players)) return;
+    if (!this.isCreator || this.starting || !this.mapReady || !canStart(this.meta, this.players)) return;
     this.starting = true;
     this.needsBuild = true;
     this.startWrite = startRoom(this.conn, this.code, playerOrder(this.meta, this.players), this.meta?.visibility === 'public');

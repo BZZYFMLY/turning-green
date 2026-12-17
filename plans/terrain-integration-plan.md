@@ -79,6 +79,7 @@ A szerveroldali kód nem változik: a Cloudflare-szerver ugyanazt a `database.ru
 
 - Tesztek: `npm run nettest` mindkét backenddel (Firebase-emulátor, `dev:cf`), plusz egy próba: egy régi kliens (mező nélkül) nem lép be új szobába.
 - **Sorrend:** a szabályok előbb mennek ki, mint az új kliens. Az új mezők opcionálisak, amíg az új kliens ki nem megy; utána kötelezők (második szabályváltozás).
+- **Kész (2026-12-17):** a szabályok a fenti mezőkkel. Egy második szabályváltozás nem kell: a szoba `mapVersion`-je kötelezővé teszi a játékosok `mapVersion`-jét, így régi kliens nem léphet be új szobába, a régi (mező nélküli) szobák pedig a régi klienseké maradnak; az új kliens nem lép be ezekbe, és a listában sem mutatja őket. A `ready` értéke `"seed:worldSize"` (régi szobában szám, a seed), így a méret változása is visszavonja a KÉSZ-t. A pálya a lobbyban készül (`LobbyScene.prepare`), a KÉSZ és az INDÍTÁS addig nem aktív. A méretet a szoba létrehozásakor lehet választani (6. lépés), a lobbyban a seeddel együtt rögzített (a projekt gazdájának 2026-12-11-es döntése a seedről); a `setWorldSize` és a szabályok a seedhez hasonlóan megengedik a változtatást. Tesztek: `nettest` Firebase-emulátoron (219 ok; a 3 slot-ellenőrzés a már futó emulátor maradék szobái miatt a változtatás nélkül is elbukik) és `nettest:cf` (230 ok, mind átment), `rulestest` (mind átment).
 
 ## 6. Megjelenítés (`game/src/world/`) (L)
 

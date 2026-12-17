@@ -761,7 +761,7 @@ export class NewGameScene extends Phaser.Scene {
       D.get(D.ref(db, `rooms/${code}/players`)).then((s) => s.val()).catch(() => null),
     ]);
     if (!this.sys.isActive()) return;
-    startGame(this, { net: { conn, code, seed: meta.seed, order: meta.order, startAt: meta.startAt, checkpoint, roster: players, spectator } });
+    startGame(this, { net: { conn, code, seed: meta.seed, worldSize: meta.worldSize, order: meta.order, startAt: meta.startAt, checkpoint, roster: players, spectator } });
   }
 
   /** Valid seed: dim hint, START enabled; invalid: red border, explanation, START disabled. */

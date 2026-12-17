@@ -1,19 +1,23 @@
 // @ts-check
 // Rooms in the Realtime Database (plans/multiplayer-plan-firebase-only.md, 5.; spec/new-game.md#többjátékos-fül):
 //   rooms/{code}/meta          = { creator, seed, visibility: 'public' | 'private', state: 'lobby' | 'running' | 'closed',
-//                                  createdAt, name, maxPlayers, order?: [uid], startAt? }
+//                                  createdAt, name, maxPlayers, worldSize, mapVersion, order?: [uid], startAt? }
+//     worldSize: the map's size (config/worldSizes.js), the creator changes it in the lobby as the seed; mapVersion: the
+//     map generation (sim/terrain/map.js MAP_VERSION), fixed: a game of another generation refuses the room
+//     (plans/terrain-integration-plan.md 5.)
 //     name: the room's name (1–24 characters, no vulgar words); maxPlayers: 2–8, set when the room is created
 //     startAt: the server time (ms) of tick 0, written as a plain number a few seconds after START (the rules check
 //     it against the server's clock); never a server timestamp, whose local estimate differs in the creator's browser
-//   rooms/{code}/players/{uid} = { joinedAt, name, color, seat, photo?, ready? }   name: "Name#1234" and colour index
-//     from the player's profile; ready: the room's seed, written when the player says READY; seat: see seats
+//   rooms/{code}/players/{uid} = { joinedAt, name, color, seat, mapVersion, photo?, ready? }   name: "Name#1234" and colour
+//     index from the player's profile; ready: "seed:worldSize" of the room (readyKey), written when the player's map is
+//     ready and the player says READY, so a new seed or size takes everyone's READY back; seat: see seats
 //   rooms/{code}/seats/{n}     = uid: n < maxPlayers. A player joins by taking a free seat in the same write, so the
 //     rules hold the room's size (2026-12-12); a seat whose holder is no longer in the room is free again
 //   rooms/{code}/kicked/{uid}  = true: the creator sent the player away; the player cannot join again
 //   rooms/{code}/online/{uid}  = true while the player's browser is in the running game (removed on disconnect)
 //   rooms/{code}/next          = the code of the lobby the players of a finished game play on in (PLAY AGAIN TOGETHER,
 //                                  2026-12-17): written once, by a player of the room who created that lobby
-//   publicRooms/{code}         = { creator, seed, createdAt, name, creatorName, maxPlayers, running? }   the list of public rooms:
+//   publicRooms/{code}         = { creator, seed, worldSize, mapVersion, createdAt, name, creatorName, maxPlayers, running? }   the list of public rooms:
 //                                  lobbies (also full ones: watched) and, since 2026-12-17, running games (running: true, to
 //                                  watch); an entry goes when the room turns private, the creator closes it or the room is deleted
 //   slots/{0..MAX_ROOMS-1}     = room code: at most MAX_ROOMS rooms at a time (2026-12-08). Read one by one: the
@@ -26,7 +30,8 @@
 // or private, can be joined with its code; only the public ones are listed.
 // The rules (database.rules.json) let only the creator change the meta and the list entry, and only in the lobby.
 // Closing a browser tab in the lobby leaves the room (onDisconnect); the creator's tab deletes it.
-import { MAX_PLAYERS } from '../sim/simulation.js';
+import { MAX_PLAYERS, MAP_VERSION } from '../sim/simulation.js';
+import { DEFAULT_WORLD_SIZE, WORLD_SIZES } from '../config/worldSizes.js';
 import { withTimeout } from './connection.js';
 import { fullName } from './profile.js';
 import { isProfane } from './profanity.js';
@@ -40,7 +45,7 @@ export { parseCode, CODE_LENGTH, roomLink };
 
 /** Thrown with a code the screens translate (S.newGameScreen.errors). */
 export class RoomError extends Error {
-  /** @param {'noRoom' | 'started' | 'full' | 'failed' | 'busy' | 'noProfile' | 'kicked'} code */
+  /** @param {'noRoom' | 'started' | 'full' | 'failed' | 'busy' | 'noProfile' | 'kicked' | 'oldMap' | 'newMap'} code */
   constructor(code) { super(code); this.code = code; }
 }
 
@@ -149,7 +154,7 @@ async function takeSeat(net, code, entry, meta) {
 function playerEntry(net) {
   const p = net.profile;
   if (!p) throw new RoomError('noProfile');
-  const entry = { joinedAt: net.D.serverTimestamp(), name: fullName(p), color: p.color };
+  const entry = { joinedAt: net.D.serverTimestamp(), name: fullName(p), color: p.color, mapVersion: MAP_VERSION };
   return net.photo ? { ...entry, photo: net.photo } : entry;
 }
 
@@ -171,12 +176,15 @@ export function roomNameProblem(name) {
 
 /** The list entry of a public room. @param {any} meta */
 const listEntry = (net, meta) => ({
-  creator: net.uid, seed: meta.seed, createdAt: net.D.serverTimestamp(), name: meta.name, maxPlayers: roomSize(meta),
+  creator: net.uid, seed: meta.seed,
+  ...(meta.worldSize ? { worldSize: meta.worldSize } : {}), ...(Number.isInteger(meta.mapVersion) ? { mapVersion: meta.mapVersion } : {}),
+  createdAt: net.D.serverTimestamp(), name: meta.name, maxPlayers: roomSize(meta),
   creatorName: net.profile ? fullName(net.profile) : '',
 });
 
 /**
- * @typedef {{ seed: number, visibility: Visibility, name: string, maxPlayers?: number }} RoomSettings
+ * @typedef {{ seed: number, visibility: Visibility, name: string, maxPlayers?: number,
+ *   worldSize?: import('../config/worldSizes.js').WorldSize }} RoomSettings
  */
 
 /**
@@ -188,6 +196,7 @@ export async function createRoom(net, settings) {
   const { D, db, uid } = net;
   const entry = playerEntry(net);
   const { seed, visibility } = settings;
+  const worldSize = settings.worldSize && WORLD_SIZES[settings.worldSize] ? settings.worldSize : DEFAULT_WORLD_SIZE;
   const name = String(settings.name).trim().slice(0, ROOM_NAME_MAX);
   const maxPlayers = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, Math.round(settings.maxPlayers ?? MAX_PLAYERS)));
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -195,7 +204,7 @@ export async function createRoom(net, settings) {
     if (!free.length) throw new RoomError('busy');
     const slot = free[Math.floor(Math.random() * free.length)];
     const code = randomCode();
-    const meta = { creator: uid, seed, visibility, state: 'lobby', createdAt: D.serverTimestamp(), slot, name, maxPlayers };
+    const meta = { creator: uid, seed, visibility, state: 'lobby', createdAt: D.serverTimestamp(), slot, name, maxPlayers, worldSize, mapVersion: MAP_VERSION };
     // The rules allow creating a meta only where none exists and only with a free slot: a taken code or a slot
     // another browser took meanwhile is refused, then another is tried.
     try { await withTimeout(D.update(D.ref(db), { [`slots/${slot}`]: code, [`rooms/${code}/meta`]: meta })); } catch (e) {
@@ -225,6 +234,8 @@ export async function joinRoom(net, code) {
   ]));
   const meta = metaSnap.val(), players = playersSnap.val() ?? {};
   if (!meta || meta.state === 'closed') throw new RoomError('noRoom');
+  // a room of another map generation: its players' maps differ from this game's
+  if (meta.mapVersion !== MAP_VERSION) throw new RoomError(Number(meta.mapVersion) > MAP_VERSION ? 'newMap' : 'oldMap');
   if (kickedSnap.val()) throw new RoomError('kicked');
   if (players[uid] && meta.state === 'lobby') {
     if (Number.isInteger(players[uid].seat)) mySeats.set(code, players[uid].seat);
@@ -265,7 +276,7 @@ export async function playAgain(net, code) {
   if (!meta) throw new RoomError('noRoom');
   const fresh = await createRoom(net, {
     seed: randomSeed(), visibility: meta.visibility === 'public' ? 'public' : 'private',
-    name: String(meta.name ?? '').trim() || 'Turnin\' Green', maxPlayers: roomSize(meta),
+    name: String(meta.name ?? '').trim() || 'Turnin\' Green', maxPlayers: roomSize(meta), worldSize: meta.worldSize,
   });
   try {
     await withTimeout(D.set(nextRef, fresh));
@@ -401,14 +412,30 @@ export function setVisibility(net, code, visibility, meta) {
   }));
 }
 
-/** This player is READY for the room's seed (or not). @param {number} seed @param {boolean} ready */
-export function setReady(net, code, seed, ready) {
+/** What a player's READY names: the room's seed and world size (the map the player prepared). @param {any} meta */
+export const readyKey = (meta) => `${meta?.seed}:${meta?.worldSize}`;
+
+/** This player is READY for the room's map (or not). @param {any} meta @param {boolean} ready */
+export function setReady(net, code, meta, ready) {
   const { D, db, uid } = net;
-  return withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}/ready`), ready ? seed : null));
+  return withTimeout(D.set(D.ref(db, `rooms/${code}/players/${uid}/ready`), ready ? readyKey(meta) : null));
 }
 
-/** A player is READY for the room's current seed. @param {any} meta @param {any} player */
-export const isReady = (meta, player) => player?.ready === meta?.seed;
+/** A player is READY for the room's current seed and world size. @param {any} meta @param {any} player */
+export const isReady = (meta, player) => player?.ready === readyKey(meta);
+
+/**
+ * The creator changes the map's size in the lobby (everyone's READY goes with it, readyKey).
+ * @param {import('../config/worldSizes.js').WorldSize} worldSize @param {any} meta
+ */
+export function setWorldSize(net, code, worldSize, meta) {
+  const { D, db } = net;
+  if (!WORLD_SIZES[worldSize]) return Promise.reject(new Error('invalid world size'));
+  return withTimeout(D.update(D.ref(db), {
+    [`rooms/${code}/meta/worldSize`]: worldSize,
+    ...(meta?.visibility === 'public' ? { [`publicRooms/${code}/worldSize`]: worldSize } : {}),
+  }));
+}
 
 /** The creator sends a player away from the lobby; the player cannot join again. @param {string} who */
 export async function kickPlayer(net, code, who) {
@@ -438,7 +465,7 @@ export function canStart(meta, players) {
 export async function quickGame(net, fresh) {
   const { D, db } = net;
   const list = (await withTimeout(D.get(D.query(D.ref(db, 'publicRooms'), D.orderByChild('createdAt'), D.limitToLast(LIST_LIMIT))))).val() ?? {};
-  const oldest = Object.entries(list).filter(([, v]) => v?.running !== true).sort(([, a], [, b]) => Number(a?.createdAt) - Number(b?.createdAt)).map(([code]) => code);
+  const oldest = Object.entries(list).filter(([, v]) => v?.running !== true && v?.mapVersion === MAP_VERSION).sort(([, a], [, b]) => Number(a?.createdAt) - Number(b?.createdAt)).map(([code]) => code);
   for (const code of oldest) {
     try {
       if (!(await joinRoom(net, code))) return code;
@@ -489,7 +516,7 @@ export function watchRoom(net, code, onChange) {
   return () => { offMeta(); offPlayers(); };
 }
 
-/** @typedef {{ code: string, seed: number, createdAt: number, players: number, name: string, creatorName: string, maxPlayers: number, running: boolean }} PublicRoom */
+/** @typedef {{ code: string, seed: number, worldSize: string, createdAt: number, players: number, name: string, creatorName: string, maxPlayers: number, running: boolean }} PublicRoom */
 
 /** Most rooms the list shows (the newest). */
 export const LIST_LIMIT = 50;
@@ -502,7 +529,7 @@ export const LIST_LIMIT = 50;
  */
 export function watchPublicRooms(net, onChange) {
   const { D, db } = net;
-  /** @type {Map<string, { seed: number, createdAt: number, name: string, creatorName: string, maxPlayers: number, running: boolean }>} */
+  /** @type {Map<string, { seed: number, worldSize: string, createdAt: number, name: string, creatorName: string, maxPlayers: number, running: boolean }>} */
   let entries = new Map();
   /** @type {Map<string, { players: number, off: () => void }>} player counts, one listener per listed room */
   const counts = new Map();
@@ -517,9 +544,10 @@ export function watchPublicRooms(net, onChange) {
     entries = new Map();
     s.forEach((c) => {
       const v = c.val();
-      if (c.key && v && typeof v.seed === 'number') {
+      // only the rooms of this game's map generation (an older game's rooms cannot be joined)
+      if (c.key && v && typeof v.seed === 'number' && v.mapVersion === MAP_VERSION) {
         entries.set(c.key, {
-          seed: v.seed, createdAt: Number(v.createdAt) || 0, name: typeof v.name === 'string' ? v.name : '',
+          seed: v.seed, worldSize: WORLD_SIZES[v.worldSize] ? v.worldSize : DEFAULT_WORLD_SIZE, createdAt: Number(v.createdAt) || 0, name: typeof v.name === 'string' ? v.name : '',
           creatorName: typeof v.creatorName === 'string' ? v.creatorName : '', maxPlayers: roomSize(v), running: v.running === true,
         });
       }

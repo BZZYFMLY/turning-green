@@ -1,9 +1,11 @@
 // @ts-check
 // Cloud saves of a Google account (spec/new-game.md#felhős-mentések-belépve): at most 10 named single-player saves.
-//   saves/{uid}/{id}      = { name, day, money, co2, seed, savedAt }   the list (small, read whole)
+//   saves/{uid}/{id}      = { name, day, money, co2, seed, worldSize?, mapVersion?, savedAt }   the list (small, read
+//                           whole); a save of the flat map has no mapVersion (shown as an old map without loading it)
 //   saveStates/{uid}/{id} = the GameState as JSON text                 read only when the save is loaded
 // The ids are the ten places s0…s9, so the rules hold the limit. The state is stored as text, because the database
 // would drop empty objects and turn arrays with gaps into objects.
+import { WORLD_SIZES } from '../config/worldSizes.js';
 import { migrateState } from '../sim/simulation.js';
 import { isProfane } from './profanity.js';
 
@@ -11,7 +13,8 @@ export const MAX_CLOUD_SAVES = 10;
 export const SAVE_NAME_MAX = 40;
 const IDS = Array.from({ length: MAX_CLOUD_SAVES }, (_, k) => `s${k}`);
 
-/** @typedef {{ id: string, name: string, day: number, money: number, co2: number, seed: number | null, savedAt: number }} CloudSave */
+/** @typedef {{ id: string, name: string, day: number, money: number, co2: number, seed: number | null, worldSize: string | null,
+ *   mapVersion: number | null, savedAt: number }} CloudSave */
 /** @typedef {{ day: number, money: number, co2: number }} SaveInfo the list data of a game (GameSession.saveInfo) */
 
 export class CloudSaveError extends Error {
@@ -38,7 +41,8 @@ export function watchCloudSaves(net, fn) {
     const v = snap.val() ?? {};
     const list = Object.entries(v)
       .filter(([id, s]) => IDS.includes(id) && s && typeof s.name === 'string')
-      .map(([id, s]) => ({ id, name: s.name, day: s.day ?? 0, money: s.money ?? 0, co2: s.co2 ?? 0, seed: Number.isInteger(s.seed) ? s.seed : null, savedAt: s.savedAt ?? 0 }));
+      .map(([id, s]) => ({ id, name: s.name, day: s.day ?? 0, money: s.money ?? 0, co2: s.co2 ?? 0, seed: Number.isInteger(s.seed) ? s.seed : null,
+        worldSize: typeof s.worldSize === 'string' ? s.worldSize : null, mapVersion: Number.isInteger(s.mapVersion) ? s.mapVersion : null, savedAt: s.savedAt ?? 0 }));
     list.sort((a, b) => b.savedAt - a.savedAt);
     fn(list);
   }, () => fn(null));
@@ -63,6 +67,8 @@ export async function writeCloudSave(net, id, name, state, info) {
   const meta = {
     name: name.trim(), day: Math.max(0, Math.floor(info.day)), money: Math.floor(info.money), co2: Math.round(info.co2 * 100) / 100,
     seed: Number.isInteger(state?.seed) ? state.seed : null, savedAt: D.serverTimestamp(),
+    ...(WORLD_SIZES[state?.worldSize] ? { worldSize: state.worldSize } : {}),
+    ...(Number.isInteger(state?.mapVersion) && state.mapVersion >= 1 ? { mapVersion: state.mapVersion } : {}),
   };
   try {
     await D.update(D.ref(db), { [`saves/${uid}/${id}`]: meta, [`saveStates/${uid}/${id}`]: JSON.stringify(state) });
