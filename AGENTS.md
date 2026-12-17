@@ -25,6 +25,14 @@ The planned experience includes a menu scene, game scene, pause menu, and settin
 - Read `CLAUDE.md` only for Claude-specific entry guidance; this file is the shared baseline for repository work.
 - Inspect the current code and package scripts before making changes. Do not assume a scaffold, framework version, or command exists until verified.
 - Prefer focused, maintainable changes that fit the existing structure. Keep game logic, presentation, audio, and 3D integration understandable and reasonably separated.
+- **Two separate forks (decision 2026-12-17):**
+  - This working copy is `BZZYFMLY/turning-green`, the `origin` remote. `Mathias-Rex/turning-green`, the `upstream` remote, is a separate fork; for now the two live separate lives.
+  - **Never push, merge, commit or open a pull request from BZZYFMLY into the Mathias-Rex upstream:**
+    - no `git push upstream`;
+    - no pull request with a `Mathias-Rex` repository as its base;
+    - no change made in the Mathias-Rex repository through `gh` or the GitHub API.
+  - Pushes and pull requests go to `origin` only. Fetching from `upstream` to read it is allowed.
+  - Only the user can lift this rule.
 - Preserve existing user work. Do not overwrite assets or scripts without inspecting them first.
 - Do not add dependencies, generated files, or configuration that is not needed for the requested change.
 - When changing gameplay or shared architecture, keep the spec and implementation aligned. Update documentation when a lasting project convention changes.
