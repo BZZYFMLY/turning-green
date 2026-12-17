@@ -348,7 +348,9 @@ if (cloudflare) {
 
 // Public and private rooms: only public lobbies are listed; any room can be joined with its code.
 let listed = [];
-const offList = watchPublicRooms(c.conn, (rooms) => { listed = rooms.map((r) => r.code); });
+/** @type {import('../src/net/rooms.js').PublicRoom[]} */
+let listedRooms = [];
+const offList = watchPublicRooms(c.conn, (rooms) => { listedRooms = rooms; listed = rooms.map((r) => r.code); });
 const waitFor = async (cond, ms = 3000) => { for (let t = 0; t < ms && !cond(); t += 50) await sleep(50); return cond(); };
 // Closing the tab in a lobby (onDisconnect): the lobby's operations are queued on their own paths, so cancelling them
 // at the start of the game does not cancel the removal of the page's status entry (it stayed in the database).
@@ -457,9 +459,11 @@ check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only 
   // A small room: two places, removing a player, one player cannot start.
   const small = await createRoom(c.conn, { seed: 3, visibility: 'private', name: 'Kicsi', maxPlayers: 2 });
   await joinRoom(a.conn, small);
-  let full = null;
-  try { await joinRoom(b.conn, small); } catch (e) { full = e; }
-  check(full?.code === 'full', 'a room of 2 is full with 2 players');
+  // A full lobby is watched (2026-12-17, spec/multiplayer.md#nézőmód): no seat, no player entry.
+  const watched = await joinRoom(b.conn, small);
+  const smallPlayers = (await D.get(D.ref(c.conn.db, `rooms/${small}/players`))).val() ?? {};
+  check(watched?.lobby === true && watched.spectator === true && Object.keys(smallPlayers).length === 2 && !smallPlayers[b.conn.uid],
+    'a room of 2 is full with 2 players: a third one watches the lobby without a seat');
   let selfKick = true;
   try { await kickPlayer(a.conn, small, c.conn.uid); } catch { selfKick = false; }
   check(!selfKick, 'only the creator removes players');
@@ -491,10 +495,13 @@ check(!fakePhoto && safePhoto('https://evil.example.com/x.png') === null, 'only 
     await setVisibility(a.conn, code, 'public', m1);
   }
 }
-await startRoom(a.conn, code, order);
+await startRoom(a.conn, code, order, true);
 const meta = (await D.get(D.ref(a.conn.db, `rooms/${code}/meta`))).val();
 check(meta.state === 'running' && typeof meta.startAt === 'number', 'room started with a server start time');
-check(await waitFor(() => !listed.includes(code)), 'a started room leaves the list');
+check(await waitFor(() => listedRooms.some((r) => r.code === code && r.running)), 'a started public room stays in the list as a running game (to watch)');
+let forgedRunning = true;
+try { await D.set(D.ref(c.conn.db, `publicRooms/${code}/running`), true); } catch { forgedRunning = false; }
+check(!forgedRunning, "only the creator marks the list entry as running");
 offList();
 // After the start an outsider can only watch (spectator mode, 2026-12-17): no seat, no player entry.
 const late = await joinRoom(c.conn, code);

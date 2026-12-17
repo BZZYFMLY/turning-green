@@ -113,6 +113,9 @@ Kapcsolódó specek: [Új játék képernyő és lobby](./new-game.md) · [Ját�
 - A szobachatet olvashatja, de nem írhat bele (`Nézőként olvashatod a chatet, de nem írhatsz`).
 - A szabályok ugyanezt őrzik: a napló, a szavazások, az online jelölés és a chat írása csak a szoba játékosainak megengedett. A nézők száma nincs korlátozva.
 - A futó játékot a CrazyGames-nek csatlakozhatónak jelenti (`isJoinable`), így a barátok a CG felületéről is beléphetnek nézőként.
+- **Betelt lobby (2026-12-17):** egy betelt, még el nem indult lobbyba kóddal, linkkel vagy a listából nézőként lehet belépni. A néző látja a játékosokat és olvassa a chatet, de nem ír semmit, nem foglal helyet, és nem kap READY-, kirúgás-, láthatóság- vagy meghívógombot (`A lobby betelt: nézőként vagy itt…`). Ha közben felszabadul egy hely, a `BE JÁTÉKOSKÉNT` gombbal elfoglalhatja. A START után nézőként a játékba kerül.
+- **Nyilvános lista (2026-12-17):** a listán a szabad helyes lobbyk (`BELÉPÉS`), a betelt lobbyk és a futó nyilvános játékok is szerepelnek (`NÉZÉS`; futó játéknál `JÁTÉKBAN · N`). A nyilvános szoba bejegyzése indításkor `running: true` jelzést kap, és csak a szoba törlésekor vagy priváttá tételekor kerül le. A gyors játék a futó játékokat és a betelt lobbykat kihagyja.
+- **Szobakód a játékban:** a HUD `JÁTÉKOSOK` listájában, a cím alatt (`SZOBA: KÓD`, kattintásra a vágólapra másolja), hogy a többieknek el lehessen küldeni.
 
 ### A játék vége: új játék együtt
 

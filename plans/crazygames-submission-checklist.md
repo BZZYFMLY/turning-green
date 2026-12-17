@@ -177,5 +177,5 @@ QA Settings: az „Instant Multiplayer” és a „Disable Chat setting” kapcs
 
 - [x] Új CG-build a `main`-ből (nézőmód, ÚJ JÁTÉK EGYÜTT, CG-név): `94c15e02`. A Preview-ban a CG-név látszik.
 - [x] Preview-futás a 7.1 szerint, az űrlap kitöltve a 7.2 szerint (2026-12-17).
-- [ ] Lobbyméret megadása a buildnél: 2–8 játékos (gyors játék: 4).
+- [x] Lobbyméret megadása a buildnél: 2–8 játékos (gyors játék: 4).
 - [ ] A kitöltött űrlapot a projekt gazdája átnézi; a mentés és a beküldés csak az ő jóváhagyásával történhet, **2026-12-21 előtt**.

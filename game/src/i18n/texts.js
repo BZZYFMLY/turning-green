@@ -29,7 +29,7 @@ const en = {
     quick: 'QUICK GAME', quickHint: 'Joins the public room waiting longest; if there is none, opens a new room for 4.',
     roomNameErrors: { empty: 'Give the room a name.', long: 'The room name can be at most 24 characters.', profane: 'Choose another room name.' },
     linkWaiting: (code) => `You opened the link of room ${code}: sign in and choose a name, then you join it.`,
-    roomPlayers: (n, max) => `${n} / ${max} PLAYERS`, ago: (m) => (m < 1 ? 'just now' : `${m} min ago`),
+    roomPlayers: (n, max) => `${n} / ${max} PLAYERS`, roomRunning: (n) => `IN GAME · ${n}`, watch: 'WATCH', ago: (m) => (m < 1 ? 'just now' : `${m} min ago`),
     emulator: 'LOCAL TEST: FIREBASE EMULATOR (npm run dev). EACH BROWSER TAB SIGNS IN WITH ITS OWN TEST ACCOUNT (ADD NEW ACCOUNT IN THE SIGN-IN WINDOW).',
     errors: {
       noRoom: 'There is no room with this code.', started: 'This game has already started.', full: 'The room is full (8 players).',
@@ -117,14 +117,14 @@ const en = {
     emailBody: (name, code, link) => `Join my Turnin' Green room "${name}": ${link}\n\nOr enter the room code ${code} on the MULTIPLAYER tab of NEW GAME.`,
     ready: 'READY', notReady: 'NOT READY', isReady: 'READY', isWaiting: 'WAITING', kick: 'REMOVE',
     kicked: 'The creator removed you from the room.', needTwo: 'At least 2 players are needed.', needReady: 'Everyone must be READY.',
-    notIn: 'The game started without you.', gone: 'The room no longer exists.',
+    notIn: 'The game started without you.', watching: 'The lobby is full: you are watching. You will see the game when it starts; you can read the chat.', joinAsPlayer: 'JOIN AS PLAYER', seatGone: 'The free seat was taken meanwhile.', gone: 'The room no longer exists.',
     public: 'PUBLIC ROOM: IN THE LIST OF OPEN ROOMS', private: 'PRIVATE ROOM: JOIN WITH THE CODE ONLY',
     makePublic: 'MAKE PUBLIC', makePrivate: 'MAKE PRIVATE', closed: 'The creator closed the room.',
   },
   seedInfo: (n) => `SEED: ${n}`,
   players: {
     name: (n) => `PLAYER ${n}`, you: 'YOU', title: 'PLAYERS', yours: 'YOURS', owner: (name) => `OWNER: ${name}`,
-    foreign: "ANOTHER PLAYER'S BUILDING", goHome: 'Camera to their start',
+    foreign: "ANOTHER PLAYER'S BUILDING", goHome: 'Camera to their start', room: (c) => `ROOM ${c}  (click: copy)`, roomCopied: 'COPIED',
   },
   ranking: {
     nav: 'RANKING', title: 'RANKING', player: 'PLAYER', money: 'MONEY', co2: 'CO₂', income: 'INCOME/MIN', spec: 'SPECIALIZATION', status: 'STATUS',
@@ -484,7 +484,7 @@ const hu = {
     quick: 'GYORS JÁTÉK', quickHint: 'A legrégebben várakozó nyilvános szobába visz; ha nincs ilyen, új, 4 fős szobát nyit.',
     roomNameErrors: { empty: 'Adj nevet a szobának.', long: 'A szoba neve legfeljebb 24 karakter lehet.', profane: 'Válassz másik szobanevet.' },
     linkWaiting: (code) => `A(z) ${code} szoba linkjével jöttél: lépj be, és válassz nevet, utána csatlakozol.`,
-    roomPlayers: (n, max) => `${n} / ${max} JÁTÉKOS`, ago: (m) => (m < 1 ? 'épp most' : `${m} perce`),
+    roomPlayers: (n, max) => `${n} / ${max} JÁTÉKOS`, roomRunning: (n) => `JÁTÉKBAN · ${n}`, watch: 'NÉZÉS', ago: (m) => (m < 1 ? 'épp most' : `${m} perce`),
     emulator: 'HELYI TESZT: FIREBASE-EMULÁTOR (npm run dev). MINDEN BÖNGÉSZŐLAP KÜLÖN TESZT-FIÓKKAL LÉP BE (A BELÉPÉSI ABLAKBAN: ADD NEW ACCOUNT).',
     errors: {
       noRoom: 'Nincs szoba ezzel a kóddal.', started: 'Ez a játék már elindult.', full: 'A szoba megtelt (8 játékos).',
@@ -571,14 +571,14 @@ const hu = {
     emailBody: (name, code, link) => `Gyere a Turnin' Green „${name}” szobámba: ${link}\n\nVagy írd be a ${code} szobakódot az ÚJ JÁTÉK képernyő TÖBBJÁTÉKOS fülén.`,
     ready: 'KÉSZ VAGYOK', notReady: 'MÉGSEM', isReady: 'KÉSZ', isWaiting: 'VÁR', kick: 'KIRÚG',
     kicked: 'A létrehozó kirúgott a szobából.', needTwo: 'Legalább 2 játékos kell.', needReady: 'Mindenki legyen KÉSZ.',
-    notIn: 'A játék nélküled indult el.', gone: 'A szoba már nem létezik.',
+    notIn: 'A játék nélküled indult el.', watching: 'A lobby betelt: nézőként vagy itt. Az indulás után a játékot is látod; a chatet olvashatod.', joinAsPlayer: 'BE JÁTÉKOSKÉNT', seatGone: 'A szabad helyet közben elfoglalták.', gone: 'A szoba már nem létezik.',
     public: 'NYILVÁNOS SZOBA: LÁTSZIK A NYITOTT SZOBÁK LISTÁJÁBAN', private: 'PRIVÁT SZOBA: CSAK KÓDDAL LEHET CSATLAKOZNI',
     makePublic: 'LEGYEN NYILVÁNOS', makePrivate: 'LEGYEN PRIVÁT', closed: 'A létrehozó bezárta a szobát.',
   },
   seedInfo: (n) => `SEED: ${n}`,
   players: {
     name: (n) => `${n}. JÁTÉKOS`, you: 'TE', title: 'JÁTÉKOSOK', yours: 'SAJÁT', owner: (name) => `TULAJDONOS: ${name}`,
-    foreign: 'MÁSIK JÁTÉKOS ÉPÜLETE', goHome: 'Kamera a kezdőhelyére',
+    foreign: 'MÁSIK JÁTÉKOS ÉPÜLETE', goHome: 'Kamera a kezdőhelyére', room: (c) => `SZOBA: ${c}  (kattints: másolás)`, roomCopied: 'MÁSOLVA',
   },
   ranking: {
     nav: 'RANGLISTA', title: 'RANGLISTA', player: 'JÁTÉKOS', money: 'PÉNZ', co2: 'CO₂', income: 'BEVÉTEL/PERC', spec: 'SZAKOSODÁS', status: 'ÁLLAPOT',

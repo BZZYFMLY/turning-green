@@ -4,6 +4,8 @@
 // LEAVE (or Esc) leaves the lobby and goes back to the new game screen; the creator's LEAVE closes the room, and the
 // others are sent back with a message. Closing the browser tab does the same (onDisconnect). The creator can switch
 // the room between public (in the list of open rooms) and private (code only) and remove a player. The others say READY; START needs 2 players and everyone READY (spec/new-game.md#lobby).
+// A full lobby can be watched (spec/multiplayer.md#nézőmód, 2026-12-17): the spectator sees the players and reads the
+// chat, writes nothing and takes no seat; JOIN AS PLAYER when a seat frees up; at START it watches the game.
 import Phaser from 'phaser';
 import { Ui, T, clipText } from '../ui/Ui.js';
 import { gridBackground } from '../ui/background.js';
@@ -32,10 +34,12 @@ const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 export class LobbyScene extends Phaser.Scene {
   constructor() { super('Lobby'); }
 
-  /** @param {{ conn: import('../net/connection.js').Connection, code: string }} data */
+  /** @param {{ conn: import('../net/connection.js').Connection, code: string, watching?: boolean }} data */
   init(data) {
     this.conn = data.conn;
     this.code = data.code;
+    /** a spectator of a full lobby (not one of its players) */
+    this.watching = !!data.watching;
   }
 
   create() {
@@ -57,10 +61,10 @@ export class LobbyScene extends Phaser.Scene {
     this.offRoom = watchRoom(this.conn, this.code, (meta, players) => this.onRoom(meta, players));
     /** cancels the leave-on-disconnect (set once the creator is known) */
     this.offDisconnect = null;
-    setPresence('lobby');   // the friends see it (spec/multiplayer.md#közösség)
+    if (!this.watching) setPresence('lobby');   // the friends see it (spec/multiplayer.md#közösség)
     // The room chat: the same conversation goes on in the game.
     this.chat = new ChatView(this, this.conn, this.code, {
-      depth: 5, me: this.conn.uid,
+      depth: 5, me: this.conn.uid, readOnly: this.watching,
       avatar: (uid) => {
         if (!this.players?.[uid]) return { color: UNKNOWN_SENDER_COLOR, photo: null };   // left or was kicked
         const order = playerOrder(this.meta, this.players);
@@ -98,6 +102,7 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
     if (meta.state === 'running') { this.enterGame(); return; }
+    if (this.watching) { this.needsBuild = true; return; }
     // The creator removed this player: back to the tab with a notice.
     if (meta.state === 'lobby' && !players?.[this.conn.uid] && meta.creator !== this.conn.uid) {
       this.left = true;
@@ -128,11 +133,12 @@ export class LobbyScene extends Phaser.Scene {
         const meta = snap.val();
         if (this.left || !this.sys.isActive()) return;
         if (!meta || typeof meta.startAt !== 'number' || !Array.isArray(meta.order)) { this.entering = false; return; }
-        if (!meta.order.includes(this.conn.uid)) { this.error = S.lobby.notIn; this.needsBuild = true; return; }
         this.left = true;
         this.offDisconnect?.();   // in the game the company keeps running: closing the tab no longer leaves the room
         this.offDisconnect = null;
-        this.scene.start('Game', { net: { conn: this.conn, code: this.code, seed: meta.seed, order: meta.order, startAt: meta.startAt, roster: playersSnap.val() } });
+        // Not one of the game's players (a spectator of the lobby, or left out): watches the game.
+        const spectator = !meta.order.includes(this.conn.uid);
+        this.scene.start('Game', { net: { conn: this.conn, code: this.code, seed: meta.seed, order: meta.order, startAt: meta.startAt, roster: playersSnap.val(), spectator } });
       })
       .catch(() => { this.entering = false; });
   }
@@ -164,6 +170,7 @@ export class LobbyScene extends Phaser.Scene {
     if (title.width > contentW) title.setScale(contentW / title.width);
     y += compact ? 54 : 78;
     const lobby = this.meta?.state === 'lobby' && !this.left;
+    const player = lobby && !this.watching;
 
     // Room code, large, with COPY, COPY LINK and E-MAIL.
     ui.text(left, y, L.code, { size: T.f.ml, bold: true, color: T.c.accent });
@@ -193,8 +200,8 @@ export class LobbyScene extends Phaser.Scene {
     const isPublic = this.meta?.visibility === 'public';
     const visX = compact && seed ? Math.round(left + seed.width + 28) : left;
     const vis = ui.text(visX, y, isPublic ? L.public : L.private, { size: T.f.m, bold: true, color: isPublic ? T.c.accent : T.c.text });
-    clipText(vis, (this.isCreator && lobby ? right - BTN_W - 12 : right) - visX);
-    if (this.isCreator && lobby) {
+    clipText(vis, (this.isCreator && player ? right - BTN_W - 12 : right) - visX);
+    if (this.isCreator && player) {
       ui.button(right - BTN_W, y - 8, BTN_W, 32, isPublic ? L.makePrivate : L.makePublic, () => this.toggleVisibility(), { style: 'outline', size: T.f.s, enabled: !this.switching });
     }
     y += 32;
@@ -211,7 +218,7 @@ export class LobbyScene extends Phaser.Scene {
     y += compact ? 18 : 24;
     ui.text(left, y, L.players(order.length, size), { size: T.f.ml, bold: true, color: T.c.accent });
     // Any player of the room invites friends while it is in the lobby and has room (not a guest: no friends).
-    if (lobby && order.length < size && !this.conn.guest) {
+    if (player && order.length < size && !this.conn.guest) {
       ui.button(right - BTN_W, y - 10, BTN_W, 40, S.invites.inviteFriend, () => this.openInvites(), { style: 'outline', size: T.f.m });
     }
     y += compact ? 30 : 36;
@@ -228,7 +235,7 @@ export class LobbyScene extends Phaser.Scene {
       drawAvatar(ui, cx + 11, ry + 11, 13, color, this.players?.[id]?.photo);
       const tags = [id === this.meta?.creator ? L.creator : '', id === this.conn.uid ? S.players.you : ''].filter(Boolean);
       const name = typeof this.players?.[id]?.name === 'string' ? starHandle(this.players[id].name) : S.players.name(k + 1);
-      const kick = this.isCreator && lobby && id !== this.meta?.creator;
+      const kick = this.isCreator && player && id !== this.meta?.creator;
       const nameT = ui.text(cx + 34, ry, `${name}${tags.length ? `  (${tags.join(', ')})` : ''}`, { size: compact ? T.f.l : T.f.lg, bold: id === this.conn.uid, color: css(color) });
       if (id !== this.meta?.creator) {
         const ready = isReady(this.meta, this.players?.[id]);
@@ -248,9 +255,13 @@ export class LobbyScene extends Phaser.Scene {
     const startable = canStart(this.meta, this.players);
     const status = { size: footer ? T.f.sm : T.f.ml, wrap: statusW };
     if (this.error) ui.text(statusX, y, this.error, { ...status, color: T.c.bad });
+    else if (this.watching) ui.text(statusX, y, L.watching, { ...status, color: T.c.dim });
     else if (this.isCreator && !startable) ui.text(statusX, y, order.length < MIN_PLAYERS ? L.needTwo : L.needReady, { ...status, color: T.c.dim });
     else if (this.meta && !this.isCreator) ui.text(statusX, y, L.waiting, { ...status, color: T.c.dim });
-    if (this.isCreator) {
+    if (this.watching) {
+      // A seat freed up: the spectator can take it.
+      if (lobby && order.length < size) ui.button(right - BTN_W, y - 8, BTN_W, 50, L.joinAsPlayer, () => this.joinAsPlayer(), { style: 'filled', size: T.f.l, enabled: !this.switching });
+    } else if (this.isCreator) {
       ui.button(right - BTN_W, y - 8, BTN_W, 50, `${L.start}  >`, () => this.start(), { style: 'filled', size: T.f.lg, enabled: !this.starting && startable });
     } else if (lobby && this.meta) {
       const me = isReady(this.meta, this.players?.[this.conn.uid]);
@@ -287,6 +298,22 @@ export class LobbyScene extends Phaser.Scene {
       .finally(() => { this.switching = false; this.needsBuild = true; });
   }
 
+  /** The spectator takes a free seat: the lobby opens again as one of its players. */
+  joinAsPlayer() {
+    if (!this.watching || this.switching) return;
+    this.switching = true;
+    this.needsBuild = true;
+    import('../net/rooms.js').then(({ joinRoom }) => joinRoom(this.conn, this.code))
+      .then((r) => {
+        if (this.left || !this.sys.isActive()) return;
+        if (r === null) { this.left = true; this.scene.restart({ conn: this.conn, code: this.code }); return; }
+        if (!r.lobby) { this.enterGame(); return; }
+        this.error = S.lobby.seatGone;
+      })
+      .catch((e) => { this.error = S.newGameScreen.errors.offline(e?.message ?? e, useEmulator); })
+      .finally(() => { this.switching = false; this.needsBuild = true; });
+  }
+
   toggleReady() {
     if (this.isCreator || !this.meta) return;
     const ready = isReady(this.meta, this.players?.[this.conn.uid]);
@@ -303,7 +330,7 @@ export class LobbyScene extends Phaser.Scene {
     if (!this.isCreator || this.starting || !canStart(this.meta, this.players)) return;
     this.starting = true;
     this.needsBuild = true;
-    this.startWrite = startRoom(this.conn, this.code, playerOrder(this.meta, this.players));
+    this.startWrite = startRoom(this.conn, this.code, playerOrder(this.meta, this.players), this.meta?.visibility === 'public');
     this.startWrite.catch((e) => {
       this.starting = false;
       this.error = S.newGameScreen.errors.offline(e?.message ?? e, useEmulator);
@@ -322,7 +349,7 @@ export class LobbyScene extends Phaser.Scene {
     this.left = true;
     this.offDisconnect?.();
     this.offDisconnect = null;
-    if (this.meta?.state === 'lobby') leaveRoom(this.conn, this.code, this.isCreator, this.meta.slot);
+    if (this.meta?.state === 'lobby' && !this.watching) leaveRoom(this.conn, this.code, this.isCreator, this.meta.slot);
     reportLeftRoom();
     this.scene.start('NewGame', next);
   }

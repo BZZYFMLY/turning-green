@@ -9,7 +9,7 @@
       ],
       "$room": {
         ".write": "auth != null && (!newData.exists() ? (!data.exists() || data.child('creator').val() === auth.uid || (!root.child('rooms').child($room).child('meta').exists() || root.child('rooms').child($room).child('meta/state').val() === 'closed' || (root.child('rooms').child($room).child('meta/state').val() === 'lobby' && (!root.child('rooms').child($room).child('players').exists() || root.child('rooms').child($room).child('meta/createdAt').val() < now - 3600000)) || (root.child('rooms').child($room).child('meta/state').val() === 'running' && !root.child('rooms').child($room).child('online').exists() && root.child('rooms').child($room).child('meta/startAt').val() < now - 30000))) : (data.exists() ? data.child('creator').val() === auth.uid : newData.child('creator').val() === auth.uid))",
-        ".validate": "newData.hasChildren(['creator', 'seed', 'createdAt']) && newData.child('creator').val() === auth.uid && newData.parent().parent().child('rooms').child($room).child('meta/creator').val() === auth.uid && newData.parent().parent().child('rooms').child($room).child('meta/state').val() === 'lobby' && newData.parent().parent().child('rooms').child($room).child('meta/visibility').val() === 'public'",
+        ".validate": "newData.hasChildren(['creator', 'seed', 'createdAt']) && newData.child('creator').val() === auth.uid && newData.parent().parent().child('rooms').child($room).child('meta/creator').val() === auth.uid && (newData.parent().parent().child('rooms').child($room).child('meta/state').val() === 'lobby' || (data.exists() && newData.parent().parent().child('rooms').child($room).child('meta/state').val() === 'running' && newData.child('running').val() === true)) && newData.parent().parent().child('rooms').child($room).child('meta/visibility').val() === 'public'",
         "seed": {
           ".validate": "newData.isNumber() && newData.val() === newData.parent().parent().parent().child('rooms').child($room).child('meta/seed').val()"
         },
@@ -27,6 +27,9 @@
         },
         "maxPlayers": {
           ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 2 && newData.val() <= 8"
+        },
+        "running": {
+          ".validate": "newData.val() === true"
         },
         "$other": {
           ".validate": false
