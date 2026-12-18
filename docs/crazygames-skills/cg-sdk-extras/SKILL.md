@@ -6,8 +6,8 @@ description: Small CrazyGames SDK features: happytime, setGameContext / clearGam
 # happytime, game context, offline mode, completion
 
 ## References
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`happytime`, `gameContext`, `offlineMode`),
-  [game-screen-usage.js](../references/code/game-screen-usage.js) (`update`, `cleanup`).
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`happytime`, `gameContext`, `offlineMode`),
+  [game-screen-usage.js](references/game-screen-usage.js) (`update`, `cleanup`).
 
 ## The calls
 

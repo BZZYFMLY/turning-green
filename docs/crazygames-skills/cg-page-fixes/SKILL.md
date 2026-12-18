@@ -6,9 +6,9 @@ description: Apply CrazyGames' common HTML5 fixes: no own fullscreen button, no 
 # Common fixes for the CrazyGames iframe
 
 ## References
-- [gameplay-requirements.md](../references/gameplay-requirements.md): no own fullscreen button, intuitive controls.
-- [technical-requirements.md](../references/technical-requirements.md): `user-select: none` on mobile.
-- Code: [page-fixes.html](../references/code/page-fixes.html), [vite.config.js](../references/code/vite.config.js)
+- [gameplay-requirements.md](references/gameplay-requirements.md): no own fullscreen button, intuitive controls.
+- [technical-requirements.md](references/technical-requirements.md): `user-select: none` on mobile.
+- Code: [page-fixes.html](references/page-fixes.html), [vite.config.js](references/vite.config.js)
   (the `window.__CG_BUILD` page flag).
 
 ## Steps

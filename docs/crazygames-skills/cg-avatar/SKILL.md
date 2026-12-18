@@ -6,10 +6,10 @@ description: Show the CrazyGames profile picture as the player's avatar, safely.
 # CrazyGames avatars
 
 ## References
-- [user-module.md](../references/user-module.md): `profilePictureUrl` in the user object and the token.
-- [account-requirements.md](../references/account-requirements.md): use the CrazyGames username and avatar.
-- Code: [avatar.js](../references/code/avatar.js) (`safePhoto`, placeholder, rule example),
-  [verify-crazygames-token.js](../references/code/verify-crazygames-token.js) (picture from the token).
+- [user-module.md](references/user-module.md): `profilePictureUrl` in the user object and the token.
+- [account-requirements.md](references/account-requirements.md): use the CrazyGames username and avatar.
+- Code: [avatar.js](references/avatar.js) (`safePhoto`, placeholder, rule example),
+  [verify-crazygames-token.js](references/verify-crazygames-token.js) (picture from the token).
 
 ## Steps
 1. Take `profilePictureUrl` from the **verified** token on the server; accept only `https://images.crazygames.com/...`

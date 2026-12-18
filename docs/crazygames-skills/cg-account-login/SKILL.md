@@ -6,12 +6,12 @@ description: Sign players in with their CrazyGames account (server-verified user
 # CrazyGames account and guests
 
 ## References
-- [account-requirements.md](../references/account-requirements.md): what CrazyGames requires (guests, no external
+- [account-requirements.md](references/account-requirements.md): what CrazyGames requires (guests, no external
   login, the start-up flow).
-- [user-module.md](../references/user-module.md): `getUser`, `getUserToken`, token verification, auth prompt and
+- [user-module.md](references/user-module.md): `getUser`, `getUserToken`, token verification, auth prompt and
   listener, local test parameters.
-- Code: [verify-crazygames-token.js](../references/code/verify-crazygames-token.js) (server),
-  [client-sign-in.js](../references/code/client-sign-in.js) (client).
+- Code: [verify-crazygames-token.js](references/verify-crazygames-token.js) (server),
+  [client-sign-in.js](references/client-sign-in.js) (client).
 
 ## Rules
 - External login options (Google, Facebook, e-mail) are forbidden in the CrazyGames build; remove their code, not just the button.

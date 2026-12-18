@@ -6,9 +6,9 @@ description: Send CrazyGames gameplayStart / gameplayStop at the right moments. 
 # gameplayStart / gameplayStop
 
 ## References
-- [game-events.md](../references/game-events.md): the calls and the initial download measurement.
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`setPlaying`),
-  [game-screen-usage.js](../references/code/game-screen-usage.js) (`update`, `gameOver`, `cleanup`).
+- [game-events.md](references/game-events.md): the calls and the initial download measurement.
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`setPlaying`),
+  [game-screen-usage.js](references/game-screen-usage.js) (`update`, `gameOver`, `cleanup`).
 
 ## Rules
 - `gameplayStart` when the player is actually in control of gameplay; `gameplayStop` on pause menu, dashboards that

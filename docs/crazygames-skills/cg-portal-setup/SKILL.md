@@ -6,7 +6,7 @@ description: Fill in the CrazyGames Developer Portal game settings (game options
 # Developer Portal settings, covers and video
 
 ## References
-- [launch-and-qa.md](../references/launch-and-qa.md): Basic and Full Launch, what the submission needs.
+- [launch-and-qa.md](references/launch-and-qa.md): Basic and Full Launch, what the submission needs.
 
 ## Game settings
 1. Game options: online multiplayer ✔ (if any); "supports CrazyGames muting audio through SDK" ✔ only if

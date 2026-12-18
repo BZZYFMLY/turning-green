@@ -6,10 +6,10 @@ description: Honour CrazyGames' disableChat setting and filter profanity in chat
 # Chat: disableChat and profanity filter
 
 ## References
-- [multiplayer-requirements.md](../references/multiplayer-requirements.md): "Chat and user generated content".
-- [game-settings.md](../references/game-settings.md): `disableChat`, the settings listener, `?disableChat=true`.
-- Code: [profanity-filter.js](../references/code/profanity-filter.js), [import-word-list.mjs](../references/code/import-word-list.mjs),
-  [crazygames-platform.js](../references/code/crazygames-platform.js) (`chatDisabled`).
+- [multiplayer-requirements.md](references/multiplayer-requirements.md): "Chat and user generated content".
+- [game-settings.md](references/game-settings.md): `disableChat`, the settings listener, `?disableChat=true`.
+- Code: [profanity-filter.js](references/profanity-filter.js), [import-word-list.mjs](references/import-word-list.mjs),
+  [crazygames-platform.js](references/crazygames-platform.js) (`chatDisabled`).
 
 ## Steps
 1. `SDK.game.settings.disableChat` (and its change listener): hide the chat completely, incoming messages too;

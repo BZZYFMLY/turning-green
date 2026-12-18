@@ -6,9 +6,9 @@ description: Add the privacy policy / terms mention CrazyGames asks for when per
 # Privacy notice
 
 ## References
-- [account-requirements.md](../references/account-requirements.md) and
-  [technical-requirements.md](../references/technical-requirements.md): "User consent".
-- Code: [privacy.html](../references/code/privacy.html) (a page template).
+- [account-requirements.md](references/account-requirements.md) and
+  [technical-requirements.md](references/technical-requirements.md): "User consent".
+- Code: [privacy.html](references/privacy.html) (a page template).
 
 ## Steps
 1. Ship a `privacy.html` in the package (relative link), opened in a new tab.

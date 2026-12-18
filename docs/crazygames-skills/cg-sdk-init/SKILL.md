@@ -6,10 +6,10 @@ description: Load and initialize the CrazyGames HTML5 SDK v3 safely (script inje
 # Loading and initializing the SDK
 
 ## References
-- [sdk-basics.md](../references/sdk-basics.md): script, `init`, environments, error format.
-- [game-events.md](../references/game-events.md): `loadingStart` / `loadingStop`.
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`loadCrazyGames`, `setLoading`),
-  [game-screen-usage.js](../references/code/game-screen-usage.js) (`boot`).
+- [sdk-basics.md](references/sdk-basics.md): script, `init`, environments, error format.
+- [game-events.md](references/game-events.md): `loadingStart` / `loadingStop`.
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`loadCrazyGames`, `setLoading`),
+  [game-screen-usage.js](references/game-screen-usage.js) (`boot`).
 
 ## Steps
 1. In the CrazyGames build only, inject `https://sdk.crazygames.com/crazygames-sdk-v3.js` (or a `<script>` in `<head>`).

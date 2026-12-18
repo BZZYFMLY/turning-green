@@ -6,10 +6,10 @@ description: Support the CrazyGames isInstantMultiplayer flag (party leader land
 # Instant multiplayer
 
 ## References
-- [multiplayer-requirements.md](../references/multiplayer-requirements.md): "Instant multiplayer".
-- [multiplayer-sdk.md](../references/multiplayer-sdk.md): `isInstantMultiplayer`, `updateRoom`.
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`instantMultiplayer`),
-  [game-screen-usage.js](../references/code/game-screen-usage.js) (`boot`).
+- [multiplayer-requirements.md](references/multiplayer-requirements.md): "Instant multiplayer".
+- [multiplayer-sdk.md](references/multiplayer-sdk.md): `isInstantMultiplayer`, `updateRoom`.
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`instantMultiplayer`),
+  [game-screen-usage.js](references/game-screen-usage.js) (`boot`).
 
 ## Steps
 1. After loading, if `SDK.game.isInstantMultiplayer` is true: create a private room with default settings, without

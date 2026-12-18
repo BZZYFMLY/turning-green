@@ -6,8 +6,8 @@ description: Build the CrazyGames package in CI and manage its GitHub environmen
 # CI and variables
 
 ## References
-- Code: [deploy-crazygames.yml](../references/code/deploy-crazygames.yml) (the job, the variables, the gh commands),
-  [vite.config.js](../references/code/vite.config.js), [zipDir.mjs](../references/code/zipDir.mjs).
+- Code: [deploy-crazygames.yml](references/deploy-crazygames.yml) (the job, the variables, the gh commands),
+  [vite.config.js](references/vite.config.js), [zipDir.mjs](references/zipDir.mjs).
 
 ## Steps
 1. A CI job after the backend deploy: `npm run build:cg`, upload the output as an artifact. CrazyGames has no upload

@@ -6,8 +6,8 @@ description: Submit encrypted scores to a CrazyGames leaderboard. Use when a gam
 # Leaderboard
 
 ## References
-- [user-module.md](../references/user-module.md): `getUser` (only signed-in players).
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`encryptScore`, `submitScore`).
+- [user-module.md](references/user-module.md): `getUser` (only signed-in players).
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`encryptScore`, `submitScore`).
 
 ## What CrazyGames offers
 - **Invited games only**, **one leaderboard per game**. Weekly seasons (Monday to Monday, reset at 09:00 UTC);

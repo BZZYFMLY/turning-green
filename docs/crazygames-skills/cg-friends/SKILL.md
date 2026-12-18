@@ -6,10 +6,10 @@ description: Use the player's CrazyGames friends in the game (SDK listFriends) i
 # CrazyGames friends in the game
 
 ## References
-- [multiplayer-requirements.md](../references/multiplayer-requirements.md): guidelines (use the friends list).
-- [user-module.md](../references/user-module.md): signed-in users, account ids.
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`crazyFriends`),
-  [friends-sync.js](../references/code/friends-sync.js) (`syncCrazyFriends`, rules).
+- [multiplayer-requirements.md](references/multiplayer-requirements.md): guidelines (use the friends list).
+- [user-module.md](references/user-module.md): signed-in users, account ids.
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`crazyFriends`),
+  [friends-sync.js](references/friends-sync.js) (`syncCrazyFriends`, rules).
 
 ## listFriends
 

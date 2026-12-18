@@ -3,27 +3,12 @@
 The operations of integrating a web game with CrazyGames, one operation per skill (`<slug>/SKILL.md` with `name`
 and `description` frontmatter). The folder is self-contained: copy it to another repository as it is.
 
-- [`references/`](./references/): the parts of the CrazyGames requirements and SDK documentation that several skills
-  need, condensed. A part that only one skill needs is written into that skill.
-- [`references/code/`](./references/code/): code examples the skills link to (a platform module around the SDK, build
-  config, server token check, client sign-in, page fixes, profanity filter, CI job…).
+Every skill is self-contained: its `references/` folder holds the parts of the CrazyGames requirements and SDK
+documentation it needs (condensed) and its code examples. Shared parts are copied into each skill that uses them, so a
+skill folder can be copied on its own. A part that only one skill needs is written into its `SKILL.md`. When a shared
+reference changes, update every copy (`grep -rl <file name> .`).
 
 When a CrazyGames integration step changes, update its skill here too.
-
-## References
-
-| File | Contents |
-|---|---|
-| [`sdk-basics.md`](./references/sdk-basics.md) | SDK modules, loading, `init`, environments |
-| [`game-events.md`](./references/game-events.md) | `gameplayStart` / `gameplayStop`, `loadingStart` / `loadingStop`, the initial download |
-| [`game-settings.md`](./references/game-settings.md) | `muteAudio`, `disableChat`, the settings listener |
-| [`multiplayer-sdk.md`](./references/multiplayer-sdk.md) | room data, invite link and parameters, join listener, instant multiplayer |
-| [`multiplayer-requirements.md`](./references/multiplayer-requirements.md) | the "Online with Friends" requirements and guidelines, chat |
-| [`user-module.md`](./references/user-module.md) | `getUser`, user token and its server check, auth prompt and listener, local testing |
-| [`account-requirements.md`](./references/account-requirements.md) | account scenarios, the in-game account flow, progress save, user consent |
-| [`technical-requirements.md`](./references/technical-requirements.md) | size limits, devices and browsers, SDK integration levels, sitelock |
-| [`gameplay-requirements.md`](./references/gameplay-requirements.md) | iframe sizes, language, no fullscreen button, no cross-promotion, PEGI 12 |
-| [`launch-and-qa.md`](./references/launch-and-qa.md) | Basic and Full Launch, the Preview / QA tool |
 
 ## Skills
 

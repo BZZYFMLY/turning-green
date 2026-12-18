@@ -6,8 +6,8 @@ description: Follow CrazyGames' muteAudio setting and mute during ads. Use when 
 # Muting through the SDK
 
 ## References
-- [game-settings.md](../references/game-settings.md): `muteAudio`, the settings listener, `?muteAudio=true`.
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`followMuteSetting`, the ad functions).
+- [game-settings.md](references/game-settings.md): `muteAudio`, the settings listener, `?muteAudio=true`.
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`followMuteSetting`, the ad functions).
 
 ## Steps
 1. `apply = () => game.sound.mute = SDK.game.settings.muteAudio || adPlaying`; call it at start and from

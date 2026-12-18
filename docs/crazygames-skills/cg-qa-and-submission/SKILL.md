@@ -6,9 +6,9 @@ description: Run the CrazyGames Preview / QA tool, fill in the QA results form a
 # Preview, QA form and submission
 
 ## References
-- [launch-and-qa.md](../references/launch-and-qa.md): Basic vs Full requirements, the Preview tool.
-- [technical-requirements.md](../references/technical-requirements.md), [gameplay-requirements.md](../references/gameplay-requirements.md),
-  [account-requirements.md](../references/account-requirements.md), [multiplayer-requirements.md](../references/multiplayer-requirements.md):
+- [launch-and-qa.md](references/launch-and-qa.md): Basic vs Full requirements, the Preview tool.
+- [technical-requirements.md](references/technical-requirements.md), [gameplay-requirements.md](references/gameplay-requirements.md),
+  [account-requirements.md](references/account-requirements.md), [multiplayer-requirements.md](references/multiplayer-requirements.md):
   what the answers are checked against.
 
 ## Before you submit

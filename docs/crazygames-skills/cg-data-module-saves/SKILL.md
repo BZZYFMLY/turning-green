@@ -6,8 +6,8 @@ description: Store saves and settings in the CrazyGames Data module (account-bou
 # Saves in the Data module
 
 ## References
-- [account-requirements.md](../references/account-requirements.md): "Progress save" (why and the alternatives).
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`storage`).
+- [account-requirements.md](references/account-requirements.md): "Progress save" (why and the alternatives).
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`storage`).
 
 ## The Data module
 

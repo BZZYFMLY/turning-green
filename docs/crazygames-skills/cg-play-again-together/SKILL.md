@@ -6,9 +6,9 @@ description: Keep the group together after a match (PLAY AGAIN TOGETHER: next lo
 # Play again together
 
 ## References
-- [multiplayer-requirements.md](../references/multiplayer-requirements.md): "Round-based games".
-- [multiplayer-sdk.md](../references/multiplayer-sdk.md): report the new room (`updateRoom`).
-- Code: [play-again-together.js](../references/code/play-again-together.js) (`playAgain`, `followNext`, rules).
+- [multiplayer-requirements.md](references/multiplayer-requirements.md): "Round-based games".
+- [multiplayer-sdk.md](references/multiplayer-sdk.md): report the new room (`updateRoom`).
+- Code: [play-again-together.js](references/play-again-together.js) (`playAgain`, `followNext`, rules).
 
 ## Steps
 1. The match end screen has PLAY AGAIN TOGETHER.

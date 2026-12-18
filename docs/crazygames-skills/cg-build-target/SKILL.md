@@ -9,11 +9,11 @@ The CrazyGames package is the same game code built in its own mode, so the web v
 and features, and CrazyGames-only code (SDK, ads, CrazyGames login) is not shipped elsewhere.
 
 ## References
-- [sdk-basics.md](../references/sdk-basics.md): the SDK script URL and environments.
-- [technical-requirements.md](../references/technical-requirements.md): size and file limits, relative paths, browsers.
-- [game-events.md](../references/game-events.md): how the initial download is measured.
-- Code: [vite.config.js](../references/code/vite.config.js), [zipDir.mjs](../references/code/zipDir.mjs),
-  [crazygames-platform.js](../references/code/crazygames-platform.js) (`crazyGamesBuild`).
+- [sdk-basics.md](references/sdk-basics.md): the SDK script URL and environments.
+- [technical-requirements.md](references/technical-requirements.md): size and file limits, relative paths, browsers.
+- [game-events.md](references/game-events.md): how the initial download is measured.
+- Code: [vite.config.js](references/vite.config.js), [zipDir.mjs](references/zipDir.mjs),
+  [crazygames-platform.js](references/crazygames-platform.js) (`crazyGamesBuild`).
 
 ## Steps
 1. Add a build mode (Vite: `vite build --mode crazygames`) with its own output folder (`dist-crazygames/`) and a zip step.

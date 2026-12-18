@@ -6,8 +6,8 @@ description: Make the game readable and playable in the CrazyGames iframe sizes 
 # Layout for the CrazyGames iframe
 
 ## References
-- [gameplay-requirements.md](../references/gameplay-requirements.md): the iframe sizes, readability at DPR 1.
-- Code: [page-fixes.html](../references/code/page-fixes.html) (the minimum window gate).
+- [gameplay-requirements.md](references/gameplay-requirements.md): the iframe sizes, readability at DPR 1.
+- Code: [page-fixes.html](references/page-fixes.html) (the minimum window gate).
 
 ## Steps
 1. One central UI scale with breakpoints; compact layouts for short heights. Test with `devicePixelRatio` 1.

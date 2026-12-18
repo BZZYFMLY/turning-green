@@ -6,8 +6,8 @@ description: Size the multiplayer backend for CrazyGames traffic (room limit, se
 # Backend and room capacity
 
 ## References
-- [multiplayer-requirements.md](../references/multiplayer-requirements.md): lobby size, Basic vs Full Launch.
-- [launch-and-qa.md](../references/launch-and-qa.md): what Basic Launch traffic means.
+- [multiplayer-requirements.md](references/multiplayer-requirements.md): lobby size, Basic vs Full Launch.
+- [launch-and-qa.md](references/launch-and-qa.md): what Basic Launch traffic means.
 
 ## Decisions to make
 - **Backend capacity:** a free tier is often too small for a portal audience (e.g. the free Firebase Spark plan allows

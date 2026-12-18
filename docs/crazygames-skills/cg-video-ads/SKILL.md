@@ -6,9 +6,9 @@ description: Integrate CrazyGames midgame and rewarded video ads by the rules (n
 # Midgame and rewarded ads
 
 ## References
-- [launch-and-qa.md](../references/launch-and-qa.md): ads are off in Basic Launch.
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`midgameAd`, `rewardedAd`,
-  `rewardedAvailable`), [game-screen-usage.js](../references/code/game-screen-usage.js) (`gameOver`).
+- [launch-and-qa.md](references/launch-and-qa.md): ads are off in Basic Launch.
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`midgameAd`, `rewardedAd`,
+  `rewardedAvailable`), [game-screen-usage.js](references/game-screen-usage.js) (`gameOver`).
 
 ## The ad API
 

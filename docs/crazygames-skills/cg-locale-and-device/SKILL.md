@@ -6,10 +6,10 @@ description: Pick the language from CrazyGames systemInfo.locale and decide mobi
 # Language and device from systemInfo
 
 ## References
-- [gameplay-requirements.md](../references/gameplay-requirements.md): English required, language from `locale`.
-- [technical-requirements.md](../references/technical-requirements.md): rely on CrazyGames' device detection.
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`platformLocale`, `crazyDevice`),
-  [game-screen-usage.js](../references/code/game-screen-usage.js) (`boot`).
+- [gameplay-requirements.md](references/gameplay-requirements.md): English required, language from `locale`.
+- [technical-requirements.md](references/technical-requirements.md): rely on CrazyGames' device detection.
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`platformLocale`, `crazyDevice`),
+  [game-screen-usage.js](references/game-screen-usage.js) (`boot`).
 
 ## systemInfo
 

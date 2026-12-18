@@ -6,11 +6,11 @@ description: Report rooms to CrazyGames (updateRoom / leftRoom), copy invite lin
 # Rooms, invites and joining
 
 ## References
-- [multiplayer-requirements.md](../references/multiplayer-requirements.md): what is required and recommended.
-- [multiplayer-sdk.md](../references/multiplayer-sdk.md): `updateRoom`, `leftRoom`, `inviteLink`, `inviteParams`,
+- [multiplayer-requirements.md](references/multiplayer-requirements.md): what is required and recommended.
+- [multiplayer-sdk.md](references/multiplayer-sdk.md): `updateRoom`, `leftRoom`, `inviteLink`, `inviteParams`,
   the join listener.
-- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`reportRoom`, `reportLeftRoom`,
-  `crazyInviteLink`, `invitedRoom`, `onCrazyJoinRoom`), [game-screen-usage.js](../references/code/game-screen-usage.js).
+- Code: [crazygames-platform.js](references/crazygames-platform.js) (`reportRoom`, `reportLeftRoom`,
+  `crazyInviteLink`, `invitedRoom`, `onCrazyJoinRoom`), [game-screen-usage.js](references/game-screen-usage.js).
 
 ## Steps
 1. In a lobby and on every state change: `SDK.game.updateRoom({ roomId, isJoinable, inviteParams: { room: code } })`.
