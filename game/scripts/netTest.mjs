@@ -132,6 +132,20 @@ async function cfClient(name, { guest = false } = {}) {
   return { app: null, conn };
 }
 
+/** A WebSocket to the Cloudflare server without the SDK: sends a message and waits for the answer with its id. */
+async function rawClient() {
+  const { uid, token } = await (await fetch(`${CF_SERVER}/api/guest`, { method: 'POST' })).json();
+  const ws = new WebSocket(`${CF_SERVER.replace(/^http/, 'ws')}/db?token=${encodeURIComponent(token)}`);
+  const waiting = new Map();
+  ws.onmessage = (ev) => { const m = JSON.parse(String(ev.data)); const f = waiting.get(m.id); if (f) { waiting.delete(m.id); f(m); } };
+  await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+  return {
+    uid, ws,
+    ask: (msg) => new Promise((ok) => { waiting.set(msg.id, ok); ws.send(JSON.stringify(msg)); setTimeout(() => { if (waiting.delete(msg.id)) ok(null); }, 3000); }),
+    close: () => ws.close(),
+  };
+}
+
 /** Closes a client's connection. @param {{ app: any, conn: any }} cl */
 const closeClient = (cl) => (cloudflare ? (D.goOffline(cl.conn.db), Promise.resolve()) : deleteApp(cl.app));
 
@@ -225,6 +239,23 @@ if (cloudflare) {
     ws.onerror = () => resolve(true);
   });
   check(forged, 'a forged token cannot connect');
+  // A raw client that bypasses the SDK (plans/backend-security-fix-plan.md 1., 8.): reserved and forbidden keys are
+  // refused, the server answers and stays up, and the rules still hold afterwards.
+  const raw = await rawClient();
+  const answers = [];
+  for (const [n, msg] of [
+    [1, { t: 'w', changes: { '__proto__/read': { k: 'lit', v: true } } }],
+    [2, { t: 'w', changes: { 'constructor/prototype/write': { k: 'lit', v: true } } }],
+    [3, { t: 'w', changes: JSON.parse(`{"status/${raw.uid}/c0000000000000000000": {"__proto__": {"read": {"k": "lit", "v": true}}, "state": "online"}}`) }],
+    [4, { t: 'get', path: 'constructor/x' }],
+    [5, { t: 'on', path: '__proto__' }],
+    [6, { t: 'od', op: 'set', path: '__proto__/write', value: { k: 'lit', v: true } }],
+    [7, { t: 'od', op: 'update', path: `status/${raw.uid}`, value: JSON.parse('{"__proto__": 1}') }],
+  ]) answers.push(await raw.ask({ ...msg, id: n }));
+  check(answers.every((m) => m && m.error && m.error !== 'internal'), `reserved and forbidden keys are refused, the server answers (${answers.map((m) => m?.error ?? 'none').join(',')})`);
+  check(await refusedRead(() => D.get(D.ref(b.conn.db, `saves/${a.conn.uid}`))), "and the rules still hold: no reading another player's saves");
+  check((await raw.ask({ t: 'ping', id: 99 }))?.t === 'r', 'the connection lives on');
+  raw.close();
 } else {
   const nobody = initializeApp(config, 'nobody');
   const nobodyDb = D.getDatabase(nobody);

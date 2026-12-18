@@ -11,6 +11,7 @@
     "emulators": "node scripts/emulators.mjs",
     "nettest": "node scripts/netTest.mjs",
     "rulestest": "node scripts/rulesTest.mjs",
+    "servertest": "node scripts/serverRulesTest.mjs",
     "profanitytest": "node scripts/profanityTest.mjs",
     "mp": "node scripts/mp.mjs",
     "build": "vite build",

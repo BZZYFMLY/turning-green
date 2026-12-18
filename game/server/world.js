@@ -21,7 +21,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import rulesJson from '../../database.rules.json';
 import { compileRules, canRead, checkWrite } from './rules.js';
-import { getAt, setAt, splitPath, joinPath, overlaps } from './tree.js';
+import { getAt, setAt, splitPath, joinPath, overlaps, parsePath, validKey, MAX_DEPTH } from './tree.js';
 
 const RULES = compileRules(rulesJson);
 /** Locations kept only in memory: presence beats every few seconds and must not cost a written row each time. */
@@ -36,6 +36,20 @@ const MSG_BURST = 600;
 const MSGS_PER_SEC = 100;
 const CLOSE_AFTER_DROPPED = 300;
 const MAX_SUBS = 200; // follows per connection
+
+/**
+ * A value a client registers (onDisconnect): every key valid, at most MAX_DEPTH levels; the server timestamp
+ * placeholders ({ '.sv': 'timestamp' }) allowed. @param {any} v @param {number} depth
+ */
+function checkServerValue(v, depth) {
+  if (v === null || typeof v !== 'object') return;
+  if (!Array.isArray(v) && Object.keys(v).length === 1 && v['.sv'] === 'timestamp') return;
+  if (depth >= MAX_DEPTH) throw Object.assign(new Error('value too deep'), { code: 'invalid_key' });
+  for (const [k, x] of Object.entries(v)) {
+    if (!Array.isArray(v) && !validKey(k)) throw Object.assign(new Error('invalid key'), { code: 'invalid_key' });
+    checkServerValue(x, depth + 1);
+  }
+}
 
 /** @param {string[]} path @param {string[][]} patterns */
 const matchesAny = (path, patterns) => patterns.some((p) => p.length <= path.length && p.every((seg, i) => seg === '*' || seg === path[i]));
@@ -116,19 +130,33 @@ export class World extends DurableObject {
     }
     let m;
     try { m = JSON.parse(message); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+    // A message that breaks the server (a bad path, a bug) is answered with an error; the connection and the object
+    // live on (plans/backend-security-fix-plan.md 8.).
+    try {
+      this.handle(ws, a, m);
+    } catch (e) {
+      const error = /** @type {any} */ (e)?.code === 'invalid_path' || /** @type {any} */ (e)?.code === 'invalid_key' ? /** @type {any} */ (e).code : 'internal';
+      if (error === 'internal') console.error('world: message failed', e);
+      if (m.id !== undefined) this.send(ws, m.t === 'on' ? { t: 'x', id: m.id, error } : { t: 'r', id: m.id, error, now: Date.now() });
+    }
+  }
+
+  /** One message of a connection. @param {WebSocket} ws @param {any} a its record @param {any} m */
+  handle(ws, a, m) {
     const now = Date.now();
     switch (m.t) {
       case 'ping':
         this.send(ws, { t: 'r', id: m.id, now });
         break;
       case 'get': {
-        const path = splitPath(m.path);
+        const path = parsePath(m.path);
         if (!canRead(RULES, this.tree, path, a.auth, now)) { this.send(ws, { t: 'r', id: m.id, error: 'permission_denied', now }); break; }
         this.send(ws, { t: 'r', id: m.id, value: getAt(this.tree, path) ?? null, now });
         break;
       }
       case 'on': {
-        const path = splitPath(m.path);
+        const path = parsePath(m.path);
         if (!canRead(RULES, this.tree, path, a.auth, now)) { this.send(ws, { t: 'x', id: m.id, error: 'permission_denied' }); break; }
         if (a.subs.length >= MAX_SUBS) { this.send(ws, { t: 'x', id: m.id, error: 'too-many-listeners' }); break; }
         a.subs = [...a.subs.filter(([id]) => id !== m.id), [m.id, joinPath(path)]];
@@ -140,15 +168,24 @@ export class World extends DurableObject {
         break;
       case 'w': {
         const res = this.write(m.changes ?? {}, a.auth, now);
-        this.send(ws, res.ok ? { t: 'r', id: m.id, now } : { t: 'r', id: m.id, error: 'permission_denied', why: res.why, path: res.path, now });
+        this.send(ws, res.ok ? { t: 'r', id: m.id, now } : { t: 'r', id: m.id, error: res.why === 'invalid' ? 'invalid_path' : 'permission_denied', why: res.why, path: res.path, now });
         break;
       }
       case 'od': {
+        const path = parsePath(m.path);
         if (m.op === 'cancel') {
-          const p = joinPath(splitPath(m.path));
+          const p = joinPath(path);
           this.sql.exec("DELETE FROM disconnect_ops WHERE conn = ? AND (path = ? OR path LIKE ? || '/%' OR ? = '')", a.conn, p, p, p);
         } else if (m.op === 'set' || m.op === 'update' || m.op === 'remove') {
-          this.sql.exec('INSERT INTO disconnect_ops (conn, op, path, json, auth) VALUES (?, ?, ?, ?, ?)', a.conn, m.op, joinPath(splitPath(m.path)), JSON.stringify(m.value ?? null), JSON.stringify(a.auth));
+          // (an update's keys are paths below the location; a set's value is checked as it is)
+          if (m.op === 'update' && m.value && typeof m.value === 'object') {
+            for (const [k, v] of Object.entries(m.value)) {
+              const sub = parsePath(k);
+              if (!sub.length) throw Object.assign(new Error('empty key'), { code: 'invalid_path' });
+              checkServerValue(v, path.length + sub.length);
+            }
+          } else if (m.op === 'set') checkServerValue(m.value, path.length);
+          this.sql.exec('INSERT INTO disconnect_ops (conn, op, path, json, auth) VALUES (?, ?, ?, ?, ?)', a.conn, m.op, joinPath(path), JSON.stringify(m.value ?? null), JSON.stringify(a.auth));
         }
         this.send(ws, { t: 'r', id: m.id, now });
         break;
@@ -174,6 +211,7 @@ export class World extends DurableObject {
     this.sql.exec('DELETE FROM disconnect_ops WHERE conn = ?', conn);
     const now = Date.now();
     for (const o of ops) {
+      try {
       const value = JSON.parse(/** @type {string} */ (o.json));
       const base = /** @type {string} */ (o.path);
       /** @type {Record<string, any>} */
@@ -182,6 +220,9 @@ export class World extends DurableObject {
       else if (o.op === 'set') changes = { [base]: value };
       else changes = Object.fromEntries(Object.entries(value ?? {}).map(([k, v]) => [base ? `${base}/${k}` : k, v]));
       if (auth) this.write(changes, auth, now);
+      } catch (e) {
+        console.error('world: an onDisconnect operation failed', e);   // the others still run
+      }
     }
   }
 

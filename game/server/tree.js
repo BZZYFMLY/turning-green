@@ -7,6 +7,49 @@ export function splitPath(path) {
   return String(path ?? '').split('/').filter(Boolean);
 }
 
+// ---------- keys (plans/backend-security-fix-plan.md 1.) ----------
+// The names JavaScript objects inherit: as a key they would reach Object.prototype (prototype pollution).
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+// What the Realtime Database forbids in a key: . # $ [ ] / and the ASCII control characters.
+// eslint-disable-next-line no-control-regex
+const FORBIDDEN = /[.#$[\]/\u0000-\u001f\u007f]/;
+/** Firebase's limits: 768 bytes a key, 32 levels deep. */
+export const MAX_KEY_BYTES = 768;
+export const MAX_DEPTH = 32;
+
+/** Whether a key may be stored (a path segment or an object key). @param {unknown} k */
+export function validKey(k) {
+  return typeof k === 'string' && k.length > 0 && !RESERVED.has(k) && !FORBIDDEN.test(k) && new TextEncoder().encode(k).length <= MAX_KEY_BYTES;
+}
+
+/** An error with a code (the server's answer, the client's rejection). @param {string} code @param {string} message */
+function keyError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+/** A client's path, checked: every segment a valid key, at most MAX_DEPTH. @param {unknown} path @returns {string[]} */
+export function parsePath(path) {
+  if (typeof path !== 'string' && path !== undefined && path !== null) throw keyError('invalid_path', 'a path is a string');
+  const parts = splitPath(/** @type {string} */ (path));
+  if (parts.length > MAX_DEPTH) throw keyError('invalid_path', 'path too deep');
+  for (const seg of parts) if (!validKey(seg)) throw keyError('invalid_path', `invalid key in path: ${JSON.stringify(seg).slice(0, 40)}`);
+  return parts;
+}
+
+/**
+ * Checks a value a client writes: every object key valid, the whole of it at most MAX_DEPTH levels below `depth`.
+ * (Run after the server timestamps are resolved: { '.sv': 'timestamp' } is not a stored key.)
+ * @param {unknown} v @param {number} [depth] the levels of its path
+ */
+export function checkValue(v, depth = 0) {
+  if (v === null || typeof v !== 'object') return;
+  if (depth >= MAX_DEPTH) throw keyError('invalid_key', 'value too deep');
+  for (const [k, x] of Object.entries(v)) {
+    if (!validKey(k)) throw keyError('invalid_key', `invalid key: ${JSON.stringify(k).slice(0, 40)}`);
+    checkValue(x, depth + 1);
+  }
+}
+
 /** @param {string[]} parts */
 export const joinPath = (parts) => parts.join('/');
 
@@ -14,7 +57,8 @@ export const joinPath = (parts) => parts.join('/');
 export function getAt(tree, path) {
   let v = tree;
   for (const seg of path) {
-    if (v === null || v === undefined || typeof v !== 'object') return undefined;
+    // own keys only: an inherited name (constructor, toString…) is no data
+    if (v === null || v === undefined || typeof v !== 'object' || !Object.hasOwn(v, seg)) return undefined;
     v = v[seg];
   }
   return v;
@@ -36,6 +80,7 @@ export function normalize(v) {
   /** @type {Record<string, any>} */
   const out = {};
   for (const [k, x] of Object.entries(v)) {
+    if (RESERVED.has(k)) continue;   // never set as a key: `out.__proto__ = …` would change the object's prototype
     const n = normalize(x);
     if (n !== null) out[k] = n;
   }
@@ -48,13 +93,14 @@ export function normalize(v) {
  */
 export function setAt(tree, path, value) {
   if (!path.length) return value;
+  if (path.some((seg) => RESERVED.has(seg))) throw keyError('invalid_path', 'reserved key in path');
   const root = tree && typeof tree === 'object' ? tree : {};
   /** @type {any[]} */
   const chain = [root];
   let node = root;
   for (let i = 0; i < path.length - 1; i++) {
     const seg = path[i];
-    if (!node[seg] || typeof node[seg] !== 'object') {
+    if (!Object.hasOwn(node, seg) || !node[seg] || typeof node[seg] !== 'object') {
       if (value === null) return normalize(root);
       node[seg] = {};
     }

@@ -10,7 +10,7 @@
 // A rule that raises an error (a type error, a call on null) counts as false, as in Firebase.
 // Pure functions without I/O: the server (server/world.js) and the Node tests (scripts/rtdbRulesTest.mjs) share it.
 
-import { getAt, setAt, splitPath, joinPath, cloneTree, normalize } from './tree.js';
+import { getAt, setAt, splitPath, joinPath, cloneTree, normalize, parsePath, checkValue, validKey } from './tree.js';
 
 // ---------- expressions ----------
 
@@ -197,7 +197,8 @@ function evaluate(node, env) {
     case 'prop': {
       const obj = evaluate(node.obj, env);
       if (typeof obj === 'string' && node.name === 'length') return obj.length;
-      if (obj && typeof obj === 'object' && !isSnap(obj) && node.name in obj) return obj[node.name];
+      // own properties only (an inherited name such as constructor is no claim)
+      if (obj && typeof obj === 'object' && !isSnap(obj) && Object.hasOwn(obj, node.name)) return obj[node.name];
       if (obj && typeof obj === 'object' && !isSnap(obj)) return null; // a missing auth.token claim is null
       throw new RuleError(`no property ${node.name}`);
     }
@@ -270,7 +271,7 @@ function call(obj, name, args) {
         if (!args.length) return Object.keys(v).length > 0;
         const want = args[0];
         if (!Array.isArray(want)) throw new RuleError('hasChildren() needs a list');
-        return want.every((key) => v[key] !== null && v[key] !== undefined);
+        return want.every((key) => typeof key === 'string' && Object.hasOwn(v, key) && v[key] !== null && v[key] !== undefined);
       }
       case 'isString': return typeof v === 'string';
       case 'isNumber': return typeof v === 'number';
@@ -306,7 +307,7 @@ export function compileRules(json) {
   /** @returns {RuleNode} */
   const build = (obj) => {
     /** @type {RuleNode} */
-    const node = { children: {} };
+    const node = { children: Object.create(null) };
     for (const [key, v] of Object.entries(obj ?? {})) {
       if (key === '.read' || key === '.write' || key === '.validate') {
         const name = key.slice(1);
@@ -335,7 +336,7 @@ function rulePath(root, path) {
   let node = root;
   let bound = {};
   for (const seg of path) {
-    if (node?.children[seg]) node = node.children[seg];
+    if (node && Object.hasOwn(node.children, seg)) node = node.children[seg];
     else if (node?.wildcard) {
       bound = { ...bound, [node.wildcard.name]: seg };
       node = node.wildcard.node;
@@ -382,7 +383,11 @@ export function resolveServerValues(v, now) {
   if (v && typeof v === 'object') {
     if (v['.sv'] === 'timestamp' && Object.keys(v).length === 1) return now;
     const out = Array.isArray(v) ? [] : {};
-    for (const [k, x] of Object.entries(v)) out[k] = resolveServerValues(x, now);
+    for (const [k, x] of Object.entries(v)) {
+      // a key that would reach the prototype (`out.__proto__ = …`) or that the database forbids: refused here
+      if (!Array.isArray(v) && !validKey(k)) throw Object.assign(new Error('invalid key'), { code: 'invalid_key' });
+      out[k] = resolveServerValues(x, now);
+    }
     return out;
   }
   return v;
@@ -392,11 +397,22 @@ export function resolveServerValues(v, now) {
  * Checks a multi-location write as Firebase would. Returns the new tree (the old one is not changed), or the reason
  * it is refused. @param {RuleNode} rules @param {any} tree @param {Record<string, any>} changes path → value (null
  * deletes), as update() at the root takes them @param {Auth} auth @param {number} now
- * @returns {{ ok: true, tree: any, changed: string[][] } | { ok: false, path: string, why: 'permission' | 'validate' }}
+ * @returns {{ ok: true, tree: any, changed: string[][] } | { ok: false, path: string, why: 'permission' | 'validate' | 'invalid' }}
  */
 export function checkWrite(rules, tree, changes, auth, now) {
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return { ok: false, path: '', why: 'invalid' };
   /** @type {[string[], any][]} */
-  const list = Object.entries(changes).map(([p, v]) => [splitPath(p), normalize(resolveServerValues(v, now))]);
+  let list;
+  // every path and every key of the values checked before anything is built (plans/backend-security-fix-plan.md 1.)
+  try {
+    list = Object.entries(changes).map(([p, v]) => {
+      const path = parsePath(p), value = resolveServerValues(v, now);
+      checkValue(value, path.length);
+      return [path, normalize(value)];
+    });
+  } catch (e) {
+    return { ok: false, path: '', why: 'invalid' };
+  }
   let next = cloneTree(tree);
   for (const [path, value] of list) next = setAt(next, path, value);
   next = normalize(next) ?? null;
@@ -420,6 +436,7 @@ export function checkWrite(rules, tree, changes, auth, now) {
     for (const key of keys) {
       const b = before?.[key] ?? null, a = after?.[key] ?? null;
       if (JSON.stringify(b) === JSON.stringify(a)) continue;
+      if (!Object.hasOwn(before ?? {}, key) && !Object.hasOwn(after ?? {}, key)) continue;
       if (!writable([...path, key])) return false;
     }
     return true;
