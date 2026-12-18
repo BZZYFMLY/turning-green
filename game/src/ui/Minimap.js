@@ -17,6 +17,8 @@ import { CELL } from '../sim/terrain/v2/terrain.js';
 const IMAGE_PX = 256;
 const HEAD = 28;
 const DEPTH = 34;
+/** the view's outline over everything else of the HUD (the toasts are 60, the info panel 50) */
+const VIEW_DEPTH = 70;
 
 /** The map images of this page, one per map (a new HUD of the same game keeps it). */
 const images = new Map();
@@ -115,6 +117,8 @@ export class Minimap {
     this.ui = new Ui(scene, DEPTH);
     /** @type {Phaser.GameObjects.Graphics | null} */
     this.g = null;
+    /** @type {Phaser.GameObjects.Graphics | null} the view (own layer, VIEW_DEPTH) */
+    this.gv = null;
     this.box = null;
     this.dragging = false;
     this.v = new THREE.Vector3();
@@ -145,6 +149,7 @@ export class Minimap {
     this.shownVersion = this.im.version;
     ui.track(scene.add.image(mx, my, this.texKey).setOrigin(0).setDisplaySize(mw, mh));
     this.g = ui.graphics();
+    this.gv = ui.graphics().setDepth(VIEW_DEPTH);
     const zone = ui.zone(mx, my, mw, mh);
     zone.on('pointerdown', (p) => { this.dragging = true; this.jump(p.x, p.y); });
     zone.on('pointermove', (p) => { if (this.dragging && p.isDown) this.jump(p.x, p.y); });
@@ -170,9 +175,10 @@ export class Minimap {
     const key = `${cam.position.x.toFixed(1)}|${cam.position.z.toFixed(1)}|${cam.position.y.toFixed(1)}|${t.x.toFixed(1)}|${t.z.toFixed(1)}|${sim.units.length}|${cam.aspect.toFixed(3)}`;
     if (key === this.drawn) return;
     this.drawn = key;
-    const b = this.box, im = this.im, g = this.g;
+    const b = this.box, im = this.im, g = this.g, gv = /** @type {Phaser.GameObjects.Graphics} */ (this.gv);
     const sx = (wx) => b.x + ((wx - im.x0) / im.mpp) * b.k, sz = (wz) => b.y + ((wz - im.z0) / im.mpp) * b.k;
     g.clear();
+    gv.clear();
     // the own buildings
     const me = sim.viewer;
     g.fillStyle(0xffffff, 1);
@@ -196,21 +202,23 @@ export class Minimap {
     // kept inside the map (a WebGL Phaser has no masks on Graphics): clipped to the box
     const pts = clipToRect([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], b.x, b.y, b.x + b.w, b.y + b.h);
     if (pts.length >= 3) {
-      g.fillStyle(0xffffff, 0.12);
-      g.lineStyle(1.5, 0xffffff, 0.95);
-      g.beginPath();
-      g.moveTo(pts[0][0], pts[0][1]);
-      for (let n = 1; n < pts.length; n++) g.lineTo(pts[n][0], pts[n][1]);
-      g.closePath();
-      g.fillPath();
-      g.strokePath();
+      gv.fillStyle(0xffffff, 0.12);
+      gv.lineStyle(1.5, 0xffffff, 0.95);
+      gv.beginPath();
+      gv.moveTo(pts[0][0], pts[0][1]);
+      for (let n = 1; n < pts.length; n++) gv.lineTo(pts[n][0], pts[n][1]);
+      gv.closePath();
+      gv.fillPath();
+      gv.strokePath();
     }
-    g.fillStyle(0xffd24a, 1).fillCircle(sx(t.x), sz(t.z), 2.5);
+    gv.fillStyle(0xffd24a, 1).fillCircle(sx(t.x), sz(t.z), 2.5);
   }
 
   clear() {
     this.ui.clear();
     this.g = null;
+    /** @type {Phaser.GameObjects.Graphics | null} the view (own layer, VIEW_DEPTH) */
+    this.gv = null;
     this.box = null;
   }
 
