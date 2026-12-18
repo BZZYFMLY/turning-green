@@ -32,11 +32,6 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: game/package-lock.json
-      # The CrazyGames skill set (docs/crazygames-skills/, its own repository later): links, single copies, sources,
-      # and the tests of its code examples. No dependencies to install.
-      - name: CrazyGames skills (check and example tests)
-        working-directory: docs/crazygames-skills
-        run: npm run check && npm test
       - name: Install game dependencies
         working-directory: game
         run: npm ci
