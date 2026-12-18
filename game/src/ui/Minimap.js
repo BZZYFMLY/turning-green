@@ -17,8 +17,8 @@ import { CELL } from '../sim/terrain/v2/terrain.js';
 const IMAGE_PX = 256;
 const HEAD = 28;
 const DEPTH = 34;
-/** the view's outline over everything else of the HUD (the toasts are 60, the info panel 50) */
-const VIEW_DEPTH = 70;
+/** the view's outline over the rest of the minimap (the start markers), under the HUD's hints, panels and toasts (35+) */
+const VIEW_DEPTH = DEPTH + 0.5;
 
 /** The map images of this page, one per map (a new HUD of the same game keeps it). */
 const images = new Map();
