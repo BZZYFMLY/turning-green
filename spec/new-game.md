@@ -88,7 +88,7 @@ Belépve (két külön rész, jóváhagyva):
 ### Seed
 
 - **Jóváhagyva:** a seed **egész szám** egy szövegmezőben. Alapból véletlen; mellette egy **kocka** gomb újat sorsol. Beírható és bemásolható, így egy jó pálya megosztható.
-- A seedből jön a pálya minden eleme: települések, utak, erdők, dombok, hegyek, díszítések és az időjárás-naptár ([pálya](./buildings-and-tech-tree.md#pálya)). Ugyanaz a seed mindig ugyanazt a pályát adja.
+- A seedből jön a pálya minden eleme: a terep (hegyek, víz, tájegységek), a települések, az úthálózat, a növényzet, a kezdőhelyek és az időjárás-naptár ([terep](./buildings-and-tech-tree.md#terep)). Ugyanaz a seed mindig ugyanazt a pályát adja.
 - **(javaslat)** Érvényes érték: **0 és 2 147 483 647 között**. A mező a szóközöket és az ezreselválasztókat elhagyja. Érvénytelen értéknél a mező piros keretet kap, alatta rövid magyarázat áll, és a `START` inaktív.
 - **(javaslat)** A mező alatt kis szürke szöveg: `THE SAME SEED ALWAYS GIVES THE SAME MAP.` (`UGYANAZ A SEED UGYANAZT A PÁLYÁT ADJA.`).
 - A `START` a megadott seeddel új játékot indít, ugyanúgy, mint eddig a `NEW GAME`.

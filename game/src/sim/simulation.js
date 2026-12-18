@@ -352,7 +352,7 @@ export class Simulation {
     /** @type {Map<number, Unit>} */
     this.byId = new Map(this.units.map((u) => [u.id, u]));
     for (const u of this.units) this.byPlayer.get(u.owner).units.push(u);
-    // Industrial roads from the placed buildings (spec/buildings-and-tech-tree.md#települések-és-utak, "Ipari utak"),
+    // Industrial roads from the placed buildings (spec/buildings-and-tech-tree.md#ipari-utak),
     // over the map of the seed only (not the pads or the cleared cells), so earlier roads never move.
     this.industry = new IndustryRoads(roadMapOf(this.terrain));
     this.industry.rebuild(this.state.buildings);

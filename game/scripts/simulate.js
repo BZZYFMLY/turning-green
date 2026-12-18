@@ -557,7 +557,7 @@ const spotNear = (i0, j0, test, R = 160) => {
   }
 }
 
-// Industrial roads (approved 2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak) on the terrain: every
+// Industrial roads (approved 2026-12-07, spec/buildings-and-tech-tree.md#ipari-utak) on the terrain: every
 // production and storage building gets a road from its RoadPort, to the earlier ones and to a settlement road; a road
 // climbs at most one level a cell and never runs on water, a settlement or a field; roads block building.
 {

@@ -7,7 +7,7 @@ A CrazyGames (CG) a játék egyik kiadási helye. A CG-csomag a Cloudflare-klien
 ## Build és telepítés
 
 - Build: `npm run build:cg` (`vite build --mode crazygames`), kimenet: `dist-crazygames/` és `turning-green-crazygames.zip`. A `main` ág deployja (`deploy-cloudflare.yml`) a szerver telepítése után elkészíti, és a futás artefaktjaként (`turning-green-crazygames`) tölthető le.
-- A csomag a telepített Cloudflare-szervert használja (`VITE_CF_SERVER`); a szerver a CG játékkeretének originjét (`https://*.game-files.crazygames.com`) engedi.
+- A csomag a telepített Cloudflare-szervert használja (`VITE_CF_SERVER`); a szerver a CG játékkeretének originjét (`https://*.game-files.crazygames.com`) és a `localhost`-ot engedi (a csomag helyi tesztjéhez, 2026-12-18).
 - A CG-portálra a zip **tartalmát** kell feltölteni, maga a zip nem fogadható el.
 - A szerver a CG-tokeneket csak a `CG_GAME_ID` beállításával fogadja el (GitHub, `cloudflare` környezet).
 

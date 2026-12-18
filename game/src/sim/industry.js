@@ -1,5 +1,5 @@
 // @ts-check
-// Industrial roads (spec/buildings-and-tech-tree.md#települések-és-utak, "Ipari utak"): the production and storage
+// Industrial roads (spec/buildings-and-tech-tree.md#ipari-utak): the production and storage
 // buildings get a road from their RoadPort (footprints.ports, read from the models) to the nearest earlier industrial
 // road or building port, and every connected industrial network gets one road to the nearest settlement road.
 //

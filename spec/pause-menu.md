@@ -31,7 +31,7 @@ Felül a beállítások ([Settings](#settings)), alattuk két gomb: `CREATE SAVE
 | `MUSIC TRACK` | választó a zeneszámok közül; **jóváhagyva (2026-12-06):** csak akkor látszik, ha egynél több szám van (`game/src/config/music.js`) |
 | `SENSITIVITY` | csúszka (kamera érzékenysége) |
 | `FOV` | csúszka (kamera látószöge) |
-| `RENDER DISTANCE` **(javaslat: felirat)** | háromállású csúszka (közeli / **közepes**, alapérték / távoli): a [végtelen pályából](./buildings-and-tech-tree.md#pálya) renderelt látótávolság |
+| `RENDER DISTANCE` **(javaslat: felirat)** | háromállású csúszka (közeli / **közepes**, alapérték / távoli): a [pályából](./buildings-and-tech-tree.md#terep) renderelt látótávolság; a növényzet részletessége is ehhez igazodik (közeli: alacsony, közepes: közepes, távoli: magas) |
 | `PARTICLE QUALITY` **(javaslat: felirat)** | csúszka: a [füst és a részecskék](#füst-és-részecskék) grafikai igénye |
 | `SHADOWS` | választó: az [árnyékok](#árnyékok) minősége |
 
