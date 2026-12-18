@@ -33,5 +33,9 @@ export const firebaseConfigured = () => !offlineMode() && (cloudflareBackend || 
  */
 export const appCheckSiteKey = env.VITE_FIREBASE_APPCHECK_KEY ?? '';
 
-/** Local testing against the Firebase emulators (`npm run emulators`): anonymous sign-in, one player per tab. */
-export const useEmulator = env.VITE_FIREBASE_EMULATOR === '1';
+/**
+ * Local testing against the Firebase emulators (`npm run emulators`): anonymous sign-in, one player per tab. Never in
+ * the Cloudflare and CrazyGames builds: a .env.local with VITE_FIREBASE_EMULATOR=1 is read in every mode, and a package
+ * built locally would show the emulator hints to the players.
+ */
+export const useEmulator = env.VITE_FIREBASE_EMULATOR === '1' && !cloudflareBackend;
