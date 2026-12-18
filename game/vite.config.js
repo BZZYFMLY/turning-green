@@ -28,6 +28,12 @@ export default defineConfig(({ mode, command }) => {
   const crazyGames = mode === 'crazygames';
   // The deployed Cloudflare Worker is a backend only; the local dev server serves the game too (cloudflare.config.ts).
   if (mode === 'cloudflare' && command === 'serve') process.env.CF_SERVE_GAME = '1';
+  // The CrazyGames package talks to the Cloudflare server only: the Firebase settings of a developer's .env.local
+  // (read in every mode) must not end up in it. Variables already in the environment win over the .env files, so
+  // empty ones blank them out. The emulator switch is off too (src/net/config.js useEmulator).
+  if (crazyGames) {
+    for (const key of Object.keys(loadEnv(mode, process.cwd(), 'VITE_FIREBASE_'))) process.env[key] = '';
+  }
   // https, or a local server for testing the package against `npm run dev:cf`. The deployed Worker's URL is in
   // .env.crazygames, so a local `npm run build:cg` needs nothing else; an environment variable overrides it (CI).
   const cfServer = process.env.VITE_CF_SERVER ?? loadEnv(mode, process.cwd(), 'VITE_').VITE_CF_SERVER;

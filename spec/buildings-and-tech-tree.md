@@ -113,7 +113,7 @@ A nedves gáztisztító 12 energia/percet használ, a száraz 6-ot. **Jóváhagy
 
 ## Pálya
 
-> **Terep (jóváhagyva, 2026-12-17):** a pálya valódi domborzatot kap a terepgenerálás tanulmánya ([`study/terrain-gen/`](../study/terrain-gen/README.md), [`plans/done/map-generation-plan.md`](../plans/done/map-generation-plan.md)) szerint. **A terep-integráció 2026-12-17-én elkészült** ([`plans/done/terrain-integration-plan.md`](../plans/done/terrain-integration-plan.md)): a [Terep](#terep) szakasz érvényes. A lenti [sík pálya](#sík-pálya-2026-12-17-ig) szabályai ott maradnak érvényben, ahol a terep nem mond mást (az ipari utak, a mezőnkénti szabályok); a dombok és hegyek modelljei, a kis díszítő foltok, a települések és az utak régi elhelyezése és a nagy erdők helyett a terep, a víz, a növényzet és a terepen futó úthálózat jön.
+> **Terep (jóváhagyva 2026-12-17, megvalósítva 2026-12-18):** a pálya valódi domborzatú terep a terepgenerálás tanulmánya ([`study/terrain-gen/`](../study/terrain-gen/README.md), [`plans/done/map-generation-plan.md`](../plans/done/map-generation-plan.md)) és a [terep-integráció](../plans/done/terrain-integration-plan.md) szerint. Érvényes a [Terep](#terep), a [Mezők és épületek](#mezők-és-épületek) és az [Ipari utak](#ipari-utak) szakasz. A [sík pálya](#előzmény-a-sík-pálya-2026-12-17-ig) leírása csak előzmény: a dombok és hegyek modelljei, a kis díszítő foltok, a nagy erdők, a települések és utak régi elhelyezése és a régi forgalmi rétegek már nincsenek a játékban.
 
 ### Terep
 
@@ -137,7 +137,7 @@ A terepgenerálás tanulmányában elfogadott szabályok; a pontos értékek a `
 - **Szántóföldek:** az utak mentén 200 × 100 – 500 × 200 m-es táblák termésekkel; **nem építhetők be**.
 - **Növényzet:** a szimuláció cellánként a növényzet osztályát ismeri (nincs, cserjés, ritkás, erdő, sűrű erdő); a fák, bokrok, kövek elhelyezése csak megjelenítés. **Fákra építeni lehet (jóváhagyva, 2026-12-18):** a növényzet sosem akadály, a sűrű erdő sem; az épület minden lefedett, még nem irtott növényzetes cellája után 20 $ (az ár az épület által elfoglalt területtel arányos), és a növényzet ott eltűnik (egyszer fizetendő, a bontás után sem újra). Az **ipari utak ingyen irtanak**: az út cellái és mindkét oldalán egy-egy cella fátlan, és oda bírság nélkül lehet építeni; ha az út megszűnik (bontás), a növényzet visszanő.
 - **Vízparti díszek és hajók:** stég és világítótorony a parton (a világítótorony forgó fénye éjjel látszik; a játékban a napszakokkal jön); hajók a tengeren, a folyókon és a tavakon. Csak megjelenítés, a szimulációban nincsenek.
-- **Forgalom (megjelenítés):** autók és buszok a települések között, teherautók az ipari épületek útkapuinál (az ipari és a települési utakon), repülők a terep és a települések fölött. A szimulációban nincsenek.
+- **Forgalom (megjelenítés):** autók és buszok a települések között, teherautók az ipari épületek útkapuinál (az ipari és a települési utakon), repülők a terep és a települések fölött (a légcsavaros gépek légcsavarja forog, `Prop_Spin`, [animációk](./animations.md)), hajók a tengeren, a folyókon és a tavakon; a kipufogók és a kémények füstje. A kamera körül, a látótávolságon belül jelennek meg (`game/src/world/terrain/MapTraffic.js`). A szimulációban nincsenek.
 - **Építés a terepen:**
   - **alapszint:** a talp sarkainak átlagszintje, egészre kerekítve;
   - **földmunka:** a talp sarkainak |sarokszint − alapszint| összege; ára **4 $ és 0,05 CO₂-pont egységenként**, a CO₂ után a napi szén-díjjal együtt, egyszer;
@@ -148,7 +148,31 @@ A terepgenerálás tanulmányában elfogadott szabályok; a pontos értékek a `
 - **Előkészítés:** a pálya (a szintek, a települések és az úthálózat) minden játék előtt elkészül, folyamatjelzővel (`A PÁLYA ELKÉSZÍTÉSE`); a kész úthálózat ezen a gépen megmarad (IndexedDB), így egy újratöltés vagy visszatérés azonnali. Többjátékos módban a pálya már a lobbyban elkészül ([lobby](./new-game.md#lobby)).
 - **Motor:** a pályát a Rust/WASM motor számolja; ha a böngésző nem tudja betölteni, a JavaScript-változat számol helyette. A kettő bitre ugyanazt adja (a tanulmány `npm run check` és `npm run check:browsers` tesztje).
 
-### Sík pálya (2026-12-17-ig)
+### Mezők és épületek
+
+- A pálya 5 × 5 m-es mezőkből áll; egy épület több mezőt is foglalhat, és minden oldallal vagy sarokkal érintkező épület szomszédos.
+- **Térköz (jóváhagyva, 2026-12-06):** két épület között legalább **1 szabad mező** kell, átlósan is; ennél közelebb a ghost piros, és a sáv kiírja: „Túl közel”. A rátétek (kotró, járművek) nem foglalnak mezőt, rájuk nem vonatkozik.
+- **Forgatás (jóváhagyva, 2026-12-06):** az épületek 90°-onként forgathatók, lásd [Építés menete](./dashboard.md#építés-menete). A mentésben az épület `r` mezője a negyedfordulatok száma (1–3; forgatás nélkül nincs mező). Páratlan `r` felcseréli a lefoglalt terület szélességét és mélységét; a térköz, a gáztisztító hatóköre és a növényzeti bírság a forgatott területtel számol. A modell, a füst, a részecske-extrák és a rátétek helyei a gazdaépülettel együtt fordulnak; a rátétek maguk nem forgathatók.
+- A játéktéren minden épület termel, fogyaszt és növeli a CO₂-számot, akkor is, ha nem látszik; a [látótávolság](./pause-menu.md#settings) csak a rajzot szabja meg.
+- Az építés terepszabályai (földmunka, tiltások, növényzet) a [Terep](#terep) szakaszban vannak.
+
+### Ipari utak
+
+- **Épületek (jóváhagyva, 2026-12-07):** a termelő és raktár épületek (szénbánya, olajpumpa, gázfúrótorony, olajfúrótorony, uránbánya, olajfinomító, gyár, urándúsító, kis raktár, nagy rakodóraktár, szénerőmű, nagy szénerőmű, atomerőmű) útcsatlakozási pontot kapnak, és utak kötik be őket egymáshoz és az úthálózathoz. A szélerőmű, a napelemek, a transzformátor és a gáztisztítók nem kapnak utat.
+- **Csatlakozási pont és telek a modellben:** `RoadPort_1` üres objektum az épület elején (extras: `road_port`, `dir`, `width`), a bejáratnál, a lefoglalt terület szélén; az épülettel együtt fordul. A modellben betonozott vagy murvás telek (`SM_Lot`) és kocsibeálló (`SM_Driveway`) van, ahol kell, egy cellás előudvarral; a részletek lent, az [előzményben](#települések-és-utak-a-sík-pályán).
+- **Nyomvonal (a terepen, 2026-12-17):**
+  - az utak a lerakott épületekből számolódnak, az épületek lerakási sorrendjében (a mentés nem tárolja őket; betöltéskor, építéskor és bontáskor újraszámolódnak), így egy új épület a korábbi utakat nem mozdítja el;
+  - minden épület a portjától a legközelebbi korábbi ipari úthoz vagy ipari épület portjához csatlakozik, legfeljebb 300 m-re (60 cella); minden összefüggő ipari hálózat egyszer a legközelebbi települési úthoz vagy egy település saját útkapujához is, legfeljebb 600 m-re (120 cella);
+  - a játékosok kezdőépületei mindig bekötést kapnak, ha kell, legfeljebb 2 km-ről (400 cella);
+  - útkeresés 5 m-es cellákon, csak vízszintesen és függőlegesen: lépés 1, kanyar +2, erdős cella +6. Az út csak szárazföldi, a játéktéren belüli, nem települési és nem szántóföldi cellán mehet, ahol a cella sarkai között legfeljebb 2 szint a különbség; cellánként legfeljebb egy szintet lép. Az épületek akadályok; a települési utakat keresztezheti;
+  - az út és mindkét oldalán egy-egy cella **ingyen irtja a növényzetet** ([Terep](#terep), növényzet).
+- **Építés:** az ipari utakra nem lehet építeni, ugyanúgy, mint a települések közötti utakra.
+- **Teherforgalom (megjelenítés):** teherautók az ipari épületek útkapuinál, az ipari és a települési utakon; a [Terep](#terep) forgalmi pontja szerint.
+
+### Előzmény: a sík pálya (2026-12-17-ig)
+
+> **Nem érvényes, csak előzmény.** A terep előtti, végtelen, sík pálya szabályai és modelljei. Ami ebből ma is érvényes, az a [Mezők és épületek](#mezők-és-épületek) és az [Ipari utak](#ipari-utak) szakaszba került.
+
 
 - **Jóváhagyva:** a pálya négyzetrácsos és **végtelen**. Csak a látótávolságon belüli rész renderelődik; a [látótávolság a Settingsben állítható](./pause-menu.md#settings).
 - **Jóváhagyva:** egy épület több mezőt is foglalhat, és minden oldallal vagy sarokkal érintkező épület szomszédos.
@@ -158,7 +182,7 @@ A terepgenerálás tanulmányában elfogadott szabályok; a pontos értékek a `
 - **Jóváhagyva:** a díszítő természeti elemek véletlenszerűen jelennek meg a pályán. Ha a játékos a helyükre épít, az **pénzbüntetéssel** jár. **Jóváhagyva:** 20 $ minden elfoglalt díszített mező után. **(javaslat)** Az építéskor vonódik le, a ghost előre mutatja.
 - **(javaslat)** A látótávolságon kívüli épületek is termelnek, fogyasztanak és növelik a CO₂-számot.
 
-### Települések és utak
+#### Települések és utak a sík pályán
 
 - **Jóváhagyva (2026-12-07):** a pályán falvak (`village-50-a/b`, `village-100-a/b`), városkák (`town-50-a/b`, `town-100-a/b`) és ritkábban felhőkarcolós városok (`city-300-a/b`, 300 × 300 m) jelennek meg a mentés seedjéből. Két település **500 m-nél (100 cella) közelebb nem kerülhet egymáshoz** (a lefoglalt területük széle között mérve).
 - **Jóváhagyva (2026-12-07):** a településeket utak kötik össze. Az út 5 × 5 m-es (egy cellás) lapos elemekből áll: egyenes (vízszintes/függőleges), kanyar (jobbra/balra), T-elágazás, kereszteződés és zsákutca-vég (`road-straight`, `road-curve`, `road-t`, `road-cross`, `road-end`; a játék 90°-onként forgatja őket). Az út csak vízszintesen és függőlegesen halad, átlósan nem; két kanyar között **legalább 10 egymást követő egyenes elem** kell, kivéve a csatlakozási pontok közelében (a port 8 cellás környezetében), ahol az út sűrűbben is kanyarodhat.

@@ -1,6 +1,6 @@
 // @ts-check
 // Settlements and their roads on the terrain (plans/done/map-generation-plan.md 4.3). Taken over from the game's
-// game/src/sim/settlements.js (spec/buildings-and-tech-tree.md#települések-és-utak): the same regions (one settlement
+// game/src/sim/settlements.js (spec/buildings-and-tech-tree.md#terep): the same regions (one settlement
 // at most per 1 000 m), the same models and weights, the same road ports, the same A* over (cell, direction, straight
 // run) with 5 m tiles, no diagonals and RUN straight tiles between turns. What changes for the terrain:
 // - no hills and mountains as models (the terrain makes them, 4.2) and no big forests yet (vegetation, 4.4);

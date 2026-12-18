@@ -119,7 +119,8 @@ export class MainMenuScene extends Phaser.Scene {
     note.setX(link.x - 10 - note.width);
     ui.zone(link.x, link.y, link.width, link.height).on('pointerup', () => window.open('./privacy.html', '_blank', 'noopener'));
     // The version (scripts/appVersion.mjs: the patch grows with every merge into main), above the privacy line.
-    const version = /** @type {any} */ (import.meta).env?.VITE_APP_VERSION;
+    // (written as import.meta.env: the dev server fills in only that exact form, `(import.meta).env` stayed empty there)
+    const version = /** @type {any} */ (import.meta.env)?.VITE_APP_VERSION;
     if (version) ui.text(W - left, py - 20, `v${version}`, { size: T.f.xs, color: T.c.dim, origin: [1, 0] });
 
     if (this.settingsOpen) this.buildSettingsModal();

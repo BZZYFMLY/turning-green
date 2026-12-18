@@ -45,6 +45,9 @@ jobs:
       - name: Type check
         working-directory: game
         run: npm run typecheck
+      - name: Cloudflare server rules (offline attack checks)
+        working-directory: game
+        run: npm run servertest
       - name: Build (Firebase, GitHub Pages)
         working-directory: game
         run: npm run build

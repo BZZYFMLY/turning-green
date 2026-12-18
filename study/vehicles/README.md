@@ -21,5 +21,5 @@ The GLBs are imported from `assets/models/<slug>/<slug>.glb`. All 7 scripts (`as
 are the same parametric bpy generator; only the `SLUG` line differs. Rebuild with
 `blender -b --factory-startup --python assets/models/<slug>/scripts/<slug>.py` (Blender 5.3, headless).
 Scale: 1 BU = 1 m, front = +Y in Blender (-Z in three.js), wheels on z = 0.
-In the game the TrafficLayer (`game/src/world/TrafficLayer.js`) drives them; see
-`spec/buildings-and-tech-tree.md#települések-és-utak`.
+In the game MapTraffic (`game/src/world/terrain/MapTraffic.js`) drives them on the terrain's roads; see
+`spec/buildings-and-tech-tree.md#terep` (Forgalom).

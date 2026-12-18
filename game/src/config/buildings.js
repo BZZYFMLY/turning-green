@@ -83,7 +83,7 @@ export const BUILDINGS = [
   ...['car-sedan', 'car-hatchback', 'car-suv', 'car-pickup', 'car-van', 'bus-city', 'bus-coach',
     'plane-small', 'plane-medium', 'plane-large']
     .map((slug) => B(slug, { kind: 'decoration', category: 'Decoration', tier: 0 })),
-  // Settlements and roads (spec/buildings-and-tech-tree.md#települések-és-utak): map elements spawned from the seed,
+  // Settlements and roads (spec/buildings-and-tech-tree.md#terep): map elements spawned from the seed,
   // never built, sold or unlocked by the player.
   ...['village', 'town'].flatMap((k) => [50, 100].flatMap((s) => ['a', 'b'].map((v) =>
     B(`${k}-${s}-${v}`, { kind: 'settlement', category: 'Settlement', tier: 0 })))),
