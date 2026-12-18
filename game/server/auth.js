@@ -103,14 +103,24 @@ async function verifyTestAccount(token, secret) {
 
 /** @type {{ at: number, keys: any[] } | null} */
 let jwksCache = null;
+/** a key id the cached keys do not have makes them be fetched again, at most this often (CrazyGames rotated its keys) */
+const JWKS_REFETCH_MS = 60_000;
 
-async function cgKeys() {
-  if (jwksCache && Date.now() - jwksCache.at < 3600_000) return jwksCache.keys;
-  const res = await fetch(CG_JWKS_URL, { cf: { cacheTtl: 3600 } });
+/** @param {boolean} [fresh] fetch them again (not from the cache) */
+async function cgKeys(fresh = false) {
+  if (!fresh && jwksCache && Date.now() - jwksCache.at < 3600_000) return jwksCache.keys;
+  const res = await fetch(CG_JWKS_URL, fresh ? { cache: 'no-store' } : { cf: { cacheTtl: 3600 } });
   if (!res.ok) throw new Error(`JWKS ${res.status}`);
   const keys = (await res.json()).keys ?? [];
   jwksCache = { at: Date.now(), keys };
   return keys;
+}
+
+/** The CrazyGames key with this id: the cached ones, or once a minute the current list (plan 9.). @param {string} kid */
+async function cgKey(kid) {
+  const found = (await cgKeys()).find((k) => k.kid === kid);
+  if (found || !jwksCache || Date.now() - jwksCache.at < JWKS_REFETCH_MS) return found;
+  return (await cgKeys(true)).find((k) => k.kid === kid);
 }
 
 /** @param {string} token @param {string} gameId */
@@ -120,7 +130,8 @@ async function verifyCrazyGames(token, gameId) {
   const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])));
   const payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1])));
   if (header.alg !== 'RS256') return null;
-  const jwk = (await cgKeys()).find((k) => k.kid === header.kid);
+  if (typeof header.kid !== 'string') return null;
+  const jwk = await cgKey(header.kid);
   if (!jwk) return null;
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlToBytes(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`));

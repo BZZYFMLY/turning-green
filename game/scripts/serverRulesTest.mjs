@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { compileRules, canRead, checkWrite } from '../server/rules.js';
 import { getAt, setAt, normalize, parsePath, validKey } from '../server/tree.js';
+import { verifyToken } from '../server/auth.js';
 
 const RULES = compileRules(JSON.parse(readFileSync(new URL('../../database.rules.json', import.meta.url), 'utf8')));
 let failed = 0;
@@ -87,6 +88,39 @@ check(checkWrite(RULES, fresh(), { 'status/g-attackerxxxxxxxx/c00000000000000000
   const ms = (performance.now() - t0) / 100;
   check(res.ok && ms < 2, 'a write on a 40 MB database takes under 2 ms', `${ms.toFixed(3)} ms`);
   check(res.tree.saveStates === big.saveStates && JSON.stringify(big.saves) === frozen && !big.status, 'the old tree is shared, not changed');
+}
+
+// 9. CrazyGames rotates its keys: a token with a key id the cached list lacks makes it be fetched again, at most once a minute
+{
+  const b64u = (x) => Buffer.from(typeof x === 'string' ? x : new Uint8Array(x)).toString('base64url');
+  const pair = async (kid) => {
+    const k = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+    return { kid, priv: k.privateKey, jwk: { ...(await crypto.subtle.exportKey('jwk', k.publicKey)), kid, alg: 'RS256', use: 'sig' } };
+  };
+  const sign = async (key) => {
+    const head = b64u(JSON.stringify({ alg: 'RS256', kid: key.kid })), body = b64u(JSON.stringify({ userId: 'user123', gameId: 'g1', username: 'x', exp: Date.now() / 1000 + 600 }));
+    return `${head}.${body}.${b64u(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key.priv, new TextEncoder().encode(`${head}.${body}`)))}`;
+  };
+  const oldKey = await pair('old'), newKey = await pair('new');
+  let published = [oldKey.jwk], fetches = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { fetches++; return new Response(JSON.stringify({ keys: published })); };
+  const realNow = Date.now;
+  let shift = 0;
+  Date.now = () => realNow() + shift;
+  try {
+    const env = { CG_GAME_ID: 'g1' };
+    check((await verifyToken(await sign(oldKey), env))?.uid === 'cg-user123' && fetches === 1, 'a CrazyGames token is checked with the published key');
+    published = [oldKey.jwk, newKey.jwk];
+    const early = await verifyToken(await sign(newKey), env);
+    check(early === null && fetches === 1, 'a new key id is not fetched again within a minute');
+    shift = 61_000;
+    check((await verifyToken(await sign(newKey), env))?.uid === 'cg-user123' && fetches === 2, 'after a minute a new key id makes the keys be fetched again');
+    check((await verifyToken(await sign(oldKey), env)) !== null && (await verifyToken(await sign(newKey), env)) !== null && fetches === 2, 'known keys come from the cache');
+  } finally {
+    globalThis.fetch = realFetch;
+    Date.now = realNow;
+  }
 }
 
 check(protoKeys() === before, 'Object.prototype is untouched at the end');
