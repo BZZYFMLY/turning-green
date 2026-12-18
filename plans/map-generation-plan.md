@@ -1,6 +1,6 @@
 # Terv: új pályagenerálás – domborzat, folyók, nagy tavak, tengerek
 
-> **Állapot:** javaslat, 2026-12-12, nincs jóváhagyva. A projekt gazdája szerint (2026-12-12) a mai pályagenerálás **teljesen újraírható**: a terepnek valódi szintjei lehetnek, az utaknak emelkedői és völgyei.
+> **Állapot:** javaslat, 2026-12-17, jóváhagyva. **teljesen újraírható**: a terepnek valódi szintjei lehetnek, az utaknak emelkedői és völgyei.
 >
 > **Sorrend (a projekt gazdájának kérése, 2026-12-12):**
 > 1. **Először egy tanulmány** készül a `study/terrain-gen/` mappában (3. fejezet). Ez a terepgenerálás játszható prototípusa: seed, városok, falvak, úthálózat, valódi terep, víz, erdők, és minden, ami ma a pályán van.
