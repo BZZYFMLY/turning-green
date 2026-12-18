@@ -135,7 +135,7 @@ A terepgenerálás tanulmányában elfogadott szabályok; a pontos értékek a `
   - a generált utak **alagúton** is átmehetnek a hegyek alatt (egyenesen, vízszintesen, legfeljebb 1,5 km);
   - út nem mehet vízen, sziklafalon, településen át; a tavak partjától 40 m-re marad.
 - **Szántóföldek:** az utak mentén 200 × 100 – 500 × 200 m-es táblák termésekkel; **nem építhetők be**.
-- **Növényzet:** a szimuláció cellánként a növényzet osztályát ismeri (nincs, cserjés, ritkás, erdő, sűrű erdő); a fák, bokrok, kövek elhelyezése csak megjelenítés. Az építés szabálya a mai: 20 $ minden beépített növényzetes cella után, a sűrű erdő akadály.
+- **Növényzet:** a szimuláció cellánként a növényzet osztályát ismeri (nincs, cserjés, ritkás, erdő, sűrű erdő); a fák, bokrok, kövek elhelyezése csak megjelenítés. **Fákra építeni lehet (jóváhagyva, 2026-12-18):** a növényzet sosem akadály, a sűrű erdő sem; az épület minden lefedett, még nem irtott növényzetes cellája után 20 $ (az ár az épület által elfoglalt területtel arányos), és a növényzet ott eltűnik (egyszer fizetendő, a bontás után sem újra). Az **ipari utak ingyen irtanak**: az út cellái és mindkét oldalán egy-egy cella fátlan, és oda bírság nélkül lehet építeni; ha az út megszűnik (bontás), a növényzet visszanő.
 - **Vízparti díszek és hajók:** stég és világítótorony a parton (a világítótorony forgó fénye éjjel látszik; a játékban a napszakokkal jön); hajók a tengeren, a folyókon és a tavakon. Csak megjelenítés, a szimulációban nincsenek.
 - **Forgalom (megjelenítés):** autók és buszok a települések között, teherautók az ipari épületek útkapuinál (az ipari és a települési utakon), repülők a terep és a települések fölött. A szimulációban nincsenek.
 - **Építés a terepen:**

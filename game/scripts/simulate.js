@@ -522,7 +522,7 @@ const spotNear = (i0, j0, test, R = 160) => {
   }
   const steep = find((i, j) => sim.canPlace('wind-turbine', i, j).reason === 'tooSteep');
   check('too steep: more than 20% of the shorter side between the corners', !!steep);
-  // vegetation: a fine for every vegetated cell, once; dense forest is in the way
+  // vegetation: a fine for every vegetated cell, once; dense forest too
   const wood = find((i, j) => { const c = sim.canPlace('solar-park', i, j); return c.ok && c.fine > 0; });
   check('vegetated cells are fined 20 $ each', !!wood && sim.canPlace('solar-park', wood.i, wood.j).fine % BALANCE.decorationFine === 0);
   if (wood) {
@@ -530,9 +530,19 @@ const spotNear = (i0, j0, test, R = 160) => {
     sim.destroy(r.unit.id);
     check('built over once, no fine the second time', r.ok && sim.canPlace('solar-park', wood.i, wood.j).fine === 0);
   }
-  const dense = find((i, j) => t.vegAt(i, j) === 'denseForest' && !t.waterAt(i, j));
-  check('dense forest is in the way', !dense || sim.canPlace('wind-turbine', dense.i, dense.j).reason === 'forest' || sim.canPlace('wind-turbine', dense.i, dense.j).reason === 'tooSteep',
-    dense ? sim.canPlace('wind-turbine', dense.i, dense.j).reason : 'no dense forest near');
+  const dense = find((i, j) => { if (t.vegAt(i, j) !== 'denseForest') return false; const c = sim.canPlace('wind-turbine', i, j); return c.reason !== 'tooSteep' && c.reason !== 'water' && c.reason !== 'cliff'; });
+  const dc = dense && sim.canPlace('wind-turbine', dense.i, dense.j);
+  check('dense forest is no obstacle: built over for the fine', !dense || (dc.ok && dc.fine > 0), dense ? JSON.stringify({ reason: dc.reason, fine: dc.fine }) : 'no dense forest near');
+  if (dc?.ok) {
+    sim.build('wind-turbine', dense.i, dense.j);
+    // the industrial roads clear the wood: a vegetated cell beside one is built over without a fine
+    let bank = null;
+    for (const k of sim.industry.roads.keys()) {
+      const [ri, rj] = k.split(',').map(Number);
+      for (const [x, z] of [[ri + 1, rj], [ri - 1, rj], [ri, rj + 1], [ri, rj - 1]]) if (!bank && !sim.industry.roads.has(`${x},${z}`) && t.vegAt(x, z) !== 'none' && !sim.clearedAt(x, z)) bank = [x, z];
+    }
+    check('a road clears the wood beside it: no fine there', !!bank && sim.terrainCheck(bank[0], bank[1], 1, 1).vegCells === 0);
+  }
 }
 
 // Industrial roads (approved 2026-12-07, spec/buildings-and-tech-tree.md#települések-és-utak) on the terrain: every

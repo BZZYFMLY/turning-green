@@ -525,6 +525,12 @@ export class Simulation {
     const r = { i, j, w, d };
     return this.units.filter((u) => !u.attached && rectsGap(u.rect, r) < BALANCE.buildingGap);
   }
+  /** Whether an industrial road or its bank (one cell each side) clears a cell: the road takes the wood, no fine. */
+  roadBankAt(i, j) {
+    const roads = this.industry.roads;
+    for (let x = i - 1; x <= i + 1; x++) for (let z = j - 1; z <= j + 1; z++) if (roads.has(`${x},${z}`)) return true;
+    return false;
+  }
   /** Whether a cell's vegetation was built over already (state.cleared). */
   clearedAt(i, j) {
     return this.state.cleared.some(([ci, cj, cw, cd]) => i >= ci && i < ci + cw && j >= cj && j < cj + cd);
@@ -532,7 +538,8 @@ export class Simulation {
 
   /**
    * The map under a footprint (spec "Építés a terepen"): why it cannot be built there (a reasons code, or null),
-   * the vegetated cells not yet cleared (each fined, BALANCE.decorationFine) and the build test on the ground.
+   * the vegetated cells not yet cleared (each fined, BALANCE.decorationFine; the vegetation is never in the way) and
+   * the build test on the ground.
    * @returns {{ reason: string | null, vegCells: number, probe: ReturnType<Ground['probe']> }}
    */
   terrainCheck(i, j, w, d) {
@@ -547,7 +554,7 @@ export class Simulation {
         else if (t.fieldAt(x, z)) reason = 'field';
         else {
           const veg = t.vegAt(x, z);
-          if (veg !== 'none' && !this.clearedAt(x, z)) { if (veg === 'denseForest') reason = 'forest'; else vegCells++; }
+          if (veg !== 'none' && !this.clearedAt(x, z) && !this.roadBankAt(x, z)) vegCells++;   // every class, dense forest too
         }
       }
     }
