@@ -58,6 +58,24 @@ check(normalize(JSON.parse('{"__proto__": {"x": 1}, "a": 1}')).a === 1 && !('x' 
 check(['-NxAbc_9', 'ABCDEF', 'g-abc', 'cg-1_2', '0', 'Név szobája'].every(validKey) && parsePath('rooms/ABCDEF/log/-NxA').length === 4, 'the keys the game uses are valid');
 check(checkWrite(RULES, fresh(), { 'status/g-attackerxxxxxxxx/c0000000000000000000': { state: 'online', at: { '.sv': 'timestamp' } } }, guest, now).ok, 'an ordinary write with a server timestamp still works');
 
+// 2. The command log: one entry a write, with the player's logAt; one command a tick; the command's fields checked
+{
+  const P = 'cg-other01', room = fresh();
+  room.rooms.ABCDEF.meta.startAt = now - 60000;
+  const me = { uid: P, token: { firebase: { sign_in_provider: 'crazygames' }, server: 'cloudflare' } };
+  const entry = (tick, cmd = { type: 'sellAll' }) => ({ uid: P, cmd, tick, at: { '.sv': 'timestamp' } });
+  const w = (changes, tree = room) => checkWrite(RULES, tree, changes, me, now);
+  check(!w({ 'rooms/ABCDEF/log/k1': entry(5) }).ok, 'log: an entry without its logAt is refused');
+  const ok = w({ 'rooms/ABCDEF/log/k1': entry(5), [`rooms/ABCDEF/logAt/${P}`]: { tick: 5, id: 'k1' } });
+  check(ok.ok, 'log: an entry with its logAt is written');
+  const t2 = ok.ok ? ok.tree : room;
+  check(!w({ 'rooms/ABCDEF/log/k2': entry(5), [`rooms/ABCDEF/logAt/${P}`]: { tick: 5, id: 'k2' } }, t2).ok, 'log: one command a tick');
+  check(!w({ 'rooms/ABCDEF/log/k2': entry(6), 'rooms/ABCDEF/log/k3': entry(7), [`rooms/ABCDEF/logAt/${P}`]: { tick: 7, id: 'k3' } }, t2).ok, 'log: one entry a write');
+  check(!w({ 'rooms/ABCDEF/log/k2': entry(6, { type: 'build', blob: 'x'.repeat(1000) }), [`rooms/ABCDEF/logAt/${P}`]: { tick: 6, id: 'k2' } }, t2).ok, 'log: no unknown command field');
+  check(w({ 'rooms/ABCDEF/log/k2': entry(6, { type: 'sell', product: 'oil', amount: 'inf' }), [`rooms/ABCDEF/logAt/${P}`]: { tick: 6, id: 'k2' } }, t2).ok, "log: a real command ('sell everything') is written");
+  check(!w({ 'rooms/ABCDEF/log/k2': entry(9e6), [`rooms/ABCDEF/logAt/${P}`]: { tick: 9e6, id: 'k2' } }, t2).ok, 'log: not further ahead than the room can be');
+}
+
 check(protoKeys() === before, 'Object.prototype is untouched at the end');
 console.log(failed ? `${failed} check(s) failed` : 'all server checks passed');
 process.exit(failed ? 1 : 0);

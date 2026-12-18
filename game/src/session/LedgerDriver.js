@@ -126,6 +126,10 @@ export class LedgerDriver {
 
     const { D, db } = this.net;
     this.logRef = D.ref(db, `rooms/${game.code}/log`);
+    this.roomRef = D.ref(db, `rooms/${game.code}`);
+    /** the tick of this player's last command (rooms/{code}/logAt/{uid}): each command needs a later one (the rules'
+     *  limit: one command a tick, plans/backend-security-fix-plan.md 2.) */
+    this.lastTick = -1;
     // Only the entries after the simulation's tick (all of them for a new game; after the checkpoint otherwise).
     const logQuery = D.query(this.logRef, D.orderByChild('tick'), D.startAt(tickOf(sim) + 1));
     // A write the server refused is taken back by the SDK (it was shown locally at once): it leaves the log.
@@ -139,6 +143,10 @@ export class LedgerDriver {
     };
     this.offs = [
       D.onChildAdded(logQuery, (s) => this.add(s.key, s.val())),
+      D.onValue(D.ref(db, `rooms/${game.code}/logAt/${this.net.uid}`), (s) => {
+        const t = s.val()?.tick;
+        if (typeof t === 'number' && t > this.lastTick) this.lastTick = t;
+      }),
       D.onChildRemoved(logQuery, gone),
       // This browser is in the room (an empty room is deleted, net/rooms.js isEmptyRoom); a spectator does not count.
       this.spectator ? () => {} : markOnline(this.net, game.code),
@@ -328,10 +336,13 @@ export class LedgerDriver {
     if (this.spectator) return { ok: false, reason: 'spectator' };
     if (this.sim.me.out) return { ok: false, reason: 'out' };
     const { D } = this.net;
-    const tick = Math.max(this.clockTick, tickOf(this.sim)) + delayTicks(this.clock);
-    const ref = D.push(this.logRef, { uid: this.net.uid, cmd: encode(c), tick, at: D.serverTimestamp() });
-    const key = /** @type {string} */ (ref.key);
-    ref.catch(() => { if (!this.disposed) { this.hooks.onRejected?.('offline'); this.hooks.onSettled?.(key, false); } });
+    // one command a tick per player (a second one in the same frame goes to the next tick)
+    const tick = Math.max(Math.max(this.clockTick, tickOf(this.sim)) + delayTicks(this.clock), this.lastTick + 1);
+    this.lastTick = tick;
+    const key = /** @type {string} */ (D.push(this.logRef).key);
+    // the entry and the player's last tick together (the rules check them together)
+    D.update(this.roomRef, { [`log/${key}`]: { uid: this.net.uid, cmd: encode(c), tick, at: D.serverTimestamp() }, [`logAt/${this.net.uid}`]: { tick, id: key } })
+      .catch(() => { if (!this.disposed) { this.hooks.onRejected?.('offline'); this.hooks.onSettled?.(key, false); } });
     return { ok: true, pending: true, key };
   }
 

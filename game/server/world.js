@@ -36,6 +36,11 @@ const MSG_BURST = 600;
 const MSGS_PER_SEC = 100;
 const CLOSE_AFTER_DROPPED = 300;
 const MAX_SUBS = 200; // follows per connection
+/**
+ * The stored data's size limit (the JSON of the rows): the whole tree lives in the object's memory (128 MB), so above
+ * this a write that adds data is refused ('quota'); deletes always go (plans/backend-security-fix-plan.md 2.).
+ */
+const MAX_BYTES = 40 * 1024 * 1024;
 
 /**
  * A value a client registers (onDisconnect): every key valid, at most MAX_DEPTH levels; the server timestamp
@@ -70,6 +75,8 @@ export class World extends DurableObject {
         tree = setAt(tree, splitPath(/** @type {string} */ (row.path)), JSON.parse(/** @type {string} */ (row.json)));
       }
       this.tree = tree;
+      /** the stored rows' JSON, in characters (MAX_BYTES) */
+      this.bytes = Number(this.sql.exec('SELECT COALESCE(SUM(LENGTH(json)), 0) AS n FROM node').one().n) || 0;
       // The connections of before a restart are gone: their onDisconnect operations run now.
       for (const { conn, auth } of this.sql.exec('SELECT DISTINCT conn, auth FROM disconnect_ops').toArray()) {
         this.runDisconnect(/** @type {string} */ (conn), JSON.parse(/** @type {string} */ (auth) ?? 'null'));
@@ -168,7 +175,7 @@ export class World extends DurableObject {
         break;
       case 'w': {
         const res = this.write(m.changes ?? {}, a.auth, now);
-        this.send(ws, res.ok ? { t: 'r', id: m.id, now } : { t: 'r', id: m.id, error: res.why === 'invalid' ? 'invalid_path' : 'permission_denied', why: res.why, path: res.path, now });
+        this.send(ws, res.ok ? { t: 'r', id: m.id, now } : { t: 'r', id: m.id, error: res.why === 'invalid' ? 'invalid_path' : res.why === 'quota' ? 'quota' : 'permission_denied', why: res.why, path: res.path, now });
         break;
       }
       case 'od': {
@@ -233,6 +240,10 @@ export class World extends DurableObject {
    * @param {any} auth @param {number} now
    */
   write(changes, auth, now) {
+    if (this.bytes > MAX_BYTES && Object.values(changes ?? {}).some((v) => v !== null)) {
+      console.error(`world: the data is over ${MAX_BYTES} characters, a write is refused`);
+      return { ok: false, path: '', why: 'quota' };
+    }
     const res = checkWrite(RULES, this.tree, changes, auth, now);
     if (!res.ok) return res;
     this.tree = res.tree;
@@ -250,18 +261,24 @@ export class World extends DurableObject {
         const rec = path.slice(0, depth);
         if (matchesAny(rec, EPHEMERAL)) continue;
         const v = getAt(this.tree, rec);
+        this.bytes -= this.rowBytes('path = ?', joinPath(rec));
         if (v === null || v === undefined) this.sql.exec('DELETE FROM node WHERE path = ?', joinPath(rec));
-        else this.sql.exec('INSERT INTO node (path, json) VALUES (?, ?) ON CONFLICT(path) DO UPDATE SET json = excluded.json', joinPath(rec), JSON.stringify(v));
+        else this.putRow(joinPath(rec), JSON.stringify(v));
         continue;
       }
       // A write above the record level: replace every record under it.
       const p = joinPath(path);
-      if (p) this.sql.exec("DELETE FROM node WHERE path = ? OR path LIKE ? || '/%'", p, p);
-      else this.sql.exec('DELETE FROM node');
+      if (p) {
+        this.bytes -= this.rowBytes("path = ? OR path LIKE ? || '/%'", p, p);
+        this.sql.exec("DELETE FROM node WHERE path = ? OR path LIKE ? || '/%'", p, p);
+      } else {
+        this.sql.exec('DELETE FROM node');
+        this.bytes = 0;
+      }
       const walk = (node, at) => {
         if (node === null || node === undefined) return;
         if (at.length >= recordDepth(at) || typeof node !== 'object') {
-          if (!matchesAny(at, EPHEMERAL)) this.sql.exec('INSERT INTO node (path, json) VALUES (?, ?) ON CONFLICT(path) DO UPDATE SET json = excluded.json', joinPath(at), JSON.stringify(node));
+          if (!matchesAny(at, EPHEMERAL)) { this.bytes -= this.rowBytes('path = ?', joinPath(at)); this.putRow(joinPath(at), JSON.stringify(node)); }
           return;
         }
         if (matchesAny(at, EPHEMERAL)) return;
@@ -269,6 +286,17 @@ export class World extends DurableObject {
       };
       walk(getAt(this.tree, path), path);
     }
+  }
+
+  /** The stored characters of the rows a condition selects. @param {string} where @param {...any} args */
+  rowBytes(where, ...args) {
+    return Number(this.sql.exec(`SELECT COALESCE(SUM(LENGTH(json)), 0) AS n FROM node WHERE ${where}`, ...args).one().n) || 0;
+  }
+
+  /** Stores a record's row. @param {string} path @param {string} json */
+  putRow(path, json) {
+    this.sql.exec('INSERT INTO node (path, json) VALUES (?, ?) ON CONFLICT(path) DO UPDATE SET json = excluded.json', path, json);
+    this.bytes += json.length;
   }
 
   /** Sends every follower the changes under (or above) its locations. @param {string[][]} changed */

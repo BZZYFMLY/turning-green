@@ -637,15 +637,16 @@ check(drvA.game.startAt === drvB.game.startAt && meta.startAt > Date.now() - 500
 await sleep(Math.max(0, meta.startAt - b.conn.serverNow()) + 200);   // the clock starts START_DELAY_MS after START
 
 let forged = true;
-try { await D.set(D.push(D.ref(b.conn.db, `rooms/${code}/log`)), { uid: a.conn.uid, cmd: { type: 'sellAll' }, tick: drvB.clockTick + 10, at: D.serverTimestamp() }); } catch { forged = false; }
+/** A log entry with its logAt (the rules check them together). */
+const logEntry = (cl, entry) => { const key = D.push(D.ref(cl.conn.db, `rooms/${code}/log`)).key; return D.update(D.ref(cl.conn.db, `rooms/${code}`), { [`log/${key}`]: entry, [`logAt/${cl.conn.uid}`]: { tick: entry.tick, id: key } }).then(() => key); };
+try { await logEntry(b, { uid: a.conn.uid, cmd: { type: 'sellAll' }, tick: drvB.clockTick + 10, at: D.serverTimestamp() }); } catch { forged = false; }
 check(!forged, 'a log entry in another player\'s name is refused');
 let outsider = true;
-try { await D.set(D.push(D.ref(c.conn.db, `rooms/${code}/log`)), { uid: c.conn.uid, cmd: { type: 'sellAll' }, tick: drvB.clockTick + 10, at: D.serverTimestamp() }); } catch { outsider = false; }
+try { await logEntry(c, { uid: c.conn.uid, cmd: { type: 'sellAll' }, tick: drvB.clockTick + 10, at: D.serverTimestamp() }); } catch { outsider = false; }
 check(!outsider, 'someone outside the room cannot write to its log');
 // A command written into the past is stored, but every browser skips it (its tick is behind the clock at its `at`).
 await sleep(600);   // past tick 1: the drivers read the log from tick 1
-const pastRef = D.push(D.ref(b.conn.db, `rooms/${code}/log`));
-await D.set(pastRef, { uid: b.conn.uid, cmd: { type: 'sellAll' }, tick: drvB.clockTick - 1, at: D.serverTimestamp() });
+const pastRef = { key: await logEntry(b, { uid: b.conn.uid, cmd: { type: 'sellAll' }, tick: drvB.clockTick - 1, at: D.serverTimestamp() }) };
 
 await sleep(300);
 const cmdA = buildNearHome(simA, a.conn.uid, 'warehouse');
