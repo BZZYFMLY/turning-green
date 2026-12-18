@@ -1,6 +1,6 @@
 // Balance and rule checks for the renderer-independent logic (no browser needed).
 // Run: npm run simulate. Prints each scenario and fails with exit code 1 if a spec example does not hold.
-import { Simulation, newGameState, migrateState, SOLO_PLAYER } from '../src/sim/simulation.js';
+import { Simulation, newGameState, migrateState, SOLO_PLAYER, homesFor } from '../src/sim/simulation.js';
 import { applyCommand } from '../src/sim/commands.js';
 import { parseSeed, randomSeed, SEED_MAX } from '../src/state/seed.js';
 import { rankingRows } from '../src/session/ranking.js';
@@ -481,7 +481,16 @@ const spotNear = (i0, j0, test, R = 160) => {
   let oldMap = null;
   try { migrateState({ ...sim.snapshot(), mapVersion: undefined }); } catch (e) { oldMap = e.code; }
   check('a save of the flat map (no mapVersion) is refused', oldMap === 'oldMap');
-  check('the homes are the map generator\'s', t.homes[0].i === home.i && t.homes[0].j === home.j);
+  check('the homes are the map generator\'s', t.homes.some((h) => h.i === home.i && h.j === home.j));
+  {
+    // single player: one of the 8 starts, by the seed (the same seed, the same start)
+    const slots = new Set();
+    for (let k = 0; k < 64; k++) {
+      const sd = 1000 + k * 7919, h = newGameState(sd, undefined, 'tiny').players[0].home;
+      slots.add(homesFor(sd, 8, 'tiny').findIndex((q) => q.i === h.i && q.j === h.j));
+    }
+    check('single player starts on any of the 8 starts, by the seed', slots.size === 8 && JSON.stringify(newGameState(4242).players[0].home) === JSON.stringify(newGameState(4242).players[0].home), `${slots.size} starts`);
+  }
   check('the start buildings stand on dry, buildable land', sim.units.every((u) => {
     for (let x = u.p.i; x < u.p.i + u.rect.w; x++) for (let z = u.p.j; z < u.p.j + u.rect.d; z++) if (t.waterAt(x, z) || t.cliffAt(x, z)) return false;
     return true;
@@ -535,13 +544,16 @@ const spotNear = (i0, j0, test, R = 160) => {
   check('dense forest is no obstacle: built over for the fine', !dense || (dc.ok && dc.fine > 0), dense ? JSON.stringify({ reason: dc.reason, fine: dc.fine }) : 'no dense forest near');
   if (dc?.ok) {
     sim.build('wind-turbine', dense.i, dense.j);
+    // a mine in the wood: its road leaves through the trees
+    const mineAt = find((i, j) => t.vegAt(i, j) === 'denseForest' && t.vegAt(i + 3, j + 8) !== 'none' && sim.canPlace('coal-mine', i, j).ok);
+    if (mineAt) sim.build('coal-mine', mineAt.i, mineAt.j);
     // the industrial roads clear the wood: a vegetated cell beside one is built over without a fine
     let bank = null;
     for (const k of sim.industry.roads.keys()) {
       const [ri, rj] = k.split(',').map(Number);
       for (const [x, z] of [[ri + 1, rj], [ri - 1, rj], [ri, rj + 1], [ri, rj - 1]]) if (!bank && !sim.industry.roads.has(`${x},${z}`) && t.vegAt(x, z) !== 'none' && !sim.clearedAt(x, z)) bank = [x, z];
     }
-    check('a road clears the wood beside it: no fine there', !!bank && sim.terrainCheck(bank[0], bank[1], 1, 1).vegCells === 0);
+    check('a road clears the wood beside it: no fine there', !!bank && sim.terrainCheck(bank[0], bank[1], 1, 1).vegCells === 0, bank ? `vegCells ${sim.terrainCheck(bank[0], bank[1], 1, 1).vegCells}` : `no wooded bank, ${sim.industry.roads.size} road cells`);
   }
 }
 
@@ -604,7 +616,7 @@ const spotNear = (i0, j0, test, R = 160) => {
   }
   const HOME_GAP = WORLD_SIZES.medium.homeSpacing;
   check(`4 players start at least ${HOME_GAP} cells apart`, gap >= HOME_GAP, `${Math.round(gap)} cells`);
-  check('the first player starts at the origin (single player is unchanged)', homes[0].i === 0 && homes[0].j === 0);
+  check('the first of several players starts at the origin', homes[0].i === 0 && homes[0].j === 0);
   check('every player starts with an own pumpjack and warehouse at the own home', sim.companies.every((c) =>
     c.units.length === 2 && c.units.every((u) => u.owner === c.id && Math.abs(u.p.i - c.p.home.i) < 10 && Math.abs(u.p.j - c.p.home.j) < 10)));
 

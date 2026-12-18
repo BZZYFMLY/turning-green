@@ -12,7 +12,8 @@ import { terrainFor } from './terrain/provider.js';
 import { MAP_VERSION } from './terrain/map.js';
 import { Ground } from './terrain/ground.js';
 import { roadMapOf } from './terrain/roadMap.js';
-import { homesFor as homesOfSize } from './terrain/v2/homes.js';
+import { homesFor as homesOfSize, MAX_PLAYERS as HOME_SLOTS } from './terrain/v2/homes.js';
+import { rng } from './terrain/v2/noise.js';
 import { START_BUILDINGS } from './terrain/v2/settlements.js';
 import { WORLD_SIZES, DEFAULT_WORLD_SIZE } from '../config/worldSizes.js';
 import { isAttachment } from '../config/attachments.js';
@@ -109,6 +110,9 @@ export function homesFor(seed, n, size = DEFAULT_WORLD_SIZE) {
   return homesOfSize(seed, n, ws.homeSpacing, ws.homeJitter);
 }
 
+/** Which of the map's starts (0..7) a single player gets on a seed. @param {number} seed */
+export const soloStart = (seed) => Math.floor(rng(seed ^ 0x5010)() * HOME_SLOTS);
+
 /**
  * A new company's saved data.
  * @param {string} id @param {{ i: number, j: number }} home
@@ -151,7 +155,9 @@ export function newPlayerState(id, home) {
 export function newGameState(seed = (Math.random() * 2147483648) | 0, playerIds = [SOLO_PLAYER], worldSize = DEFAULT_WORLD_SIZE) {
   if (!playerIds.length || playerIds.length > MAX_PLAYERS || new Set(playerIds).size !== playerIds.length) throw new Error('invalid players');
   if (!WORLD_SIZES[worldSize]) throw new Error('invalid world size');
-  const homes = homesFor(seed, playerIds.length, worldSize);
+  // single player starts on one of the map's 8 starts, chosen by the seed (approved 2026-12-18: a new game is a new
+  // landscape from the first look; the same seed still gives the same game); several players take them in order
+  const homes = playerIds.length === 1 ? [homesFor(seed, HOME_SLOTS, worldSize)[soloStart(seed)]] : homesFor(seed, playerIds.length, worldSize);
   const players = playerIds.map((id, k) => newPlayerState(id, homes[k]));
   const buildings = players.flatMap((p, k) => START_BUILDINGS.map((b, n) => (
     { id: START_BUILDINGS.length * k + n + 1, slug: b.slug, i: p.home.i + b.di, j: p.home.j + b.dj, paid: 0, starter: true, owner: p.id })));
