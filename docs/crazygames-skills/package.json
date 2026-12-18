@@ -1,0 +1,13 @@
+{
+  "name": "crazygames-integration-skills",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agent skills for integrating an HTML5 web game with CrazyGames (SDK v3, requirements, QA).",
+  "type": "module",
+  "engines": { "node": ">=22.2" },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "check": "node scripts/check.mjs",
+    "install-skills": "node scripts/install.mjs"
+  }
+}

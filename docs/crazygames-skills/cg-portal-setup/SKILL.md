@@ -6,7 +6,7 @@ description: Fill in the CrazyGames Developer Portal game settings (game options
 # Developer Portal settings, covers and video
 
 ## References
-- [launch-and-qa.md](references/launch-and-qa.md): Basic and Full Launch, what the submission needs.
+- [launch-and-qa.md](../cg-qa-and-submission/references/launch-and-qa.md): Basic and Full Launch, what the submission needs.
 
 ## Game settings
 1. Game options: online multiplayer ✔ (if any); "supports CrazyGames muting audio through SDK" ✔ only if
@@ -38,3 +38,6 @@ description: Fill in the CrazyGames Developer Portal game settings (game options
 - Clear goals, consistent controls, quick feedback, consistent art style and audio levels.
 - A unique name and look that is not easily confused with another game; the genre does not change after submission.
 - If solo and multiplayer are both offered, solo is as prominent; if there is no solo play, say so clearly.
+
+## Sources
+CrazyGames documentation, state of 2026-12-16: https://docs.crazygames.com/requirements/intro/, https://docs.crazygames.com/requirements/game-covers/, https://docs.crazygames.com/requirements/quality/. CrazyGames changes its requirements and SDK; if a detail looks out of date (an SDK call fails, a QA row or a limit differs), read the live page first.

@@ -6,8 +6,8 @@ description: Small CrazyGames SDK features: happytime, setGameContext / clearGam
 # happytime, game context, offline mode, completion
 
 ## References
-- Code: [crazygames-platform.js](references/crazygames-platform.js) (`happytime`, `gameContext`, `offlineMode`),
-  [game-screen-usage.js](references/game-screen-usage.js) (`update`, `cleanup`).
+- Code: [crazygames-platform.js](../cg-sdk-init/references/crazygames-platform.js) (`happytime`, `gameContext`, `offlineMode`),
+  [game-screen-usage.js](../cg-gameplay-events/references/game-screen-usage.js) (`GameScreen.frame`, `GameScreen.leave`).
 
 ## The calls
 
@@ -28,3 +28,6 @@ g.reportGameCompletedPercentage(50);         // 0–100, progression or completi
 4. `reportGameCompletedPercentage`: report 100 at a meaningful completion point (endless games define their own
    milestone, consistently), intermediate values when there are levels or chapters; it should only move forward. After
    a content update report the recalculated value at game start. Leave it out if completion has no meaning in the game.
+
+## Sources
+CrazyGames documentation, state of 2026-12-16: https://docs.crazygames.com/sdk/game/. CrazyGames changes its requirements and SDK; if a detail looks out of date (an SDK call fails, a QA row or a limit differs), read the live page first.

@@ -1,8 +1,9 @@
 // A Vite config with a separate CrazyGames build mode: `vite build --mode crazygames`.
 //   - The same client code; `import.meta.env.VITE_PLATFORM` tells it which build it is (crazygames-platform.js reads it).
 //   - The CrazyGames output goes to its own folder and is zipped by a script (package.json below).
-//   - Settings of other platforms (here: a Firebase config in .env.local, read in every mode) are blanked out, so the
-//     package does not carry them. Variables already in process.env win over the .env files, so '' overrides them.
+//   - Settings of the web build only (e.g. another backend's keys in .env.local, which Vite reads in every mode) are
+//     blanked out, so the package does not carry them. Variables already in process.env win over the .env files, so
+//     '' overrides them. List their prefixes in WEB_ONLY_PREFIXES.
 //   - index.html's inline script runs before the game code and cannot read import.meta.env: the CrazyGames mode writes
 //     a page flag (window.__CG_BUILD) into <head> instead.
 //
@@ -12,6 +13,9 @@
 // .env.crazygames.local (git-ignored, secrets):   VITE_CG_LEADERBOARD_KEY=...   VITE_CG_REWARDED=1
 
 import { defineConfig, loadEnv } from 'vite';
+
+/** Prefixes of settings that only the web build may contain (adapt: your web backend's variables). */
+const WEB_ONLY_PREFIXES = ['VITE_WEB_'];
 
 /** Writes the page flag into the CrazyGames build's index.html. */
 function crazyGamesPage() {
@@ -24,7 +28,9 @@ function crazyGamesPage() {
 export default defineConfig(({ mode }) => {
   const crazyGames = mode === 'crazygames';
   if (crazyGames) {
-    for (const key of Object.keys(loadEnv(mode, process.cwd(), 'VITE_FIREBASE_'))) process.env[key] = '';
+    for (const prefix of WEB_ONLY_PREFIXES) {
+      for (const key of Object.keys(loadEnv(mode, process.cwd(), prefix))) process.env[key] = '';
+    }
   }
   // Fail the build early when a required setting is missing (CI variable or .env.crazygames).
   const server = process.env.VITE_SERVER_URL ?? loadEnv(mode, process.cwd(), 'VITE_').VITE_SERVER_URL;

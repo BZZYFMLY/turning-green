@@ -7,7 +7,7 @@ description: Build the CrazyGames package in CI and manage its GitHub environmen
 
 ## References
 - Code: [deploy-crazygames.yml](references/deploy-crazygames.yml) (the job, the variables, the gh commands),
-  [vite.config.js](references/vite.config.js), [zipDir.mjs](references/zipDir.mjs).
+  [vite.config.js](../cg-build-target/references/vite.config.js), [zipDir.mjs](../cg-build-target/references/zipDir.mjs).
 
 ## Steps
 1. A CI job after the backend deploy: `npm run build:cg`, upload the output as an artifact. CrazyGames has no upload
@@ -22,3 +22,10 @@ description: Build the CrazyGames package in CI and manage its GitHub environmen
 5. Mirror the flags in the local env files (`.env.crazygames`, secrets in the git-ignored `.env.crazygames.local`).
 6. Stamp a version into the build (e.g. `VITE_APP_VERSION`) and show it in the menu, so a Preview build can be
    matched to a commit.
+
+## Adapt
+The example is a GitHub Actions job; other CI systems need the same three things: the build flags as environment
+variables, the build command, and the output kept as an artifact.
+
+## Sources
+CrazyGames documentation, state of 2026-12-16: https://docs.crazygames.com/sdk/intro/ (build upload on the Developer Portal). CrazyGames changes its requirements and SDK; if a detail looks out of date (an SDK call fails, a QA row or a limit differs), read the live page first.

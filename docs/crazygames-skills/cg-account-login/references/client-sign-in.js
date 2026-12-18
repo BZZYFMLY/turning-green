@@ -6,9 +6,9 @@
 // `session` is your own session holder (who is signed in, which token the network layer sends).
 // Tokens go in the request body, not the URL (URLs end up in logs).
 
-import { loadCrazyGames, storage } from './crazygames-platform.js';
+import { loadCrazyGames, storage } from '../../cg-sdk-init/references/crazygames-platform.js';
 
-const SERVER = import.meta.env.VITE_SERVER_URL;
+const SERVER = (() => { try { return import.meta.env.VITE_SERVER_URL ?? ''; } catch { return ''; } })();
 const GUEST_KEY = 'guestToken';
 const REFRESH_MS = 30 * 60_000;   // the CrazyGames token lives 1 hour; a reconnect needs a valid one
 

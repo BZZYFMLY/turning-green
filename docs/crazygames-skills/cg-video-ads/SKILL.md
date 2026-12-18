@@ -6,9 +6,9 @@ description: Integrate CrazyGames midgame and rewarded video ads by the rules (n
 # Midgame and rewarded ads
 
 ## References
-- [launch-and-qa.md](references/launch-and-qa.md): ads are off in Basic Launch.
-- Code: [crazygames-platform.js](references/crazygames-platform.js) (`midgameAd`, `rewardedAd`,
-  `rewardedAvailable`), [game-screen-usage.js](references/game-screen-usage.js) (`gameOver`).
+- [launch-and-qa.md](../cg-qa-and-submission/references/launch-and-qa.md): ads are off in Basic Launch.
+- Code: [crazygames-platform.js](../cg-sdk-init/references/crazygames-platform.js) (`midgameAd`, `rewardedAd`,
+  `rewardedAvailable`), [game-screen-usage.js](../cg-gameplay-events/references/game-screen-usage.js) (`gameOver`).
 
 ## The ad API
 
@@ -57,3 +57,10 @@ failed ad gives the reward.
 
 ## Verify
 Locally the SDK shows an overlay instead of an ad; the QA tool lists Midgame / Rewarded requests (they stay grey in Basic).
+
+## Adapt
+The example mutes through the platform module (`setAudioMuter`, see `cg-audio-mute`); blocking input during the ad is
+your UI: an overlay or disabled buttons until the Promise resolves.
+
+## Sources
+CrazyGames documentation, state of 2026-12-16: https://docs.crazygames.com/sdk/video-ads/, https://docs.crazygames.com/requirements/ads/. CrazyGames changes its requirements and SDK; if a detail looks out of date (an SDK call fails, a QA row or a limit differs), read the live page first.

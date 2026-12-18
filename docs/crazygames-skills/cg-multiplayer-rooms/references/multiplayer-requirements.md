@@ -1,5 +1,7 @@
 # Multiplayer requirements ("Online with Friends")
 
+> Source: https://docs.crazygames.com/requirements/multiplayer/ (state of 2026-12-16). CrazyGames changes its requirements and SDK; if something here looks out of date (an SDK call fails, a QA row or limit differs), read the live page first.
+
 Condensed from the CrazyGames multiplayer requirements. The SDK calls: [multiplayer-sdk.md](./multiplayer-sdk.md).
 
 ## How Play with Friends works

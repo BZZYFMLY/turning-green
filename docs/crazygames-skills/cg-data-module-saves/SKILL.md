@@ -6,11 +6,10 @@ description: Store saves and settings in the CrazyGames Data module (account-bou
 # Saves in the Data module
 
 ## References
-- [account-requirements.md](references/account-requirements.md): "Progress save" (why and the alternatives).
-- Code: [crazygames-platform.js](references/crazygames-platform.js) (`storage`).
+- [account-requirements.md](../cg-account-login/references/account-requirements.md): "Progress save" (why and the alternatives).
+- Code: [crazygames-platform.js](../cg-sdk-init/references/crazygames-platform.js) (`storage`).
 
 ## The Data module
-
 - The `localStorage` API: `getItem(key)`, `setItem(key, value)`, `removeItem(key)`, `clear()`; values are strings
   (`JSON.stringify` / `JSON.parse`).
 - Signed-in players: stored on their CrazyGames account, synced across devices. Guests: stored in `localStorage`; when
@@ -28,9 +27,12 @@ description: Store saves and settings in the CrazyGames Data module (account-bou
 2. Read before you write, so earlier progress is not overwritten.
 3. `setItem` throws when full or disabled: treat it as a refused save, tell the player, never crash.
 4. Already published game: copy the existing `localStorage` keys into the module once, so players keep their progress.
-5. Cloud saves of another login (e.g. Google) are not offered in the CrazyGames build.
+5. Cloud saves of another login are not offered in the CrazyGames build.
 6. Portal: "Does your game save progress?" → **Yes, using the Data Module from the CrazyGames SDK**; otherwise the
    module throws `dataModuleDisabled`.
 
 ## Verify
 Save, reload the Preview: the save is there. QA tool: "Set Item" turns green after saving.
+
+## Sources
+CrazyGames documentation, state of 2026-12-16: https://docs.crazygames.com/sdk/data/, https://docs.crazygames.com/requirements/account-integration/. CrazyGames changes its requirements and SDK; if a detail looks out of date (an SDK call fails, a QA row or a limit differs), read the live page first.

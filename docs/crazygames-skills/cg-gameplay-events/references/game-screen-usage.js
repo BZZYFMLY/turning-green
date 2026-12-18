@@ -1,46 +1,59 @@
 // @ts-check
-// How a game screen (here a Phaser scene) and the boot use the platform module (crazygames-platform.js).
+// How the boot and a game screen use the platform module (cg-sdk-init/references/crazygames-platform.js).
+// Engine-neutral: `ui` is whatever your game uses to switch screens, `screen` is the running game screen object.
+// In case of Phaser: ui.show(name, data) = game.scene.start(name, data); frame() = the scene's update();
+// leave() = the scene's 'shutdown' event; setAudioMuter((m) => { game.sound.mute = m; }).
 
 import {
-  loadCrazyGames, setLoading, setPlaying, followMuteSetting, gameContext, reportLeftRoom,
+  loadCrazyGames, setLoading, setPlaying, setAudioMuter, gameContext, reportLeftRoom,
   invitedRoom, instantMultiplayer, onCrazyJoinRoom, midgameAd, crazyDevice, platformLocale,
-} from './crazygames-platform.js';
+} from '../../cg-sdk-init/references/crazygames-platform.js';
 
-// ---- boot (main.js) ----
-export async function boot(/** @type {any} */ startGame) {
+/**
+ * The boot sequence.
+ * @param {{ start: (opts: { device: string, locale: string | null }) => Promise<void>,
+ *           setMuted: (muted: boolean) => void,
+ *           show: (screen: string, data?: object) => void,
+ *           joinRoom: (code: string) => void }} ui
+ */
+export async function boot(ui) {
   await loadCrazyGames();                     // before settings and saves are read (Data module)
   setLoading(true);
-  const device = crazyDevice();               // 'desktop' | 'tablet' | 'mobile' | ''
-  const locale = platformLocale();            // 'en-US', '' or null (another build)
-  const game = await startGame({ device, locale });
-  followMuteSetting(game);
+  await ui.start({ device: crazyDevice(), locale: platformLocale() });   // load assets, apply language
+  setAudioMuter(ui.setMuted);
   setLoading(false);                          // the first screen is ready
   const room = invitedRoom();
-  if (room) game.scene.start('Lobby', { join: room });                      // from an invite: straight in, no intro
-  else if (instantMultiplayer()) game.scene.start('Lobby', { create: 'private' });   // party leader: new private room
-  else game.scene.start('MainMenu');
-  onCrazyJoinRoom((code) => game.events.emit('join-room', code));            // already running: join without reload
+  if (room) ui.show('lobby', { join: room });                   // from an invite: straight in, no intro
+  else if (instantMultiplayer()) ui.show('lobby', { create: 'private' });   // party leader: new private room
+  else ui.show('menu');                       // Full Launch: rather straight into gameplay (cg-land-in-gameplay)
+  onCrazyJoinRoom((code) => ui.joinRoom(code));                 // already running: join without a reload
 }
 
-// ---- the game screen ----
-export class GameScene /* extends Phaser.Scene */ {
-  /** @type {any} */ pauseMenu; ended = false; mode = 'single'; day = 0; seed = 0; roomCode = '';
+/** The running game screen. */
+export class GameScreen {
+  pauseMenuOpen = false;
+  ended = false;
+  /** @type {Record<string, string | number | boolean>} what a bug report needs (mode, level, room, seed…) */
+  state = { mode: 'single', level: 1 };
 
-  update() {
-    // in control of gameplay = no pause menu or covering dashboard, game not over. The first true value is the
-    // first gameplayStart, which ends CrazyGames' initial download measurement: never send it from the main menu.
-    setPlaying(!this.pauseMenu?.visible && !this.ended);
-    gameContext({ mode: this.mode, room: this.roomCode, day: this.day, seed: this.seed });   // deduplicated inside
+  /** Every frame (or on every state change). */
+  frame() {
+    // in control of gameplay = no pause menu or covering panel, game not over. The first true value is the first
+    // gameplayStart, which ends CrazyGames' initial download measurement: never send it from the main menu.
+    setPlaying(!this.pauseMenuOpen && !this.ended);
+    gameContext(this.state);                 // deduplicated inside
   }
 
-  async gameOver(/** @type {any} */ game) {
+  /** @param {() => void} showResults */
+  async gameOver(showResults) {
     this.ended = true;
     setPlaying(false);
-    await midgameAd(game);                   // a natural break; the screen waits (input blocked) until it resolves
-    // ...show the results
+    await midgameAd();                       // a natural break; keep input blocked until it resolves
+    showResults();
   }
 
-  cleanup() {                                // on scene shutdown, also when the player leaves through any path
+  /** On leaving the screen by any path (menu, kick, room closed, page navigation). */
+  leave() {
     setPlaying(false);
     gameContext(null);
     reportLeftRoom();

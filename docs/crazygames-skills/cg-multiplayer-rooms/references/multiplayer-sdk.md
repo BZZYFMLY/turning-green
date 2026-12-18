@@ -1,5 +1,7 @@
 # Multiplayer SDK: rooms, invites, instant multiplayer
 
+> Source: https://docs.crazygames.com/sdk/game/ (state of 2026-12-16). CrazyGames changes its requirements and SDK; if something here looks out of date (an SDK call fails, a QA row or limit differs), read the live page first.
+
 Condensed from the CrazyGames Game module ("Multiplayer features"). The requirements behind it: [multiplayer-requirements.md](./multiplayer-requirements.md).
 
 ## Room data

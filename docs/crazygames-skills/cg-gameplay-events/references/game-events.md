@@ -1,5 +1,7 @@
 # Gameplay and loading events
 
+> Source: https://docs.crazygames.com/sdk/game/, https://docs.crazygames.com/requirements/technical/ (state of 2026-12-16). CrazyGames changes its requirements and SDK; if something here looks out of date (an SDK call fails, a QA row or limit differs), read the live page first.
+
 Condensed from the CrazyGames Game module and technical requirements.
 
 ## gameplayStart / gameplayStop

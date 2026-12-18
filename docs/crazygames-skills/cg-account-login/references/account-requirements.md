@@ -1,5 +1,7 @@
 # Account integration requirements
 
+> Source: https://docs.crazygames.com/requirements/account-integration/, https://docs.crazygames.com/requirements/technical/ (state of 2026-12-16). CrazyGames changes its requirements and SDK; if something here looks out of date (an SDK call fails, a QA row or limit differs), read the live page first.
+
 Condensed from the CrazyGames account integration requirements. The SDK calls: [user-module.md](./user-module.md).
 
 ## What CrazyGames wants

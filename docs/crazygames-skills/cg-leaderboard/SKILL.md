@@ -6,8 +6,8 @@ description: Submit encrypted scores to a CrazyGames leaderboard. Use when a gam
 # Leaderboard
 
 ## References
-- [user-module.md](references/user-module.md): `getUser` (only signed-in players).
-- Code: [crazygames-platform.js](references/crazygames-platform.js) (`encryptScore`, `submitScore`).
+- [user-module.md](../cg-account-login/references/user-module.md): `getUser` (only signed-in players).
+- Code: [crazygames-platform.js](../cg-sdk-init/references/crazygames-platform.js) (`encryptScore`, `submitScore`).
 
 ## What CrazyGames offers
 - **Invited games only**, **one leaderboard per game**. Weekly seasons (Monday to Monday, reset at 09:00 UTC);
@@ -43,3 +43,10 @@ deleted at season end unless approved.
 ## Verify
 Preview → Leaderboard QA tool: a `submitScore` message appears in the logs and the console. The response is always
 successful (validation happens at CrazyGames), so check the configuration limits yourself.
+
+## Adapt
+With a game server, prefer the Leaderboard API from the server (the API Key stays secret there); the client-side
+example is for games without a trusted server.
+
+## Sources
+CrazyGames documentation, state of 2026-12-16: https://docs.crazygames.com/sdk/leaderboards/, https://docs.crazygames.com/sdk/leaderboards-client/, https://docs.crazygames.com/sdk/leaderboards-api/. CrazyGames changes its requirements and SDK; if a detail looks out of date (an SDK call fails, a QA row or a limit differs), read the live page first.

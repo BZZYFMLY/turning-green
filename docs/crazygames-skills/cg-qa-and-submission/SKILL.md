@@ -7,8 +7,8 @@ description: Run the CrazyGames Preview / QA tool, fill in the QA results form a
 
 ## References
 - [launch-and-qa.md](references/launch-and-qa.md): Basic vs Full requirements, the Preview tool.
-- [technical-requirements.md](references/technical-requirements.md), [gameplay-requirements.md](references/gameplay-requirements.md),
-  [account-requirements.md](references/account-requirements.md), [multiplayer-requirements.md](references/multiplayer-requirements.md):
+- [technical-requirements.md](../cg-build-target/references/technical-requirements.md), [gameplay-requirements.md](references/gameplay-requirements.md),
+  [account-requirements.md](../cg-account-login/references/account-requirements.md), [multiplayer-requirements.md](../cg-multiplayer-rooms/references/multiplayer-requirements.md):
   what the answers are checked against.
 
 ## Before you submit
@@ -37,3 +37,6 @@ default; a clear first minute; someone else has played it through; you own every
    prompt, Xsolla, leaderboard, game completion, Data module clear/remove), and events that only fire on their trigger
    (happytime, auth prompt, set item).
 7. Tick the confirmation and Continue **only with the owner's approval**.
+
+## Sources
+CrazyGames documentation, state of 2026-12-16: https://docs.crazygames.com/requirements/intro/, https://docs.crazygames.com/requirements/gameplay/. CrazyGames changes its requirements and SDK; if a detail looks out of date (an SDK call fails, a QA row or a limit differs), read the live page first.

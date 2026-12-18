@@ -4,7 +4,8 @@
 //   - only the CrazyGames build loads the SDK (other builds get the no-op branches);
 //   - an SDK error or a missing SDK never stops the game (every call is optional-chained and inside try);
 //   - outside CrazyGames (environment 'disabled') the SDK counts as absent.
-// `game.sound.mute` is Phaser's global mute; replace it with your engine's master mute.
+// Engine-neutral: the game registers one function that mutes or unmutes its master audio (setAudioMuter below);
+// nothing here knows the engine. In case of Phaser: setAudioMuter((m) => { game.sound.mute = m; }).
 
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 const INIT_TIMEOUT_MS = 8000;
@@ -101,52 +102,75 @@ export function crazyDevice() {
 
 // ---------------------------------------------------------------- audio (cg-audio-mute)
 
+/** @type {(muted: boolean) => void} the game's master mute */
+let muter = () => {};
+/** The player's own sound switch (in-game settings): true = the player wants sound. */
+let playerWantsSound = true;
 let adPlaying = false;
-/** @type {() => void} */
-let muteApply = () => {};
+
+/** The effective state: muted if CrazyGames says so, an ad plays, or the player switched sound off. */
+function applyMute() {
+  const cgMute = !!sdk?.game?.settings?.muteAudio;
+  try { muter(cgMute || adPlaying || !playerWantsSound); } catch { /* the game's own problem */ }
+}
 
 /**
- * Follows the muteAudio setting: while it is on (or an ad plays) the game stays muted, whatever its own volume says.
- * @param {{ sound: { mute: boolean } }} game
+ * Registers the game's master mute and follows the muteAudio setting from now on (call after loadCrazyGames).
+ * @param {(muted: boolean) => void} fn
  */
-export function followMuteSetting(game) {
-  if (!sdk?.game) return;
-  const apply = () => { game.sound.mute = !!sdk.game.settings?.muteAudio || adPlaying; };
-  apply();
-  try { sdk.game.addSettingsChangeListener(apply); } catch { /* an older SDK */ }
-  muteApply = apply;
+export function setAudioMuter(fn) {
+  muter = fn;
+  applyMute();
+  try { sdk?.game?.addSettingsChangeListener?.(applyMute); } catch { /* an older SDK */ }
 }
+
+/** The in-game sound switch goes through here, so it can never unmute what CrazyGames muted. @param {boolean} on */
+export function setPlayerSound(on) {
+  playerWantsSound = on;
+  applyMute();
+}
+
+/** CrazyGames forces mute now (show the in-game switch as off and disabled). */
+export const platformMuted = () => !!sdk?.game?.settings?.muteAudio;
 
 // ---------------------------------------------------------------- video ads (cg-video-ads)
 
 /**
- * A midgame ad at a natural break. Muted only while the ad really plays. Resolves when it is over, failed or was
- * unfilled (adCooldown too); outside CrazyGames at once. Keep the screen blocked until it resolves.
- * @param {{ sound: { mute: boolean } }} game @returns {Promise<void>}
+ * One video ad as a Promise: true on adFinished, false on adError, unfilled, timeout or a thrown error. Muted only
+ * while the ad really plays (adStarted). @param {'midgame' | 'rewarded'} type @returns {Promise<boolean>}
  */
-export function midgameAd(game) {
-  if (!sdk?.ad) return Promise.resolve();
+function requestAd(type) {
   return new Promise((resolve) => {
     let over = false;
-    const wasMuted = game.sound.mute;
-    const finish = () => {
+    /** @param {boolean} ok */
+    const finish = (ok) => {
       if (over) return;
       over = true;
       clearTimeout(timer);
       adPlaying = false;
-      game.sound.mute = wasMuted;
-      muteApply();
-      resolve();
+      applyMute();
+      resolve(ok);
     };
-    const timer = setTimeout(finish, AD_TIMEOUT_MS);
+    const timer = setTimeout(() => finish(false), AD_TIMEOUT_MS);
     try {
-      sdk.ad.requestAd('midgame', {
-        adStarted: () => { adPlaying = true; game.sound.mute = true; },
-        adFinished: finish,
-        adError: finish,
+      sdk.ad.requestAd(type, {
+        adStarted: () => { adPlaying = true; applyMute(); },
+        adFinished: () => finish(true),
+        adError: (/** @type {any} */ e) => {   // always pass adError, or a failed rewarded ad counts as finished
+          if (type === 'rewarded' && (e?.code === 'adsDisabled' || e?.code === 'adblock')) rewardedOk = false;
+          finish(false);
+        },
       });
-    } catch { finish(); }
+    } catch { finish(false); }
   });
+}
+
+/**
+ * A midgame ad at a natural break. Resolves when it is over, failed or was unfilled (adCooldown too); outside
+ * CrazyGames at once. Keep the screen blocked (input off, a spinner) until it resolves. @returns {Promise<void>}
+ */
+export async function midgameAd() {
+  if (sdk?.ad) await requestAd('midgame');
 }
 
 /** Rewarded ads are offered only when the build allows them (Full Launch) and the session has not refused one. */
@@ -155,37 +179,9 @@ let rewardedOk = crazyGamesBuild && env.VITE_CG_REWARDED === '1';
 /** A rewarded ad button may be shown now. */
 export const rewardedAvailable = () => !!sdk?.ad && rewardedOk;
 
-/**
- * A rewarded ad. Resolves true only on adFinished; adError gives no reward. adsDisabled / adblock hide the rewarded
- * buttons for the rest of the session. @param {{ sound: { mute: boolean } }} game @returns {Promise<boolean>}
- */
-export function rewardedAd(game) {
-  if (!rewardedAvailable()) return Promise.resolve(false);
-  return new Promise((resolve) => {
-    let over = false;
-    const wasMuted = game.sound.mute;
-    /** @param {boolean} ok */
-    const finish = (ok) => {
-      if (over) return;
-      over = true;
-      clearTimeout(timer);
-      adPlaying = false;
-      game.sound.mute = wasMuted;
-      muteApply();
-      resolve(ok);
-    };
-    const timer = setTimeout(() => finish(false), AD_TIMEOUT_MS);
-    try {
-      sdk.ad.requestAd('rewarded', {
-        adStarted: () => { adPlaying = true; game.sound.mute = true; },
-        adFinished: () => finish(true),
-        adError: (/** @type {any} */ e) => {   // always pass adError for rewarded ads, or a failed ad counts as finished
-          if (e?.code === 'adsDisabled' || e?.code === 'adblock') rewardedOk = false;
-          finish(false);
-        },
-      });
-    } catch { finish(false); }
-  });
+/** A rewarded ad: resolves true only if it played to the end; give the reward only then. @returns {Promise<boolean>} */
+export function rewardedAd() {
+  return rewardedAvailable() ? requestAd('rewarded') : Promise.resolve(false);
 }
 
 // ---------------------------------------------------------------- leaderboard (cg-leaderboard)
@@ -194,7 +190,7 @@ export function rewardedAd(game) {
  * The score encrypted with the Developer Portal's Encryption Key: AES-GCM, a random 12-byte IV, base64(iv + ciphertext).
  * @param {number} score @param {string} key base64, 32 bytes
  */
-async function encryptScore(score, key) {
+export async function encryptScore(score, key) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const raw = Uint8Array.from(atob(key), (c) => c.charCodeAt(0));
   const k = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt']);

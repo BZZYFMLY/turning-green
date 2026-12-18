@@ -1,5 +1,7 @@
 # CrazyGames HTML5 SDK v3: loading, init, environments
 
+> Source: https://docs.crazygames.com/sdk/intro/ (state of 2026-12-16). CrazyGames changes its requirements and SDK; if something here looks out of date (an SDK call fails, a QA row or limit differs), read the live page first.
+
 Condensed from the CrazyGames SDK introduction.
 
 ## Modules
