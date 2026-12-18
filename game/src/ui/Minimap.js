@@ -204,7 +204,7 @@ export class Minimap {
     if (pts.length >= 3) {
       // the fill as points, every edge a line of its own (Phaser 4's stroked paths left out parts of the outline)
       gv.fillStyle(0xffffff, 0.12);
-      gv.fillPoints(pts.map(([x, y]) => ({ x, y })), true);
+      gv.fillPoints(/** @type {Phaser.Math.Vector2[]} */ (/** @type {unknown} */ (pts.map(([x, y]) => ({ x, y })))), true);
       gv.lineStyle(1.5, 0xffffff, 0.95);
       for (let n = 0; n < pts.length; n++) { const a = pts[n], c = pts[(n + 1) % pts.length]; gv.lineBetween(a[0], a[1], c[0], c[1]); }
     }
