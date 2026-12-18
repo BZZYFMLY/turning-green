@@ -255,6 +255,11 @@ if (cloudflare) {
   check(answers.every((m) => m && m.error && m.error !== 'internal'), `reserved and forbidden keys are refused, the server answers (${answers.map((m) => m?.error ?? 'none').join(',')})`);
   check(await refusedRead(() => D.get(D.ref(b.conn.db, `saves/${a.conn.uid}`))), "and the rules still hold: no reading another player's saves");
   check((await raw.ask({ t: 'ping', id: 99 }))?.t === 'r', 'the connection lives on');
+  // onDisconnect: at most 32 operations a connection, 16 kB each (plan 4.)
+  const ods = [];
+  for (let n = 0; n < 33; n++) ods.push(await raw.ask({ t: 'od', id: 100 + n, op: 'set', path: `status/${raw.uid}/c000000000000000000${n % 10}`, value: null }));
+  check(ods.slice(0, 32).every((m) => m && !m.error) && ods[32]?.error === 'too-many-ops', `at most 32 onDisconnect operations a connection (${ods.map((m) => m?.error ?? '-').slice(30).join(',')})`);
+  check((await raw.ask({ t: 'od', id: 140, op: 'cancel', path: `status/${raw.uid}` }))?.error === undefined && (await raw.ask({ t: 'od', id: 141, op: 'set', path: `status/${raw.uid}/x`, value: 'x'.repeat(17000) }))?.error === 'too-large', 'an onDisconnect value is at most 16 kB');
   raw.close();
 } else {
   const nobody = initializeApp(config, 'nobody');

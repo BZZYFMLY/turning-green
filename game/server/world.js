@@ -36,6 +36,9 @@ const MSG_BURST = 600;
 const MSGS_PER_SEC = 100;
 const CLOSE_AFTER_DROPPED = 300;
 const MAX_SUBS = 200; // follows per connection
+/** onDisconnect operations per connection and the size of one (the game registers a few small ones: presence, a slot) */
+const MAX_OD_OPS = 32;
+const MAX_OD_CHARS = 16 * 1024;
 /**
  * The stored data's size limit (the JSON of the rows): the whole tree lives in the object's memory (128 MB), so above
  * this a write that adds data is refused ('quota'); deletes always go (plans/backend-security-fix-plan.md 2.).
@@ -192,7 +195,13 @@ export class World extends DurableObject {
               checkServerValue(v, path.length + sub.length);
             }
           } else if (m.op === 'set') checkServerValue(m.value, path.length);
-          this.sql.exec('INSERT INTO disconnect_ops (conn, op, path, json, auth) VALUES (?, ?, ?, ?, ?)', a.conn, m.op, joinPath(path), JSON.stringify(m.value ?? null), JSON.stringify(a.auth));
+          const json = JSON.stringify(m.value ?? null);
+          if (json.length > MAX_OD_CHARS) { this.send(ws, { t: 'r', id: m.id, error: 'too-large', now }); break; }
+          if (Number(this.sql.exec('SELECT COUNT(*) AS n FROM disconnect_ops WHERE conn = ?', a.conn).one().n) >= MAX_OD_OPS) {
+            this.send(ws, { t: 'r', id: m.id, error: 'too-many-ops', now });
+            break;
+          }
+          this.sql.exec('INSERT INTO disconnect_ops (conn, op, path, json, auth) VALUES (?, ?, ?, ?, ?)', a.conn, m.op, joinPath(path), json, JSON.stringify(a.auth));
         }
         this.send(ws, { t: 'r', id: m.id, now });
         break;
