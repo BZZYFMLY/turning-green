@@ -21,6 +21,7 @@ const LOD_FACTOR = 1.8;           // a node splits when the camera is closer tha
 const MAX_CACHED = 1800;
 const RIM = 2000;                 // metres around the playing area with lakes, rivers and springs
 export const WATER_LIFT = 0.35;   // the water surfaces over their level
+const RIVER_COLOR = 0x3b78a5;
 
 /** The view workers: one pool for the page (each builds the world of the game being shown). */
 class MeshWorkers {
@@ -179,9 +180,29 @@ export class TerrainSurface {
   buildRivers() {
     const t = this.t, A = t.rules.area;
     if (!t.riversIn) return;
-    this.riverMat = new THREE.MeshLambertMaterial({ color: 0x3b78a5, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    this.riverMat = new THREE.MeshLambertMaterial({ color: RIVER_COLOR, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    // the mouth: the river water spreading and mixing into the sea or the lake (vertex alpha, see plume())
+    this.plumeMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10 });
     for (const rv of t.riversIn(A.x0 - RIM, A.z0 - RIM, A.x1 + RIM, A.z1 + RIM)) {
-      const p = rv.pts, n = p.length / 4, pos = new Float32Array(n * 2 * 3), idx = [];
+      // the ribbon ends where the river's bed drops below the water it flows into (the sea, or a lake); the plume
+      // goes on from there: the river's own water between the beaches, then spreading and mixing past the coast
+      const all = rv.pts, N = all.length / 4;
+      let m = N, coast = -1, still = null;
+      for (let k = 0; k < N && coast < 0; k++) {
+        const x = all[k * 4], z = all[k * 4 + 1];
+        const lake = t.lakeAt(x, z);
+        if (lake && t.lakeS(lake, x, z) < 1) { if (still === null) m = k; coast = k; still = lake.surface; break; }
+        if (k === 0 || all[k * 4 + 2] >= 1 || t.heightAt(x, z) >= 0) continue;
+        if (still === null) { m = k; still = 0; }
+        // the coast: the ground beside the river at the sea level too
+        const px = all[(k - 1) * 4], pz = all[(k - 1) * 4 + 1], l = Math.hypot(x - px, z - pz) || 1, o = all[k * 4 + 3] + 4;
+        const nx = (-(z - pz) / l) * o, nz = ((x - px) / l) * o;
+        if (t.levelAt(Math.round((x + nx) / CELL), Math.round((z + nz) / CELL)) <= 0 && t.levelAt(Math.round((x - nx) / CELL), Math.round((z - nz) / CELL)) <= 0) coast = k;
+      }
+      if (still !== null) this.water.add(this.plume(rv, m, coast < 0 ? N - 1 : coast, still));
+      const p = all.subarray(0, Math.min(N, m + 1) * 4), n = p.length / 4;   // (to the plume's first point)
+      if (n < 2) continue;
+      const pos = new Float32Array(n * 2 * 3), idx = [];
       const nor = new Float32Array(n * 2 * 3);
       for (let k = 0; k < n; k++) {
         const o = k * 4, a = Math.max(0, k - 1) * 4, b = Math.min(n - 1, k + 1) * 4;
@@ -204,6 +225,68 @@ export class TerrainSurface {
       g.setIndex(idx);
       this.water.add(new THREE.Mesh(g, this.riverMat));
     }
+  }
+
+  /**
+   * Where a river flows into the sea or a lake: its water fans out and fades into the standing water over a few
+   * times its width, in patches (a mixing plume, not a strip of another colour). From the point `m` of the river's
+   * polyline (as the river itself up to the coast point `mc`), continued straight on if the polyline ends sooner.
+   * @param {{ id: number, pts: ArrayLike<number> }} rv @param {number} m @param {number} mc @param {number} surface the water's level
+   */
+  plume(rv, m, mc, surface) {
+    const p = rv.pts, N = p.length / 4, ACROSS = 11;
+    let dc = 0;
+    for (let k = m + 1; k <= mc; k++) dc += Math.hypot(p[k * 4] - p[(k - 1) * 4], p[k * 4 + 1] - p[(k - 1) * 4 + 1]);
+    const w0 = p[mc * 4 + 3] + 1.5, F = Math.min(600, Math.max(160, w0 * 9)), L = dc + F, STEP = Math.max(6, Math.min(20, w0 / 3));
+    const y = surface + WATER_LIFT + 0.05 + (rv.id % 8) * 0.03;
+    // the centre line: the river's points from m, then straight on along its last direction
+    const line = [];
+    let d = 0, x = p[m * 4], z = p[m * 4 + 1], dx = 0, dz = 1;
+    for (let k = m + 1; k < N && d < L; k++) {
+      const nx = p[k * 4], nz = p[k * 4 + 1], l = Math.hypot(nx - x, nz - z);
+      if (l < 1e-6) continue;
+      dx = (nx - x) / l; dz = (nz - z) / l;
+      line.push([x, z, d, dx, dz, p[(k - 1) * 4 + 3] + 1.5]);
+      x = nx; z = nz; d += l;
+    }
+    if (!line.length) { const k = Math.max(0, m - 1); const l = Math.hypot(p[m * 4] - p[k * 4], p[m * 4 + 1] - p[k * 4 + 1]); if (l > 1e-6) { dx = (p[m * 4] - p[k * 4]) / l; dz = (p[m * 4 + 1] - p[k * 4 + 1]) / l; } }
+    const wl = p[(N - 1) * 4 + 3] + 1.5;
+    for (; d < L; d += STEP) { line.push([x, z, d, dx, dz, wl]); x += dx * STEP; z += dz * STEP; }
+    line.push([x, z, L, dx, dz, wl]);
+    const rows = line.length, pos = new Float32Array(rows * ACROSS * 3), col = new Float32Array(rows * ACROSS * 4), nor = new Float32Array(rows * ACROSS * 3), idx = [];
+    const c = new THREE.Color(RIVER_COLOR);
+    // a cheap swirl: the river water in patches that break up as it goes out (fixed by the place, no time)
+    const swirl = (a, b) => Math.max(0, Math.min(1, 0.5 + 0.35 * Math.sin(a * 0.11 + b * 0.07 + rv.id) * Math.sin(a * -0.05 + b * 0.13 + rv.id * 1.7) + 0.25 * Math.sin(a * 0.19 - b * 0.16)));
+    for (let r = 0; r < rows; r++) {
+      // u: 0 up to the coast (the river as it is), 1 where it has mixed in
+      const [cx, cz, dist, ux, uz, wr] = line[r], u = Math.min(1, Math.max(0, dist - dc) / F);
+      const half = (u > 0 ? w0 : wr) * (1 + 1.6 * u);   // it fans out
+      for (let a = 0; a < ACROSS; a++) {
+        const s = (a / (ACROSS - 1)) * 2 - 1, q = (r * ACROSS + a);
+        // a little ragged sideways, more so further out
+        const wob = 1 + 0.18 * u * Math.sin(dist * 0.09 + s * 2.3 + rv.id);
+        const px = cx - uz * half * s * wob, pz = cz + ux * half * s * wob;
+        pos.set([px, y, pz], q * 3);
+        nor[q * 3 + 1] = 1;
+        const edge = 1 - Math.pow(Math.abs(s), 1.6 + 8 * (1 - u) * (1 - u));   // the edges soft, the mouth nearly as wide as the river
+        const fade = Math.pow(1 - u, 1.4);
+        const mix = 1 - u * (1 - swirl(px, pz));   // full at the mouth, in patches further out
+        col.set([c.r, c.g, c.b, Math.max(0, (1 - 0.05 * u) * edge * fade * mix)], q * 4);
+        if (r + 1 < rows && a + 1 < ACROSS) idx.push(q, q + ACROSS, q + 1, q + 1, q + ACROSS, q + ACROSS + 1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    // the faces up (lit from above) whichever way the river runs
+    const A0 = idx[0] * 3, B0 = idx[1] * 3, C0 = idx[2] * 3;
+    const ny = (pos[C0] - pos[A0]) * (pos[B0 + 2] - pos[A0 + 2]) - (pos[C0 + 2] - pos[A0 + 2]) * (pos[B0] - pos[A0]);
+    if (ny < 0) for (let k = 0; k < idx.length; k += 3) { const tmp = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = tmp; }
+    g.setIndex(idx);
+    const mesh = new THREE.Mesh(g, this.plumeMat);
+    mesh.renderOrder = 1;   // over the sea, which is transparent too
+    return mesh;
   }
 
   /** A spring (assets/models/river-spring) at the source of every river, its cave facing downstream. */
@@ -387,6 +470,7 @@ export class TerrainSurface {
     this.sea.geometry.dispose();
     this.waterMat.dispose();
     this.riverMat?.dispose();
+    this.plumeMat?.dispose();
     this.material.dispose();
     this.scene.remove(this.root, this.sea, this.water, this.springs);
   }

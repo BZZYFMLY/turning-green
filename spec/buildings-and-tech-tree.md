@@ -124,7 +124,7 @@ A terepgenerálás tanulmányában elfogadott szabályok; a pontos értékek a `
 - **Kezdőhelyek:** 8 lehetséges kezdőhely egy 3 × 3-as rácson (a középső hely üres), seedből eltolva. A **garanciazóna** 600 m, a széle szabálytalan (±200 m); legalább 400 m-ig biztosan szárazföld, sík, víz és szikla nélkül.
 - **Víz:**
   - **tenger** a szárazföld 15–25%-án, öblökkel, félszigetekkel, szigetekkel;
-  - **folyók** a hegyekből a tengerig, mindig lefelé folynak, a felszínük sosem emelkedik; forrásuknál kis forrásbarlang áll;
+  - **folyók** a hegyekből a tengerig, mindig lefelé folynak, a felszínük sosem emelkedik; forrásuknál kis forrásbarlang áll; a **torkolatnál** (jóváhagyva, 2026-12-18) a folyó vize a part után legyezőszerűen szétterül, és foltokban, fokozatosan elkeveredik a tenger (vagy a tó) vizével, nem éles szélű csíkként nyúlik be (csak megjelenítés);
   - **tavak:** egy vízszintjük van, mindig mélyedésben ülnek, körülöttük legalább 1 m-es perem.
 - **Hegyek:** 600–800 m-es csúcsok, hosszú vonulatok hágókkal és hegycsoportok; a szárazföld kb. 15–20%-a hegyvidék. Minden kezdőhelytől 2–6 km-re (a világmérettel arányosan) van hegy, de a garanciazónát nem érinti. Ritkán fennsík, teraszos vidék és kanyon. **Sziklafal** 4 m-nél nagyobb szintugrásnál, réteges kőfalként. A **hóhatár** nyáron 650 m, havazáskor lejjebb húzódik.
 - **Tájegységek:** part, vizenyős, mező, erdővidék, száraz puszta, sziklás, havas; a terep színe, a növényzet és a települések helye ezektől függ.
