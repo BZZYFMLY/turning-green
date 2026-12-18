@@ -202,14 +202,11 @@ export class Minimap {
     // kept inside the map (a WebGL Phaser has no masks on Graphics): clipped to the box
     const pts = clipToRect([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], b.x, b.y, b.x + b.w, b.y + b.h);
     if (pts.length >= 3) {
+      // the fill as points, every edge a line of its own (Phaser 4's stroked paths left out parts of the outline)
       gv.fillStyle(0xffffff, 0.12);
+      gv.fillPoints(pts.map(([x, y]) => ({ x, y })), true);
       gv.lineStyle(1.5, 0xffffff, 0.95);
-      gv.beginPath();
-      gv.moveTo(pts[0][0], pts[0][1]);
-      for (let n = 1; n < pts.length; n++) gv.lineTo(pts[n][0], pts[n][1]);
-      gv.closePath();
-      gv.fillPath();
-      gv.strokePath();
+      for (let n = 0; n < pts.length; n++) { const a = pts[n], c = pts[(n + 1) % pts.length]; gv.lineBetween(a[0], a[1], c[0], c[1]); }
     }
     gv.fillStyle(0xffd24a, 1).fillCircle(sx(t.x), sz(t.z), 2.5);
   }
