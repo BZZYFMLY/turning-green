@@ -300,7 +300,7 @@ SQUARES = [tuple(r) for r in P.get("squares", [])]
 PARKS = [tuple(r) for r in P.get("parks", [])]
 PONDS = [tuple(r) for r in P.get("ponds", [])]
 # the river through the tile (city-300-b): a sunken channel W-E between stone quays; the avenues cross it on bridges.
-# Its two ends are RiverPort empties, where the terrain's river arm joins it (plans/map-generation-plan.md 4.2).
+# Its two ends are RiverPort empties, where the terrain's river arm joins it (plans/done/map-generation-plan.md 4.2).
 RIVER = tuple(P["river"]) if "river" in P else None
 RIVERS = [RIVER] if RIVER else []
 RIVER_WATER = -0.95   # water surface under the ground (z 0 before the lift: 0.95 m under the city ground)

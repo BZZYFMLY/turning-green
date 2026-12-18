@@ -253,9 +253,9 @@ Csak a CrazyGames-csomagban (docs/crazy-games/requirements/06-multiplayer.md); a
   - Az útvonalak és kulcsok ellenőrzöttek (nincs `__proto__`, `constructor`, `prototype`, tiltott karakter, legfeljebb 768 bájt és 32 szint); egy hibás üzenet hibaválaszt kap, a kapcsolat él.
   - A token nem kerül címbe: a WebSocket első üzenete `{ t: 'auth', token }` (5 mp-en belül), a `whoami` POST-törzsben kapja. A régebbi kliens címbeli tokenjét a szerver átmenetileg még elfogadja.
   - A vendégtoken 90 napig érvényes, a játék minden indításkor megújítja (`POST /api/guest/renew`), így aki 90 napon belül visszatér, megtartja az azonosítóját.
-  - Korlátok címenként: legfeljebb 8 nyitott kapcsolat, percenként 20 új kapcsolat, óránként 10 új vendég; minden kapcsolat együtt másodpercenként legfeljebb 5000 üzenetet küldhet. Egy kapcsolat legfeljebb 32 onDisconnect-műveletet tarthat, egyenként legfeljebb 16 kB-ot. A tárolt adat 40 MB fölött csak törlést fogad (`quota`).
+  - Korlátok címenként: legfeljebb 16 nyitott kapcsolat, percenként 20 új kapcsolat, óránként 10 új vendég; minden kapcsolat együtt másodpercenként legfeljebb 5000 üzenetet küldhet. Egy kapcsolat legfeljebb 32 onDisconnect-műveletet tarthat, egyenként legfeljebb 16 kB-ot. A tárolt adat 40 MB fölött csak törlést fogad (`quota`).
   - Egy írás csak az útvonalain lévő csomópontokat másolja; ha egy követés olvasási joga megszűnik (pl. letiltás), a szerver megszünteti.
-  - A CrazyGames-kulcsokat ismeretlen kulcsazonosítónál újra letölti, legfeljebb percenként. Élesben csak a CrazyGames játékkeret címe engedett, a `localhost` csak a helyi szerveren.
+  - A CrazyGames-kulcsokat ismeretlen kulcsazonosítónál újra letölti, legfeljebb percenként. Élesben a CrazyGames játékkeret címe és a `localhost` engedett (a csomag helyi tesztjéhez, döntés 2026-12-18).
 - **Figyelés (a projekt gazdájának teendője, élesítés előtt):**
   - Firebase konzol → Realtime Database → **Használat** (Usage) lap: egyidejű kapcsolatok, tárolt adat, letöltés; érdemes hetente ránézni, és bármelyik korlát 80%-ánál dönteni a fizetős csomagról.
   - A tényleges forgalom mérése egy játék közben: `npx --yes firebase-tools@latest database:profile` (a valódi projekten, csak olvas).

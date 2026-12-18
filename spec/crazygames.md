@@ -1,6 +1,6 @@
 # CrazyGames-csomag
 
-> **Állapot:** jóváhagyott és megvalósított viselkedés, 2026-12-17. Forrás: a [CG-előírások](../docs/crazy-games/requirements/), a [kettős deploy](../plans/done/dual-deploy-plan.md), a [Cloudflare-alternatíva](../plans/done/crazygames-cloudflare-alternative.md), a [reszponzív felület](../plans/done/responsive-ui-plan.md) és a [CG multiplayer-terv](../plans/crazygames-multiplayer-plan.md). A beküldés állapota: [ellenőrzőlista](../plans/crazygames-submission-checklist.md).
+> **Állapot:** jóváhagyott és megvalósított viselkedés, 2026-12-17. Forrás: a [CG-előírások](../docs/crazy-games/requirements/), a [kettős deploy](../plans/done/dual-deploy-plan.md), a [Cloudflare-alternatíva](../plans/done/crazygames-cloudflare-alternative.md), a [reszponzív felület](../plans/done/responsive-ui-plan.md) és a [CG multiplayer-terv](../plans/done/crazygames-multiplayer-plan.md). A beküldés állapota: [ellenőrzőlista](../plans/crazygames-submission-checklist.md).
 
 A CrazyGames (CG) a játék egyik kiadási helye. A CG-csomag a Cloudflare-kliens statikus fájlokként, a CG SDK-val. Minden más build (Firebase/GitHub Pages, helyi Cloudflare) a CG-ágakat nem futtatja, és az SDK-t sem tölti be.
 

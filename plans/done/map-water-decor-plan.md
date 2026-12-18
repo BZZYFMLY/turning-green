@@ -1,6 +1,6 @@
 # Terv: vízparti díszek – stég, hajók, világítótorony
 
-> **Állapot:** kész a tanulmányban (2026-12-17). Mind a 9 modell elkészült (2026-12-14); a tanulmányban (`study/terrain-gen/`) a stég és a világítótorony a parton áll, a világítótorony forgó fénye éjjel látszik (`beaconLayer.js`, Napszak csúszka), a hajók a tengeren, a folyókon és a tavakon járnak (`trafficLayer.js`). A játékba a terep-integrációval kerülnek: [`terrain-integration-plan.md`](../terrain-integration-plan.md). A [`map-generation-plan.md`](../map-generation-plan.md) 6.2 fejezetéből vált ki (a projekt gazdájának döntése, 2026-12-14).
+> **Állapot:** kész a tanulmányban (2026-12-17). Mind a 9 modell elkészült (2026-12-14); a tanulmányban (`study/terrain-gen/`) a stég és a világítótorony a parton áll, a világítótorony forgó fénye éjjel látszik (`beaconLayer.js`, Napszak csúszka), a hajók a tengeren, a folyókon és a tavakon járnak (`trafficLayer.js`). A játékba a terep-integrációval kerülnek: [`terrain-integration-plan.md`](./terrain-integration-plan.md). A [`map-generation-plan.md`](./map-generation-plan.md) 6.2 fejezetéből vált ki (a projekt gazdájának döntése, 2026-12-14).
 >
 > **A játékban:** a terepgenerálás tanulmányának elfogadása után, a víz (tenger, tavak, folyók) bevezetésével együtt.
 >
@@ -8,7 +8,7 @@
 
 ## 1. Közös szabályok
 
-Minden modellre érvényesek a [`map-generation-plan.md` 6. fejezetének](../map-generation-plan.md#6-elkészítendő-modellek) kötelező szabályai és közös elfogadási feltételei (K1–K7). A K7 itt: a modell megjelenik a `study/terrain-gen/` tanulmányban a víz mentén.
+Minden modellre érvényesek a [`map-generation-plan.md` 6. fejezetének](./map-generation-plan.md#6-elkészítendő-modellek) kötelező szabályai és közös elfogadási feltételei (K1–K7). A K7 itt: a modell megjelenik a `study/terrain-gen/` tanulmányban a víz mentén.
 
 A mozgó díszek (M8–M10) csak a megjelenítés részei, a szimulációban nincsenek; mozgásuk a seedből és az időből jön, így minden böngészőben ugyanott látszanak, de ez nem feltétel.
 

@@ -459,7 +459,7 @@ const place = (sim, slug, i, j, host) => {
   check('events are subscribed by name; an unknown name fails', threw && events.join() === 'unlock');
 }
 
-// Terrain (spec/buildings-and-tech-tree.md#terep, "Építés a terepen"; plans/terrain-integration-plan.md 3.): the real
+// Terrain (spec/buildings-and-tech-tree.md#terep, "Építés a terepen"; plans/done/terrain-integration-plan.md 3.): the real
 // map of a seed ('tiny', routed here with the WASM engine). Water, cliffs, fields, settlements, roads and the edge of
 // the playing area cannot be built on; the footprint is levelled (earthwork: 4 $ and 0.05 CO₂ a unit, the carbon fee
 // on it), the pad stays after a demolition; vegetated cells are fined once, dense forest is in the way.

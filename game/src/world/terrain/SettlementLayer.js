@@ -1,5 +1,5 @@
 // @ts-check
-// Settlements and roads in the world (plans/map-generation-plan.md 3.2, 4.3; plans/terrain-integration-plan.md 6.; the
+// Settlements and roads in the world (plans/done/map-generation-plan.md 3.2, 4.3; plans/done/terrain-integration-plan.md 6.; the
 // study's settlementLayer.js, which now extends this one with its route workers). The models are the GLBs of
 // assets/models/ (always their current version). Settlements stand on their levelled pad; the road tiles (road-*) are
 // instanced and bent to the terrain in the vertex shader: every vertex is lifted by the bilinear height of the cell's

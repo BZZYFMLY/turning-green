@@ -109,7 +109,7 @@ verify('single player', 4242, 3, 1);
 verify('four players', 4242, 1, 4);
 
 // ---------- 5. the terrain generator: the Rust / WASM engine and the JavaScript reference give the same map ----------
-// (plans/terrain-integration-plan.md 3.1, 3.7: a player on the JavaScript fallback must not drift from the others)
+// (plans/done/terrain-integration-plan.md 3.1, 3.7: a player on the JavaScript fallback must not drift from the others)
 console.log('\nterrain generator (sim/terrain/v2)');
 initWasmSync(readFileSync(join(root, 'sim/terrain/v2/terrain.wasm')));
 for (const size of ['tiny', 'medium']) {
@@ -121,7 +121,7 @@ for (const size of ['tiny', 'medium']) {
   }
 }
 
-// ---------- 6. the routed map: the same network however many workers route it (plans/terrain-integration-plan.md 3.7) ----------
+// ---------- 6. the routed map: the same network however many workers route it (plans/done/terrain-integration-plan.md 3.7) ----------
 // The browser routes in 1–4 workers, with or without a shared queue, and the links arrive in any order; the game lays
 // them in the order of their ids (sim/terrain/map.js installLinks). Every way must give the same map hash.
 console.log('\nrouted map (sim/terrain/map.js)');

@@ -1,4 +1,4 @@
-// @ts-nocheck (moved from the study as it is; plans/terrain-integration-plan.md 6.)
+// @ts-nocheck (moved from the study as it is; plans/done/terrain-integration-plan.md 6.)
 // Traffic on the map (decorations, as the game's: spec/buildings-and-tech-tree.md "Közúti forgalom", "Teherforgalom",
 // "Légi forgalom"), on the generated terrain: the vehicles follow the road levels, the settlement pads and the ground.
 // - Cars and buses (game/src/world/TrafficLayer.js): around the camera target on the roads between the settlements,
@@ -116,7 +116,7 @@ function fadeMaterial(src) {
 /**
  * The meshes of a model merged where they can be: the opaque, untextured ones of the same surface (emission, roughness,
  * metalness, side) into one geometry, each mesh's colour in its vertex colours. A truck of a hundred parts then draws
- * in a few calls instead of a hundred (plans/terrain-integration-plan.md 10. step 6). The others stay as they are.
+ * in a few calls instead of a hundred (plans/done/terrain-integration-plan.md 10. step 6). The others stay as they are.
  * @param {THREE.Object3D} scene @returns {{ geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[] }[]}
  */
 function mergedParts(scene) {
@@ -183,7 +183,7 @@ class Fleet {
   }
   end() {
     // an empty fleet is not drawn at all (three.js would still set up every one of its meshes: most of the traffic's
-    // draw calls and a third of a slow machine's frame, plans/terrain-integration-plan.md 10. step 6)
+    // draw calls and a third of a slow machine's frame, plans/done/terrain-integration-plan.md 10. step 6)
     for (const mesh of this.meshes) { mesh.count = this.used; mesh.visible = this.used > 0; if (this.used) mesh.instanceMatrix.needsUpdate = true; }
     if (this.used) this.fade.needsUpdate = true;
   }

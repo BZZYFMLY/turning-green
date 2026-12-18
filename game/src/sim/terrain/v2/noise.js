@@ -1,5 +1,5 @@
 // @ts-check
-// Deterministic hash and noise for the terrain generator (plans/map-generation-plan.md 3.1).
+// Deterministic hash and noise for the terrain generator (plans/done/map-generation-plan.md 3.1).
 // Only operations that give the same bits in every JavaScript engine: + - * /, Math.floor, Math.abs, Math.sqrt,
 // Math.imul and integer bit operations (game/src/sim/detmath.js). No Math.sin/cos/exp/log/pow/hypot and no **.
 

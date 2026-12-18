@@ -1,5 +1,5 @@
 // @ts-check
-// Settlements and their roads on the terrain (plans/map-generation-plan.md 4.3). Taken over from the game's
+// Settlements and their roads on the terrain (plans/done/map-generation-plan.md 4.3). Taken over from the game's
 // game/src/sim/settlements.js (spec/buildings-and-tech-tree.md#települések-és-utak): the same regions (one settlement
 // at most per 1 000 m), the same models and weights, the same road ports, the same A* over (cell, direction, straight
 // run) with 5 m tiles, no diagonals and RUN straight tiles between turns. What changes for the terrain:
@@ -72,7 +72,7 @@ const CLIFF_SPAN = 4;            // a cell with more than this between its corne
 const CUT_SMALL = 1, CUT_BIG = 4;   // the road may lie this many levels below / above the cell's centre level
 const CUT_DEEP = 8, CLIFF_DEEP = 16; // the last chance of a settlement: a cut up to 8 m deep, through rock bands
 const H_WEIGHT = 2.5;
-// bridges (plans/map-generation-plan.md 4.2, 6.1): a road crosses a river straight, in one step of the A*: a ramp up
+// bridges (plans/done/map-generation-plan.md 4.2, 6.1): a road crosses a river straight, in one step of the A*: a ramp up
 // over at most RAMP_MAX free cells (one level per cell), the deck flat over the river cells (wall 2 in grid(), at most
 // BRIDGE_MAX) at least BRIDGE_CLEAR levels over the highest water, so ships pass under it (about 6 m under the beam),
 // then a ramp down to the first cell where the road may lie again; BRIDGE_COST per raised cell

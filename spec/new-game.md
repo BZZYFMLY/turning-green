@@ -95,7 +95,7 @@ Belépve (két külön rész, jóváhagyva):
 
 ### Pályaméret
 
-- **(2026-12-17, [terep-integráció](../plans/terrain-integration-plan.md) 7.)** A seed mellett (a kocka után) egy gomb a pálya méretével: `MAP 5 KM` (`PÁLYA 5 KM`). Egy kattintás a következő méretre vált: 2 km, 3,5 km, 5 km, 7 km (a kezdőhelyek távolsága; [pálya](./buildings-and-tech-tree.md#terep)), majd újra a legkisebb. Az egérmutató alatt a súgósorban a méret neve és az, hogy a nagyobb pálya tovább készül.
+- **(2026-12-17, [terep-integráció](../plans/done/terrain-integration-plan.md) 7.)** A seed mellett (a kocka után) egy gomb a pálya méretével: `MAP 5 KM` (`PÁLYA 5 KM`). Egy kattintás a következő méretre vált: 2 km, 3,5 km, 5 km, 7 km (a kezdőhelyek távolsága; [pálya](./buildings-and-tech-tree.md#terep)), majd újra a legkisebb. Az egérmutató alatt a súgósorban a méret neve és az, hogy a nagyobb pálya tovább készül.
 - Alapból 5 km; a választás az oldal bezárásáig megmarad.
 - Az egyjátékos és a többjátékos fülön is ott van; a többjátékos fülön az új szoba (és a gyors játék új szobája) ezzel a mérettel jön létre. A szobalistában a sorok a méretet is mutatják.
 
@@ -255,7 +255,7 @@ Az alábbi a végleges fül: Google-belépés, szobanév, meghívók, gyors ját
 - **Szobachat (2026-12-11):** a lobby jobb oldalán `SZOBACHAT` oszlop; ugyanaz a beszélgetés folytatódik a játékban ([többjátékos spec](./multiplayer.md#közösség)). A lobby tartalma legfeljebb 680 px széles, így a `BARÁT MEGHÍVÁSA` és a `JÁTÉK INDÍTÁSA` gomb közelebb van a többi elemhez. A jobb oldali gombok (`LEGYEN PRIVÁT` / `LEGYEN NYILVÁNOS`, `BARÁT MEGHÍVÁSA`, `JÁTÉK INDÍTÁSA` / `KÉSZ VAGYOK`) egy oszlopban, egyforma szélesek (240 px; a projekt gazdájának kérésére).
 - **`KÉSZ` és kirúgás (megvalósítva, 2026-12-11):**
   - A létrehozón kívül mindenkinél `KÉSZ VAGYOK` / `MÉGSEM` gomb; a játékoslistában a nevek mellett `KÉSZ` (zöld) vagy `VÁR` (`players/{uid}/ready = "seed:pályaméret"`, a szoba seedje és pályamérete; 2026-12-17-ig csak a seed).
-  - **A pálya a lobbyban készül (2026-12-17, [terep-integráció](../plans/terrain-integration-plan.md) 4.):** amint a szoba seedje és pályamérete ismert, minden böngésző elkészíti a pályát (a gyorsítótárból azonnal); addig az állapotsorban `A pálya készül… n%`, a `KÉSZ VAGYOK` és a `JÁTÉK INDÍTÁSA` nem aktív. Így az indításkor mindenkinél kész a pálya.
+  - **A pálya a lobbyban készül (2026-12-17, [terep-integráció](../plans/done/terrain-integration-plan.md) 4.):** amint a szoba seedje és pályamérete ismert, minden böngésző elkészíti a pályát (a gyorsítótárból azonnal); addig az állapotsorban `A pálya készül… n%`, a `KÉSZ VAGYOK` és a `JÁTÉK INDÍTÁSA` nem aktív. Így az indításkor mindenkinél kész a pálya.
   - **Pályaváltozat (2026-12-17):** a szoba és a játékosok bejegyzése a pálya változatát (`mapVersion`) is tárolja; más változatú (régi vagy újabb) játék nem léphet be a szobába (`Ez a szoba a játék egy régebbi változatáé…`), és a szobalistában sem látszik.
   - A létrehozó a többiek sorában `KIRÚG` gombot lát. A kirúgott játékos `A létrehozó kirúgott a szobából.` üzenettel a fülre kerül, és nem csatlakozhat újra (`rooms/{kód}/kicked/{uid}`).
   - A létszám a szoba létrehozásakor dől el (`meta.maxPlayers`, 2–8); a `BARÁT MEGHÍVÁSA` addig látszik, amíg van szabad hely.

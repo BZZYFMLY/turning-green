@@ -1,6 +1,6 @@
 // @ts-check
 // The map of a seed: the terrain (terrain.js) with the settlements' levelled pads (settlements.js), and their roads.
-// Everything else reads this: rawAt / levelAt / heightAt here already include the pads (plans/map-generation-plan.md
+// Everything else reads this: rawAt / levelAt / heightAt here already include the pads (plans/done/map-generation-plan.md
 // 4.3: "a település alatt a terep puha átmenettel szintbe kerül").
 import { createTerrain, CELL } from './terrain.js';
 import { SettlementMap, PAD_EDGE } from './settlements.js';

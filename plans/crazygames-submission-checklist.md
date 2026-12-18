@@ -4,7 +4,7 @@
 >
 > Kapcsolódó dokumentumok:
 > - előírások: [`docs/crazy-games/requirements/`](../docs/crazy-games/requirements/);
-> - többjátékos terv: [`crazygames-multiplayer-plan.md`](./crazygames-multiplayer-plan.md).
+> - többjátékos terv: [`crazygames-multiplayer-plan.md`](./done/crazygames-multiplayer-plan.md).
 >
 > Jelölés:
 > - `[x]` teljesül és ellenőrizve;
@@ -64,7 +64,7 @@ A QA eszköz: a CG-portál előnézete `qaTool=true` paraméterrel. Jobb oldalt 
 - [x] `Happytime`: minden saját technológia-feloldáskor (kódban kész, `main` #30). A QA eszközben a `bbb420bf` builddel még látni kell zölden.
 - [x] `Game completion reported`: nem hívjuk (Basic Launchban nem kötelező, a játéknak nincs győzelmi képernyője).
 
-**Multiplayer-követelmények** ([06-multiplayer](../docs/crazy-games/requirements/06-multiplayer.md); a QA „Multiplayer requirements” pontja). Az első öt pont 2026-12-16-án a kódba került (`game/src/platform/crazyGames.js`), a QA eszközben még ellenőrizni kell; a többi nyitott. A [CG multiplayer-terv](./crazygames-multiplayer-plan.md) része. A `491f4d70` QA-futásban az Update multiplayer room, az Invite Link, a Room join listener és az Instant Multiplayer működött (5. fejezet):
+**Multiplayer-követelmények** ([06-multiplayer](../docs/crazy-games/requirements/06-multiplayer.md); a QA „Multiplayer requirements” pontja). Az első öt pont 2026-12-16-án a kódba került (`game/src/platform/crazyGames.js`), a QA eszközben még ellenőrizni kell; a többi nyitott. A [CG multiplayer-terv](./done/crazygames-multiplayer-plan.md) része. A `491f4d70` QA-futásban az Update multiplayer room, az Invite Link, a Room join listener és az Instant Multiplayer működött (5. fejezet):
 - [x] **Update multiplayer room** (`updateRoom`, kódban kész: a lobby `roomId` = szobakód, `isJoinable`, amíg van szabad hely, `inviteParams: { room }`; a futó meccs nem csatlakozható; kilépéskor `leftRoom`): a játékos szobája és az, hogy csatlakozható-e (`isJoinable`), meghívási paraméterekkel. Enélkül a CG barátlistájából nem lehet csatlakozni vagy meghívni.
 - [x] **Invite Link** (`inviteLink`, kódban kész): a játékon belüli LINK MÁSOLÁSA gomb a CG meghívólinkjét adja.
 - [x] **Instant Multiplayer** (`isInstantMultiplayer`, kódban kész: a boot a TÖBBJÁTÉKOS fülre visz, és a belépés után privát szoba nyílik): ha a CG így indítja a játékot (pl. a multiplayer-nyitóoldalról), a játékos rögtön egy új privát szobába kerül, alapbeállításokkal. A QA-ban a „Reload with Instant Multiplayer” és az „Instant Multiplayer” kapcsoló tesztel.

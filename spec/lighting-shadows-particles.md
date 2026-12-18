@@ -135,7 +135,7 @@ A köd erősségének felső korlátja van, hogy a pálya mindig látható marad
 
 ### A látóhatár köde (megvalósítva, 2026-12-17)
 
-- A terep a látótávolság szélén nem vág el élesen: a látótávolság 55%-ától a széléig lineáris köd takarja, az ég színébe hajolva ([terep-integráció](../plans/terrain-integration-plan.md) 11.). Mindig ott van, a kibocsátás ködétől függetlenül; a kettő együtt hat (`game/src/world/Atmosphere.js` `HorizonFog`).
+- A terep a látótávolság szélén nem vág el élesen: a látótávolság 55%-ától a széléig lineáris köd takarja, az ég színébe hajolva ([terep-integráció](../plans/done/terrain-integration-plan.md) 11.). Mindig ott van, a kibocsátás ködétől függetlenül; a kettő együtt hat (`game/src/world/Atmosphere.js` `HorizonFog`).
 
 ### Kibocsátás és köd (javaslat)
 

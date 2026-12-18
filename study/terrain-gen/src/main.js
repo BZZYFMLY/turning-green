@@ -1,4 +1,4 @@
-// The terrain-generation study (plans/map-generation-plan.md 3.): seed, tuning sliders, 3D view, 2D map,
+// The terrain-generation study (plans/done/map-generation-plan.md 3.): seed, tuning sliders, 3D view, 2D map,
 // measurements and the determinism hash. The generator itself is game/src/sim/terrain/v2/ (pure, deterministic).
 import { levelHash, CELL, CLIFF_LEVELS } from '../../../game/src/sim/terrain/v2/terrain.js';
 import { createWorld } from '../../../game/src/sim/terrain/v2/world.js';

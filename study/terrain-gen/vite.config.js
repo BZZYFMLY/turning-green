@@ -4,15 +4,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 // the study's own start settings (STUDY)
 const STUDY_FILE = fileURLToPath(new URL('./src/config.js', import.meta.url));
-// the generator's tuning (CONFIG): the game's file, read by game/src/sim/terrain/v2/ (plans/map-generation-plan.md 3.2)
+// the generator's tuning (CONFIG): the game's file, read by game/src/sim/terrain/v2/ (plans/done/map-generation-plan.md 3.2)
 const GAME_CONFIG_FILE = fileURLToPath(new URL('../../game/src/config/mapgen.js', import.meta.url));
 const GAME_HEAD = `// @ts-check
-// Tuning of the terrain generator (plans/map-generation-plan.md 3.2, 4.2, 4.5). Lengths in metres.
+// Tuning of the terrain generator (plans/done/map-generation-plan.md 3.2, 4.2, 4.5). Lengths in metres.
 // Written by the SAVE button of study/terrain-gen/: tune it there, not here. Read by game/src/sim/terrain/v2/.
 `;
 
 /**
- * The SAVE button (plans/map-generation-plan.md 3.2): POST /__save-config with { cfg, study } as JSON rewrites
+ * The SAVE button (plans/done/map-generation-plan.md 3.2): POST /__save-config with { cfg, study } as JSON rewrites
  * game/src/config/mapgen.js (MAPGEN: every setting of the generator) and src/config.js (STUDY: the study's own view
  * and graphics settings). Every key the panel sends is written (the file's keys in their order, new ones after them);
  * a value must be a finite number or a word.

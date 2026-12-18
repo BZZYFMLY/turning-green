@@ -1,5 +1,5 @@
 """
-Vegetation kit (plans/map-generation-plan.md 4.4, 6.4): single elements (trees, bushes, ground cover, rocks) that the
+Vegetation kit (plans/done/map-generation-plan.md 4.4, 6.4): single elements (trees, bushes, ground cover, rocks) that the
 game scatters over the terrain, one family per model. This one file builds every family; only the SLUG line differs
 between the copies in assets/models/<slug>/scripts/<slug>.py:
     veg-broadleaf  Oak, Beech, Birch, Maple, Willow, Poplar (LOD0, LOD1 and a leafless winter Bare_LOD0)

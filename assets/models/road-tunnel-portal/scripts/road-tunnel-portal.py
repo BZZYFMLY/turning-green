@@ -1,5 +1,5 @@
 """
-road-tunnel-portal (plans/map-generation-plan.md 6.1 M4, 4.6): the portal of a road tunnel, in the style of the road
+road-tunnel-portal (plans/done/map-generation-plan.md 6.1 M4, 4.6): the portal of a road tunnel, in the style of the road
 and bridge kits (assets/models/road-bridge-abutment/scripts/road-bridge-abutment.py). The terrain study
 (study/terrain-gen, settlementLayer.js) puts one at each end of every tunnel, on the boundary between the last road cell
 on the ground and the first tunnel cell, facing out of the tunnel.

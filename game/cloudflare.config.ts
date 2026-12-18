@@ -23,10 +23,10 @@ export default defineConfig({
       // Browser origins allowed besides the Worker's own (`*` = host labels or a port): the CrazyGames game frame
       // (plan 6.3/B) and local development.
       ALLOWED_ORIGINS: bindings.text(
-        // localhost only on the local dev server: deployed, a page on the player's own machine must not use it (plan 10.)
-        process.env.ALLOWED_ORIGINS ?? (process.env.CF_SERVE_GAME === '1'
-          ? 'https://*.game-files.crazygames.com,http://localhost:*,http://127.0.0.1:*'
-          : 'https://*.game-files.crazygames.com'),
+        // localhost stays allowed on the deployed Worker too: the CrazyGames package is tested from a local server
+        // against it (decision 2026-12-18, plans/done/backend-security-fix-plan.md 10.). The origin is no protection
+        // by itself (a script sends any); every request still needs a valid token.
+        process.env.ALLOWED_ORIGINS ?? 'https://*.game-files.crazygames.com,http://localhost:*,http://127.0.0.1:*',
       ),
       // The CrazyGames game id: a CrazyGames user token must be for this game (docs/crazy-games/sdk/05-user.md).
       CG_GAME_ID: bindings.text(process.env.CG_GAME_ID ?? ''),
@@ -42,7 +42,7 @@ export default defineConfig({
       }),
       // Open connections per address and new guest identities per address and hour (server/world.js): the local dev
       // server's tests open many from one address.
-      CONNS_PER_IP: bindings.text(process.env.CONNS_PER_IP ?? (process.env.CF_SERVE_GAME === '1' ? '200' : '8')),
+      CONNS_PER_IP: bindings.text(process.env.CONNS_PER_IP ?? (process.env.CF_SERVE_GAME === '1' ? '200' : '16')),
       GUESTS_PER_HOUR: bindings.text(process.env.GUESTS_PER_HOUR ?? (process.env.CF_SERVE_GAME === '1' ? '100000' : '10')),
     },
     observability: { enabled: true },

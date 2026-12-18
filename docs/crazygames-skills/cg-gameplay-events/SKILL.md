@@ -7,7 +7,7 @@ description: Send CrazyGames gameplayStart / gameplayStop at the right moments. 
 
 ## Sources
 - [Game module](../../crazy-games/sdk/04-game.md), [Technical requirements](../../crazy-games/requirements/02-technical.md) (initial download measured until the first `gameplayStart`).
-- Turnin' Green: [plan §4](../../../plans/crazygames-multiplayer-plan.md), [checklist §7.2](../../../plans/crazygames-submission-checklist.md) ("First gameplay start implemented correctly").
+- Turnin' Green: [plan §4](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §7.2](../../../plans/crazygames-submission-checklist.md) ("First gameplay start implemented correctly").
 
 ## Rules
 - `gameplayStart` when the player is actually in control of gameplay; `gameplayStop` on pause menu, dashboards that

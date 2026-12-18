@@ -52,7 +52,7 @@ const ALL_PER_SEC = 5_000;
 /** a connection that has not sent its token ({ t: 'auth', token }) within this is closed */
 const AUTH_TIMEOUT_MS = 5000;
 /** limits per address (env CONNS_PER_IP, GUESTS_PER_HOUR: the local dev server's tests open many more) */
-const CONNS_PER_IP = 8;
+const CONNS_PER_IP = 16;
 const GUESTS_PER_HOUR = 10;
 const MAX_SUBS = 200; // follows per connection
 /** onDisconnect operations per connection and the size of one (the game registers a few small ones: presence, a slot) */

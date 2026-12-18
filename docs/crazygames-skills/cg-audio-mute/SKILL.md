@@ -7,7 +7,7 @@ description: Follow CrazyGames' muteAudio setting and mute during ads. Use when 
 
 ## Sources
 - [Game module, settings](../../crazy-games/sdk/04-game.md), [Ad requirements](../../crazy-games/requirements/04-ads.md) (mute during video ads).
-- Turnin' Green: [plan §4](../../../plans/crazygames-multiplayer-plan.md), [checklist §2](../../../plans/crazygames-submission-checklist.md).
+- Turnin' Green: [plan §4](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §2](../../../plans/crazygames-submission-checklist.md).
 
 ## Steps
 1. `apply = () => game.sound.mute = SDK.game.settings.muteAudio || adPlaying`; call it at start and from

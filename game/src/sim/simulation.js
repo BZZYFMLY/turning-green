@@ -23,7 +23,7 @@ import { dPow } from './detmath.js';
 import { Company, CO2_BUDGET, rectsOverlap, rectsGap, scrubOf } from './company.js';
 
 /**
- * 3: the terrain map (plans/terrain-integration-plan.md 3.5): mapVersion, worldSize, levelled pads, cleared cells.
+ * 3: the terrain map (plans/done/terrain-integration-plan.md 3.5): mapVersion, worldSize, levelled pads, cleared cells.
  * Saves of the flat map (no mapVersion: version 1 and 2) cannot be loaded (spec "Determinizmus és pályaváltozat").
  */
 export const SAVE_VERSION = 3;

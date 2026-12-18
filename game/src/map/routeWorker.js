@@ -1,4 +1,4 @@
-// Road routing off the main thread (plans/terrain-integration-plan.md 4.; the study's routeWorker.js): the worker
+// Road routing off the main thread (plans/done/terrain-integration-plan.md 4.; the study's routeWorker.js): the worker
 // builds the same world from the seed (the generator is deterministic), routes its share of the playing area's
 // regions (every parts-th, or with a shared queue the next free one) in slices, and posts every decided link back.
 // The page passes each worker's links on to the others (relay), so none searches a link twice.

@@ -9,9 +9,9 @@
 > - 4.: `e94c5e0`.
 > - 5.: `7f6af4e`. A `friends`, `cgFriends` és `blocks` írásakor minden követést újraellenőriz, más írásnál az érintetteket, és 30 mp-enként mindet.
 > - 6.: `990e09c`.
-> - 7.: `9c3dcdf`. A helyi dev szerveren a korlátok lazák (a tesztek sok kapcsolatot nyitnak), és környezeti változóval állíthatók (`CONNS_PER_IP`, `GUESTS_PER_HOUR`, `CONNECT_LIMIT`).
+> - 7.: `9c3dcdf`; a címenkénti kapcsolatkorlát 8 helyett 16 (2026-12-18). A helyi dev szerveren a korlátok lazák (a tesztek sok kapcsolatot nyitnak), és környezeti változóval állíthatók (`CONNS_PER_IP`, `GUESTS_PER_HOUR`, `CONNECT_LIMIT`).
 > - 9.: `87e2412`.
-> - 10.: `7c50fea`.
+> - 10.: `7c50fea`, majd visszavonva (2026-12-18, a projekt gazdájának döntése): a `localhost` élesben is engedett, hogy a CrazyGames-csomag helyről tesztelhető legyen.
 >
 > **Tesztek:** `npm run servertest` (offline, a szabálymotor és a JWKS), `nettest:cf` (nyers WebSocket-támadások, token, onDisconnect, követés), `rulestest` és `nettest` (Firebase-emulátor, a napló szabályai).
 >

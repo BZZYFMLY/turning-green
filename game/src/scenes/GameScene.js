@@ -26,7 +26,7 @@ export class GameScene extends Phaser.Scene {
     /** @type {import('../session/LedgerDriver.js').NetGame | null} a multiplayer room's game (LobbyScene) */
     this.net = data?.net ?? null;
     /** @type {import('../sim/terrain/Terrain.js').Terrain | null} the game's map (MapLoadScene); the simulation and the
-     *  world move onto it in steps 3–4 of plans/terrain-integration-plan.md */
+     *  world move onto it in steps 3–4 of plans/done/terrain-integration-plan.md */
     this.terrain = data?.terrain ?? null;
   }
 

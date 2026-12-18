@@ -7,7 +7,7 @@ description: Load and initialize the CrazyGames HTML5 SDK v3 safely (script inje
 
 ## Sources
 - [SDK intro](../../crazy-games/sdk/01-intro.md), [Game module](../../crazy-games/sdk/04-game.md) (loading and gameplay events).
-- Turnin' Green: [plan §4](../../../plans/crazygames-multiplayer-plan.md).
+- Turnin' Green: [plan §4](../../../plans/done/crazygames-multiplayer-plan.md).
 
 ## Steps
 1. In the CG build only, inject `https://sdk.crazygames.com/crazygames-sdk-v3.js` (or a `<script>` in `<head>`).

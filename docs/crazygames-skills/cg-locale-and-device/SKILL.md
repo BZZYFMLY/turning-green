@@ -8,7 +8,7 @@ description: Pick the language from CrazyGames systemInfo.locale and decide mobi
 ## Sources
 - [User module, System info](../../crazy-games/sdk/05-user.md), [Gameplay requirements](../../crazy-games/requirements/03-gameplay.md) (default language English),
   [Technical requirements](../../crazy-games/requirements/02-technical.md) (rely on CG device detection).
-- Turnin' Green: [plan §4](../../../plans/crazygames-multiplayer-plan.md), [checklist §1](../../../plans/crazygames-submission-checklist.md).
+- Turnin' Green: [plan §4](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §1](../../../plans/crazygames-submission-checklist.md).
 
 ## Steps
 1. Language: `SDK.user.systemInfo.locale` (e.g. `hu-HU`) decides; anything unsupported → English. The browser

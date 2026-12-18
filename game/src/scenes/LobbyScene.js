@@ -6,7 +6,7 @@
 // the room between public (in the list of open rooms) and private (code only) and remove a player. The others say READY; START needs 2 players and everyone READY (spec/new-game.md#lobby).
 // A full lobby can be watched (spec/multiplayer.md#nézőmód, 2026-12-17): the spectator sees the players and reads the
 // chat, writes nothing and takes no seat; JOIN AS PLAYER when a seat frees up; at START it watches the game.
-// The room's map (its seed and world size) is prepared here, while the players wait (plans/terrain-integration-plan.md
+// The room's map (its seed and world size) is prepared here, while the players wait (plans/done/terrain-integration-plan.md
 // 4.): READY and START wait for it, so at START every browser has it and the game opens at once.
 import Phaser from 'phaser';
 import { Ui, T, clipText } from '../ui/Ui.js';

@@ -7,7 +7,7 @@ description: Show the CrazyGames profile picture as the player's avatar, safely.
 
 ## Sources
 - [User module](../../crazy-games/sdk/05-user.md) (`profilePictureUrl`), [Account integration](../../crazy-games/requirements/05-account-integration.md) (use the CG username and avatar).
-- Turnin' Green: [plan §6.6](../../../plans/crazygames-multiplayer-plan.md).
+- Turnin' Green: [plan §6.6](../../../plans/done/crazygames-multiplayer-plan.md).
 
 ## Steps
 1. Take `profilePictureUrl` from the **verified** token on the server; accept only `https://images.crazygames.com/...`

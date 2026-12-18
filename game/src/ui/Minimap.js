@@ -1,5 +1,5 @@
 // @ts-check
-// The minimap under the HUD bar on the left (plans/terrain-integration-plan.md 12.; spec/dashboard.md#minitérkép):
+// The minimap under the HUD bar on the left (plans/done/terrain-integration-plan.md 12.; spec/dashboard.md#minitérkép):
 // the whole playing area at one fixed scale (the project's default, 2026-12-17: no zoom), its landscape, water and
 // relief from the 2D map's tiles (world/terrain/mapTile.js, computed by the view's mesh workers), the settlements and
 // the roads, every player's start in the player's colour, the own buildings, and the camera's view (a trapezoid) with

@@ -7,7 +7,7 @@ description: Store saves and settings in the CrazyGames Data module (account-bou
 
 ## Sources
 - [Data module](../../crazy-games/sdk/06-data.md), [Account integration, Progress save](../../crazy-games/requirements/05-account-integration.md).
-- Turnin' Green: [plan §7](../../../plans/crazygames-multiplayer-plan.md), [checklist §2](../../../plans/crazygames-submission-checklist.md).
+- Turnin' Green: [plan §7](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §2](../../../plans/crazygames-submission-checklist.md).
 
 ## Steps
 1. `SDK.data` has the `localStorage` API (`getItem`, `setItem`, `removeItem`): pick the store once,

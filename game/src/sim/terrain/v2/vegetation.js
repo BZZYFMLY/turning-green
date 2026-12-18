@@ -1,5 +1,5 @@
 // @ts-check
-// Vegetation (plans/map-generation-plan.md 4.4): the class of every cell for the simulation, and the scatter of single
+// Vegetation (plans/done/map-generation-plan.md 4.4): the class of every cell for the simulation, and the scatter of single
 // elements (trees, bushes, ground cover, rocks: the veg-* models, 6.4) for the view.
 //
 // The simulation knows only the class (vegAt): none (meadow), scrub, sparse, forest, denseForest. It comes from the
@@ -19,7 +19,7 @@ export const CLEAR_RADIUS = 12;
 /** cells: the scatter is generated per CHUNK × CHUNK cells */
 export const CHUNK = 32;
 
-/** metres: the ground level of the set pieces above their origin (plans/map-generation-plan.md 6.1 K6) */
+/** metres: the ground level of the set pieces above their origin (plans/done/map-generation-plan.md 6.1 K6) */
 const PIECE_GROUND = 0.3;
 /** metres: a crop patch's side (veg-crops) */
 const CROP_PATCH = 4;

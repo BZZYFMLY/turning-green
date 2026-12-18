@@ -1,6 +1,6 @@
 # Terv: a terepgenerátor beépítése a játékba
 
-> **Állapot:** javaslat, 2026-12-16, nincs jóváhagyva. Ág: `feature/terrain-generation`. A [pályagenerálási terv](./map-generation-plan.md) 7–9. fejezetének (megjelenítés, szimuláció, mentések, többjátékos mód) részletes végrehajtási terve a mai kód felmérése alapján. Két új elem a projekt gazdájának kérésére (2026-12-16): a **látóhatár köde** a tanulmányból (11.) és a **minitérkép** a bal felső sarokban (12.).
+> **Állapot:** megvalósítva, 2026-12-18 (a 0–6. lépés kész, a 10. fejezet táblázata szerint; a `develop` ágon). Kimaradt, későbbre: a világítótorony forgó fénye és a járművek árnyékfoltja (4d). Eredetileg: javaslat, 2026-12-16. Ág: `feature/terrain-generation`. A [pályagenerálási terv](./map-generation-plan.md) 7–9. fejezetének (megjelenítés, szimuláció, mentések, többjátékos mód) részletes végrehajtási terve a mai kód felmérése alapján. Két új elem a projekt gazdájának kérésére (2026-12-16): a **látóhatár köde** a tanulmányból (11.) és a **minitérkép** a bal felső sarokban (12.).
 >
 > **Döntések (a projekt gazdája, 2026-12-17):**
 > - **A tanulmány minden funkciója bekerül a játékba:** terep, víz (tenger, tavak, folyók, források), települések, úthálózat hidakkal és alagutakkal, ipari utak, szántóföldek, növényzet, vízparti díszek (stég, világítótorony forgó fénnyel), forgalom (autók, teherautók, repülők, hajók a tengeren, a folyókon és a tavakon), füst, árnyékfoltok. Ami a tanulmányban elkészül, az a játékban is megjelenik.
@@ -48,7 +48,7 @@
 5. **Állapot és mentés:**
    - új mezők: `mapVersion: 2`, `worldSize`;
    - a `cleared` (díszítés-azonosítók) helyett a beépített **növényzeti cellák** halmaza, mert a díszítő foltok megszűnnek;
-   - a szintbe hozott alapok listája (helyük, méretük, szintjük) a mentés része, mert a bontás után is megmaradnak ([spec](../spec/buildings-and-tech-tree.md#terep)); a többjátékos naplóból ugyanez jön ki, mert az építési parancs következménye;
+   - a szintbe hozott alapok listája (helyük, méretük, szintjük) a mentés része, mert a bontás után is megmaradnak ([spec](../../spec/buildings-and-tech-tree.md#terep)); a többjátékos naplóból ugyanez jön ki, mert az építési parancs következménye;
    - a `SAVE_VERSION` nő; a `mapVersion` nélküli (sík pályás) mentés érthető üzenettel elutasítva, a listában „régi pálya” jelöléssel.
 6. **Pályaváltozatok:** a `gen/v2/` a kiadás után nem változhat. Ami más pályát ad, az `gen/v3/` lesz, `mapVersion: 3`-mal ([map-generation-plan 8.](./map-generation-plan.md#8-3-lépés-szimuláció-mentések-többjátékos-mód-a-tanulmány-jóváhagyása-után)).
 7. **Tesztek:**
@@ -93,7 +93,7 @@ A szerveroldali kód nem változik: a Cloudflare-szerver ugyanazt a `database.ru
 - **Épületek, járművek, repülők** a terep magasságán; a talaj a talp alatt szintbe hozva (`flattenPads`).
 - **Csomagméret:** a növényzet GLB-i és a WASM növelik a CG-csomagot (ma 21,6 MB, a határ 50 MB). A növényzet a betöltés után, lustán töltődhet.
 
-- **Vízparti díszek és hajók** ([`done/map-water-decor-plan.md`](./done/map-water-decor-plan.md)): a stég és a világítótorony a növényzet szórásával kerül a partra; a világítótorony forgó fénye éjjel látszik (a napszakok bevezetésével, [`lighting-shadows-particles.md`](../spec/lighting-shadows-particles.md)); a hajók a forgalom részeként a tengeren, a folyókon és a tavakon (a tanulmány `trafficLayer.js`-e). Ezek csak a megjelenítés részei, a szimulációban nincsenek.
+- **Vízparti díszek és hajók** ([`done/map-water-decor-plan.md`](./map-water-decor-plan.md)): a stég és a világítótorony a növényzet szórásával kerül a partra; a világítótorony forgó fénye éjjel látszik (a napszakok bevezetésével, [`lighting-shadows-particles.md`](../../spec/lighting-shadows-particles.md)); a hajók a forgalom részeként a tengeren, a folyókon és a tavakon (a tanulmány `trafficLayer.js`-e). Ezek csak a megjelenítés részei, a szimulációban nincsenek.
 
 ## 7. Felület (S–M)
 
@@ -106,7 +106,7 @@ A szerveroldali kód nem változik: a Cloudflare-szerver ugyanazt a `database.ru
 
 ## 8. Spec (S)
 
-Átírandó: [`buildings-and-tech-tree.md#pálya`](../spec/buildings-and-tech-tree.md#pálya) (a terep, a víz, az utak, a növényzet, a világméret, az építés lejtőn), [`new-game.md`](../spec/new-game.md) (méretválasztó), [`multiplayer.md`](../spec/multiplayer.md) (méret a szobában, pályaváltozat, betöltés a lobbyban), [`lighting-shadows-particles.md`](../spec/lighting-shadows-particles.md) (a látóhatár köde), [`main-menu.md`](../spec/main-menu.md) (régi mentések), és új szakasz a minitérképnek a HUD specjében.
+Átírandó: [`buildings-and-tech-tree.md#pálya`](../../spec/buildings-and-tech-tree.md#pálya) (a terep, a víz, az utak, a növényzet, a világméret, az építés lejtőn), [`new-game.md`](../../spec/new-game.md) (méretválasztó), [`multiplayer.md`](../../spec/multiplayer.md) (méret a szobában, pályaváltozat, betöltés a lobbyban), [`lighting-shadows-particles.md`](../../spec/lighting-shadows-particles.md) (a látóhatár köde), [`main-menu.md`](../../spec/main-menu.md) (régi mentések), és új szakasz a minitérképnek a HUD specjében.
 
 ## 9. Kockázatok
 
@@ -144,7 +144,7 @@ Minden lépés után `typecheck`, `simulate`, `determinism`, `build`; az 5. lép
 - **Két köd együtt:** a látóhatár lineáris köde (0,55·R → R, mindig) és a mai kibocsátási köd (`FogExp2`, a szennyezéstől függő sűrűséggel). A pixel takarása a kettő közül a nagyobb; a szín a kibocsátási köd színe (tiszta időben az ég). A Three.js jelenetenként egy ködöt ismer, ezért ez egy kis shader-kiegészítés (`fog_fragment` csere az anyagokon, a `snow.js` mintájára).
 - A háttér és az ég színe a köd színével egyezik, így a horizonton nincs vonal.
 - A tárgyak (települések, fák, forgalom) a látótávolság szélén már teljesen a ködben vannak, így a megjelenésük sem villan.
-- A kibocsátási köd szabályai ([`lighting-shadows-particles.md`](../spec/lighting-shadows-particles.md)) nem változnak: teljes ködnél a kamera célpontja legalább 70%-ban látható marad.
+- A kibocsátási köd szabályai ([`lighting-shadows-particles.md`](../../spec/lighting-shadows-particles.md)) nem változnak: teljes ködnél a kamera célpontja legalább 70%-ban látható marad.
 - **(döntés kell)** A köd kezdete a látótávolság 55%-a (mint a tanulmányban), vagy hosszabb tiszta sáv (pl. 65%)?
 
 ## 12. Minitérkép a bal felső sarokban (M)

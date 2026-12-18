@@ -1,5 +1,5 @@
 // @ts-check
-// The ground of the game's world (plans/terrain-integration-plan.md 6., from the study's view3d.js): the endless
+// The ground of the game's world (plans/done/terrain-integration-plan.md 6., from the study's view3d.js): the endless
 // terrain as a quadtree of mesh nodes built in workers (meshWorker.js, meshBuild.js). Near the camera the nodes are
 // small (32 cells, one vertex per cell corner: exactly the simulation's levels), farther away they are larger with the
 // same vertex count, so the vertex budget stays flat however far one looks; vertical skirts hide the cracks between

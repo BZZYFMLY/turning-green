@@ -1,4 +1,4 @@
-// Vegetation in the 3D view (plans/map-generation-plan.md 4.4): the single elements of game/src/sim/terrain/v2/vegetation.js, scattered
+// Vegetation in the 3D view (plans/done/map-generation-plan.md 4.4): the single elements of game/src/sim/terrain/v2/vegetation.js, scattered
 // per chunk and drawn with one InstancedMesh per variant and LOD step (the veg-* GLBs from assets/models/, 6.4):
 //   near    0–near m:        LOD0, with ground cover and small stones
 //   middle  near–far m:      LOD1, only the trees, the bushes (to bushFar) and the big rocks
@@ -8,7 +8,7 @@
 // the broadleaf trees are leafless and the ground cover is gone. The chunks are generated a few per frame, nearest
 // first, and their instance matrices are kept, so moving the camera only copies arrays.
 // Presentation only (three.js): what grows where is decided in game/src/sim/terrain/v2/vegetation.js, from the seed.
-// (Moved from the study, which imports it from here; plans/terrain-integration-plan.md 6.)
+// (Moved from the study, which imports it from here; plans/done/terrain-integration-plan.md 6.)
 import * as THREE from 'three';
 import { loadGltf } from './models.js';
 import { CELL } from '../../sim/terrain/v2/terrain.js';

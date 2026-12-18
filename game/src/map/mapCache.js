@@ -1,5 +1,5 @@
 // @ts-check
-// The prepared maps on this machine (plans/terrain-integration-plan.md 4.): the decided links of a seed's road network
+// The prepared maps on this machine (plans/done/terrain-integration-plan.md 4.): the decided links of a seed's road network
 // in IndexedDB, so loading a save or rejoining a room does not route again. Only a speed-up: a missing, broken or
 // unreachable cache just means the map is routed again. The last few maps are kept.
 const DB = 'turning-green-maps', STORE = 'maps', KEEP = 6;

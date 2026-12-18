@@ -1,4 +1,4 @@
-// The map's preparation before every game (plans/terrain-integration-plan.md 4., 7.): the terrain of the game's seed
+// The map's preparation before every game (plans/done/terrain-integration-plan.md 4., 7.): the terrain of the game's seed
 // and world size with its road network (src/map/prepareMap.js: from this computer's cache, or routed in workers), with
 // a progress bar; then the game scene starts with the same data and the ready map. Every way into a game comes here
 // (startGame).

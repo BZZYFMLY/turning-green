@@ -8,7 +8,7 @@ description: Honour CrazyGames' disableChat setting and filter profanity in chat
 ## Sources
 - [Multiplayer requirements, Chat and UGC](../../crazy-games/requirements/06-multiplayer.md) (the linked word sheet; whole-word matching),
   [Game module, settings](../../crazy-games/sdk/04-game.md).
-- Turnin' Green: [plan §6.5](../../../plans/crazygames-multiplayer-plan.md), [checklist §7.2](../../../plans/crazygames-submission-checklist.md).
+- Turnin' Green: [plan §6.5](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §7.2](../../../plans/crazygames-submission-checklist.md).
 
 ## Steps
 1. `SDK.game.settings.disableChat` (and its change listener): hide the chat completely, incoming messages too;

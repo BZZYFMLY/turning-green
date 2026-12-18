@@ -1,4 +1,4 @@
-// The map's fingerprint for the cross-engine check (plans/map-generation-plan.md 3.2: "the level and water hashes are
+// The map's fingerprint for the cross-engine check (plans/done/map-generation-plan.md 3.2: "the level and water hashes are
 // the same in Node and in the browsers, Chrome and Firefox, for 100 seeds"; scripts/browserHash.mjs). Every number is
 // hashed by its exact bits (a float that differs in its last bit changes the hash), so two engines or two JavaScript
 // engines agree only if they compute the very same map.

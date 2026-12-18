@@ -1,4 +1,4 @@
-// `npm run check:browsers [-- --seeds 100 --first 1]` (plans/map-generation-plan.md 3.2): the map of every seed must be
+// `npm run check:browsers [-- --seeds 100 --first 1]` (plans/done/map-generation-plan.md 3.2): the map of every seed must be
 // the same, bit for bit, in Node and in every browser engine, with both generator engines (JS and Rust/WASM): two Node
 // runs cannot show it, one engine always gives itself the same. The fingerprint: game/src/sim/terrain/v2/worldHash.js (levels, water,
 // homes, lakes, rivers).

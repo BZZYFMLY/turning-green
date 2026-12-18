@@ -11,7 +11,7 @@ hosting and features, and CG-only code (SDK, ads, CG login) is not shipped elsew
 ## Sources
 - [Technical requirements](../../crazy-games/requirements/02-technical.md): file size and count limits, relative paths, browsers.
 - [SDK intro](../../crazy-games/sdk/01-intro.md): the SDK script URL and environments.
-- Turnin' Green: [plan §2](../../../plans/crazygames-multiplayer-plan.md), [checklist §2](../../../plans/crazygames-submission-checklist.md).
+- Turnin' Green: [plan §2](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §2](../../../plans/crazygames-submission-checklist.md).
 
 ## Steps
 1. Add a build mode (Vite: `vite build --mode crazygames`) with its own output dir (`dist-crazygames/`) and a zip step.
