@@ -3,10 +3,13 @@
 // database connection to the World Durable Object (server/world.js).
 //   POST /api/guest  → { uid, token }     a new guest identity (outside CrazyGames)
 //   POST /api/test-account → { uid, token }  a test account that is not a guest (local dev server only, the tests)
-//   GET  /api/whoami?token=…  → { uid, provider, picture? }  checks a token (picture: the CrazyGames avatar)
-//   GET  /db?token=…  WebSocket           the database connection, as the player of the token
+//   POST /api/guest/renew { token } → { uid, token }  the guest's token again, valid for GUEST_TTL from now
+//   POST /api/whoami { token } → { uid, provider, picture? }  checks a token (picture: the CrazyGames avatar)
+//   GET  /db  WebSocket                   the database connection; the first message is { t: 'auth', token }
+// A token never goes in the address (it would end up in logs, plans/backend-security-fix-plan.md 6.): only an older
+// client's GET /api/whoami?token=… and /db?token=… are still served (remove them once no such client is left).
 // Everything else is a static file of the game (cloudflare.config.ts assets).
-import { verifyToken, newGuest, newTestAccount } from './auth.js';
+import { verifyToken, newGuest, newTestAccount, renewGuest } from './auth.js';
 
 export { World } from './world.js';
 
@@ -16,6 +19,13 @@ function originAllowed(origin, list, own) {
   const patterns = String(list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   if (!patterns.length) return true;
   return patterns.some((p) => new RegExp(`^${p.replace(/[.+?^$()|[\]\\{}]/g, '\\$&').replace(/\*/g, '[A-Za-z0-9.-]+')}$`).test(origin));
+}
+
+/** The token in a request's JSON body ({ token }), or null. @param {Request} request */
+async function bodyToken(request) {
+  const body = await request.text().catch(() => '');
+  if (body.length > 8192) return null;
+  try { const t = JSON.parse(body)?.token; return typeof t === 'string' ? t : null; } catch { return null; }
 }
 
 const json = (v, init = {}) => Response.json(v, { ...init, headers: { 'Cache-Control': 'no-store', ...(init.headers ?? {}) } });
@@ -48,19 +58,29 @@ export default {
       return json(await newTestAccount(env.AUTH_SECRET), { headers: cors });
     }
 
+    if (url.pathname === '/api/guest/renew' && request.method === 'POST') {
+      if (!env.AUTH_SECRET) return json({ error: 'guests are not enabled' }, { status: 503, headers: cors });
+      const g = await renewGuest(await bodyToken(request), env.AUTH_SECRET);
+      return g ? json(g, { headers: cors }) : json({ error: 'invalid token' }, { status: 401, headers: cors });
+    }
+
     if (url.pathname === '/api/whoami') {
-      const auth = await verifyToken(url.searchParams.get('token'), env);
+      const auth = await verifyToken(request.method === 'POST' ? await bodyToken(request) : url.searchParams.get('token'), env);
       return auth ? json({ uid: auth.uid, provider: auth.provider, ...(auth.token.picture ? { picture: auth.token.picture } : {}) }, { headers: cors }) : json({ error: 'invalid token' }, { status: 401, headers: cors });
     }
 
     if (url.pathname === '/db') {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
-      const auth = await verifyToken(url.searchParams.get('token'), env);
-      if (!auth) return new Response('Invalid token', { status: 401 });
+      const headers = new Headers(request.headers);
+      headers.delete('X-Auth');   // only this Worker sets it
+      // An older client's token in the address; a current one sends it in its first message (the World checks it).
+      if (url.searchParams.has('token')) {
+        const auth = await verifyToken(url.searchParams.get('token'), env);
+        if (!auth) return new Response('Invalid token', { status: 401 });
+        headers.set('X-Auth', JSON.stringify(auth));
+      }
       const world = ctx.exports.World;
       const stub = world.get(world.idFromName('world'));
-      const headers = new Headers(request.headers);
-      headers.set('X-Auth', JSON.stringify(auth));
       return stub.fetch(new Request(request, { headers }));
     }
 

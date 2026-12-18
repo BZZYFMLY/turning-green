@@ -69,9 +69,10 @@ export class Database {
 
   open() {
     if (this.ws || !this.token || !this.wantOnline) return;
-    const url = `${this.url}${this.url.includes('?') ? '&' : '?'}token=${encodeURIComponent(this.token)}`;
-    const socket = new WebSocket(url);
+    const socket = new WebSocket(this.url);
     this.ws = socket;
+    // the token goes in the first message, not in the address (server/world.js): the server answers 'hello'
+    socket.onopen = () => { if (this.ws === socket && this.token) socket.send(JSON.stringify({ t: 'auth', token: this.token })); };
     socket.onmessage = (ev) => { if (this.ws === socket) this.receive(JSON.parse(String(ev.data))); };
     socket.onclose = () => {
       if (this.ws !== socket) return;

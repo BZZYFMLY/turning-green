@@ -9,7 +9,9 @@
 // Google picture; only an images.crazygames.com address, the one the rules accept).
 
 const CG_JWKS_URL = 'https://userportal.crazygames.com/.well-known/jwks.json';
-const GUEST_TTL_S = 365 * 24 * 3600;
+/** a guest token lasts this long; the game renews it at every start (POST /api/guest/renew), so a player who comes back
+ *  within it keeps their identity */
+const GUEST_TTL_S = 90 * 24 * 3600;
 const enc = new TextEncoder();
 
 /** @param {string} s */
@@ -47,7 +49,18 @@ async function hmacKey(secret) {
 /** A new guest identity and its token. @param {string} secret @returns {Promise<{ uid: string, token: string }>} */
 export async function newGuest(secret) {
   const id = bytesToB64url(crypto.getRandomValues(new Uint8Array(15)));
-  const uid = `g-${id.replace(/[^A-Za-z0-9]/g, 'x')}`;
+  return guestToken(`g-${id.replace(/[^A-Za-z0-9]/g, 'x')}`, secret);
+}
+
+/** A valid guest token's identity with a new token (valid GUEST_TTL_S from now), or null. @param {string | null} token @param {string} secret */
+export async function renewGuest(token, secret) {
+  if (!token?.startsWith('guest.')) return null;
+  const auth = await verifyGuest(token, secret).catch(() => null);
+  return auth ? guestToken(auth.uid, secret) : null;
+}
+
+/** @param {string} uid @param {string} secret @returns {Promise<{ uid: string, token: string }>} */
+async function guestToken(uid, secret) {
   const exp = Math.floor(Date.now() / 1000) + GUEST_TTL_S;
   const body = `${uid}.${exp}`;
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(body)));

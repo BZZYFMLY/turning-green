@@ -132,15 +132,22 @@ async function cfClient(name, { guest = false } = {}) {
   return { app: null, conn };
 }
 
-/** A WebSocket to the Cloudflare server without the SDK: sends a message and waits for the answer with its id. */
-async function rawClient() {
-  const { uid, token } = await (await fetch(`${CF_SERVER}/api/guest`, { method: 'POST' })).json();
-  const ws = new WebSocket(`${CF_SERVER.replace(/^http/, 'ws')}/db?token=${encodeURIComponent(token)}`);
+/**
+ * A WebSocket to the Cloudflare server without the SDK: sends a message and waits for the answer with its id.
+ * The token goes in the first message ({ t: 'auth' }), or in the address as an older client sends it (legacy).
+ */
+async function rawClient({ legacy = false, token: given = undefined } = {}) {
+  const { uid, token } = given !== undefined ? { uid: null, token: given } : await (await fetch(`${CF_SERVER}/api/guest`, { method: 'POST' })).json();
+  const ws = new WebSocket(`${CF_SERVER.replace(/^http/, 'ws')}/db${legacy ? `?token=${encodeURIComponent(token)}` : ''}`);
   const waiting = new Map();
-  ws.onmessage = (ev) => { const m = JSON.parse(String(ev.data)); const f = waiting.get(m.id); if (f) { waiting.delete(m.id); f(m); } };
+  /** @type {any} */
+  let first = null;
+  const closed = new Promise((ok) => { ws.onclose = (ev) => ok(ev.code); });
+  const hello = new Promise((ok) => { ws.onmessage = (ev) => { const m = JSON.parse(String(ev.data)); if (!first) { first = m; ok(m); } const f = waiting.get(m.id); if (f) { waiting.delete(m.id); f(m); } }; });
   await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+  if (!legacy && token !== null) ws.send(JSON.stringify({ t: 'auth', token }));
   return {
-    uid, ws,
+    uid, ws, hello, closed,
     ask: (msg) => new Promise((ok) => { waiting.set(msg.id, ok); ws.send(JSON.stringify(msg)); setTimeout(() => { if (waiting.delete(msg.id)) ok(null); }, 3000); }),
     close: () => ws.close(),
   };
@@ -241,7 +248,23 @@ if (cloudflare) {
   check(forged, 'a forged token cannot connect');
   // A raw client that bypasses the SDK (plans/backend-security-fix-plan.md 1., 8.): reserved and forbidden keys are
   // refused, the server answers and stays up, and the rules still hold afterwards.
+  // the token is not in the address (plan 6.): the first message signs in, an older client's address still works
   const raw = await rawClient();
+  check((await raw.hello)?.t === 'hello' && (await raw.hello).uid === raw.uid, 'a token in the first message signs in');
+  const old = await rawClient({ legacy: true });
+  check((await old.hello)?.uid === old.uid, "an older client's token in the address still signs in");
+  old.close();
+  const bad = await rawClient({ token: 'guest.g-abcdefghijklmnop.99999999999.AAAA' });
+  check((await bad.hello)?.t === 'denied' && (await bad.closed) === 4001, 'a wrong token is refused and the connection closed');
+  const silent = await rawClient({ token: null });
+  check((await Promise.race([silent.closed, sleep(8000).then(() => 'open')])) === 4001, 'a connection without a token is closed after 5 s');
+  const who = await fetch(`${CF_SERVER}/api/whoami`, { method: 'POST', body: JSON.stringify({ token: 'x' }) });
+  check(who.status === 401, 'whoami takes the token in the body');
+  const g = await (await fetch(`${CF_SERVER}/api/guest`, { method: 'POST' })).json();
+  const renewed = await (await fetch(`${CF_SERVER}/api/guest/renew`, { method: 'POST', body: JSON.stringify({ token: g.token }) })).json();
+  const exp = (t) => Number(t.split('.')[2]);
+  check(renewed.uid === g.uid && renewed.token !== undefined && exp(renewed.token) >= exp(g.token) && exp(g.token) < Date.now() / 1000 + 91 * 86400, 'a guest token lasts 90 days and is renewed with the same identity');
+  check((await fetch(`${CF_SERVER}/api/guest/renew`, { method: 'POST', body: JSON.stringify({ token: 'test.t-x.y' }) })).status === 401, 'only a guest token is renewed');
   const answers = [];
   for (const [n, msg] of [
     [1, { t: 'w', changes: { '__proto__/read': { k: 'lit', v: true } } }],

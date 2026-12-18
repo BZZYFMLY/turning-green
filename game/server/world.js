@@ -7,21 +7,24 @@
 // (one object, at most ~10 800 GB-s a day, inside the free 13 000). If it restarts anyway (a deploy), every socket
 // drops, the clients reconnect and write their presence again, and the onDisconnect operations of the dropped
 // connections run at the start. Clients speak a small protocol (src/net/cf/database.js is the other side):
-//   client → server  { t: 'on', id, path }        follow a location: its value now, then every change under it
+//   client → server  { t: 'auth', token }         the first message: who the player is (server/auth.js)
+//                    { t: 'on', id, path }        follow a location: its value now, then every change under it
 //                    { t: 'off', id }
 //                    { t: 'get', id, path }       the value once
 //                    { t: 'w', id, changes }      a write: { path: value } (null deletes), all or nothing
 //                    { t: 'od', id, op, path, value }  onDisconnect: 'set' | 'update' | 'remove' | 'cancel'
 //                    { t: 'ping', id }
-//   server → client  { t: 'hello', uid, now }     after connecting
+//   server → client  { t: 'hello', uid, now }     after the token was accepted
+//                    { t: 'denied', error }       the token was not (the connection closes with 4001)
 //                    { t: 'v', id, value, now }   the value of a followed location (also after 'on')
 //                    { t: 'd', path, value }      a change under a followed location
 //                    { t: 'r', id, value?, error?, now }   the answer to get / w / od / ping
-//                    { t: 'x', id, error }        a follow was refused (no read permission)
+//                    { t: 'x', id, error }        a follow was refused or ended (no read permission)
 import { DurableObject } from 'cloudflare:workers';
 import rulesJson from '../../database.rules.json';
 import { compileRules, canRead, checkWrite } from './rules.js';
 import { getAt, setAt, splitPath, joinPath, overlaps, parsePath, validKey, MAX_DEPTH } from './tree.js';
+import { verifyToken } from './auth.js';
 
 const RULES = compileRules(rulesJson);
 /**
@@ -39,6 +42,8 @@ const MAX_MESSAGE = 300_000; // a checkpoint is at most 250 000 characters
 // Messages per connection: a token bucket. A running game sends a few messages a second and presence one every 8 s,
 // but creating a room sweeps the slots first (src/net/rooms.js sweepRooms: ~40 reads), so bursts of a few hundred
 // are normal. A client that keeps flooding past the limit is disconnected.
+/** a connection that has not sent its token ({ t: 'auth', token }) within this is closed */
+const AUTH_TIMEOUT_MS = 5000;
 const MSG_BURST = 600;
 const MSGS_PER_SEC = 100;
 const CLOSE_AFTER_DROPPED = 300;
@@ -96,20 +101,49 @@ export class World extends DurableObject {
 
   // ---------- connections ----------
 
-  /** The Worker forwards the WebSocket upgrade after it checked the player's token (X-Auth: the auth object). */
+  /**
+   * The Worker forwards the WebSocket upgrade. The player's token comes in the first message ({ t: 'auth', token },
+   * within AUTH_TIMEOUT_MS), not in the address, which ends up in logs (plans/backend-security-fix-plan.md 6.); an
+   * older client's token in the address is checked by the Worker (X-Auth: the auth object).
+   */
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
     const auth = JSON.parse(request.headers.get('X-Auth') ?? 'null');
-    if (!auth?.uid) return new Response('No auth', { status: 401 });
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
-    this.conns.set(server, { auth, conn: crypto.randomUUID(), subs: [], tokens: MSG_BURST, at: Date.now(), dropped: 0 });
+    this.conns.set(server, { auth: auth?.uid ? auth : null, conn: crypto.randomUUID(), subs: [], tokens: MSG_BURST, at: Date.now(), dropped: 0 });
     server.addEventListener('message', (ev) => this.message(server, ev.data));
     server.addEventListener('close', () => this.gone(server));
     server.addEventListener('error', () => this.gone(server));
-    server.send(JSON.stringify({ t: 'hello', uid: auth.uid, now: Date.now() }));
-    if (!this.recheckTimer) this.recheckTimer = setInterval(() => { if (this.conns.size) this.recheck(); }, RECHECK_MS);
+    if (auth?.uid) this.welcome(server);
+    else setTimeout(() => { if (this.conns.get(server)?.auth === null) this.drop(server, 4001, 'no token'); }, AUTH_TIMEOUT_MS);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** The connection is signed in: the client may start. @param {WebSocket} ws */
+  welcome(ws) {
+    const a = this.conns.get(ws);
+    if (!a?.auth) return;
+    this.send(ws, { t: 'hello', uid: a.auth.uid, now: Date.now() });
+    if (!this.recheckTimer) this.recheckTimer = setInterval(() => { if (this.conns.size) this.recheck(); }, RECHECK_MS);
+  }
+
+  /** Closes a connection that never signed in (it has nothing to undo). @param {WebSocket} ws @param {number} code @param {string} why */
+  drop(ws, code, why) {
+    this.conns.delete(ws);
+    try { ws.close(code, why); } catch { /* closed */ }
+  }
+
+  /** The first message of a connection: its token. @param {WebSocket} ws @param {any} a @param {string} message */
+  async signIn(ws, a, message) {
+    a.auth = false;   // checking: further messages before 'hello' are dropped
+    let m = null;
+    try { m = JSON.parse(message); } catch { /* not JSON */ }
+    const auth = m?.t === 'auth' && typeof m.token === 'string' && m.token.length <= 8192 ? await verifyToken(m.token, this.env) : null;
+    if (this.conns.get(ws) !== a) return;   // closed meanwhile
+    if (!auth) { this.send(ws, { t: 'denied', error: 'invalid_token' }); this.drop(ws, 4001, 'invalid token'); return; }
+    a.auth = auth;
+    this.welcome(ws);
   }
 
   /** @param {WebSocket} ws */
@@ -140,6 +174,10 @@ export class World extends DurableObject {
     if (typeof message !== 'string' || message.length > MAX_MESSAGE) return;
     const a = this.conns.get(ws);
     if (!a) return;
+    if (!a.auth) {
+      if (a.auth === null) this.signIn(ws, a, message);
+      return;
+    }
     if (!this.allow(ws)) {
       let m = null;
       try { m = JSON.parse(message); } catch { /* not JSON */ }
@@ -225,7 +263,7 @@ export class World extends DurableObject {
     if (!a) return;
     this.conns.delete(ws);
     try { ws.close(1000); } catch { /* closed */ }
-    this.runDisconnect(a.conn, a.auth);
+    if (a.auth) this.runDisconnect(a.conn, a.auth);
   }
 
   /** @param {string} conn @param {any} auth */

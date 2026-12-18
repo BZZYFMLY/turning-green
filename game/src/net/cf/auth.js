@@ -92,7 +92,7 @@ async function crazyGamesToken(sdk) {
   const token = await sdk.user.getUserToken().catch(() => null);
   if (!token) return null;
   logGameId(token);
-  const who = await fetch(`${server()}/api/whoami?token=${encodeURIComponent(token)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const who = await postToken('whoami', token).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   return who?.uid ? { token, uid: who.uid, picture: typeof who.picture === 'string' ? who.picture : undefined } : null;
 }
 
@@ -118,13 +118,21 @@ export async function crazyGamesUsername() {
 
 // ---------- guests ----------
 
+/** A token to the server in the body, not the address (addresses end up in logs). @param {string} api @param {string} token */
+const postToken = (api, token) => fetch(`${server()}/api/${api}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+
 /** The stored guest identity, or a new one from the server. @returns {Promise<{ token: string, uid: string }>} */
 async function guest() {
   const kept = storage()?.getItem(GUEST_KEY);
   if (kept) {
-    const who = await fetch(`${server()}/api/whoami?token=${encodeURIComponent(kept)}`).then((r) => (r.ok ? r.json() : null)).catch(() => undefined);
-    if (who?.uid) return { token: kept, uid: who.uid };
-    if (who === undefined) throw authError('auth/network-request-failed');
+    // the same identity with a fresh token (a guest token lasts 90 days from its last renewal)
+    const res = await postToken('guest/renew', kept).catch(() => undefined);
+    if (res === undefined || res.status >= 500) throw authError('auth/network-request-failed');
+    const g = res.ok ? await res.json().catch(() => null) : null;
+    if (g?.uid && typeof g.token === 'string') {
+      storage()?.setItem(GUEST_KEY, g.token);
+      return g;
+    }
   }
   const res = await fetch(`${server()}/api/guest`, { method: 'POST' }).catch(() => null);
   if (!res?.ok) throw authError('auth/network-request-failed');
