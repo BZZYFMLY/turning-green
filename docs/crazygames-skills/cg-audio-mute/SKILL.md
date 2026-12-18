@@ -5,19 +5,17 @@ description: Follow CrazyGames' muteAudio setting and mute during ads. Use when 
 
 # Muting through the SDK
 
-## Sources
-- [Game module, settings](../../crazy-games/sdk/04-game.md), [Ad requirements](../../crazy-games/requirements/04-ads.md) (mute during video ads).
-- Turnin' Green: [plan §4](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §2](../../../plans/crazygames-submission-checklist.md).
+## References
+- [game-settings.md](../references/game-settings.md): `muteAudio`, the settings listener, `?muteAudio=true`.
+- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`followMuteSetting`, the ad functions).
 
 ## Steps
 1. `apply = () => game.sound.mute = SDK.game.settings.muteAudio || adPlaying`; call it at start and from
    `SDK.game.addSettingsChangeListener(apply)`.
-2. The CG setting takes precedence: the in-game volume switch cannot unmute while CG mutes.
-3. Ads set `adPlaying` in `adStarted` and clear it when the ad ends (see `cg-video-ads`), then call `apply`.
+2. The CrazyGames setting takes precedence: the in-game volume switch cannot unmute while CrazyGames mutes.
+3. Ads mute only when the ad really starts (`adStarted`, not when it is requested), and restore on finish or error
+   (see `cg-video-ads`), then call `apply` again.
 4. Tick "The game supports CrazyGames muting audio through SDK" on the portal.
 
 ## Verify
-Local SDK: `?muteAudio=true` mutes the game.
-
-## Reference implementation (Turnin' Green)
-`game/src/platform/crazyGames.js` `followMuteSetting`.
+Local SDK: `?muteAudio=true` mutes the game, and the in-game sound switch does not bring it back.

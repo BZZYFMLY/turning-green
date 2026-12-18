@@ -5,23 +5,55 @@ description: Integrate CrazyGames midgame and rewarded video ads by the rules (n
 
 # Midgame and rewarded ads
 
-## Sources
-- [Ad requirements](../../crazy-games/requirements/04-ads.md), [Video ads SDK](../../crazy-games/sdk/02-video-ads.md).
-- Turnin' Green: [plan §9](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §7.3](../../../plans/crazygames-submission-checklist.md), [spec](../../../spec/crazygames.md) ("Hang és reklám").
+## References
+- [launch-and-qa.md](../references/launch-and-qa.md): ads are off in Basic Launch.
+- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`midgameAd`, `rewardedAd`,
+  `rewardedAvailable`), [game-screen-usage.js](../references/code/game-screen-usage.js) (`gameOver`).
+
+## The ad API
+
+```js
+window.CrazyGames.SDK.ad.requestAd("midgame" | "rewarded", {
+  adStarted:  () => { /* pause the game, mute */ },
+  adFinished: () => { /* resume, unmute; rewarded: give the reward */ },
+  adError:    (error) => { /* resume, unmute; no reward */ },   // { code, message }
+});
+const adblock = await window.CrazyGames.SDK.ad.hasAdblock();
+```
+
+| `adError` code | Meaning |
+|---|---|
+| `adsDisabled` | No ads this session (Basic Launch, kids site, offline mode with midgame). |
+| `unfilled` | No ad available. |
+| `adblock` | An adblocker blocks ads. |
+| `adCooldown` | Requested too soon (midgame at most every 3 minutes, counting rewarded and preroll). |
+| `other` | Anything else. |
+
+Without an `adError` callback the SDK calls `adFinished` instead: **always pass `adError` for rewarded ads**, or a
+failed ad gives the reward.
 
 ## Rules
 - Only SDK ads. In Basic Launch ads are disabled; the game must run smoothly anyway (no freeze, no dead buttons).
-- Midgame: at natural breaks only (game over, match end), never during play; CG decides frequency (`adCooldown`).
-- During an ad: game paused, input blocked, audio muted. `adError` (unfilled, cooldown, adblock) → continue normally.
-- Rewarded: optional, clearly labelled as an ad, not on an active gameplay screen, not too often (timer),
-  reward only on `adFinished`; `adsDisabled` / `adblock` → hide the buttons for the session.
+- **Midgame:** at natural breaks only (game over, level or match end, map change), never during play and never on a
+  navigation button (menu, settings, shop). Request at any such moment; CrazyGames decides the frequency (`adCooldown`).
+- **During an ad:** game paused, input blocked until `adFinished`/`adError` (a request takes time: show a spinner),
+  audio muted only once `adStarted` fires. Any `adError` → continue normally.
+- **Rewarded:** optional, a special opportunity, not an expectation:
+  - clearly labelled as an ad (e.g. a video icon); the "no thanks" choice is as visible as the ad button (same size,
+    font, colour), never hidden or delayed;
+  - not on an active gameplay screen; in a consistent place; not too often (show a timer or hide the button);
+  - no chained ads for one reward; levels must not need a rewarded ad; offer an alternative (e.g. buy with coins);
+  - between two levels either a midgame ad or a "watch to continue" offer, not both;
+  - reward only on `adFinished`, and show clearly that it was given; on `adError` no reward ("try again later").
+- **Adblock:** the game stays playable with an adblocker, without penalties. Extra features may be locked with a
+  non-popup notice explaining why; never leave rewarded buttons clickable without effect (`adsDisabled` / `adblock`
+  → hide them for the session).
 
 ## Steps
-1. `SDK.ad.requestAd('midgame' | 'rewarded', { adStarted, adFinished, adError })` wrapped in a Promise with a timeout.
+1. Wrap `requestAd` in a Promise with a timeout (e.g. 60 s), so the game never hangs.
 2. Mute in `adStarted`, restore on finish/error (respect `muteAudio`, see `cg-audio-mute`).
 3. Keep rewarded buttons behind a build flag (`VITE_CG_REWARDED=1`) until Full Launch: a button with no effect in
    Basic gets the game rejected.
 
-## Reference implementation (Turnin' Green)
-`game/src/platform/crazyGames.js` `midgameAd`, `rewardedAd`, `rewardedAvailable`; bonus button in `HudScene`,
-second chance in `GameOverScene`.
+## Verify
+Locally the SDK shows an overlay instead of an ad; the QA tool lists Midgame / Rewarded requests (they stay grey in Basic).

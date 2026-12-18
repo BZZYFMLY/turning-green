@@ -5,18 +5,19 @@ description: Support the CrazyGames isInstantMultiplayer flag (party leader land
 
 # Instant multiplayer
 
-## Sources
-- [Multiplayer requirements](../../crazy-games/requirements/06-multiplayer.md) (Instant Multiplayer), [Game module](../../crazy-games/sdk/04-game.md).
-- Turnin' Green: [plan §6.3](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §7.2–7.3](../../../plans/crazygames-submission-checklist.md).
+## References
+- [multiplayer-requirements.md](../references/multiplayer-requirements.md): "Instant multiplayer".
+- [multiplayer-sdk.md](../references/multiplayer-sdk.md): `isInstantMultiplayer`, `updateRoom`.
+- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`instantMultiplayer`),
+  [game-screen-usage.js](../references/code/game-screen-usage.js) (`boot`).
 
 ## Steps
 1. After loading, if `SDK.game.isInstantMultiplayer` is true: create a private room with default settings, without
    the main menu or tutorial.
 2. Report it joinable immediately (`updateRoom` with `isJoinable: true`).
-3. A lobby or a short configuration screen is allowed in between.
+3. A lobby or a short configuration screen (mode, player count) is allowed in between. Games for 20+ players may put
+   the player into public play instead.
+4. An invite (`inviteParams`) wins over instant multiplayer: join that room.
 
 ## Verify
 QA tool settings: switch on "Instant Multiplayer", Relaunch: the game opens in a new lobby.
-
-## Reference implementation (Turnin' Green)
-`game/src/platform/crazyGames.js` `instantMultiplayer`; `game/src/scenes/BootScene.js` → `NewGame` `instant`.

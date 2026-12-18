@@ -5,20 +5,35 @@ description: Run the CrazyGames Preview / QA tool, fill in the QA results form a
 
 # Preview, QA form and submission
 
-## Sources
-- [Requirements intro, QA tool](../../crazy-games/requirements/01-intro.md), all requirement pages.
-- Turnin' Green: [checklist §1, §3–7](../../../plans/crazygames-submission-checklist.md) (exact form answers in §7.2, what stays grey in Basic in §7.3).
+## References
+- [launch-and-qa.md](../references/launch-and-qa.md): Basic vs Full requirements, the Preview tool.
+- [technical-requirements.md](../references/technical-requirements.md), [gameplay-requirements.md](../references/gameplay-requirements.md),
+  [account-requirements.md](../references/account-requirements.md), [multiplayer-requirements.md](../references/multiplayer-requirements.md):
+  what the answers are checked against.
+
+## Before you submit
+Loads and reaches gameplay in ≤ 20 s in desktop Chrome; desktop-only is marked on the portal if so; English by
+default; a clear first minute; someone else has played it through; you own every asset; no external ads or links.
 
 ## Steps
-1. "Before you submit": loads and plays in ≤ 20 s in desktop Chrome; desktop-only marked; English default; clear
-   first minute; someone else played it through; all assets owned.
-2. Preview with the QA tool (`qaTool=true`): one run, in order — dismiss the notification prompt, create a private
-   room (updateRoom), COPY LINK (inviteLink), leave, start single player on the game screen (first gameplayStart),
-   then **Continue**.
-3. The form only sees events of the last Preview run: a "Not detected" row → Restart preview and repeat.
-4. Answer the manual rows (see the checklist table); deprecated invite button: not used is fine.
-5. QA settings for manual checks: Instant Multiplayer, Disable Chat, Invite parameters simulation `{"room":"CODE"}`.
-6. Tick the confirmation and Continue **only with the owner's approval**.
-
-## Reference implementation (Turnin' Green)
-[checklist §7](../../../plans/crazygames-submission-checklist.md).
+1. Upload the build and open the Preview with the QA tool (`qaTool=true`).
+2. Do the actions that turn the automatic rows green **in one run**, in order (the form sees only the last run):
+   1. dismiss the notification prompt if it appears;
+   2. create a private room (→ "Game updates multiplayer room");
+   3. copy the invite link in the lobby (→ "InviteLink functionality used"), then leave;
+   4. start a single player game and stay on the game screen without a menu (→ "First gameplay start");
+   5. press **Continue** (it opens the QA results form on the Developer Portal).
+3. A row "No" / "Not detected" → **Restart preview** and repeat the whole run.
+4. Answer the manual rows truthfully:
+   - Basic: initial download < 50 MB (automatic), first gameplay start implemented correctly, complies with the
+     gameplay requirements, runs on all CrazyGames domains (no sitelock blocking them), browser checks, no external
+     ads, no external login options, in-game mention of terms / privacy policy.
+   - Multiplayer: room join listener, invite link, deprecated invite button (not used is fine: answer "Yes" to
+     "used correctly"), instant multiplayer for the party leader, friend invitation flows, friends kept together at
+     the end of a round, chat with filter/moderation, `disableChat` supported.
+5. QA settings for the manual checks: switch on "Instant Multiplayer" or "Disable Chat setting" and Relaunch; "Invite
+   parameters simulation" `{"room":"CODE"}` + "Call join listener".
+6. Rows that stay grey in Basic Launch are fine: ads (midgame, rewarded, banner), features you do not use (account link
+   prompt, Xsolla, leaderboard, game completion, Data module clear/remove), and events that only fire on their trigger
+   (happytime, auth prompt, set item).
+7. Tick the confirmation and Continue **only with the owner's approval**.

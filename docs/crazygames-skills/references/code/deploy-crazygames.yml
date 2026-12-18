@@ -1,0 +1,39 @@
+# A GitHub Actions job that builds the CrazyGames package after the backend deploy and keeps it as an artifact.
+# CrazyGames has no upload API: download the artifact and drag its CONTENTS onto the Developer Portal.
+#
+# Environment "production" (Settings → Environments), variables:
+#   CG_GAME_ID               the CrazyGames game id (the backend checks tokens against it)
+#   SERVER_URL               the backend's https URL that the package talks to
+#   VITE_CG_REWARDED         optional, '1' = rewarded ad buttons (Full Launch only)
+#   VITE_CG_LEADERBOARD_KEY  optional, the leaderboard Encryption Key of the Developer Portal
+# Secrets: the backend deploy credentials (e.g. CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID) and its signing secret.
+#
+# Setting environment variables with gh: `gh variable set NAME --env ENV` may answer 404; the REST API works:
+#   gh api -X POST  repos/OWNER/REPO/environments/ENV/variables -f name=NAME -f value=VALUE
+#   gh api -X PATCH repos/OWNER/REPO/environments/ENV/variables/NAME -f name=NAME -f value=VALUE
+#   gh secret set NAME --env ENV        (reads the value from stdin)
+
+  crazygames:
+    needs: deploy                 # the backend deploy job
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the CrazyGames package
+        env:
+          # build flags must be passed explicitly: env files are not in the repository's CI
+          VITE_SERVER_URL: ${{ vars.SERVER_URL }}
+          VITE_CG_REWARDED: ${{ vars.VITE_CG_REWARDED }}
+          VITE_CG_LEADERBOARD_KEY: ${{ vars.VITE_CG_LEADERBOARD_KEY }}
+        run: npm run build:cg
+      - name: Upload the CrazyGames package
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-crazygames     # the download is itself a zip of the files
+          path: dist-crazygames
+          retention-days: 30

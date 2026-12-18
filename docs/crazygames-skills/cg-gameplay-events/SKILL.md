@@ -5,15 +5,17 @@ description: Send CrazyGames gameplayStart / gameplayStop at the right moments. 
 
 # gameplayStart / gameplayStop
 
-## Sources
-- [Game module](../../crazy-games/sdk/04-game.md), [Technical requirements](../../crazy-games/requirements/02-technical.md) (initial download measured until the first `gameplayStart`).
-- Turnin' Green: [plan §4](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §7.2](../../../plans/crazygames-submission-checklist.md) ("First gameplay start implemented correctly").
+## References
+- [game-events.md](../references/game-events.md): the calls and the initial download measurement.
+- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`setPlaying`),
+  [game-screen-usage.js](../references/code/game-screen-usage.js) (`update`, `gameOver`, `cleanup`).
 
 ## Rules
 - `gameplayStart` when the player is actually in control of gameplay; `gameplayStop` on pause menu, dashboards that
   cover play, main menu, game over, ads, leaving the game.
 - In multiplayer the simulation may keep running under a menu, but the player is not playing: send `gameplayStop`.
 - The first `gameplayStart` ends the initial download measurement: send it from the game screen, never from the menu.
+- Not on tab or focus changes: CrazyGames handles those.
 
 ## Steps
 1. Keep one `playing` boolean in the platform module; `setPlaying(on)` only calls the SDK when it changes.
@@ -21,7 +23,5 @@ description: Send CrazyGames gameplayStart / gameplayStop at the right moments. 
 3. On leaving the game screen: `setPlaying(false)`.
 
 ## Verify
-QA tool: Gameplay Start/Stop events appear when opening and closing the pause menu.
-
-## Reference implementation (Turnin' Green)
-`game/src/platform/crazyGames.js` `setPlaying`; `game/src/scenes/GameScene.js` `update` and `cleanup`.
+QA tool: Gameplay Start/Stop events appear when opening and closing the pause menu; "First gameplay start" turns green
+only after entering the game screen.

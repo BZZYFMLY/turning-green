@@ -1,21 +1,45 @@
 ---
 name: cg-leaderboard
-description: Submit encrypted scores to a CrazyGames leaderboard. Use when a game (invited to leaderboards) wants a CG leaderboard.
+description: Submit encrypted scores to a CrazyGames leaderboard. Use when a game (invited to leaderboards) wants a CrazyGames leaderboard.
 ---
 
 # Leaderboard
 
-## Sources
-- [Leaderboard intro](../../crazy-games/sdk/08-leaderboard-intor.md), [Leaderboard SDK](../../crazy-games/sdk/09-leaderboard-sdk.md), [API](../../crazy-games/sdk/10-leaderboard-api.md).
-- Turnin' Green: [spec](../../../spec/crazygames.md).
+## References
+- [user-module.md](../references/user-module.md): `getUser` (only signed-in players).
+- Code: [crazygames-platform.js](../references/code/crazygames-platform.js) (`encryptScore`, `submitScore`).
+
+## What CrazyGames offers
+- **Invited games only**, **one leaderboard per game**. Weekly seasons (Monday to Monday, reset at 09:00 UTC);
+  global, country and friends ranks; trophies for the top 3 and the top 1 / 5 / 10 %. Shown in a sidebar drawer, on
+  the game page and on profiles.
+- Two ways to submit: from the client through the SDK (encrypted with the **Encryption Key**; can still be
+  manipulated) or from your server through the Leaderboard API (with the **API Key**; recommended if you have a server).
+
+## Configuration (Developer Portal → Leaderboard)
+
+| Setting | Meaning |
+|---|---|
+| Leaderboard Guide | Required, ≤ 50 characters: which mode it is about and how to rank higher (e.g. "Win multiplayer matches"). |
+| Encryption Key | 32-byte base64; for SDK submissions; the portal can generate it. |
+| API Key | 32-byte base64; for API submissions only. At least one of the two keys is required. |
+| Metric Type | `POINTS`, `XP`, `KDA` or `MINUTES` (the label). |
+| Incremental Scoring | `true`: submissions add up (e.g. +1 per win); `false`: separate sessions. |
+| Score Sorting | `DESC` higher is better, `ASC` lower is better (times). |
+| Min / Max Allowed Score | Scores outside are rejected (±999 999 999 999 999). |
+| Cooldown interval | Seconds between a user's SDK submissions; earlier ones are rejected. |
+
+Moderation (Leaderboard → Moderation, opt-in): CrazyGames flags suspicious scores; optionally flagged scores are
+deleted at season end unless approved.
 
 ## Steps
-1. Only for invited games, one leaderboard per game, weekly seasons. Configure it on the portal's Leaderboard tab
-   (Turnin' Green: POINTS, incremental, DESC, min 0, max 1, cooldown 60 s, guide "Win multiplayer matches").
-2. Copy the Encryption Key into the build secret (`VITE_CG_LEADERBOARD_KEY`); empty key = no submissions.
-3. Encrypt with AES-GCM: random 12-byte IV, `iv + ciphertext` base64; `SDK.user.submitScore({ encryptedScore, score })`.
+1. Configure the leaderboard on the portal.
+2. Put the Encryption Key into a build secret (`VITE_CG_LEADERBOARD_KEY`); an empty key = no submissions.
+3. Encrypt with AES-GCM: random 12-byte IV, base64 of `iv + ciphertext`; then
+   `SDK.user.submitScore({ encryptedScore, score })` (both the encrypted and the plain score).
 4. Submit only for signed-in users (`getUser()` non-null), and only for results the player really earned (not a
-   spectator, not during a replay/catch-up).
+   spectator, not during a replay or catch-up).
 
-## Reference implementation (Turnin' Green)
-`game/src/platform/crazyGames.js` `encryptScore`, `submitWin`; `game/src/session/GameSession.js` (gameover).
+## Verify
+Preview → Leaderboard QA tool: a `submitScore` message appears in the logs and the console. The response is always
+successful (validation happens at CrazyGames), so check the configuration limits yourself.

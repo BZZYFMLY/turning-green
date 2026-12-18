@@ -1,15 +1,29 @@
 # CrazyGames integration skills
 
-Every CrazyGames (CG) integration operation of Turnin' Green, written up one operation per skill, so each can become
-an agent skill (`<slug>/SKILL.md` with `name` and `description` frontmatter). The folder is self-contained together
-with [`../crazy-games/`](../crazy-games/) (the CG requirements and SDK docs the skills cite): copy `docs/` to move
-them to another repository. The "Reference implementation" sections point to this repository's code as a worked example.
+The operations of integrating a web game with CrazyGames, one operation per skill (`<slug>/SKILL.md` with `name`
+and `description` frontmatter). The folder is self-contained: copy it to another repository as it is.
 
-Other sources: [`plans/done/crazygames-multiplayer-plan.md`](../../plans/done/crazygames-multiplayer-plan.md),
-[`plans/crazygames-submission-checklist.md`](../../plans/crazygames-submission-checklist.md),
-[`spec/crazygames.md`](../../spec/crazygames.md).
+- [`references/`](./references/): the parts of the CrazyGames requirements and SDK documentation that several skills
+  need, condensed. A part that only one skill needs is written into that skill.
+- [`references/code/`](./references/code/): code examples the skills link to (a platform module around the SDK, build
+  config, server token check, client sign-in, page fixes, profanity filter, CI job…).
 
-When a CG integration step changes, update its skill here too (AGENTS.md).
+When a CrazyGames integration step changes, update its skill here too.
+
+## References
+
+| File | Contents |
+|---|---|
+| [`sdk-basics.md`](./references/sdk-basics.md) | SDK modules, loading, `init`, environments |
+| [`game-events.md`](./references/game-events.md) | `gameplayStart` / `gameplayStop`, `loadingStart` / `loadingStop`, the initial download |
+| [`game-settings.md`](./references/game-settings.md) | `muteAudio`, `disableChat`, the settings listener |
+| [`multiplayer-sdk.md`](./references/multiplayer-sdk.md) | room data, invite link and parameters, join listener, instant multiplayer |
+| [`multiplayer-requirements.md`](./references/multiplayer-requirements.md) | the "Online with Friends" requirements and guidelines, chat |
+| [`user-module.md`](./references/user-module.md) | `getUser`, user token and its server check, auth prompt and listener, local testing |
+| [`account-requirements.md`](./references/account-requirements.md) | account scenarios, the in-game account flow, progress save, user consent |
+| [`technical-requirements.md`](./references/technical-requirements.md) | size limits, devices and browsers, SDK integration levels, sitelock |
+| [`gameplay-requirements.md`](./references/gameplay-requirements.md) | iframe sizes, language, no fullscreen button, no cross-promotion, PEGI 12 |
+| [`launch-and-qa.md`](./references/launch-and-qa.md) | Basic and Full Launch, the Preview / QA tool |
 
 ## Skills
 
