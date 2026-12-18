@@ -1,4 +1,4 @@
-// Self-check of the terrain generator (plans/map-generation-plan.md 3.2, Önellenőrzés): `npm run check [seeds]`.
+// Self-check of the terrain generator (plans/done/map-generation-plan.md 3.2, Önellenőrzés): `npm run check [seeds]`.
 // For every seed (default 100) it checks the rules the game's `npm run simulate` will check later, then prints the
 // level hash of seeds 1–5 for the Node ↔ browser comparison (the study page shows the hash of its seed).
 import { readFileSync, readdirSync } from 'node:fs';

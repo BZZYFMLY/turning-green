@@ -7,7 +7,7 @@ description: Small CrazyGames SDK features: happytime, setGameContext / clearGam
 
 ## Sources
 - [Game module](../../crazy-games/sdk/04-game.md) (Happy time, Game context, Offline mode).
-- Turnin' Green: [plan §4](../../../plans/crazygames-multiplayer-plan.md).
+- Turnin' Green: [plan §4](../../../plans/done/crazygames-multiplayer-plan.md).
 
 ## Steps
 1. `SDK.game.happytime()` sparingly for real achievements (Turnin' Green: unlocking a technology).

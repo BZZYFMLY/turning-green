@@ -7,7 +7,7 @@ description: Make the game readable and playable in the CrazyGames iframe sizes 
 
 ## Sources
 - [Gameplay requirements](../../crazy-games/requirements/03-gameplay.md) (iframe sizes 821×462, 907×510, 1077×606, 1216×684).
-- Turnin' Green: [plan §5](../../../plans/crazygames-multiplayer-plan.md), `plans/done/responsive-ui-plan.md`, [checklist §4](../../../plans/crazygames-submission-checklist.md).
+- Turnin' Green: [plan §5](../../../plans/done/crazygames-multiplayer-plan.md), `plans/done/responsive-ui-plan.md`, [checklist §4](../../../plans/crazygames-submission-checklist.md).
 
 ## Steps
 1. One central UI scale with breakpoints; compact layouts for short heights.

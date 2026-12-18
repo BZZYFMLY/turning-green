@@ -11,11 +11,11 @@ const FLASH_SKY = new THREE.Color(0xdde4f0);   // the sky lit by a lightning str
 const SUN_INTENSITY = 2;
 const HEMI_INTENSITY = 1.5;
 const FOG_TIME_CONSTANT = 3;   // seconds (javaslat)
-/** The horizon fog starts at this share of the render distance (plans/terrain-integration-plan.md 11., as the study). */
+/** The horizon fog starts at this share of the render distance (plans/done/terrain-integration-plan.md 11., as the study). */
 export const HORIZON_START = 0.55;
 
 /**
- * Two fogs at once (plans/terrain-integration-plan.md 11.): the horizon's linear fog (HORIZON_START·R → R, always: the
+ * Two fogs at once (plans/done/terrain-integration-plan.md 11.): the horizon's linear fog (HORIZON_START·R → R, always: the
  * world melts into the sky towards the edge of the render distance, so its edge never shows) and the emission fog
  * (exponential, its density from the pollution). Three.js knows one fog per scene and uploads either near/far (Fog)
  * or the density (FogExp2), so this is a linear Fog whose `near` carries the render distance and whose `far` carries

@@ -2,11 +2,11 @@
 
 > **Állapot (2026-12-16): megvalósítva.** A próbák után a Cloudflare lett a CrazyGames-build backendje (Worker `turning-green`, a `main` deployja; [dual deploy](./dual-deploy-plan.md), [próbák eredménye](./cloudflare-vs-firebase-test-results.md)).
 >
-> Eredeti állapot: ALTERNATÍVA, 2026-12-12, nincs jóváhagyva. **A Cloudflare lehetőségeinek egy része dokumentáció alapján ismert, a 3., 5. és 7. pont próbát igényel** (lásd 6.); amíg ez nincs meg, a [CrazyGames-terv](../crazygames-multiplayer-plan.md) Firebase-es változata az alapterv.
+> Eredeti állapot: ALTERNATÍVA, 2026-12-12, nincs jóváhagyva. **A Cloudflare lehetőségeinek egy része dokumentáció alapján ismert, a 3., 5. és 7. pont próbát igényel** (lásd 6.); amíg ez nincs meg, a [CrazyGames-terv](./crazygames-multiplayer-plan.md) Firebase-es változata az alapterv.
 >
 > **Sorrend:** ez a terv is a [reszponzív felület terve](./responsive-ui-plan.md) **után** következhet, mint a CrazyGames-terv minden része.
 >
-> Ez a dokumentum csak azt írja le, ami a [CrazyGames-terv](../crazygames-multiplayer-plan.md) 3. fejezetéhez (belépés, szabályok, adatbázis) képest másképp működik. A többi rész változatlan: SDK, szobamegosztás, meghívás, instant multiplayer, chat, mentések a Data modulban.
+> Ez a dokumentum csak azt írja le, ami a [CrazyGames-terv](./crazygames-multiplayer-plan.md) 3. fejezetéhez (belépés, szabályok, adatbázis) képest másképp működik. A többi rész változatlan: SDK, szobamegosztás, meghívás, instant multiplayer, chat, mentések a Data modulban.
 >
 > Munkaigény-jelölés: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
 

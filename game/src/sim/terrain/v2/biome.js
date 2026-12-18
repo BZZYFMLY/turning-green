@@ -1,5 +1,5 @@
 // @ts-check
-// Landscape types (plans/map-generation-plan.md 4.2): from the level, the steepness, the moisture and the snow line.
+// Landscape types (plans/done/map-generation-plan.md 4.2): from the level, the steepness, the moisture and the snow line.
 // Deterministic like the rest of src/gen/ (the simulation's biomeAt uses the fixed summer snow line).
 import { CLIFF_LEVELS } from './terrain.js';
 

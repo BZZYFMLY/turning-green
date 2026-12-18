@@ -5,7 +5,7 @@ an agent skill (`<slug>/SKILL.md` with `name` and `description` frontmatter). Th
 with [`../crazy-games/`](../crazy-games/) (the CG requirements and SDK docs the skills cite): copy `docs/` to move
 them to another repository. The "Reference implementation" sections point to this repository's code as a worked example.
 
-Other sources: [`plans/crazygames-multiplayer-plan.md`](../../plans/crazygames-multiplayer-plan.md),
+Other sources: [`plans/done/crazygames-multiplayer-plan.md`](../../plans/done/crazygames-multiplayer-plan.md),
 [`plans/crazygames-submission-checklist.md`](../../plans/crazygames-submission-checklist.md),
 [`spec/crazygames.md`](../../spec/crazygames.md).
 

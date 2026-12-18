@@ -1,19 +1,19 @@
 # Terv: a többjátékos játék a CrazyGames előírásai szerint
 
-> **Állapot (2026-12-17):** megvalósítva. A backend a terv alternatívája lett (Cloudflare Worker + Durable Object, [`done/crazygames-cloudflare-alternative.md`](./done/crazygames-cloudflare-alternative.md)), ezért a 3.2–3.5 Firebase-es része nem így készült. Kész: CG-build, CG-fiók és vendég, SDK-alapok (betöltés, játékidő, nyelv, eszköztípus, némítás, offline mód, játékkörnyezet, közös javítások, `P` a szünethez, teljes képernyő gomb nélkül), Data modul, szobaállapot, meghívólink, join listener, azonnali többjátékos mód, ÚJ JÁTÉK EGYÜTT, `disableChat`, a CG tiltólistájával bővített trágárszűrő, CG-név és -avatar, CG-barátlista, nézőmód, midgame és (Full Launchra kapcsolható) rewarded reklám, ranglista, szobakorlát: CG 20, Firebase 10. Szándékosan nem: azonnal játékba indulás (a főmenü marad, döntés 2026-12-17). Hátravan: a beküldés ([`crazygames-submission-checklist.md`](./crazygames-submission-checklist.md)). A műveletek skillként: [`docs/crazygames-skills/`](../docs/crazygames-skills/README.md). Eredetileg: javaslat, 2026-12-12. Forrás: a [`docs/crazy-games/`](../docs/crazy-games/) dokumentáció (követelmények és HTML5 SDK).
+> **Állapot (2026-12-17):** megvalósítva. A backend a terv alternatívája lett (Cloudflare Worker + Durable Object, [`done/crazygames-cloudflare-alternative.md`](./crazygames-cloudflare-alternative.md)), ezért a 3.2–3.5 Firebase-es része nem így készült. Kész: CG-build, CG-fiók és vendég, SDK-alapok (betöltés, játékidő, nyelv, eszköztípus, némítás, offline mód, játékkörnyezet, közös javítások, `P` a szünethez, teljes képernyő gomb nélkül), Data modul, szobaállapot, meghívólink, join listener, azonnali többjátékos mód, ÚJ JÁTÉK EGYÜTT, `disableChat`, a CG tiltólistájával bővített trágárszűrő, CG-név és -avatar, CG-barátlista, nézőmód, midgame és (Full Launchra kapcsolható) rewarded reklám, ranglista, szobakorlát: CG 20, Firebase 10. Szándékosan nem: azonnal játékba indulás (a főmenü marad, döntés 2026-12-17). Hátravan: a beküldés ([`crazygames-submission-checklist.md`](../crazygames-submission-checklist.md)). A műveletek skillként: [`docs/crazygames-skills/`](../../docs/crazygames-skills/README.md). Eredetileg: javaslat, 2026-12-12. Forrás: a [`docs/crazy-games/`](../../docs/crazy-games/) dokumentáció (követelmények és HTML5 SDK).
 >
-> **Kiindulópont:** a mai többjátékos mód ([`spec/multiplayer.md`](../spec/multiplayer.md), [`spec/new-game.md`](../spec/new-game.md)).
-> - Szerver nincs (C változat, [`done/multiplayer-plan-firebase-only.md`](./done/multiplayer-plan-firebase-only.md)).
+> **Kiindulópont:** a mai többjátékos mód ([`spec/multiplayer.md`](../../spec/multiplayer.md), [`spec/new-game.md`](../../spec/new-game.md)).
+> - Szerver nincs (C változat, [`done/multiplayer-plan-firebase-only.md`](./multiplayer-plan-firebase-only.md)).
 > - Firebase Auth csak Google-fiókkal; Realtime Database a szobák, a parancsnapló, a chat, a profilok és a barátok számára.
 > - Ingyenes (Spark) csomag, App Check reCAPTCHA v3-mal.
 >
-> **Sorrend: ELŐBB a [reszponzív felület terve](./done/responsive-ui-plan.md) hajtandó végre, csak utána ez.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen, a mai felület viszont 1300×620 alatt megáll. Ennek a tervnek egyik fázisa sem kezdődhet el, amíg a reszponzív felület tervének elfogadási feltételei nem teljesülnek.
+> **Sorrend: ELŐBB a [reszponzív felület terve](./responsive-ui-plan.md) hajtandó végre, csak utána ez.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen, a mai felület viszont 1300×620 alatt megáll. Ennek a tervnek egyik fázisa sem kezdődhet el, amíg a reszponzív felület tervének elfogadási feltételei nem teljesülnek.
 >
-> **Alternatíva:** a 3. fejezet (belépés, szabályok, adatbázis) helyett megvizsgálandó egy Firebase nélküli backend a Cloudflare-en: Workers + Durable Objects, lásd [`crazygames-cloudflare-alternative.md`](./done/crazygames-cloudflare-alternative.md). **Ennek még utána kell járni**; addig ez a Firebase-es változat az alapterv.
+> **Alternatíva:** a 3. fejezet (belépés, szabályok, adatbázis) helyett megvizsgálandó egy Firebase nélküli backend a Cloudflare-en: Workers + Durable Objects, lásd [`crazygames-cloudflare-alternative.md`](./crazygames-cloudflare-alternative.md). **Ennek még utána kell járni**; addig ez a Firebase-es változat az alapterv.
 >
 > Munkaigény-jelölés: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
 >
-> A többjátékos folyamatok az SDK `game` modulját használják ([`sdk/04-game.md`](../docs/crazy-games/sdk/04-game.md)): `settings`, `updateRoom` / `leftRoom`, `inviteParams`, `addJoinRoomListener`, `inviteLink`, `isInstantMultiplayer`.
+> A többjátékos folyamatok az SDK `game` modulját használják ([`sdk/04-game.md`](../../docs/crazy-games/sdk/04-game.md)): `settings`, `updateRoom` / `leftRoom`, `inviteParams`, `addJoinRoomListener`, `inviteLink`, `isInstantMultiplayer`.
 
 ## 1. Összefoglalás
 
@@ -21,15 +21,15 @@ A CrazyGames (CG) két lépcsőben enged a portálra:
 - **Basic Launch:** testreszabás nélkül, az SDK nem kötelező, és nincs pénzkereset.
 - **Full Launch:** teljes SDK-integráció kell.
 
-Egy egyjátékos résszel is rendelkező többjátékos játéknak előbb Basic Launchon kell átmennie; hogy melyik út érvényes, azt a CG QA-csapata dönti el ([06-multiplayer](../docs/crazy-games/requirements/06-multiplayer.md#multiplayer-games-in-basic-launch)).
+Egy egyjátékos résszel is rendelkező többjátékos játéknak előbb Basic Launchon kell átmennie; hogy melyik út érvényes, azt a CG QA-csapata dönti el ([06-multiplayer](../../docs/crazy-games/requirements/06-multiplayer.md#multiplayer-games-in-basic-launch)).
 
 **A legnagyobb ütközések a mai játékkal:**
 
 | # | CG-előírás | Mai állapot | Súly |
 |---|---|---|---|
-| 1 | Külső belépés (Google, e-mail stb.) **tilos**, a vendégeknek is játszaniuk kell ([05-account](../docs/crazy-games/requirements/05-account-integration.md)) | csak Google-belépés, vendég nincs | blokkoló |
+| 1 | Külső belépés (Google, e-mail stb.) **tilos**, a vendégeknek is játszaniuk kell ([05-account](../../docs/crazy-games/requirements/05-account-integration.md)) | csak Google-belépés, vendég nincs | blokkoló |
 | 2 | Full: automatikus belépés CG-fiókkal, a játékban a CG-felhasználónév és avatar | saját `név#címke` profil, Google-kép | blokkoló (Full) |
-| 3 | A szöveg legyen olvasható 821×462 és 907×510 px-es iframe-ben is ([03-gameplay](../docs/crazy-games/requirements/03-gameplay.md)) | 1300×620 alatt a játék megáll („kicsi az ablak”) | blokkoló: **előbb a [reszponzív felület terve](./done/responsive-ui-plan.md)** |
+| 3 | A szöveg legyen olvasható 821×462 és 907×510 px-es iframe-ben is ([03-gameplay](../../docs/crazy-games/requirements/03-gameplay.md)) | 1300×620 alatt a játék megáll („kicsi az ablak”) | blokkoló: **előbb a [reszponzív felület terve](./responsive-ui-plan.md)** |
 | 4 | Saját teljes képernyős gomb tilos | a „kicsi az ablak” üzenet teljes képernyőt ajánl fel | blokkoló |
 | 5 | Full: szobaadat az SDK-nak, instant multiplayer, meghívás, a csapat együtt maradása a kör után, a `disableChat` beállítás | nincs | blokkoló (Full) |
 | 6 | Full: az előrehaladás a CG-fiókhoz kötve (Data modul) | helyi és Google-hoz kötött felhős mentések | blokkoló (Full) |
@@ -69,7 +69,7 @@ Egy egyjátékos résszel is rendelkező többjátékos játéknak előbb Basic 
 
 A mai biztonsági modell a `database.rules.json`-ban arra épül, hogy minden olvasó és író Google-fiókkal lépett be (`auth.token.firebase.sign_in_provider === 'google.com'`), és hogy a képe `auth.token.picture`. A CG-ben a Google-belépés tilos.
 
-A CG felhasználóazonosítója (`__dangerousUserId`) a kliensen hamisítható, ezért hitelesítésre nem használható ([05-user](../docs/crazy-games/sdk/05-user.md#get-current-user)). A hiteles út a `getUserToken({ signingKeyType: 'IN_GAME_AUTH' })` JWT-je, amelyet **szerveren** kell ellenőrizni: aláírás a JWKS-ből, plusz a `gameId` egyezése.
+A CG felhasználóazonosítója (`__dangerousUserId`) a kliensen hamisítható, ezért hitelesítésre nem használható ([05-user](../../docs/crazy-games/sdk/05-user.md#get-current-user)). A hiteles út a `getUserToken({ signingKeyType: 'IN_GAME_AUTH' })` JWT-je, amelyet **szerveren** kell ellenőrizni: aláírás a JWKS-ből, plusz a `gameId` egyezése.
 
 ### 3.2 Javaslat: token-cserélő (M)
 
@@ -96,7 +96,7 @@ Ez az egyetlen szerveroldali elem; a játék továbbra is szerver nélkül fut.
 ### 3.3 Vendégek (S)
 
 - CG-fiók nélkül (`getUser()` → `null`, vagy `userNotAuthenticated`) a játékos **vendég**. Egyjátékos módban semmilyen Firebase-belépés nincs. Névtelen Firebase-munkamenet csak akkor jön létre, amikor a vendég többjátékos szobába lép.
-- **A vendég munkamenete ideiglenes, nem játékbeli fiók.** A CG azt javasolja, hogy vendégnek ne hozzunk létre játékbeli fiókot, vagy ha mégis, akkor belépéskor kössük a CG-fiókhoz ([05-account](../docs/crazy-games/requirements/05-account-integration.md#option-1-user-is-not-logged-in-usernotauthenticated-error)). Ezért:
+- **A vendég munkamenete ideiglenes, nem játékbeli fiók.** A CG azt javasolja, hogy vendégnek ne hozzunk létre játékbeli fiókot, vagy ha mégis, akkor belépéskor kössük a CG-fiókhoz ([05-account](../../docs/crazy-games/requirements/05-account-integration.md#option-1-user-is-not-logged-in-usernotauthenticated-error)). Ezért:
   - a névtelen azonosító csak arra szolgál, hogy a szabályok tudják, ki ír a szobába;
   - nincs hozzá profil, `handles`, mentés, barát, meghívó vagy más tartós adat; ezt a szabályok is tiltják (3.5);
   - a vendég nem azonosítható munkameneteken át, és helyi adatra sem építünk, mert egy gépen többen is játszhatnak;
@@ -112,7 +112,7 @@ Ez az egyetlen szerveroldali elem; a játék továbbra is szerver nélkül fut.
 
 ### 3.4 Megfelelés: a Firebase Auth csak láthatatlan háttér
 
-A CG a játékosnak felkínált **külső belépési lehetőségeket** tiltja („Disable any external login options (e.g. Facebook, Google, email)”, „No additional login flows in-game are needed”). A háttérben használt technikát nem írja elő. Kifejezetten leírja viszont a saját háttérrendszerű játékbeli fiókot: szerveren ellenőrzött CG-token, automatikus regisztráció és belépés ([05-account](../docs/crazy-games/requirements/05-account-integration.md#in-game-account-integration)). A CG-buildben a Firebase Auth pontosan ezt a szerepet tölti be:
+A CG a játékosnak felkínált **külső belépési lehetőségeket** tiltja („Disable any external login options (e.g. Facebook, Google, email)”, „No additional login flows in-game are needed”). A háttérben használt technikát nem írja elő. Kifejezetten leírja viszont a saját háttérrendszerű játékbeli fiókot: szerveren ellenőrzött CG-token, automatikus regisztráció és belépés ([05-account](../../docs/crazy-games/requirements/05-account-integration.md#in-game-account-integration)). A CG-buildben a Firebase Auth pontosan ezt a szerepet tölti be:
 - **Nincs belépési felület:** nincs belépési képernyő, Google-gomb, e-mail-mező vagy kijelentkezés. Az egyetlen látható belépés a CG saját ablaka (`showAuthPrompt`).
 - **Az egyetlen személyazonosság a CG-fiók:** bejelentkezett játékosnak Firebase-munkamenet csak a token-cserélőn át jön létre, ellenőrzött CG-tokenből (`cg:<userId>`). Vendégnek csak ideiglenes, névtelen munkamenet (3.3).
 - **A CG-buildből hiányzik a Google-szolgáltató kódja és a belépési felülete**, nem csak rejtve van.
@@ -160,7 +160,7 @@ A CG a játékosnak felkínált **külső belépési lehetőségeket** tiltja (�
 - **Offline mód:** ha a `game.isOfflineMode` igaz (letöltött példány a CG-alkalmazásban), a többjátékos fül és minden hálózati funkció rejtve van.
 - **Játékkörnyezet a visszajelzésekhez:** `setGameContext({ mode, room, day, players })` játék közben és `clearGameContext()` kilépéskor, így a játékosok hibajelentései reprodukálhatók.
 - **Ünneplés (nem kötelező):** `happytime()` takarékosan, például ha a játékos megnyeri a többjátékos játékot. A `reportGameCompletedPercentage` egy homokozó-játékban csak saját mérföldkövekkel értelmes, ezért ez a projekt gazdájának döntése.
-- **Közös javítások** ([12-common-fixes](../docs/crazy-games/sdk/12-html5-common-fixes.md)):
+- **Közös javítások** ([12-common-fixes](../../docs/crazy-games/sdk/12-html5-common-fixes.md)):
   - görgetés, szóköz és nyilak alapértelmezett viselkedésének letiltása;
   - a canvason kívüli `contextmenu` letiltása;
   - `body { user-select: none }`.
@@ -168,7 +168,7 @@ A CG a játékosnak felkínált **külső belépési lehetőségeket** tiltja (�
 
 ## 5. Képernyő és első indítás (L)
 
-1. **Kis ablak** (blokkoló): **nem ennek a tervnek a része.** A [reszponzív felület terve](./done/responsive-ui-plan.md) oldja meg, és **előbb kell végrehajtani**: központi skála, méretlépcsők, töréspontok, kompakt elrendezések, a mérethatár 800×450-re csökkentése, és a teljes képernyős ajánlat elhagyása. Ebben a tervben csak a CG-build sajátossága marad: a „kicsi az ablak” üzenetben semmilyen teljes képernyős gomb vagy tipp nincs.
+1. **Kis ablak** (blokkoló): **nem ennek a tervnek a része.** A [reszponzív felület terve](./responsive-ui-plan.md) oldja meg, és **előbb kell végrehajtani**: központi skála, méretlépcsők, töréspontok, kompakt elrendezések, a mérethatár 800×450-re csökkentése, és a teljes képernyős ajánlat elhagyása. Ebben a tervben csak a CG-build sajátossága marad: a „kicsi az ablak” üzenetben semmilyen teljes képernyős gomb vagy tipp nincs.
 2. **Azonnal játékba (Full):**
    - Első indításkor egy új egyjátékos játék indul a betanítással; a főmenü a pause menüből érhető el.
    - Visszatérő játékos: `FOLYTATÁS` egy kattintással.
@@ -226,7 +226,7 @@ A CG-előírás szerint a meccs végén a csapat ugyanabban a társaságban ját
 - A CG `game.settings.disableChat` beállítása, és annak változása (`addSettingsChangeListener`):
   - a szobachat (lobby és játék) **teljesen eltűnik**, a beérkező üzenetek sem jelennek meg;
   - a többi játékos rendszerüzenetei (szavazás, kiesés) maradnak.
-- A trágárságszűrő megvan (`net/profanity.js`). Össze kell vetni a CG tiltólistájával (a [06-multiplayer](../docs/crazy-games/requirements/06-multiplayer.md#chat-and-user-generated-content-ugc) táblázata), és ki kell egészíteni.
+- A trágárságszűrő megvan (`net/profanity.js`). Össze kell vetni a CG tiltólistájával (a [06-multiplayer](../../docs/crazy-games/requirements/06-multiplayer.md#chat-and-user-generated-content-ugc) táblázata), és ki kell egészíteni.
 - AI-moderálás (Lasso) Basic Launchnál nem javasolt; csak panasz esetén.
 
 ### 6.6 Nevek és képek (S)
@@ -246,7 +246,7 @@ A CG-előírás szerint a meccs végén a csapat ugyanabban a társaságban ját
 ## 8. Biztonság, adatvédelem, terhelés
 
 - **App Check / reCAPTCHA v3:** a kulcs tartományai közé fel kell venni a `crazygames.com` tartományt (aldomainekkel). A Google API-kulcs HTTP-referrer korlátozásába ugyanígy: `*.crazygames.com/*`. Ha a token-cserélő a CG iframe-ből hívódik, a CORS-ban is engedélyezni kell a CG-originokat.
-- **Sitelock:** nem kötelező. Ha lesz, a `hostname.endsWith('.crazygames.com')` feltétellel ([11-sitelock](../docs/crazy-games/sdk/11-html5-sitelock.md)).
+- **Sitelock:** nem kötelező. Ha lesz, a `hostname.endsWith('.crazygames.com')` feltétellel ([11-sitelock](../../docs/crazy-games/sdk/11-html5-sitelock.md)).
 - **Adatvédelmi tájékoztató:** a játék személyes adatot tárol (CG-név, avatar, chat). Az első indításkor egy nem blokkoló sor kell, amely egy új lapon nyíló adatvédelmi oldalra visz (`game/public/privacy.html`). Fióktörlés: a mai `account.js`-folyamat CG-uid-del.
 - **Terhelés (kockázat):**
   - Spark csomag: 100 egyidejű kapcsolat, és ma legfeljebb 10 szoba.
@@ -260,24 +260,24 @@ A CG-előírás szerint a meccs végén a csapat ugyanabban a társaságban ját
 
 | Fázis | Tartalom | Igény |
 |---|---|---|
-| **Előfeltétel** | **a [reszponzív felület terve](./done/responsive-ui-plan.md) teljesen kész** (elfogadási feltételei teljesülnek) | (külön terv) |
+| **Előfeltétel** | **a [reszponzív felület terve](./responsive-ui-plan.md) teljesen kész** (elfogadási feltételei teljesülnek) | (külön terv) |
 | **0. Előkészítés** | CG Developer Portal fiók; `gameId`; a CG többjátékos demójátékának átnézése (a `game` modul oldaláról letölthető); döntések (10.) | S |
 | **1. Basic Launch** | CG-build (2.), SDK alapok (4.), a teljes képernyős tipp elhagyása a CG-buildben (5.1), Google-belépés kikapcsolva; többjátékos mód **vendégként** névtelen fiókkal (3.3, szabályok 3.5), chat a `disableChat` szerint (6.5), adatvédelmi sor (8.); reklám nincs | L |
 | **2. Full Launch: fiók** | token-cserélő (3.2), CG-név és avatar (6.6), `cg:` uid a szabályokban, Data modul a mentésekhez (7.), azonnal játékba (5.2) | L |
 | **3. Full Launch: közösség** | `updateRoom` (6.1), meghívólink, csatlakozás induláskor és futó lapon (6.2), instant multiplayer (6.3), `ÚJ JÁTÉK EGYÜTT` (6.4), CG-barátlista (6.2) | L |
-| **4. Később** | megfigyelőként belépés futó játékba; videóreklám a meccsek között az SDK-val (csak Full, a [04-ads](../docs/crazy-games/requirements/04-ads.md) szabályai szerint); több szoba / Blaze | M–L |
+| **4. Később** | megfigyelőként belépés futó játékba; videóreklám a meccsek között az SDK-val (csak Full, a [04-ads](../../docs/crazy-games/requirements/04-ads.md) szabályai szerint); több szoba / Blaze | M–L |
 
 **Tesztek fázisonként:**
 - `rulestest`: névtelen, CG-custom és Google-token; a vendég tiltásai; a `next` csomópont.
 - `nettest`: vendég és CG-játékos egy szobában; `ÚJ JÁTÉK EGYÜTT`.
 - Az SDK helyi módja a `localhost`-on, a lekérdezési paraméterekkel:
-  - `?user_response=user1|logged_out`, `?token_response=…` ([05-user](../docs/crazy-games/sdk/05-user.md#local-testing));
-  - `?disableChat=true`, `?muteAudio=true` ([04-game](../docs/crazy-games/sdk/04-game.md)).
+  - `?user_response=user1|logged_out`, `?token_response=…` ([05-user](../../docs/crazy-games/sdk/05-user.md#local-testing));
+  - `?disableChat=true`, `?muteAudio=true` ([04-game](../../docs/crazy-games/sdk/04-game.md)).
 - Végül a CG Preview eszköz, a 3. fejezet iframe-méretein: 821×462, 907×510, 1077×606, 1216×684.
 
 ## 10. A projekt gazdájának döntései
 
-0. **Backend:** Firebase (ez a terv) vagy Cloudflare Durable Objects ([alternatív terv](./done/crazygames-cloudflare-alternative.md), előbb utánajárás).
+0. **Backend:** Firebase (ez a terv) vagy Cloudflare Durable Objects ([alternatív terv](./crazygames-cloudflare-alternative.md), előbb utánajárás).
 1. **Token-cserélő helye:** Cloudflare Worker (ingyenes, Spark marad; javasolt) vagy Cloud Functions (Blaze, számlázás kell).
 2. **Adatbázis:** külön RTDB-példány vagy projekt a CG-nek (javasolt), vagy közös a Pages-változattal (vegyes szobák).
 3. **Vendégek többjátékos módban:** csak csatlakozhatnak (javasolt), vagy szobát is nyithatnak.

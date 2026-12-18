@@ -1,5 +1,5 @@
 // @ts-check
-// The tunnel measurement (plans/map-generation-plan.md 4.6): where a tunnel would pay, so the later phase starts with
+// The tunnel measurement (plans/done/map-generation-plan.md 4.6): where a tunnel would pay, so the later phase starts with
 // data. For every road between two settlements: its length against the shortest possible road (the cells between its
 // ends, no diagonals), its climb (every level up and down), and its pass (its highest point above the higher end).
 // The roads ranked by what the A* paid for going round and over: the extra cells plus the slope cost of the climb

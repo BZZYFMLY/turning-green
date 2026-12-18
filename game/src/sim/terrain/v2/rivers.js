@@ -1,5 +1,5 @@
 // @ts-check
-// Rivers (plans/map-generation-plan.md 4.2, method A: a coarse river graph). Pure and deterministic.
+// Rivers (plans/done/map-generation-plan.md 4.2, method A: a coarse river graph). Pure and deterministic.
 //
 // The river domain is the playing area and RIVER_MARGIN around it. On its RIVER_G metre grid the heights (before the
 // lakes and the fine steps) drain by a priority flood from the sea (and the domain's edge): every node gets the

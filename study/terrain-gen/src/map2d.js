@@ -1,4 +1,4 @@
-// The 2D map of the study (plans/map-generation-plan.md 3.2): a top view of several km with landscape colours,
+// The 2D map of the study (plans/done/map-generation-plan.md 3.2): a top view of several km with landscape colours,
 // hill shading, contour lines every 100 m, the mountain chains, the homes with their guarantee zones and the 3D
 // view's position. Built of cached tiles, computed a few per frame, so panning and zooming back are instant and the
 // page stays responsive. Presentation only.

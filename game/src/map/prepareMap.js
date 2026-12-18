@@ -1,5 +1,5 @@
 // @ts-check
-// The map's preparation before a game (plans/terrain-integration-plan.md 4.): the engine (WASM, or the JavaScript
+// The map's preparation before a game (plans/done/terrain-integration-plan.md 4.): the engine (WASM, or the JavaScript
 // fallback), the road network of the whole playing area from the cache or routed in workers, then the world laid from
 // the links in the order of their ids (sim/terrain/map.js), so every player gets the very same map.
 import { loadEngine } from './engine.js';

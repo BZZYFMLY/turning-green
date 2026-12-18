@@ -7,7 +7,7 @@ description: Use the player's CrazyGames friends in the game (SDK listFriends) i
 
 ## Sources
 - [User module, Get friends](../../crazy-games/sdk/05-user.md), [Multiplayer guidelines](../../crazy-games/requirements/06-multiplayer.md).
-- Turnin' Green: [plan §6.2](../../../plans/crazygames-multiplayer-plan.md).
+- Turnin' Green: [plan §6.2](../../../plans/done/crazygames-multiplayer-plan.md).
 
 ## Steps
 1. `SDK.user.listFriends({ page, size: 50 })` until `hasMore` is false (one call every 250 ms; one at a time).

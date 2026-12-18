@@ -4,7 +4,7 @@
 //                                  createdAt, name, maxPlayers, worldSize, mapVersion, order?: [uid], startAt? }
 //     worldSize: the map's size (config/worldSizes.js), the creator changes it in the lobby as the seed; mapVersion: the
 //     map generation (sim/terrain/map.js MAP_VERSION), fixed: a game of another generation refuses the room
-//     (plans/terrain-integration-plan.md 5.)
+//     (plans/done/terrain-integration-plan.md 5.)
 //     name: the room's name (1–24 characters, no vulgar words); maxPlayers: 2–8, set when the room is created
 //     startAt: the server time (ms) of tick 0, written as a plain number a few seconds after START (the rules check
 //     it against the server's clock); never a server timestamp, whose local estimate differs in the creator's browser

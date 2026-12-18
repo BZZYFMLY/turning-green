@@ -7,7 +7,7 @@ description: Keep the group together after a match (PLAY AGAIN TOGETHER: next lo
 
 ## Sources
 - [Multiplayer requirements](../../crazy-games/requirements/06-multiplayer.md) (round-based games).
-- Turnin' Green: [plan §6.4](../../../plans/crazygames-multiplayer-plan.md), spec `spec/multiplayer.md`.
+- Turnin' Green: [plan §6.4](../../../plans/done/crazygames-multiplayer-plan.md), spec `spec/multiplayer.md`.
 
 ## Steps
 1. The match end screen has PLAY AGAIN TOGETHER.

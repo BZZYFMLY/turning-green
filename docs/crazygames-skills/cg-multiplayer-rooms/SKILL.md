@@ -7,7 +7,7 @@ description: Report rooms to CrazyGames (updateRoom / leftRoom), copy invite lin
 
 ## Sources
 - [Multiplayer requirements](../../crazy-games/requirements/06-multiplayer.md), [Game module, multiplayer](../../crazy-games/sdk/04-game.md).
-- Turnin' Green: [plan §6.1–6.2](../../../plans/crazygames-multiplayer-plan.md), [checklist §7](../../../plans/crazygames-submission-checklist.md).
+- Turnin' Green: [plan §6.1–6.2](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §7](../../../plans/crazygames-submission-checklist.md).
 
 ## Steps
 1. In a lobby and on every state change: `SDK.game.updateRoom({ roomId, isJoinable, inviteParams: { room: code } })`.

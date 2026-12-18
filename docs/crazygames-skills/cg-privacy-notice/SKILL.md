@@ -7,7 +7,7 @@ description: Add the privacy policy / terms mention CrazyGames asks for when per
 
 ## Sources
 - [Technical requirements, User consent](../../crazy-games/requirements/02-technical.md), [Account integration](../../crazy-games/requirements/05-account-integration.md).
-- Turnin' Green: [plan §8](../../../plans/crazygames-multiplayer-plan.md), [checklist §7.2](../../../plans/crazygames-submission-checklist.md).
+- Turnin' Green: [plan §8](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §7.2](../../../plans/crazygames-submission-checklist.md).
 
 ## Steps
 1. Ship a `privacy.html` in the package (relative link), opened in a new tab.

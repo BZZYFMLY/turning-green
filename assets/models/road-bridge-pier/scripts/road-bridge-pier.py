@@ -1,5 +1,5 @@
 """
-Bridge kit for the road network (plans/map-generation-plan.md 6.1, M1-M3), in the style of the road kit
+Bridge kit for the road network (plans/done/map-generation-plan.md 6.1, M1-M3), in the style of the road kit
 (assets/models/road-straight/scripts/road-straight.py). This one file builds every piece; only the SLUG line differs
 between the copies in assets/models/<slug>/scripts/<slug>.py:
     road-bridge-span      M1: one 5 x 5 m deck cell, S-N; repeated it gives a continuous bridge

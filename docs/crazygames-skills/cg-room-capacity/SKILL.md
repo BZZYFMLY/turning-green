@@ -7,7 +7,7 @@ description: Size the multiplayer backend for CrazyGames traffic (room limit, se
 
 ## Sources
 - [Multiplayer requirements](../../crazy-games/requirements/06-multiplayer.md) (Basic Launch with multiplayer).
-- Turnin' Green: [plan §1, §8, §10](../../../plans/crazygames-multiplayer-plan.md), `plans/done/crazygames-cloudflare-alternative.md`.
+- Turnin' Green: [plan §1, §8, §10](../../../plans/done/crazygames-multiplayer-plan.md), `plans/done/crazygames-cloudflare-alternative.md`.
 
 ## Decisions to make
 - Backend: the free Firebase Spark plan allows 100 connections; Turnin' Green serves CG from a Cloudflare Worker +

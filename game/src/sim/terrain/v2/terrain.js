@@ -1,5 +1,5 @@
 // @ts-check
-// The terrain generator (plans/map-generation-plan.md 4.1, 4.2, 4.5): every cell corner gets a whole-number level
+// The terrain generator (plans/done/map-generation-plan.md 4.1, 4.2, 4.5): every cell corner gets a whole-number level
 // (1 level = 1 m, the sea is level 0) from the seed and its coordinates alone, so the endless map needs no stored
 // terrain. Pure and deterministic (only the operations allowed in noise.js), so it can move to game/src/sim/ unchanged.
 import { CONFIG } from './config.js';

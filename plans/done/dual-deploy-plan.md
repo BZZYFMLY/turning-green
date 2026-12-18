@@ -13,7 +13,7 @@
 >
 > **Viszony a többi tervhez:**
 > - A [Cloudflare-alternatíva](./crazygames-cloudflare-alternative.md) próbájára épül, a mérések: [mérési eredmények](./cloudflare-vs-firebase-test-results.md).
-> - A [pályagenerálás](../map-generation-plan.md) 8. fejezete (szimuláció, mentések, többjátékos mód) **erre a tervre vár**: a terepfrissítés már mindkét backendre egyszerre kerül be.
+> - A [pályagenerálás](./map-generation-plan.md) 8. fejezete (szimuláció, mentések, többjátékos mód) **erre a tervre vár**: a terepfrissítés már mindkét backendre egyszerre kerül be.
 
 > **Megvalósítás (2026-12-16):**
 > - A gazda döntése: **teljes** Cloudflare-változat (3.). Mindkét ág védett, a workflow-k elkészültek (4.).
@@ -77,7 +77,7 @@ Ezt egy `RoomTransport` interfész írja le. Két megvalósítása lesz: `net/fi
 
 ### 2.1 Ami a terepfrissítés miatt mindkét backendet érinti
 
-A [pályagenerálási terv](../map-generation-plan.md) 8. fejezete alapján:
+A [pályagenerálási terv](./map-generation-plan.md) 8. fejezete alapján:
 - **`mapVersion`:** a szobabeállítások része; mindkét backend tárolja és továbbadja.
 - **Ellenőrzőpont mérete:** a szintbe hozott területek a mentés részei, ezért az ellenőrzőpont nő.
   - Már ma is ez a Firebase-tár 88%-a.
@@ -99,7 +99,7 @@ A [pályagenerálási terv](../map-generation-plan.md) 8. fejezete alapján:
   - Így a két változat ugyanazt a fiókot használja, és közvetlenül összevethető.
 - **Teljes:** a Cloudflare-változatban nincs Firebase.
   - A fiók a CrazyGames-é, a mentés a CG Data modulé.
-  - Ez a [CG-terv](../crazygames-multiplayer-plan.md) végcélja, de a CG-n kívül nincs bejelentkezés.
+  - Ez a [CG-terv](./crazygames-multiplayer-plan.md) végcélja, de a CG-n kívül nincs bejelentkezés.
 
 A nyilvános szobák listájához (`watchPublicRooms`) mindkét esetben kell egy külön „szobajegyzék” DO is. A szobák ebbe jelentik be magukat.
 

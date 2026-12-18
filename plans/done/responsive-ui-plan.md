@@ -1,6 +1,6 @@
 # Terv: reszponzív felület (HUD, dashboard, menük)
 
-> **Állapot:** kész, 2026-12-17 (jóváhagyva 2026-12-16). Az elfogadási feltételek (7.) teljesülnek, a [CrazyGames-terv](../crazygames-multiplayer-plan.md) végrehajtása kezdődhet. **Döntések (2026-12-16):**
+> **Állapot:** kész, 2026-12-17 (jóváhagyva 2026-12-16). Az elfogadási feltételek (7.) teljesülnek, a [CrazyGames-terv](./crazygames-multiplayer-plan.md) végrehajtása kezdődhet. **Döntések (2026-12-16):**
 > - **Első lépés:** a felület refaktora. A cél, hogy a játék a Full HD képernyőn adódó CrazyGames-keretben (919×474), sőt **900×450 CSS px-en** is élvezhető legyen, ne csak teljes képernyőn. A mobilos játék a **második lépés**, külön tervvel.
 > - **Megközelítés: globális UI-skála** (`game/src/ui/uiScale.js`) a 3.1 elemenkénti tokenjei helyett. A Phaser logikai mérete `ablak / s`, és a vászon a valódi méretre nyúlik (`hidpi.js`), így a jelenetek kódja változatlan marad.
 >   - A skála: `s = clamp(min(w / 1400, h / 720), 0,8, 1,2)`. 900×450-en s = 0,8 (logikai 1125×563), 1366×768-on kb. 1, Full HD-n 1,2.
@@ -17,7 +17,7 @@
 >     - Eredmény: mind a 9 méreten, 34 képernyőn (306 kép) zöld. A `nettest`, a `simulate`, a `determinism`, a `typecheck` és a `build` is zöld. A `nettest` üres szobahelyeket feltételez, ezért ne fusson egyszerre az `uishots --mp`-vel.
 >   - A mobil külön tervben: [`mobile-plan.md`](../mobile-plan.md).
 >
-> **Sorrend: ezt a tervet KELL ELŐSZÖR végrehajtani, a [CrazyGames-terv](../crazygames-multiplayer-plan.md) előtt.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen. Amíg a felület nem reszponzív, a CG-terv egyik fázisa sem adható be. A CG-terv csak akkor kezdődhet, ha ennek a tervnek az elfogadási feltételei (7.) teljesülnek.
+> **Sorrend: ezt a tervet KELL ELŐSZÖR végrehajtani, a [CrazyGames-terv](./crazygames-multiplayer-plan.md) előtt.** A CrazyGames előírja, hogy a játék 821×462 px-es iframe-ben is olvasható legyen. Amíg a felület nem reszponzív, a CG-terv egyik fázisa sem adható be. A CG-terv csak akkor kezdődhet, ha ennek a tervnek az elfogadási feltételei (7.) teljesülnek.
 >
 > Munkaigény-jelölés: **S** ≤ 1 nap · **M** 2–4 nap · **L** 1 hét vagy több.
 
@@ -149,4 +149,4 @@ Minden lépés után: `typecheck`, `build`, `uishots`; a többjátékos képerny
 3. 1920×1080-on a felület nagyobb, mint 1366×768-on (a skála felfelé is működik).
 4. A jelenetekben nincs rögzített betűméret: minden szöveg tokent használ.
 5. Az egyjátékos és a többjátékos mód viselkedése nem változik (`simulate`, `determinism`, `nettest` zöld).
-6. **Csak ezek teljesülése után kezdődhet a [CrazyGames-terv](../crazygames-multiplayer-plan.md) végrehajtása.**
+6. **Csak ezek teljesülése után kezdődhet a [CrazyGames-terv](./crazygames-multiplayer-plan.md) végrehajtása.**

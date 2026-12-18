@@ -113,7 +113,7 @@ A nedves gáztisztító 12 energia/percet használ, a száraz 6-ot. **Jóváhagy
 
 ## Pálya
 
-> **Terep (jóváhagyva, 2026-12-17):** a pálya valódi domborzatot kap a terepgenerálás tanulmánya ([`study/terrain-gen/`](../study/terrain-gen/README.md), [`plans/map-generation-plan.md`](../plans/map-generation-plan.md)) szerint. **A terep-integráció 2026-12-17-én elkészült** ([`plans/terrain-integration-plan.md`](../plans/terrain-integration-plan.md)): a [Terep](#terep) szakasz érvényes. A lenti [sík pálya](#sík-pálya-2026-12-17-ig) szabályai ott maradnak érvényben, ahol a terep nem mond mást (az ipari utak, a mezőnkénti szabályok); a dombok és hegyek modelljei, a kis díszítő foltok, a települések és az utak régi elhelyezése és a nagy erdők helyett a terep, a víz, a növényzet és a terepen futó úthálózat jön.
+> **Terep (jóváhagyva, 2026-12-17):** a pálya valódi domborzatot kap a terepgenerálás tanulmánya ([`study/terrain-gen/`](../study/terrain-gen/README.md), [`plans/done/map-generation-plan.md`](../plans/done/map-generation-plan.md)) szerint. **A terep-integráció 2026-12-17-én elkészült** ([`plans/done/terrain-integration-plan.md`](../plans/done/terrain-integration-plan.md)): a [Terep](#terep) szakasz érvényes. A lenti [sík pálya](#sík-pálya-2026-12-17-ig) szabályai ott maradnak érvényben, ahol a terep nem mond mást (az ipari utak, a mezőnkénti szabályok); a dombok és hegyek modelljei, a kis díszítő foltok, a települések és az utak régi elhelyezése és a nagy erdők helyett a terep, a víz, a növényzet és a terepen futó úthálózat jön.
 
 ### Terep
 

@@ -7,7 +7,7 @@ description: Apply CrazyGames' common HTML5 fixes: no own fullscreen button, no 
 
 ## Sources
 - [Common HTML5 fixes](../../crazy-games/sdk/12-html5-common-fixes.md), [Gameplay requirements](../../crazy-games/requirements/03-gameplay.md) (no fullscreen button).
-- Turnin' Green: [plan §1 (row 4), §4, §5](../../../plans/crazygames-multiplayer-plan.md).
+- Turnin' Green: [plan §1 (row 4), §4, §5](../../../plans/done/crazygames-multiplayer-plan.md).
 
 ## Steps
 1. No own fullscreen button or "press F11" hint in the CG build (CG has its own); a small-window notice only asks

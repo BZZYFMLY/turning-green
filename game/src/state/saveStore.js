@@ -11,7 +11,7 @@ const key = (slot) => `turning-green:save:${slot}`;
 
 /**
  * Summary of a slot, null if empty or unreadable. oldMap: a save of the flat map (no mapVersion), which cannot be
- * loaded (plans/terrain-integration-plan.md 7.); it can be overwritten.
+ * loaded (plans/done/terrain-integration-plan.md 7.); it can be overwritten.
  * @returns {{ slot: number, days: number, seed: number | null, worldSize: string | null, oldMap: boolean } | null}
  */
 export function slotInfo(slot) {

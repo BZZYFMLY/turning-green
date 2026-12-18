@@ -8,7 +8,7 @@ description: Sign players in with their CrazyGames account (server-verified user
 ## Sources
 - [Account integration requirements](../../crazy-games/requirements/05-account-integration.md), [User module](../../crazy-games/sdk/05-user.md) (`getUserToken`,
   token verification, auth listener, local testing).
-- Turnin' Green: [plan §3](../../../plans/crazygames-multiplayer-plan.md) (backend options), [checklist §3](../../../plans/crazygames-submission-checklist.md).
+- Turnin' Green: [plan §3](../../../plans/done/crazygames-multiplayer-plan.md) (backend options), [checklist §3](../../../plans/crazygames-submission-checklist.md).
 
 ## Rules
 - External login options (Google, Facebook, e-mail) are forbidden in the CG build; remove their code, not just the button.

@@ -1,6 +1,6 @@
 # Terv: új pályagenerálás – domborzat, folyók, nagy tavak, tengerek
 
-> **Állapot:** javaslat, 2026-12-17, jóváhagyva. **teljesen újraírható**: a terepnek valódi szintjei lehetnek, az utaknak emelkedői és völgyei.
+> **Állapot:** jóváhagyva 2026-12-17, megvalósítva 2026-12-18: a tanulmány (`study/terrain-gen/`) elkészült, a 7–9. fejezet a [terep-integráció tervével](./terrain-integration-plan.md) került a játékba. **teljesen újraírható**: a terepnek valódi szintjei lehetnek, az utaknak emelkedői és völgyei.
 >
 > **Sorrend (a projekt gazdájának kérése, 2026-12-12):**
 > 1. **Először egy tanulmány** készül a `study/terrain-gen/` mappában (3. fejezet). Ez a terepgenerálás játszható prototípusa: seed, városok, falvak, úthálózat, valódi terep, víz, erdők, és minden, ami ma a pályán van.
@@ -17,7 +17,7 @@
 > - a földmunka ára: 4 $ és 0,05 CO₂-pont egységenként, a CO₂ után egyszeri szén-díjjal (4.3);
 > - növényzet: 50+ elemes készlet, a seedből szórva, 3 lépcsős LOD; a mai foltmodellek forrásként és mintaként szolgálnak; az építés szabálya nem változik (4.4, 6.4);
 > - a tenger aránya 15–25%; a hóhatár évszakfüggő (4.5);
-> - a stég, a hajók és a világítótorony (régi M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./done/map-water-decor-plan.md);
+> - a stég, a hajók és a világítótorony (régi M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./map-water-decor-plan.md);
 > - **világméret és játéktér** (4.7): négy méret (tiny, small, medium, large) állítja a kezdőhelyek távolságát; a kamera egy négyzetes játéktéren belül marad; részletes világ (szintek, települések, utak, növényzet) csak a játéktéren belül készül, kívül csak durva háttér.
 >
 > **Beépítés a játékba:** a 7–9. fejezet részletes végrehajtási terve: [`terrain-integration-plan.md`](./terrain-integration-plan.md) (2026-12-16; a köd és a minitérkép is ott van).
@@ -28,7 +28,7 @@
 
 ## 1. Kiindulópont
 
-A mai pálya ([`spec/buildings-and-tech-tree.md#pálya`](../spec/buildings-and-tech-tree.md#pálya)):
+A mai pálya ([`spec/buildings-and-tech-tree.md#pálya`](../../spec/buildings-and-tech-tree.md#pálya)):
 - **Felület:** végtelen, 5 m-es cellákból álló, **teljesen sík** rét. Egyetlen vízszintes talajsík követi a kamerát (`World.js`). Az egérkijelölés is ezzel a síkkal metsz.
 - **Kis díszítések** (`sim/decor.js`): 16 cellás chunkonként; erdő (`forest`), fás és bokros mező (`tree-field`, `bush-field`), kis tó (`lake`).
 - **Települések** (`sim/settlements.js`): falvak (`village-50-a/b`, `village-100-a/b`), városkák (`town-50-a/b`, `town-100-a/b`), városok (`city-300-a/b`). 200 cellás régiónként legfeljebb egy, A* úthálózattal (`road-straight/curve/t/cross/end`). Nagy erdők: `forest-100`, `forest-200`.
@@ -132,7 +132,7 @@ Egyhangú, mert:
 6. A kezdőhelyek környéke építhető, és az építés-próba ésszerű földmunkát mutat.
 7. Az önellenőrzés zöld, és a teljesítménycél teljesül.
 8. A projekt gazdája a paramétereket jóváhagyta, a `config.js` rögzítve van.
-9. Elkészült a spec vázlata (a 4.1–4.5 fejezet jóváhagyott tartalma) a `spec/buildings-and-tech-tree.md#pálya` alá, mert a `spec/` a mérvadó. Az éles bevezetés ebből dolgozik. **Kész (2026-12-17):** [`spec/buildings-and-tech-tree.md#terep`](../spec/buildings-and-tech-tree.md#terep).
+9. Elkészült a spec vázlata (a 4.1–4.5 fejezet jóváhagyott tartalma) a `spec/buildings-and-tech-tree.md#pálya` alá, mert a `spec/` a mérvadó. Az éles bevezetés ebből dolgozik. **Kész (2026-12-17):** [`spec/buildings-and-tech-tree.md#terep`](../../spec/buildings-and-tech-tree.md#terep).
 
 **Ha a tanulmány nem fogadható el**, a 4. fejezet módszere módosul, és a tanulmány új változata készül. Éles bevezetés csak az elfogadott változatból lesz.
 
@@ -381,7 +381,7 @@ Ezekhez nem kell Blender-modell; a tanulmányban készülnek, és innen kerülne
 
 ### 6.2 Víz és part
 
-A stég, a hajók és a világítótorony (M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./done/map-water-decor-plan.md) (döntés, 2026-12-14). Az azonosítók nem változtak.
+A stég, a hajók és a világítótorony (M7–M11) külön tervbe kerültek: [`map-water-decor-plan.md`](./map-water-decor-plan.md) (döntés, 2026-12-14). Az azonosítók nem változtak.
 
 **M5. `reeds`: nádas (15 × 15 m)**
 - Prompt: *„Készíts egy 15 × 15 m-es nádas foltot a bush-field mintájára: sekély, sáros víz a közepén (z 0,22, áttetsző, mint a `lake`), körülötte sűrű nád- és sáscsomók (1,5–2,5 m), néhány gyékény, a szélén a terep színe. Szögletes low-poly, a csomók instance-szerűen ismételve. A folt szabálytalan, a szélei elvékonyodnak, hogy a parton egymás mellé téve se látszódjon négyzetesnek.”*
@@ -482,7 +482,7 @@ A tanulmány megjelenítő kódja (terepháló, víz, rézsű, útelemek hajlít
 | Lépés | Tartalom | Igény |
 |---|---|---|
 | **1. Tanulmány** | `study/terrain-gen/`: generátor, 3D- és 2D-nézet, hangolás, mérések, önellenőrzés, helyettesítő dobozok | L (2–3 hét) |
-| 1b. Modellek | M1–M3, M5–M6, M12–M13 és a 11 növényzeti család (6.4), a 6.5 sorrendjében, a tanulmányba illesztve (M7–M11: [külön terv](./done/map-water-decor-plan.md)) | L (párhuzamosan) |
+| 1b. Modellek | M1–M3, M5–M6, M12–M13 és a 11 növényzeti család (6.4), a 6.5 sorrendjében, a tanulmányba illesztve (M7–M11: [külön terv](./map-water-decor-plan.md)) | L (párhuzamosan) |
 | **Döntési pont** | **a projekt gazdája elfogadja a tanulmányt (3.4)**; e nélkül nincs tovább | – |
 | 2. Megjelenítés a játékban | terepháló, víz, kamera, kijelölés, elemek a terepen (7.) | L |
 | 3. Szimuláció | `Terrain` réteg, építés lejtőn, utak, települések, `mapVersion`, tesztek (8.) | L |

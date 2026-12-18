@@ -1,5 +1,5 @@
 """
-Terrain decor kit (plans/map-generation-plan.md 6.2 M5, M6; 6.3 M12, M13): the larger natural set pieces the terrain
+Terrain decor kit (plans/done/map-generation-plan.md 6.2 M5, M6; 6.3 M12, M13): the larger natural set pieces the terrain
 study scatters next to the single vegetation elements. This one file builds every piece; only the SLUG line differs
 between the copies in assets/models/<slug>/scripts/<slug>.py:
     reeds            M5  a 15 x 15 m reed bed: a shallow, muddy pool (water at z 0.22) in dense reed, sedge and

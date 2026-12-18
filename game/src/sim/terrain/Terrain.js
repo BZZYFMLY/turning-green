@@ -1,5 +1,5 @@
 // @ts-check
-// The terrain as the simulation and the 3D world see it (plans/terrain-integration-plan.md 3.2): one object over the
+// The terrain as the simulation and the 3D world see it (plans/done/terrain-integration-plan.md 3.2): one object over the
 // generator's routed world (map.js), in cells (5 m) and corner levels (1 level = 1 m). Read-only: what changes during a
 // game (buildings, levelled pads, cleared vegetation) is in the game state, not here.
 // Cell (i, j) spans the corners (i, j)..(i + 1, j + 1).

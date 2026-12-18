@@ -1,6 +1,6 @@
 # Terrain-generation study
 
-The first step of [`plans/map-generation-plan.md`](../../plans/map-generation-plan.md) (chapter 3): a playable prototype of
+The first step of [`plans/done/map-generation-plan.md`](../../plans/done/map-generation-plan.md) (chapter 3): a playable prototype of
 the new map generation. Nothing in the game changes until the project owner accepts this study (3.4).
 
 ```
@@ -14,7 +14,7 @@ npm run build
 ## Layout
 
 - [`game/src/sim/terrain/v2/`](../../game/src/sim/terrain/v2/): the generator, **in the game since 2026-12-17**
-  (plans/terrain-integration-plan.md step 1; the study imports it from there, there is one copy). Pure, deterministic
+  (plans/done/terrain-integration-plan.md step 1; the study imports it from there, there is one copy). Pure, deterministic
   functions with the game's rules (`game/src/sim/detmath.js`): only `+ − × /`, `Math.floor`, `Math.abs`, `Math.sqrt`,
   `Math.imul` and integer bit operations (the game's `npm run determinism` lints it and compares JS and WASM on fixed
   seeds). `terrain.wasm` (the Rust engine, built from `../terrain-wasm`) is in the same folder.

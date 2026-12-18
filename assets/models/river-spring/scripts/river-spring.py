@@ -1,5 +1,5 @@
 """
-river-spring: the source of a river (plans/map-generation-plan.md 4.2; the companion of the tunnel portal, M4): a low,
+river-spring: the source of a river (plans/done/map-generation-plan.md 4.2; the companion of the tunnel portal, M4): a low,
 layered rock mound with an arched, dark cave mouth at its foot, out of which the river's water flows. The terrain study
 (study/terrain-gen, view3d.js buildSprings) puts one at the first point of every river, facing downstream.
 

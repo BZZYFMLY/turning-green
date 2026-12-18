@@ -1,5 +1,5 @@
 // @ts-check
-// The game's map from the terrain generator (plans/terrain-integration-plan.md 3., 4.): the world of a seed, its road
+// The game's map from the terrain generator (plans/done/terrain-integration-plan.md 3., 4.): the world of a seed, its road
 // network routed over the whole playing area, and the decided links as plain data (cache, workers, tests).
 // Pure and deterministic; runs in Node too. The browser's preparation (workers, cache, the engine's loading) is
 // src/map/prepareMap.js; it uses these functions.
@@ -137,7 +137,7 @@ export function mapHash(w) {
  * The world routed in `parts` pieces as the browser's route workers do (each takes every parts-th region, or the next
  * free one from a shared queue), every link one part decides passed on to the others; then the links laid in their
  * order. In one thread, step by step: for the test that the network does not depend on the number of workers
- * (plans/terrain-integration-plan.md 3.7).
+ * (plans/done/terrain-integration-plan.md 3.7).
  * @param {number} seed @param {WorldSize} size @param {Engine} engine @param {number} parts @param {boolean} queued
  */
 export function routeInParts(seed, size, engine, parts, queued) {

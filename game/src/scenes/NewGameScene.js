@@ -353,7 +353,7 @@ export class NewGameScene extends Phaser.Scene {
     if (hadFocus) this.field.el.focus();
     const dice = ui.button(left + fieldW + 12, y, rowH, rowH, '🎲', () => { this.seedText = String(randomSeed()); this.field.value = this.seedText; this.refreshSeed(); }, { style: 'outline', size: T.f.xxl });
     dice.zone.on('pointerover', () => this.hint?.setText(N.reroll).setColor(T.c.dim)).on('pointerout', () => this.refreshSeed());
-    // The map's size (plans/terrain-integration-plan.md 7.): one button, a click takes the next size.
+    // The map's size (plans/done/terrain-integration-plan.md 7.): one button, a click takes the next size.
     const sizeBtn = ui.button(left + fieldW + rowH + 24, y, 150, rowH, N.mapSize(S.worldSizeKm[this.worldSize]), () => {
       const sizes = /** @type {import('../config/worldSizes.js').WorldSize[]} */ (Object.keys(WORLD_SIZES));
       this.worldSize = lastWorldSize = sizes[(sizes.indexOf(this.worldSize) + 1) % sizes.length];

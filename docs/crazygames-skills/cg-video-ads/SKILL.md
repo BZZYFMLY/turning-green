@@ -7,7 +7,7 @@ description: Integrate CrazyGames midgame and rewarded video ads by the rules (n
 
 ## Sources
 - [Ad requirements](../../crazy-games/requirements/04-ads.md), [Video ads SDK](../../crazy-games/sdk/02-video-ads.md).
-- Turnin' Green: [plan §9](../../../plans/crazygames-multiplayer-plan.md), [checklist §7.3](../../../plans/crazygames-submission-checklist.md), [spec](../../../spec/crazygames.md) ("Hang és reklám").
+- Turnin' Green: [plan §9](../../../plans/done/crazygames-multiplayer-plan.md), [checklist §7.3](../../../plans/crazygames-submission-checklist.md), [spec](../../../spec/crazygames.md) ("Hang és reklám").
 
 ## Rules
 - Only SDK ads. In Basic Launch ads are disabled; the game must run smoothly anyway (no freeze, no dead buttons).

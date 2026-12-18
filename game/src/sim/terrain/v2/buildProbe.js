@@ -1,4 +1,4 @@
-// The build test (plans/map-generation-plan.md 4.3, "Építés lejtőn"): may a building stand on a footprint, and if so,
+// The build test (plans/done/map-generation-plan.md 4.3, "Építés lejtőn"): may a building stand on a footprint, and if so,
 // on which base level, with how much earthwork, at what price and how many CO₂ points. Pure and deterministic (whole
 // numbers only): the game's canPlace will use the same rules (plan 8.).
 import { CELL, CLIFF_LEVELS } from './terrain.js';

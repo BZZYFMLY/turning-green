@@ -1,4 +1,4 @@
-// Times the vegetation scatter (plans/map-generation-plan.md 4.4) per 32 × 32-cell chunk: npm run bench:veg [seed]
+// Times the vegetation scatter (plans/done/map-generation-plan.md 4.4) per 32 × 32-cell chunk: npm run bench:veg [seed]
 // On the Rust engine's world (levels, lakes, rivers, roads in WebAssembly), the routed area around the first home;
 // every chunk twice: cold (its levels not yet cached) and warm. Prints JS and, if the engine has it, Rust.
 import { readFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// The 3D view of the study (plans/map-generation-plan.md 3.2, 7.): the endless terrain as a quadtree of mesh nodes.
+// The 3D view of the study (plans/done/map-generation-plan.md 3.2, 7.): the endless terrain as a quadtree of mesh nodes.
 // Near the camera the nodes are small (32 cells, one vertex per cell corner: exactly the simulation's levels),
 // farther away they are larger with the same vertex count, so the vertex budget stays flat however far one looks.
 // Vertical skirts hide the cracks between nodes of different sizes. Presentation only: it reads game/src/sim/terrain/v2/.
