@@ -91,7 +91,7 @@ A `main` telepítése után a workflow `crazygames` jobja elkészíti a csomagot
 1. **Letöltés:** `cd game && npm run download:cg` (a legutóbbi sikeres `main`-telepítésé; adott futásé: `npm run download:cg -- <run-id>`). A csomag a repó gyökerében lévő, gitignore-olt `build-crazy-games/` mappába kerül. Kell hozzá a bejelentkezett `gh` CLI. A `gh run download`-ot ne futtasd `-D` nélkül, mert az aktuális mappába csomagol ki.
 2. **Feltöltés:** CrazyGames Developer Portal → a játék → új verzió. A mappa **tartalmát** (`index.html`, `privacy.html`, `assets/`) kell a feltöltési mezőbe húzni; zipet a portál nem fogad el.
 3. **Próba:** a portál előnézetében (Preview / QA tool): betöltés, vendég és CG-fiókos belépés, többjátékos szoba két böngészőből.
-4. Beküldés és QA: [`plans/crazygames-submission-checklist.md`](./plans/crazygames-submission-checklist.md). A CrazyGames-integráció lépései skillként: [`docs/crazygames-skills/`](./docs/crazygames-skills/README.md).
+4. Beküldés és QA: [`plans/crazygames-submission-checklist.md`](./plans/crazygames-submission-checklist.md). A CrazyGames-integráció lépései skillként: `cg-*` skills in [`.claude/skills/`](./.claude/skills/cg-overview/SKILL.md) (start with `cg-overview`).
 
 **Helyi build:** `cd game && npm run build:cg` ugyanezt a csomagot építi a `game/dist-crazygames/` mappába és a `game/turning-green-crazygames.zip`-be, a telepített Worker ellen (a cím a `game/.env.crazygames`-ben van; a `VITE_CF_SERVER` környezeti változó felülírja). A `.env.local` Firebase-beállításai nem kerülnek bele. A helyi build verziója `-dev` végű, ezért feltöltéshez a CI csomagja a jobb.
 
