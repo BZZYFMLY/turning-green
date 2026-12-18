@@ -42,11 +42,18 @@ const MAX_MESSAGE = 300_000; // a checkpoint is at most 250 000 characters
 // Messages per connection: a token bucket. A running game sends a few messages a second and presence one every 8 s,
 // but creating a room sweeps the slots first (src/net/rooms.js sweepRooms: ~40 reads), so bursts of a few hundred
 // are normal. A client that keeps flooding past the limit is disconnected.
-/** a connection that has not sent its token ({ t: 'auth', token }) within this is closed */
-const AUTH_TIMEOUT_MS = 5000;
 const MSG_BURST = 600;
 const MSGS_PER_SEC = 100;
 const CLOSE_AFTER_DROPPED = 300;
+// All connections together (one object serves everyone): many connections, each within its own limit, must not use
+// up the object's CPU (plans/backend-security-fix-plan.md 7.). Above it a message is refused, nobody is disconnected.
+const ALL_BURST = 20_000;
+const ALL_PER_SEC = 5_000;
+/** a connection that has not sent its token ({ t: 'auth', token }) within this is closed */
+const AUTH_TIMEOUT_MS = 5000;
+/** limits per address (env CONNS_PER_IP, GUESTS_PER_HOUR: the local dev server's tests open many more) */
+const CONNS_PER_IP = 8;
+const GUESTS_PER_HOUR = 10;
 const MAX_SUBS = 200; // follows per connection
 /** onDisconnect operations per connection and the size of one (the game registers a few small ones: presence, a slot) */
 const MAX_OD_OPS = 32;
@@ -82,6 +89,10 @@ export class World extends DurableObject {
     this.tree = null;
     /** @type {Map<WebSocket, { auth: any, conn: string, subs: [number, string][], tokens: number, at: number, dropped: number }>} */
     this.conns = new Map();
+    /** all connections' message bucket (ALL_PER_SEC) */
+    this.all = { tokens: ALL_BURST, at: Date.now() };
+    /** @type {Map<string, number[]>} the times of the guest identities made per address in the last hour */
+    this.guests = new Map();
     ctx.blockConcurrencyWhile(async () => {
       this.sql.exec('CREATE TABLE IF NOT EXISTS node (path TEXT PRIMARY KEY, json TEXT NOT NULL)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS disconnect_ops (conn TEXT NOT NULL, seq INTEGER PRIMARY KEY, op TEXT NOT NULL, path TEXT NOT NULL, json TEXT, auth TEXT)');
@@ -107,17 +118,33 @@ export class World extends DurableObject {
    * older client's token in the address is checked by the Worker (X-Auth: the auth object).
    */
   async fetch(request) {
+    const ip = request.headers.get('X-IP') ?? 'local';
+    if (new URL(request.url).pathname === '/guest-allowed') return new Response(null, { status: this.guestAllowed(ip) ? 204 : 429 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
+    let open = 0;
+    for (const a of this.conns.values()) if (a.ip === ip) open++;
+    if (open >= (Number(this.env.CONNS_PER_IP) || CONNS_PER_IP)) return new Response('Too many connections', { status: 429 });
     const auth = JSON.parse(request.headers.get('X-Auth') ?? 'null');
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
-    this.conns.set(server, { auth: auth?.uid ? auth : null, conn: crypto.randomUUID(), subs: [], tokens: MSG_BURST, at: Date.now(), dropped: 0 });
+    this.conns.set(server, { auth: auth?.uid ? auth : null, ip, conn: crypto.randomUUID(), subs: [], tokens: MSG_BURST, at: Date.now(), dropped: 0 });
     server.addEventListener('message', (ev) => this.message(server, ev.data));
     server.addEventListener('close', () => this.gone(server));
     server.addEventListener('error', () => this.gone(server));
     if (auth?.uid) this.welcome(server);
     else setTimeout(() => { if (this.conns.get(server)?.auth === null) this.drop(server, 4001, 'no token'); }, AUTH_TIMEOUT_MS);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** May this address get a new guest identity (GUESTS_PER_HOUR)? It counts the one it allows. @param {string} ip */
+  guestAllowed(ip) {
+    const now = Date.now();
+    const times = (this.guests.get(ip) ?? []).filter((t) => now - t < 3600_000);
+    if (this.guests.size > 10_000) for (const [k, v] of this.guests) if (!v.some((t) => now - t < 3600_000)) this.guests.delete(k);
+    const ok = times.length < (Number(this.env.GUESTS_PER_HOUR) || GUESTS_PER_HOUR);
+    if (ok) times.push(now);
+    this.guests.set(ip, times);
+    return ok;
   }
 
   /** The connection is signed in: the client may start. @param {WebSocket} ws */
@@ -153,6 +180,11 @@ export class World extends DurableObject {
     if (!r) return false;
     r.tokens = Math.min(MSG_BURST, r.tokens + ((now - r.at) / 1000) * MSGS_PER_SEC);
     r.at = now;
+    const all = this.all;
+    all.tokens = Math.min(ALL_BURST, all.tokens + ((now - all.at) / 1000) * ALL_PER_SEC);
+    all.at = now;
+    if (all.tokens < 1) return false;   // everyone's limit: refused, but it does not count against this connection
+    all.tokens--;
     if (r.tokens >= 1) {
       r.tokens--;
       return true;

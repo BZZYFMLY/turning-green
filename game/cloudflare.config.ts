@@ -35,8 +35,12 @@ export default defineConfig({
       // New connections per address and minute (approximate; plans/cloudflare-vs-firebase-test-results.md, 7.).
       CONNECT_LIMITER: bindings.rateLimit({
         namespace: '2001',
-        simple: { limit: Number(process.env.CONNECT_LIMIT ?? 60), period: 60 },
+        simple: { limit: Number(process.env.CONNECT_LIMIT ?? (process.env.CF_SERVE_GAME === '1' ? 600 : 20)), period: 60 },
       }),
+      // Open connections per address and new guest identities per address and hour (server/world.js): the local dev
+      // server's tests open many from one address.
+      CONNS_PER_IP: bindings.text(process.env.CONNS_PER_IP ?? (process.env.CF_SERVE_GAME === '1' ? '200' : '8')),
+      GUESTS_PER_HOUR: bindings.text(process.env.GUESTS_PER_HOUR ?? (process.env.CF_SERVE_GAME === '1' ? '100000' : '10')),
     },
     observability: { enabled: true },
   },
