@@ -502,8 +502,15 @@ if (cloudflare) {
   try { await sendInvite(b.conn, c.conn.uid, code); } catch { strangerInvite = false; }
   check(!strangerInvite, 'a stranger still cannot invite');
   await removeInvite(c.conn, a.conn.uid);
+  // a follow of the friend's state ends when the access ends (plan 5.: the server checks follows again)
+  let followCancelled = false;
+  const stopFollow = D.onValue(ref(a, `status/${c.conn.uid}`), () => {}, () => { followCancelled = true; });
+  await sleep(300);
   await D.set(ref(c, `blocks/${c.conn.uid}/${a.conn.uid}`), true);
   check(await refusedRead(() => D.get(ref(a, `status/${c.conn.uid}`))), 'a blocked CrazyGames friend no longer sees the state');
+  for (let k = 0; k < 20 && !followCancelled; k++) await sleep(100);
+  check(followCancelled, 'and their follow of the state is ended');
+  stopFollow();
   let blockedInvite = true;
   try { await sendInvite(a.conn, c.conn.uid, code); } catch { blockedInvite = false; }
   check(!blockedInvite, 'nor invites');

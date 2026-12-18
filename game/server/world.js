@@ -24,6 +24,13 @@ import { compileRules, canRead, checkWrite } from './rules.js';
 import { getAt, setAt, splitPath, joinPath, overlaps, parsePath, validKey, MAX_DEPTH } from './tree.js';
 
 const RULES = compileRules(rulesJson);
+/**
+ * Read rules that depend on other places (plans/backend-security-fix-plan.md 5.): a profile's state is read by the
+ * friends (friends/, cgFriends/, blocks/). A write there checks every follow again; any other write checks the
+ * follows it touches, and every follow is checked again every RECHECK_MS (the slots follow the rooms' states).
+ */
+const ACCESS_TOPS = new Set(['friends', 'cgFriends', 'blocks']);
+const RECHECK_MS = 30_000;
 /** Locations kept only in memory: presence beats every few seconds and must not cost a written row each time. */
 const EPHEMERAL = [['status'], ['rooms', '*', 'online']];
 /** One stored row per record: rooms/{code}/{part}/{key} is a record, elsewhere {top}/{key}. */
@@ -101,6 +108,7 @@ export class World extends DurableObject {
     server.addEventListener('close', () => this.gone(server));
     server.addEventListener('error', () => this.gone(server));
     server.send(JSON.stringify({ t: 'hello', uid: auth.uid, now: Date.now() }));
+    if (!this.recheckTimer) this.recheckTimer = setInterval(() => { if (this.conns.size) this.recheck(); }, RECHECK_MS);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -308,14 +316,40 @@ export class World extends DurableObject {
     this.bytes += json.length;
   }
 
+  /**
+   * Checks follows again (the read rules may depend on data that changed): one the player may no longer read is
+   * ended, as Firebase cancels a listener.
+   */
+  recheck() {
+    const now = Date.now();
+    for (const [ws, a] of this.conns) {
+      const keep = a.subs.filter(([id, sub]) => {
+        if (canRead(RULES, this.tree, splitPath(sub), a.auth, now)) return true;
+        this.send(ws, { t: 'x', id, error: 'permission_denied' });
+        return false;
+      });
+      if (keep.length !== a.subs.length) a.subs = keep;
+    }
+  }
+
   /** Sends every follower the changes under (or above) its locations. @param {string[][]} changed */
   notify(changed) {
+    if (changed.some((p) => ACCESS_TOPS.has(p[0]))) this.recheck();
+    const now = Date.now();
     for (const [ws, a] of this.conns) {
       if (!a.subs.length) continue;
       /** @type {Map<string, any>} */
       const out = new Map();
-      for (const [, sub] of a.subs) {
+      /** @type {Set<number>} follows no longer readable */
+      const ended = new Set();
+      for (const [id, sub] of a.subs) {
         const subPath = splitPath(sub);
+        // a follow that this write touches: still readable? (its rules may read what changed)
+        if (changed.some((p) => overlaps(p, subPath)) && !canRead(RULES, this.tree, subPath, a.auth, now)) {
+          ended.add(id);
+          this.send(ws, { t: 'x', id, error: 'permission_denied' });
+          continue;
+        }
         for (const path of changed) {
           if (!overlaps(path, subPath)) continue;
           // A change above the followed location is told as the location's new value.
@@ -323,6 +357,7 @@ export class World extends DurableObject {
           out.set(joinPath(at), getAt(this.tree, at) ?? null);
         }
       }
+      if (ended.size) a.subs = a.subs.filter(([id]) => !ended.has(id));
       for (const [path, value] of out) this.send(ws, { t: 'd', path, value });
     }
   }
