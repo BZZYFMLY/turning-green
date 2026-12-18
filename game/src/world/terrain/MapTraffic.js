@@ -81,6 +81,22 @@ export function drivingLine(raw, lane = LANE) {
   return { x, z, s, len: n ? s[n - 1] : 0 };
 }
 
+/** The same dithered fade with one uniform per material (the single animated copies of the aeroplanes). */
+function fadeUniformMaterial(src) {
+  const m = src.clone();
+  const fade = { value: 0 };
+  m.userData.fade = fade;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uFade = fade;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', 'uniform float uFade;\n#include <common>')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n'
+        + 'if (uFade < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > uFade) discard;');
+  };
+  m.customProgramCacheKey = () => 'air-fade';
+  return m;
+}
+
 /** Dithered fade per instance (game/src/world/fleet.js). */
 function fadeMaterial(src) {
   const m = src.clone();
@@ -189,9 +205,13 @@ export class TrafficLayer {
     this.fleets = new Map();
     const caps = { ...Object.fromEntries(Object.keys(CARS).map((s) => [s, CAR_CAP])), ...Object.fromEntries(Object.keys(TRUCKS).map((s) => [s, MAX_TRUCKS])),
       ...Object.fromEntries(Object.keys(PLANES).map((s) => [s, MAX_PLANES])), ...Object.fromEntries(Object.keys(SHIPS).map((s) => [s, MAX_BOATS])) };
+    /** @type {Map<string, any>} the models with a clip (the aeroplanes' Prop_Spin, spec/animations.md): a copy and
+     *  a mixer per vehicle instead of an instanced fleet */
+    this.animated = new Map();
     for (const [slug, cap] of Object.entries(caps)) {
       loadGltf(slug).then((g) => {
         if (this.disposed) return;
+        if (g.animations?.length) { this.animated.set(slug, g); return; }
         const f = new Fleet(g.scene, this.group, cap); f.outlets = outletsOf(g.scene); this.fleets.set(slug, f);
       }).catch(() => {});
     }
@@ -205,6 +225,7 @@ export class TrafficLayer {
 
   setWorld(world) {
     for (const v of [...(this.vehicles ?? []), ...(this.ships ?? [])]) this.unsmoke(v);
+    for (const v of this.planes ?? []) this.drop(v);
     this.world = world;
     this.vehicles = [];
     this.planes = [];
@@ -579,13 +600,38 @@ export class TrafficLayer {
     return top;
   }
   spawnPlane(target, R) {
-    const slug = pick(this.rand, Object.entries(PLANES).filter(([s]) => this.fleets.has(s)).map(([s, p]) => [s, p.w]));
+    const slug = pick(this.rand, Object.entries(PLANES).filter(([s]) => this.fleets.has(s) || this.animated.has(s)).map(([s, p]) => [s, p.w]));
     if (!slug) return;
     const a = this.rand() * Math.PI * 2, hx = Math.sin(a), hz = Math.cos(a);
     const off = (this.rand() - 0.5) * R, back = Math.sqrt(Math.max(0, R * R - off * off)) * 0.95;
     const v = { slug, hx, hz, x: target.x - hz * off - hx * back, z: target.z + hx * off - hz * back, speed: PLANES[slug].speed * (0.9 + this.rand() * 0.2), fade: 0, fadeDir: 1, y: 0, vy: 0, check: 0, want: 0 };
     v.want = this.wantY(v); v.y = v.want;
+    const g = this.animated.get(slug);
+    if (g) {
+      // its own copy (the geometry shared, the materials its own for the fade) and mixer: the propellers spin
+      const obj = g.scene.clone();
+      v.mats = [];
+      obj.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.material = Array.isArray(o.material) ? o.material.map(fadeUniformMaterial) : fadeUniformMaterial(o.material);
+        v.mats.push(...[].concat(o.material));
+        o.frustumCulled = false;   // the propellers move
+      });
+      v.obj = obj;
+      v.mixer = new THREE.AnimationMixer(obj);
+      v.mixer.clipAction(g.animations.find((c) => c.name === 'Prop_Spin') ?? g.animations[0]).play();
+      this.group.add(obj);
+    }
     this.planes.push(v);
+  }
+  /** An animated aeroplane's copy goes (its geometry is the loaded model's, only the materials are its own). */
+  drop(v) {
+    if (!v.obj) return;
+    v.obj.removeFromParent();
+    v.mixer.stopAllAction();
+    v.mixer.uncacheRoot(v.obj);
+    for (const m of v.mats) m.dispose();
+    v.obj = null;
   }
   flyPlanes(dt, target, R) {
     this.planeTimer -= dt;
@@ -599,8 +645,9 @@ export class TrafficLayer {
       const d = Math.hypot(v.x - target.x, v.z - target.z), leaving = (v.x - target.x) * v.hx + (v.z - target.z) * v.hz > 0;
       if (d > R * 1.15 && (leaving || v.fade >= 1)) v.fadeDir = -1;
       v.fade = Math.min(1, Math.max(0, v.fade + (v.fadeDir * dt) / (FADE_TIME * 2)));
+      v.mixer?.update(dt);
     }
-    this.planes = this.planes.filter((v) => !(v.fadeDir < 0 && v.fade <= 0));
+    this.planes = this.planes.filter((v) => { const gone = v.fadeDir < 0 && v.fade <= 0; if (gone) this.drop(v); return !gone; });
   }
 
   // ---------- ships ----------
@@ -811,7 +858,12 @@ export class TrafficLayer {
       this.put(v.slug, v.x, (yf + yb) / 2 - ROAD_Y + 0.3, v.z, v.hx, v.hz, v.truck ? -pitch : pitch, v.truck ? Math.PI : 0, v.fade, v);
       if (this.fleets.has(v.slug)) spots.push(v.x, (yf + yb) / 2 - ROAD_Y + 0.3, v.z, Math.atan2(-v.hx, -v.hz), 2 * HALF_LENGTH(v.slug), v.truck || BUS.has(v.slug) ? 2.6 : 2.0, v.fade);
     }
-    for (const v of this.planes) this.put(v.slug, v.x, v.y, v.z, v.hx, v.hz, Math.atan2(v.vy, v.speed), 0, v.fade);
+    for (const v of this.planes) {
+      if (!v.obj) { this.put(v.slug, v.x, v.y, v.z, v.hx, v.hz, Math.atan2(v.vy, v.speed), 0, v.fade); continue; }
+      v.obj.position.set(v.x, v.y, v.z);
+      v.obj.quaternion.setFromEuler(this.e.set(Math.atan2(v.vy, v.speed), Math.atan2(-v.hx, -v.hz), 0, 'YXZ'));
+      for (const m of v.mats) m.userData.fade.value = v.fade;
+    }
     for (const v of this.ships) this.put(v.slug, v.x, v.y + Math.sin(v.bob * 1.3) * 0.06, v.z, v.hx, v.hz, Math.sin(v.bob * 0.9) * 0.01, 0, v.fade, v);
     for (const f of this.fleets.values()) f.end();
   }
@@ -841,6 +893,7 @@ export class TrafficLayer {
   dispose() {
     this.disposed = true;
     for (const v of [...(this.vehicles ?? []), ...(this.ships ?? [])]) this.unsmoke(v);
+    for (const v of this.planes ?? []) this.drop(v);
     for (const f of this.fleets.values()) for (const m of f.meshes) {
       m.removeFromParent(); m.dispose(); m.geometry.dispose();
       for (const mt of Array.isArray(m.material) ? m.material : [m.material]) mt.dispose();
