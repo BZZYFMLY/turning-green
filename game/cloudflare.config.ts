@@ -42,7 +42,7 @@ export default defineConfig({
       }),
       // Open connections per address and new guest identities per address and hour (server/world.js): the local dev
       // server's tests open many from one address.
-      CONNS_PER_IP: bindings.text(process.env.CONNS_PER_IP ?? (process.env.CF_SERVE_GAME === '1' ? '200' : '8')),
+      CONNS_PER_IP: bindings.text(process.env.CONNS_PER_IP ?? (process.env.CF_SERVE_GAME === '1' ? '200' : '16')),
       GUESTS_PER_HOUR: bindings.text(process.env.GUESTS_PER_HOUR ?? (process.env.CF_SERVE_GAME === '1' ? '100000' : '10')),
     },
     observability: { enabled: true },
