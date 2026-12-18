@@ -10,7 +10,7 @@
 // A rule that raises an error (a type error, a call on null) counts as false, as in Firebase.
 // Pure functions without I/O: the server (server/world.js) and the Node tests (scripts/rtdbRulesTest.mjs) share it.
 
-import { getAt, setAt, splitPath, joinPath, cloneTree, normalize, parsePath, checkValue, validKey } from './tree.js';
+import { getAt, splitPath, joinPath, normalize, parsePath, checkValue, validKey } from './tree.js';
 
 // ---------- expressions ----------
 
@@ -375,6 +375,27 @@ export function canRead(rules, tree, path, auth, now) {
   return false;
 }
 
+/**
+ * The tree with `value` at `path` (null deletes; parents left empty are removed), copying only the nodes on the path.
+ * The value must be normalized. @param {any} node @param {string[]} path @param {number} i @param {any} value
+ * @returns {any} the new node (null: nothing left)
+ */
+export function cowSet(node, path, i, value) {
+  if (i === path.length) return value ?? null;
+  const seg = path[i];
+  const base = node && typeof node === 'object' ? node : null;
+  const child = base && Object.hasOwn(base, seg) ? base[seg] : undefined;
+  const next = cowSet(child, path, i + 1, value);
+  if (next === null) {
+    if (!base || !Object.hasOwn(base, seg)) return base;
+    const copy = { ...base };
+    delete copy[seg];
+    return Object.keys(copy).length ? copy : null;
+  }
+  if (next === child) return base;
+  return { ...(base ?? {}), [seg]: next };
+}
+
 /** The value a server timestamp placeholder stands for. */
 export const SERVER_TIMESTAMP = { '.sv': 'timestamp' };
 
@@ -413,9 +434,10 @@ export function checkWrite(rules, tree, changes, auth, now) {
   } catch (e) {
     return { ok: false, path: '', why: 'invalid' };
   }
-  let next = cloneTree(tree);
-  for (const [path, value] of list) next = setAt(next, path, value);
-  next = normalize(next) ?? null;
+  // copy-on-write: only the nodes along the written paths are new, the rest is shared with the old tree (which is
+  // never changed in place): a write costs the size of what it touches, not of the whole database (plan 3.)
+  let next = tree;
+  for (const [path, value] of list) next = cowSet(next, path, 0, value);
   const env = (path) => ({ auth, now, root: new Snap(tree, []), data: new Snap(tree, path), newData: new Snap(next, path) });
 
   // .write: a grant on the path or above; otherwise every changed child below must be granted.
@@ -435,7 +457,7 @@ export function checkWrite(rules, tree, changes, auth, now) {
     if (!keys.size) return false;
     for (const key of keys) {
       const b = before?.[key] ?? null, a = after?.[key] ?? null;
-      if (JSON.stringify(b) === JSON.stringify(a)) continue;
+      if (b === a || JSON.stringify(b) === JSON.stringify(a)) continue;   // (a shared, untouched child: the same object)
       if (!Object.hasOwn(before ?? {}, key) && !Object.hasOwn(after ?? {}, key)) continue;
       if (!writable([...path, key])) return false;
     }

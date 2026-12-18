@@ -76,6 +76,19 @@ check(checkWrite(RULES, fresh(), { 'status/g-attackerxxxxxxxx/c00000000000000000
   check(!w({ 'rooms/ABCDEF/log/k2': entry(9e6), [`rooms/ABCDEF/logAt/${P}`]: { tick: 9e6, id: 'k2' } }, t2).ok, 'log: not further ahead than the room can be');
 }
 
+// 3. A write costs what it touches: a big database (about 40 MB of saves) is not copied
+{
+  const big = fresh();
+  for (let k = 0; k < 160; k++) big.saveStates[`cg-user${k}`] = { a1: 'x'.repeat(250000) };
+  const frozen = JSON.stringify(big.saves);
+  const t0 = performance.now();
+  let res;
+  for (let k = 0; k < 100; k++) res = checkWrite(RULES, big, { 'status/g-attackerxxxxxxxx/c0000000000000000000': { state: 'online', at: { '.sv': 'timestamp' } } }, guest, now);
+  const ms = (performance.now() - t0) / 100;
+  check(res.ok && ms < 2, 'a write on a 40 MB database takes under 2 ms', `${ms.toFixed(3)} ms`);
+  check(res.tree.saveStates === big.saveStates && JSON.stringify(big.saves) === frozen && !big.status, 'the old tree is shared, not changed');
+}
+
 check(protoKeys() === before, 'Object.prototype is untouched at the end');
 console.log(failed ? `${failed} check(s) failed` : 'all server checks passed');
 process.exit(failed ? 1 : 0);
