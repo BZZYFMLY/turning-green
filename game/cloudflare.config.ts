@@ -23,7 +23,10 @@ export default defineConfig({
       // Browser origins allowed besides the Worker's own (`*` = host labels or a port): the CrazyGames game frame
       // (plan 6.3/B) and local development.
       ALLOWED_ORIGINS: bindings.text(
-        process.env.ALLOWED_ORIGINS ?? 'https://*.game-files.crazygames.com,http://localhost:*,http://127.0.0.1:*',
+        // localhost only on the local dev server: deployed, a page on the player's own machine must not use it (plan 10.)
+        process.env.ALLOWED_ORIGINS ?? (process.env.CF_SERVE_GAME === '1'
+          ? 'https://*.game-files.crazygames.com,http://localhost:*,http://127.0.0.1:*'
+          : 'https://*.game-files.crazygames.com'),
       ),
       // The CrazyGames game id: a CrazyGames user token must be for this game (docs/crazy-games/sdk/05-user.md).
       CG_GAME_ID: bindings.text(process.env.CG_GAME_ID ?? ''),
